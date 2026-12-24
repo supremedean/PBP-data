@@ -520,6 +520,7 @@ header.inGame #pf #pfName{height:34px}
         <div id="leagueTabsBar" class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700" role="tablist" aria-label="League selector (drag to reorder)" title="Drag tabs to reorder">
           <button id="leagueBtnNba" data-league-tab="nba" draggable="true" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition bg-indigo-600 text-white shadow-sm cursor-grab active:cursor-grabbing">NBA</button>
           <button id="leagueBtnNfl" data-league-tab="nfl" draggable="true" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white cursor-grab active:cursor-grabbing">NFL</button>
+          <button id="leagueBtnNhl" data-league-tab="nhl" draggable="true" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white cursor-grab active:cursor-grabbing">NHL</button>
           <button id="leagueBtnCfb" data-league-tab="cfb" draggable="true" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white cursor-grab active:cursor-grabbing">CFB</button>
           <button id="leagueBtnCbb" data-league-tab="cbb" draggable="true" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white cursor-grab active:cursor-grabbing">CBB</button>
           <button id="leagueBtnSoccer" data-league-tab="soccer" draggable="true" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white cursor-grab active:cursor-grabbing">Soccer</button>
@@ -616,6 +617,7 @@ header.inGame #pf #pfName{height:34px}
           <option value="all">All Leagues</option>
           <option value="nfl">NFL</option>
           <option value="nba">NBA</option>
+          <option value="nhl">NHL</option>
           <option value="cfb">CFB (College Football)</option>
           <option value="cbb">CBB (College Basketball)</option>
           <option value="soccer">Soccer</option>
@@ -697,7 +699,7 @@ header.inGame #pf #pfName{height:34px}
 
       <!-- Quarter & Halftime Wall-Clock Timestamps Strip -->
       <div class="pt-1">
-        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Period &amp; Halftime Wall-Clock Timestamps</div>
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Period Wall-Clock Timestamps</div>
         <div id="periodMilestones" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2"></div>
       </div>
     </section>
@@ -868,7 +870,7 @@ header.inGame #pf #pfName{height:34px}
           <select id="importLeague" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
             <option value="nba">NBA</option>
             <option value="nfl">NFL</option>
-          </select>
+          <option value="nhl">NHL</option></select>
         </div>
         <div>
           <label class="block font-semibold mb-1">Choose File (.json or .csv)</label>
@@ -1066,6 +1068,8 @@ const state = {
   cbbDate: null,
   cbbConf: "All",
   cbbLoadingId: null,
+  nhlDate: null,
+  nhlLoadingId: null,
   showInjuryReport: false,
   injuryTeam: "both",
   nbaDayInjExpanded: false,
@@ -1079,7 +1083,7 @@ const state = {
   timeFrom: "",
   timeTo: "",
   activeScriptTab: "nba_py",
-  customGames: { nba: [], nfl: [], cfb: [], cbb: [] },
+  customGames: { nba: [], nfl: [], nhl: [], cfb: [], cbb: [] },
   expandedDrives: new Set(),
 };
 
@@ -1097,6 +1101,9 @@ function isFootball() {
 }
 function isBasketball() {
   return state.league === "nba" || state.league === "cbb";
+}
+function isHockey() {
+  return state.league === "nhl";
 }
 function getLeagueGames() {
   return [...(EMBEDDED_DATA[state.league] || []), ...(state.customGames[state.league] || [])];
@@ -1173,7 +1180,13 @@ function formatMMSS(sec) {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-function quarterLabel(q) {
+function quarterLabel(q, lg = state.league) {
+  if (lg === "nhl") {
+    if (q <= 3) return `${q}P`;
+    if (q === 4) return "OT";
+    if (q === 5) return "SO";
+    return `OT${q - 3}`;
+  }
   if (q <= 4) return `Q${q}`;
   return q === 5 ? "OT" : `OT${q - 4}`;
 }
@@ -1411,6 +1424,140 @@ function comboUsesStat(comboKey, statLabel) {
   return comboKey === statLabel;
 }
 
+
+const NHL_CATS = [
+  { id: "all", label: "All Events" },
+  { id: "goal", label: "Goals" },
+  { id: "shot", label: "Shots / Saves" },
+  { id: "hit", label: "Hits" },
+  { id: "block", label: "Blocks" },
+  { id: "penalty", label: "Penalties" },
+  { id: "faceoff", label: "Faceoffs" },
+];
+
+// Same event credits for the explorer, player history and team splits.
+function nhlCredits(data){
+ const playerClub=new Map(),zeroShots=new Set(),byTeam=new Map(), goals=new Map(), result=new Map();
+ for(const t of data.boxscore?.players||[]){
+  const id=String(t.team?.id), goalies=[];
+  for(const group of t.statistics||[])for(const a of group.athletes||[]){
+   const n=a.athlete?.displayName;
+   if(!n)continue;
+   playerClub.set(n,id);
+   if(String(a.stats?.[group.labels?.indexOf("S")])==="0")zeroShots.add(n);
+  }
+  for(const group of t.statistics||[])if(group.name==="goalies"){
+   for(const a of group.athletes||[]){
+    const ga=Number(a.stats?.[group.labels?.indexOf("GA")]);
+    if(ga>0&&a.athlete?.displayName)goalies.push([a.athlete.displayName,ga]);
+   }
+  }
+  byTeam.set(id,goalies);
+ }
+ for(const p of data.plays||[]){
+  if(!p.id||result.has(String(p.id)))continue;
+  const persons=p.participants||[], name=t=>t?.athlete?.displayName||"";
+  const role=r=>name(persons.find(t=>t.type===r));
+  const first=name(persons[0]),second=name(persons[1]);
+  const k=p.type?.text,minutes=Number(p.type?.penaltyMinutes);
+  let c;
+  if(role("scorer")){
+   const assists=[...new Set(persons.filter(t=>t.type==="assister").map(name).filter(Boolean))];
+   c=["goal",role("scorer"),assists[0]||"",assists[1]||""];
+   if(p.shotInfo?.text==="None"&&data.header?.competitions?.[0]?.status?.type?.completed&&zeroShots.has(c[1]))c[6]=true;
+   if(p.period?.number<=4&&!/empty net/i.test(p.strength?.text||"")&&byTeam.size===2&&byTeam.has(String(p.team?.id))){
+    const opponent=[...byTeam.keys()].find(id=>id!==String(p.team.id));
+    if(!goals.has(opponent))goals.set(opponent,[]);
+    goals.get(opponent).push(c);
+   }
+  }else if(role("saver")&&role("shooter"))c=["shot",role("shooter"),role("saver")];
+  else if(role("defender"))c=[playerClub.has(first)&&playerClub.get(first)===playerClub.get(second)?"deflection":"block",role("defender"),role("shooter")];
+  else if(role("hit-credited"))c=["hit",role("hit-credited"),role("hitted")];
+  else if(minutes>0)c=["penalty",first,second,"",minutes];
+  else if(role("face-off-winner"))c=["faceoff",first,second];
+  else if(role("giver")||role("taker"))c=["turnover",first];
+  else if(k==="Missed"&&first)c=["miss",first];
+  if(c)result.set(String(p.id),c);
+ }
+ // Never assign an empty-net goal or guess between multiple goalies.
+ for(const [id,list] of goals){
+  const goalies=byTeam.get(id);
+  if(goalies?.length===1&&goalies[0][1]===list.length)for(const c of list)c[5]=goalies[0][0];
+ }
+ return result;
+}
+function nhlEvent(tx,roster,c){
+ if(!c)return extractNhlPlayers(tx,roster);
+ const [kind,player,secondary="",third="",minutes=0,goalie=""]=c;
+ return {kind,player,secondary,third,minutes,goalie,noShot:!!c[6],secRole:({goal:"AST",shot:"SV",hit:"HIT",block:"SHOT",deflection:"SHOT",faceoff:"FO",penalty:"Drawn"})[kind]||""};
+}
+function hockeyMatches(pattern,row){
+ const c=row[7];
+ if(!c)return pattern.test(row[3]||"");
+ return [c[1],c[2],c[3],c[5]].some(n=>n&&pattern.test(n));
+}
+function hockeyDelta(pattern,row){
+ if(row[1]>=5)return {};
+ const e=nhlEvent(row[3],[],row[7]);
+ const hit=n=>!!n&&pattern.test(n);
+ if(e.kind==="goal"){
+  if(hit(e.player))return e.noShot?{G:1,PTS:1}:{G:1,PTS:1,SOG:1};
+  if(hit(e.secondary)||hit(e.third))return {A:1,PTS:1};
+  if(hit(e.goalie))return {GA:1};
+ }
+ if(e.kind==="shot")return hit(e.player)?{SOG:1}:hit(e.secondary)?{SV:1}:{};
+ if(e.kind==="block"&&hit(e.player))return {BLK:1};
+ if(e.kind==="hit"&&hit(e.player))return {HIT:1};
+ if(e.kind==="penalty"&&e.minutes&&hit(e.player))return {PIM:e.minutes};
+ return {};
+}
+function classifyNhlClient(p) {
+  if(Number(p.type?.penaltyMinutes)>0)return "penalty";
+  const t = ((p.type && p.type.text) || "").toLowerCase();
+  const tx = (p.text || "").toLowerCase();
+  if (p.scoringPlay || t==="goal") return "goal";
+  if (t.includes("penalty") || tx.includes("penalty") || tx.includes("fighting against")) return "penalty";
+  if (t.includes("blocked") || tx.includes("shot blocked by")) return "block";
+  if (t.includes("hit") || /\bhit\b/.test(tx)) return "hit";
+  if (t.includes("shot") || tx.includes("saved by")) return "shot";
+  if (t.includes("faceoff") || tx.includes("faceoff")) return "faceoff";
+  if (t.includes("giveaway") || t.includes("takeaway") || tx.includes("giveaway") || tx.includes("takeaway")) return "turnover";
+  if (t.includes("stoppage") || t.includes("period") || t.includes("end")) return "stoppage";
+  return "other";
+}
+
+function extractNhlPlayers(tx, roster) {
+  const s = String(tx || "").replace(/\s+/g, " ").trim();
+  const clean = (n) => {
+    const t = String(n || "").replace(/\s*\(\d+\)\s*$/, "").trim();
+    return matchCanonical(t, roster) || t;
+  };
+  let m = s.match(/^(.+?)\s+Goal\b/i);
+  if (m) {
+    const scorer = clean(m[1]);
+    let sec = "", secRole = "", third="";
+    const am = s.match(/assists?:\s*(.+)$/i);
+    if (am) {
+      const parts = am[1].split(",").map(x => clean(x)).filter(Boolean);
+      if(parts[0]&&!/^none$/i.test(parts[0])){sec=parts[0];secRole="AST";third=parts[1]||"";}
+    }
+    return { player: scorer, secondary: sec, third, secRole, kind: "goal" };
+  }
+  m = s.match(/^(.+?)(?:\s+(?:(?:Wrist|Slap|Snap) Shot|Shot|Backhand|Tip-In|Deflected|Wrap-around|Poke|Batted))?\s+saved by\s+(.+?)$/i);
+  if (m) return { player: clean(m[1]), secondary: clean(m[2]), secRole: "SV", kind: "shot" };
+  m = s.match(/^(.+?)\s+shot blocked by\s+(.+?)$/i);
+  if (m) return { player: clean(m[2]), secondary: clean(m[1]), secRole: "BLK", kind: "block" };
+  m = s.match(/^(.+?)\s+hit\s+(.+?)$/i);
+  if (m) return { player: clean(m[1]), secondary: clean(m[2]), secRole: "HIT", kind: "hit" };
+  m = s.match(/^(.+?)\s+faceoff won against\s+(.+?)$/i);
+  if (m) return { player: clean(m[1]), secondary: clean(m[2]), secRole: "FO", kind: "faceoff" };
+  m = s.match(/^(?:Giveaway|Takeaway)\s+by\s+(.+?)$/i);
+  if (m) return { player: clean(m[1]), secondary: "", secRole: "", kind: "turnover" };
+  m = s.match(/^(.+?)\s+(?:Minor|Major|Misconduct|Match|Fighting|Tripping|Hooking|Slashing|Holding|Interference|High-Sticking|Cross-Checking|Roughing|Boarding|Charging|Elbowing|Kneeing|Delay of Game|Unsportsmanlike|Embellishment|Goaltender Interference|Illegal Check)\b/i);
+  if (m) return { player: clean(m[1]), secondary: "", secRole: "", kind: "penalty" };
+  return { player: "", secondary: "", secRole: "", kind: "other" };
+}
+
 function computeEnrichedPlays(game) {
   const cacheKey = `${state.league}|${game.id}|${state.tzMode}|${game.plays.length}`;
   if (enrichedCache.has(cacheKey)) return enrichedCache.get(cacheKey);
@@ -1432,7 +1579,7 @@ function computeEnrichedPlays(game) {
     const scoreChanged = scoreDelta > 0;
     prevScoreSum = scoreSum;
 
-    const extracted = isBasketball() ? extractNbaPlayers(p.tx, roster) : extractNflPlay(p.tx, p.cat, p.sc);
+    const extracted = isBasketball() ? extractNbaPlayers(p.tx, roster) : isHockey() ? nhlEvent(p.tx,roster,p.hc) : extractNflPlay(p.tx, p.cat, p.sc);
     const txLow = String(p.tx || "").toLowerCase();
 
     let playPts = 0;
@@ -1440,7 +1587,7 @@ function computeEnrichedPlays(game) {
     let pStatTotal = null;
     let pStatDelta = 1;
     let sStatLabel = "";
-    let sStatTotal = null;
+    let sStatTotal = null,thirdTotal=null;
 
     if (isBasketball()) {
       if (p.sc && scoreDelta > 0 && extracted.player) {
@@ -1467,6 +1614,40 @@ function computeEnrichedPlays(game) {
           sStatLabel = extracted.secRole;
           sStatTotal = bumpStat(stats, extracted.secondary, extracted.secRole, 1);
         }
+      }
+    } else if (isHockey()) {
+      if (extracted.kind === "goal" && extracted.player && p.q <= 4) {
+        playPts = 1;
+        pStatLabel = "G";
+        pStatTotal = bumpStat(stats, extracted.player, "G", 1);
+        bumpStat(stats, extracted.player, "PTS", 1);
+        if(!extracted.noShot)bumpStat(stats,extracted.player,"SOG",1);
+        if(extracted.third){
+          thirdTotal=bumpStat(stats,extracted.third,"A",1);
+          bumpStat(stats,extracted.third,"PTS",1);
+        }
+        if (extracted.secondary && extracted.secRole === "AST") {
+          sStatLabel = "A";
+          sStatTotal = bumpStat(stats, extracted.secondary, "A", 1);
+          bumpStat(stats, extracted.secondary, "PTS", 1);
+        }
+      } else if (extracted.kind === "shot" && extracted.player && p.q <= 4) {
+        pStatLabel = "SOG";
+        pStatTotal = bumpStat(stats, extracted.player, "SOG", 1);
+        if (extracted.secondary) {
+          sStatLabel = "SV";
+          sStatTotal = bumpStat(stats, extracted.secondary, "SV", 1);
+        }
+      } else if (extracted.kind === "block" && extracted.player) {
+        pStatLabel = "BLK";
+        pStatTotal = bumpStat(stats, extracted.player, "BLK", 1);
+      } else if (extracted.kind === "hit" && extracted.player) {
+        pStatLabel = "HIT";
+        pStatTotal = bumpStat(stats, extracted.player, "HIT", 1);
+      } else if (extracted.kind === "penalty" && extracted.player) {
+        pStatLabel = extracted.minutes?"PIM":"PEN";
+        pStatDelta=extracted.minutes||1;
+        pStatTotal = bumpStat(stats,extracted.player,pStatLabel,pStatDelta);
       }
     } else {
       const k = extracted.kind;
@@ -1507,8 +1688,9 @@ function computeEnrichedPlays(game) {
         pStatLabel = `${rb.car} CAR · ${rb.yds} YDS`;
         pStatTotal = -1;
       } else if (p.cat === "penalty" && extracted.player) {
-        pStatLabel = "PEN";
-        pStatTotal = bumpStat(stats, extracted.player, "PEN", 1);
+        pStatLabel = extracted.minutes?"PIM":"PEN";
+        pStatDelta=extracted.minutes||1;
+        pStatTotal = bumpStat(stats,extracted.player,pStatLabel,pStatDelta);
       }
     }
 
@@ -1534,6 +1716,7 @@ function computeEnrichedPlays(game) {
       scoreChanged,
       playPts,
       player: extracted.player,
+      third:extracted.third,thirdTotal,goalie:extracted.goalie,minutes:extracted.minutes,noShot:extracted.noShot,
       secondary: extracted.secondary,
       secRole: extracted.secRole,
       pStatLabel,
@@ -1566,7 +1749,7 @@ function getFilteredPlays(enriched) {
       }
     }
     if (state.teamFilter !== "all" && p.tm !== state.teamFilter) return false;
-    if (state.playerFilter !== "all" && p.player !== state.playerFilter && p.secondary !== state.playerFilter) return false;
+    if (state.playerFilter !== "all" && p.player !== state.playerFilter && p.secondary !== state.playerFilter && p.third !== state.playerFilter && p.goalie !== state.playerFilter) return false;
     if (isFootball() && state.driveFilter !== "all" && p.dr !== Number(state.driveFilter)) return false;
     if (state.timeFrom && p.fc.hhmm && p.fc.hhmm < state.timeFrom) return false;
     if (state.timeTo && p.fc.hhmm && p.fc.hhmm > state.timeTo) return false;
@@ -1581,7 +1764,7 @@ function getFilteredPlays(enriched) {
 // Player lookup keeps compact game logs separate from the full explorer cache.
 const pfEl = key => document.getElementById("pf"+key);
 const pfSports = {
-  nfl:["nflWeeks","football/nfl"], nba:["nbaDays","basketball/nba"],
+  nfl:["nflWeeks","football/nfl"], nba:["nbaDays","basketball/nba"], nhl:["nhlDays","hockey/nhl"],
   cfb:["cfbWeeks","football/college-football"], cbb:["cbbDays","basketball/mens-college-basketball"]
 };
 const pfCache = new Map();
@@ -1595,9 +1778,11 @@ function pfDirectory(lg) {
   const names = {};
   if (lg === "nba") for (const [team,roster] of Object.entries(EMBEDDED_DATA.nbaRosters || {}))
     for (const a of roster) (names[a.name] ||= []).push(team);
+  if (lg === "nhl") for (const [team,roster] of Object.entries(EMBEDDED_DATA.nhlRosters || {}))
+    for (const a of roster) (names[typeof a === "string" ? a : a.name] ||= []).push(team);
   return names;
 }
-const pfColors={nfl:"#17539a",nba:"#aa3921",cbb:"#6539a5",cfb:"#086253"};
+const pfColors={nfl:"#17539a",nba:"#aa3921",nhl:"#0c4a6e",cbb:"#6539a5",cfb:"#086253"};
 const pfClubs=new Map();
 function pfTags(lg,team){
   const club=pfClubs.get(lg+":"+team);
@@ -1671,8 +1856,10 @@ function pfStart(query, restore=false) {
 }
 function pfRecord(x,g,rows) {
   g={...g,playerClub:x.games.get(String(g.id))?.playerClub||x.clubs[0]};
-  const matches=rows.filter(p=>x.pattern.test(p[3]||""));
-  if (matches.length) x.hits.set(g.id,{g,rows:matches});
+  const matches=rows.filter(p=>x.lg==="nhl"?hockeyMatches(x.pattern,p):x.pattern.test(p[3]||""));
+  const hockeyBox=x.lg==="nhl"&&Object.entries(g.pfBox||{}).find(([n])=>x.pattern.test(n))?.[1];
+  const unknownGA=hockeyBox?.GA>0&&matches.filter(r=>r[7]?.[5]&&x.pattern.test(r[7][5])).length!==hockeyBox.GA;
+  if (matches.length||hockeyBox?.MIN>0) x.hits.set(g.id,{g,rows:matches,unknownGA});
   else x.hits.delete(g.id);
 }
 async function pfDownload(x,g,signal) {
@@ -1682,11 +1869,12 @@ async function pfDownload(x,g,signal) {
   publishResult(x.lg,g.id,comp);
   const drives=[...(data.drives?.previous||[]),data.drives?.current];
   const plays=x.lg==="nfl"||x.lg==="cfb" ? drives.flatMap(d=>d?.plays||[]) : data.plays||[];
+  const credits=x.lg==="nhl"?nhlCredits(data):null;
   const seen=new Set(), rows=[];
   for (const p of plays) {
     if (!p.text || (p.id && seen.has(p.id))) continue;
     seen.add(p.id);
-    rows.push([p.wallclock||"",p.period?.number,p.clock?.displayValue,p.text,p.awayScore,p.homeScore,p.scoreValue]);
+    rows.push([p.wallclock||"",p.period?.number,p.clock?.displayValue,p.text,p.awayScore,p.homeScore,p.scoreValue,credits?.get(String(p.id))]);
   }
   if (!rows.length || signal.aborted) throw Error("No plays");
   const meta={...g};
@@ -1694,7 +1882,7 @@ async function pfDownload(x,g,signal) {
   if (st) {meta.statusName=st.name;meta.statusText=st.shortDetail||st.detail; }
   for (const t of comp?.competitors||[]) if (["away","home"].includes(t.homeAway) && t.score!=null)
     meta[t.homeAway]={...g[t.homeAway],score:t.score};
-  if((x.lg==="nba"||x.lg==="cbb") && st?.completed)meta.pfBox=pfReadBox(data.boxscore?.players);
+  if((x.lg==="nba"||x.lg==="cbb"||x.lg==="nhl") && st?.completed)meta.pfBox=pfReadBox(data.boxscore?.players, x.lg);
   return {meta,rows,final:st?.completed ?? meta.statusName==="STATUS_FINAL"};
 }
 const pfSchoolSchedules=new Map();
@@ -1750,6 +1938,13 @@ function pfRank(x,hits){
     const more=["STL","BLK","3PM","TOV","PF"].sort((a,b)=>(rate[b]||0)-(rate[a]||0));
     return [...core,"PRA","P+R","P+A","R+A",...more,"S+B"];
   }
+  if(x.lg==="nhl"){
+    const boxSv = hits.slice(0,10).reduce((s,h)=>{const b=h.g.pfBox&&Object.entries(h.g.pfBox).find(([n])=>x.pattern.test(n));return s+(b?.[1]?.SV||0);},0);
+    if((rate.SV||0)>0 || boxSv>0) return ["SV","GA","PTS","G","A","SOG","BLK","HIT","PIM"];
+    const core=["PTS","SOG","G","A"].sort((a,b)=>(rate[b]||0)-(rate[a]||0));
+    const more=["BLK","HIT","PIM"].sort((a,b)=>(rate[b]||0)-(rate[a]||0));
+    return [...core,...more,"SV","GA"];
+  }
   const groups=[["REC","RECY","RECTD"],["RUSH","RUSHY","RUSHTD"],["PASSY","CMP","ATT","PASSTD","INT"]];
   const score=g=>Math.max(...g.map(k=>rate[k]||0));
   return groups.sort((a,b)=>score(b)-score(a)).flat();
@@ -1767,14 +1962,15 @@ async function pfLoad(x) {
   for (const g of [...x.games.values()].sort((a,b)=>Date.parse(b.startUtc)-Date.parse(a.startUtc))) {
     if (Date.parse(g.startUtc)>Date.now() && !g.local) continue;
     const cached=pfCache.get(x.lg+g.id);
-    const snapshot=x.lg==="nfl" ? EMBEDDED_DATA.playerNFL?.[g.id] : x.lg==="nba" ? EMBEDDED_DATA.playerNBA?.[g.id] : null;
+    const snapshot=x.lg==="nfl" ? EMBEDDED_DATA.playerNFL?.[g.id] : x.lg==="nba" ? EMBEDDED_DATA.playerNBA?.[g.id] : x.lg==="nhl" ? EMBEDDED_DATA.playerNHL?.[g.id] : null;
+    if(snapshot&&x.lg==="nhl")g.pfBox=EMBEDDED_DATA.playerBoxes?.[g.id];
     if(snapshot && x.lg==="nba"){
       g.statusName="STATUS_FINAL";g.statusText="Final";
       const last=snapshot.at(-1);
       g.away={...g.away,score:last[4]};g.home={...g.home,score:last[5]};
       g.pfBox=EMBEDDED_DATA.playerBoxes?.[g.id];
     }
-    const rows=cached?.rows || snapshot || g.local?.map(p=>[p.wc,p.q,p.clk,p.tx,p.as,p.hs]);
+    const rows=cached?.rows || snapshot || g.local?.map(p=>[p.wc,p.q,p.clk,p.tx,p.as,p.hs,p.sc,p.hc]);
     if (rows) {pfRecord(x,cached?.meta||g,rows);x.checked++;}
     if (cached?.final || snapshot || (rows && g.statusName==="STATUS_FINAL" && x.lg!=="cbb")) continue;
     if (!x.clubs.length) {x.pending++;continue;}
@@ -1851,7 +2047,7 @@ function pfDraw(x) {
       time=fmtAuto.format(new Date(ms))+(ms<last?" ⚠":""); last=ms;
     } else missing++;
     const m=tx.match(x.pattern);
-    const desc=esc(tx.slice(0,m.index))+"<mark>"+esc(m[0])+"</mark>"+esc(tx.slice(m.index+m[0].length));
+    const desc=!m?esc(tx):esc(tx.slice(0,m.index))+"<mark>"+esc(m[0])+"</mark>"+esc(tx.slice(m.index+m[0].length));
     const period=!q?"—":x.lg==="cbb"?(q<=2?"H"+q:"OT"+(q-2)):quarterLabel(q);
     return `<tr><td>${time}</td><td>${esc(period)} · ${esc(clk||"—")}</td><td>${esc(String(a??"–"))}–${esc(String(h??"–"))}</td>${enabled?'<td class="pf-running">'+esc(pfBadges(events[i],x.lg))+'</td>':""}<td>${desc}</td></tr>`;
   }).join("");
@@ -1860,12 +2056,12 @@ function pfDraw(x) {
 }
 let pfRoster=[];
 const pfInput=pfEl("Name"),pfList=pfEl("Names");
-function teamLines(data,basket){
+function teamLines(data,basket,lg){
  const out={};
  for(const t of data.boxscore?.players||[]){
    const abbr=t.team?.abbreviation;
    if(!abbr)continue;
-   if(basket){out[abbr]=pfReadBox([t]);continue;}
+   if(basket||lg==="nhl"){out[abbr]=pfReadBox([t],lg||(basket?"nba":"nfl"));continue;}
    const players=out[abbr]={};
    for(const group of t.statistics||[]){
      const fields={passing:{PASSY:"YDS",PASSTD:"TD",CMP:"C/ATT",ATT:"C/ATT",INT:"INT"},rushing:{RUSH:"CAR",RUSHY:"YDS",RUSHTD:"TD"},receiving:{REC:"REC",RECY:"YDS",RECTD:"TD"}}[group.name];
@@ -1903,7 +2099,7 @@ function overtime(g,lg){
  const status=[g.statusText,g.statusName,g.note].join(" ").replaceAll("_"," ");
  const explicit=/\b(?:\d*OT|OVERTIME|AET|AFTER EXTRA TIME|EXTRA TIME)\b/i.test(status.replace(/\d\d(?:\s*[AP]M)?\s+ET\b/ig,""));
  if(lg==="soccer")return explicit||/\bextra time\b/i.test(g.statusText||"");
- return explicit||Math.max(g.home?.ls?.length||0,g.away?.ls?.length||0)>(lg==="cbb"?2:4);
+ return explicit||Math.max(g.home?.ls?.length||0,g.away?.ls?.length||0)>(lg==="cbb"?2:lg==="nhl"?3:4);
 }
 function otMark(g,lg){return overtime(g,lg)?'data-extra="true" title="Overtime"':""}
 function clubName(lg,t){
@@ -1916,11 +2112,12 @@ document.addEventListener("click",e=>{
  e.preventDefault();e.stopPropagation();showClub(a.dataset.sport,a.dataset.club);
 },true);
 function rosterSplits(data,lg,lines){
- const b=lg==="nba"||lg==="cbb", n=lg==="cbb"?2:4, seen=new Set(), quarters=Array.from({length:n},()=>[]);
+ const credits=lg==="nhl"?nhlCredits(data):null;
+ const b=lg==="nba"||lg==="cbb"||lg==="nhl", n=lg==="cbb"?2:lg==="nhl"?3:4, seen=new Set(), quarters=Array.from({length:n},()=>[]);
  for(const p of b?data.plays||[]:[...(data.drives?.previous||[]),data.drives?.current].flatMap(d=>d?.plays||[])){
   if(!p.text||p.id&&seen.has(p.id))continue;
   if(p.id)seen.add(p.id);
-  quarters[p.period?.number-1]?.push(["",p.period.number,"",p.text,p.awayScore,p.homeScore,p.scoreValue]);
+  quarters[p.period?.number-1]?.push(["",p.period.number,"",p.text,p.awayScore,p.homeScore,p.scoreValue,credits?.get(String(p.id))]);
  }
  if(quarters.some(a=>!a.length))return null;
  const result={};
@@ -1930,9 +2127,11 @@ function rosterSplits(data,lg,lines){
    const re=pfPattern(name);
    out[name]=quarters.map(rows=>{
     const stats={};
-    for(const row of rows)if(re.test(row[3]))for(const [k,v] of Object.entries(pfDelta(lg,re,row)))stats[k]=(stats[k]||0)+v;
+    for(const row of rows)if(lg==="nhl"?hockeyMatches(re,row):re.test(row[3]))for(const [k,v] of Object.entries(pfDelta(lg,re,row)))stats[k]=(stats[k]||0)+v;
     return stats;
    });
+   if(lg==="nhl"&&players[name].GA>0&&(data.plays||[]).filter(p=>credits.get(String(p.id))?.[5]===name).length!==players[name].GA)
+    for(const period of out[name])period.GA=null;
   }
  }
  return result;
@@ -1985,10 +2184,11 @@ function teamOpenGame(lg,g){
  state.league=lg;
  const day=getEtIsoDate(g.startUtc);
  if(lg==="nba")state.scoreboardDate=day;
+ if(lg==="nhl")state.nhlDate=day;
  if(lg==="cbb")state.cbbDate=day;
  if(lg==="nfl"&&g.week)state.nflWeek=g.week;
  if(lg==="cfb")state.cfbWeek=Object.keys(EMBEDDED_DATA.cfbWeeks||{}).find(w=>EMBEDDED_DATA.cfbWeeks[w].some(m=>m.id===g.id))||state.cfbWeek;
- const open=isFootball()?openNflWeekGame:openNbaDayGame;
+ const open=lg==="nhl"?openNhlDayGame:(isFootball()?openNflWeekGame:openNbaDayGame);
  return open({...g,date:day},{league:lg});
 }
 function teamLink(lg,team){
@@ -2061,7 +2261,7 @@ async function showClub(lg,team,restore=false){
  }
  let period="all";
  const controls=document.getElementById("clubPeriods");
- const choices={all:"Full Game",h1:"1st Half",h2:"2nd Half",...(lg==="cbb"?{}:{q1:"Q1",q2:"Q2",q3:"Q3",q4:"Q4"})};
+ const choices=lg==="nhl"?{all:"Full Game",q1:"1P",q2:"2P",q3:"3P"}:{all:"Full Game",h1:"1st Half",h2:"2nd Half",...(lg==="cbb"?{}:{q1:"Q1",q2:"Q2",q3:"Q3",q4:"Q4"})};
  controls.innerHTML=Object.entries(choices).map(([key,label])=>`<button data-period="${key}">${label}</button>`).join("");
  controls.onclick=e=>{if(e.target.dataset.period){period=e.target.dataset.period;drawRoster()}};
  function add(box,splits){
@@ -2075,7 +2275,7 @@ async function showClub(lg,team,restore=false){
   else if(cache)add(cache.box[team],cache.splits?.[team]);
   else missing.push(g);
  }
- const keys=basket?["MIN","PTS","REB","AST","PRA","P+A","P+R","R+A","STL","BLK","3PM","TOV","PF"]:["REC","RECY","RECTD","RUSH","RUSHY","RUSHTD","CMP","ATT","PASSY","PASSTD","INT"];
+ const keys=lg==="nhl"?["MIN","G","A","PTS","SOG","HIT","BLK","PIM","SV","GA"]:basket?["MIN","PTS","REB","AST","PRA","P+A","P+R","R+A","STL","BLK","3PM","TOV","PF"]:["REC","RECY","RECTD","RUSH","RUSHY","RUSHTD","CMP","ATT","PASSY","PASSTD","INT"];
  function drawRoster(){
   for(const b of controls.children)b.setAttribute("aria-pressed",b.dataset.period===period);
   const usable=records.filter(r=>period==="all"||r.splits);
@@ -2086,15 +2286,16 @@ async function showClub(lg,team,restore=false){
     if(!Object.hasOwn(box,name))continue;
     const lines=period==="all"?[box[name]]:splits[name]?.filter((_,i)=>pfSplit(i+1,period.replace("q",""),lg));
     if(!lines?.length)continue;
+    if(lg==="nhl"&&lines.some(line=>line.GA===null))stats.unknownGA=true;
     gp++;if(lines.every(l=>Number.isFinite(l.MIN)))minGames++;
     for(const line of lines)for(const k of keys)stats[k]+=line[k]||0;
    }
    if(basket)for(const [k,parts] of Object.entries(pfCombos))stats[k]=parts.reduce((v,p)=>v+stats[p],0);
-   const rank=gp?(basket?stats.PTS:stats.RECY+stats.RUSHY+stats.PASSY)/gp:-Infinity;
+   const rank=gp?(lg==="nhl"?(stats.PTS*10+stats.SOG+stats.SV*0.2):basket?stats.PTS:stats.RECY+stats.RUSHY+stats.PASSY)/gp:-Infinity;
    return {name,gp,stats,rank,minGames};
   }).sort((a,b)=>b.rank-a.rank||a.name.localeCompare(b.name));
-  coverage.textContent=`Per appearance · ${usable.length} of ${games.length} available finals${period==="all"?"":" · From play logs"} · — No recorded stats${basket?(period==="all"?"":" · MIN estimated from substitutions")+(rows.some(r=>r.minGames&&r.minGames<r.gp)?" · * Partial minutes coverage":""):" · Offensive stats only"}`;
-  leaders.innerHTML=rows.length?`<table><thead><tr><th>Player</th><th>GP</th>${keys.map(k=>`<th title="${k==="MIN"?"Minutes per appearance":pfMarkets[lg][k]}">${pfShort[k]||k}</th>`).join("")}</tr></thead><tbody>${rows.map(({name,gp,stats,minGames})=>`<tr><th><button data-leader="${escapeHtml(name)}">${escapeHtml(name)}</button></th><td>${gp}</td>${keys.map(k=>`<td>${k==="MIN"?(minGames?(stats.MIN/minGames).toFixed(1)+(minGames<gp?"*":""):"—"):gp?(stats[k]/gp).toFixed(1):"—"}</td>`).join("")}</tr>`).join("")}</tbody></table>`:"No roster data available.";
+  coverage.textContent=`Per appearance · ${usable.length} of ${games.length} available finals${period==="all"?"":" · From play logs"} · — No recorded stats${basket?(period==="all"?"":" · MIN estimated from substitutions")+(rows.some(r=>r.minGames&&r.minGames<r.gp)?" · * Partial minutes coverage":""):lg==="nhl"?" · TOI in minutes · — Unavailable":" · Offensive stats only"}`;
+  leaders.innerHTML=rows.length?`<table><thead><tr><th>Player</th><th>GP</th>${keys.map(k=>`<th title="${k==="MIN"?"Minutes per appearance":pfMarkets[lg][k]}">${pfShort[k]||k}</th>`).join("")}</tr></thead><tbody>${rows.map(({name,gp,stats,minGames})=>`<tr><th><button data-leader="${escapeHtml(name)}">${escapeHtml(name)}</button></th><td>${gp}</td>${keys.map(k=>`<td>${k==="GA"&&stats.unknownGA?"—":k==="MIN"?(minGames?(stats.MIN/minGames).toFixed(1)+(minGames<gp?"*":""):"—"):gp?(stats[k]/gp).toFixed(1):"—"}</td>`).join("")}</tr>`).join("")}</tbody></table>`:"No roster data available.";
  }
  leaders.onclick=e=>{const b=e.target.closest("[data-leader]");if(b)pfStart({lg,team,name:b.dataset.leader});};
  drawRoster();
@@ -2105,7 +2306,7 @@ async function showClub(lg,team,restore=false){
     const signal=AbortSignal.any?AbortSignal.any([x.controller.signal,AbortSignal.timeout(10000)]):x.controller.signal;
     const res=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[lg][1]+"/summary?event="+encodeURIComponent(g.id),{signal});
     if(!res.ok)continue;
-    const data=await res.json(),box=teamLines(data,basket),splits=rosterSplits(data,lg,box);rosterMinutes(data,lg,box,splits);
+    const data=await res.json(),box=teamLines(data,basket,lg),splits=rosterSplits(data,lg,box);if(basket)rosterMinutes(data,lg,box,splits);
     if(box[team]){teamCache.set(g.id,{box,splits});add(box[team],splits?.[team]);if(activeTeam===x)drawRoster()}
    }catch{}
   }
@@ -2113,7 +2314,7 @@ async function showClub(lg,team,restore=false){
  await Promise.all([load(),load(),load(),expandRoster()]);
 }
 
-const pfLeagueOrder={nfl:0,nba:1,cfb:2,cbb:3};
+const pfLeagueOrder={nfl:0,nba:1,nhl:2,cfb:3,cbb:4};
 let pfChoices=[],pfIndex=-1;
 function pfCloseList(){
   pfList.hidden=true;pfIndex=-1;
@@ -2281,7 +2482,8 @@ document.getElementById("tableBody").addEventListener("click",event=>{
 // A zero-yard catch still credits both reception and yardage markets.
 function pfDelta(lg, pattern, row) {
   let text = String(row[3] || "").replace(/\s+/g," ").trim();
-  if (!pattern.test(text)) return {};
+  if(lg==="nhl")return hockeyDelta(pattern,row);
+  if(!pattern.test(text))return {};
   if (lg === "nba" || lg === "cbb") {
     const secondary = text.match(/\(([^()]+?) (assists|steals|blocks)\)/i);
     if (secondary && pattern.test(secondary[1])) {
@@ -2331,7 +2533,8 @@ function pfDelta(lg, pattern, row) {
 }
 const pfMarkets={
   nfl:{REC:"Receptions",RECY:"Receiving Yards",RECTD:"Receiving TDs",RUSH:"Rush Attempts",RUSHY:"Rushing Yards",RUSHTD:"Rushing TDs",CMP:"Completions",ATT:"Pass Attempts",PASSY:"Passing Yards",PASSTD:"Passing TDs",INT:"Picks Thrown"},
-  nba:{PTS:"Points",REB:"Rebounds",AST:"Assists",PRA:"PRA","P+R":"Points + REBS","P+A":"Points + ASTS","R+A":"Rebounds + Assists",STL:"Steals",BLK:"Blocks","S+B":"Steals + Blocks","3PM":"Threes Made",TOV:"Turnovers",PF:"Personal Fouls"}
+  nba:{PTS:"Points",REB:"Rebounds",AST:"Assists",PRA:"PRA","P+R":"Points + REBS","P+A":"Points + ASTS","R+A":"Rebounds + Assists",STL:"Steals",BLK:"Blocks","S+B":"Steals + Blocks","3PM":"Threes Made",TOV:"Turnovers",PF:"Personal Fouls"},
+  nhl:{PTS:"Points",G:"Goals",A:"Assists",SOG:"Shots on Goal",BLK:"Blocked Shots",HIT:"Hits",PIM:"Penalty Minutes",SV:"Saves",GA:"Goals Against"}
 };
 pfMarkets.cfb=pfMarkets.nfl;pfMarkets.cbb=pfMarkets.nba;
 const pfCombos={PRA:["PTS","REB","AST"],"P+R":["PTS","REB"],"P+A":["PTS","AST"],"R+A":["REB","AST"],"S+B":["STL","BLK"]};
@@ -2339,6 +2542,7 @@ const pfShort={RECY:"Rec Yds",RECTD:"Rec TD",RUSH:"Rush Att",RUSHY:"Rush Yds",RU
 const pfDate=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",month:"short",day:"numeric"});
 function pfSplit(q,period,lg){
   if(lg==="cbb")return period==="all"||period==="h1"&&q===1||period==="h2"&&q===2||period==="ot"&&q>2;
+  if(lg==="nhl")return period==="all"||(period==="ot"&&q>3)||Number(period)===q;
   return period==="all" || (period==="h1" && (q===1||q===2)) || (period==="h2" && (q===3||q===4)) || (period==="ot" && q>4) || Number(period)===q;
 }
 function pfAggregate(x,hit){
@@ -2356,15 +2560,16 @@ function pfAggregate(x,hit){
   }
   const box=period==="all" && hit.g.pfBox && Object.entries(hit.g.pfBox).filter(([name])=>x.pattern.test(name));
   if(box?.length===1){
-    Object.assign(totals,box[0][1]);
-    for(const [k,parts] of Object.entries(pfCombos))totals[k]=parts.reduce((n,p)=>n+totals[p],0);
+    for(const k of Object.keys(pfMarkets[x.lg])) if(box[0][1][k]!==undefined) totals[k]=box[0][1][k];
+    if(x.lg==="nba"||x.lg==="cbb")for(const [k,parts] of Object.entries(pfCombos))totals[k]=parts.reduce((n,p)=>n+totals[p],0);
   }
+  if(period!=="all"&&hit.unknownGA)totals.GA=null;
   return hit.stats={period,totals,events};
 }
 function pfBadges(event,lg){
   if(!event)return "";
   const {delta:d,running:r}=event;
-  if(lg==="nba"||lg==="cbb"){
+  if(lg==="nba"||lg==="cbb"||lg==="nhl"){
     const keys=Object.keys(d);
     return keys.map(k=>k+" "+r[k]).join(" · ")||"—";
   }
@@ -2385,6 +2590,8 @@ function pfTrendDraw(x){
     const g=hit.g,away=g.away.abbr,home=g.home.abbr;
     return {v:pfAggregate(x,hit).totals[market],date:pfDate.format(new Date(g.startUtc)),opp:g.playerClub===away?"@ "+home:g.playerClub===home?"vs "+away:away+"–"+home};
   });
+  const unavailable=data.filter(d=>d.v===null).length;
+  for(let i=data.length-1;i>=0;i--)if(data[i].v===null)data.splice(i,1);
   const values=data.map(d=>d.v);
   const scope=[x.currentId,pfEl("Window").value,pfEl("Venue").value,pfEl("Period").value,market].join("/");
   const avg=values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
@@ -2413,6 +2620,7 @@ function pfTrendDraw(x){
   pfEl("Summary").textContent=count?over+" of "+count+" over · "+(count-over-tie)+" under · "+tie+(tie===1?" push":" pushes"):"No matching appearances available";
   pfEl("Range").textContent=pfEl("Period").selectedOptions[0].textContent+" · Chart: oldest to newest"+(count?" · Average "+(values.reduce((s,v)=>s+v,0)/count).toFixed(2):"");
   const graph=pfEl("Graph"),outer=Math.max(170,graph.clientWidth),right=Math.max(34,String(line).length*7+9);
+  if(unavailable)pfEl("Summary").textContent+=" · "+unavailable+" unavailable";
   const width=outer-right,step=width/count,bw=Math.min(56,Math.max(1,step*.66));
   const every=Math.max(1,Math.ceil(54/step));
   const labels=[];
@@ -2447,7 +2655,20 @@ function pfPanel(x,hits,current){
   if(!x.ready){
     x.ready=true;x.filter="";x.lines={};pfEl("Window").value="5";pfEl("Venue").value="all";
     pfEl("Period").value="all";
-    for(const opt of pfEl("Period").options)if(/^[1-4]$/.test(opt.value))opt.hidden=opt.disabled=x.lg==="cbb";
+    for(const opt of pfEl("Period").options){
+      if(x.lg==="nhl"){
+        const hide = opt.value==="h1"||opt.value==="h2"||opt.value==="4";
+        opt.hidden=opt.disabled=hide;
+        if(opt.value==="1")opt.textContent="1st period";
+        if(opt.value==="2")opt.textContent="2nd period";
+        if(opt.value==="3")opt.textContent="3rd period";
+      }else{
+        opt.hidden=opt.disabled=(/^[1-4]$/.test(opt.value)&&x.lg==="cbb");
+        if(opt.value==="1")opt.textContent="First quarter";
+        if(opt.value==="2")opt.textContent="Second quarter";
+        if(opt.value==="3")opt.textContent="Third quarter";
+      }
+    }
   }
   x.currentId=current.g.id;
   const order=pfRank(x,hits),select=pfEl("Market");
@@ -2460,7 +2681,7 @@ function pfPanel(x,hits,current){
   const g=current.g,stat=pfAggregate(x,current);
   pfEl("Game").textContent=g.away.abbr+" @ "+g.home.abbr+" · "+(Number.isFinite(Date.parse(g.startUtc))?fmtDateAuto.format(new Date(g.startUtc)):"Game")+" · Player totals";
   pfEl("Totals").innerHTML=["",...order].map(k=>[k,stat.totals[k]]).map(([k,v])=>
-    `<button data-stat="${k}" title="${pfMarkets[x.lg][k]||"All events"}" aria-pressed="${x.filter===k}">${pfShort[k]||k||"All plays"}<b>${k?v:stat.events.length}</b></button>`).join("");
+    `<button data-stat="${k}" title="${pfMarkets[x.lg][k]||"All events"}" aria-pressed="${x.filter===k}">${pfShort[k]||k||"All plays"}<b>${k?(v??"—"):stat.events.length}</b></button>`).join("");
   // Choose full-game appearances before applying a period or stat filter.
   const span=pfEl("Window").value,venue=pfEl("Venue").value;
   x.previous=hits.filter(h=>(span==="season"||Date.parse(h.g.startUtc)<Date.parse(g.startUtc)) &&
@@ -2469,6 +2690,7 @@ function pfPanel(x,hits,current){
   const incomplete=x.failed||x.remaining||x.pending||x.shortSchedule;
   pfEl("Coverage").textContent=(incomplete?"Partial coverage · Some games are loading or unavailable. ":"")+
     (span==="season"?"All available completed appearances this season. ":"Prior completed games with a player mention. ")+"No events in the selected period count as zero. Halves exclude overtime. Full-game basketball totals use ESPN box scores when available. Splits and running totals come from plays and may differ after corrections.";
+  if(x.lg==="nhl")pfEl("Coverage").textContent=(incomplete?"Partial coverage · ":"")+"Full games use available box scores. Shootout attempts are excluded. Period stats use play records."+(current.unknownGA?" Goalie attribution unavailable for this game's goals.":"");
   pfTrendDraw(x);
   return stat.events.filter(e=>!x.filter||x.filter in e.delta);
 }
@@ -2502,8 +2724,28 @@ pfEl("Line").onchange=e=>{
   if(!Number.isFinite(e.target.valueAsNumber))e.target.value=pfEl("Slider").value;
   pfTrendDraw(pfActive);
 };
-function pfReadBox(teams){
+function pfReadBox(teams, lg){
   const result={};
+  if(lg==="nhl"){
+    const parseToi = t => { if(!t||!String(t).includes(":")) return 0; const [m,s]=String(t).split(":").map(Number); return Number.isFinite(m)?Math.round((m+(s||0)/60)*100)/100:0; };
+    for(const team of teams||[])for(const group of team.statistics||[]){
+      const gname=(group.name||"").toLowerCase(), labels=group.labels||[], names=group.names||[];
+      const idx=(lbl,kn)=>{ const i=kn?names.indexOf(kn):-1; return i>=0?i:labels.indexOf(lbl); };
+      for(const a of group.athletes||[]){
+        const name=a.athlete?.displayName;
+        if(!name||!a.stats?.length)continue;
+        const st=a.stats, gi=i=>{if(i<0||i>=st.length)return 0;const n=parseInt(String(st[i]).replace("+",""),10);return Number.isFinite(n)?n:0;};
+        if(gname==="goalies"){
+          const rec={SV:gi(idx("SV","saves")),SA:gi(idx("SA","shotsAgainst")),GA:gi(idx("GA","goalsAgainst")),MIN:parseToi(st[idx("TOI","timeOnIce")])};
+          result[name]={...(result[name]||{}),...rec};
+        }else if(gname==="forwards"||gname==="defenses"||gname==="skaters"){
+          const G=gi(idx("G","goals")),A=gi(idx("A","assists"));
+          result[name]={G,A,PTS:G+A,SOG:gi(idx("S","shotsTotal")),BLK:gi(idx("BS","blockedShots")),HIT:gi(idx("HT","hits")),PIM:gi(idx("PIM","penaltyMinutes")),PM:gi(idx("+/-","plusMinus")),MIN:parseToi(st[idx("TOI","timeOnIce")])};
+        }
+      }
+    }
+    return result;
+  }
   for(const team of teams||[])for(const group of team.statistics||[])for(const a of group.athletes||[]){
     const name=a.athlete?.displayName;
     if(!name||!a.stats?.length)continue;
@@ -2999,6 +3241,149 @@ async function openNbaDayGame(meta, opts = {}) {
   }
 }
 
+
+async function openNhlDayGame(meta, opts = {}) {
+  const silent = !!opts.silent;
+  const existing = getLeagueGames().find(g => g.id === meta.id);
+  if (existing && !silent) {
+    state.gameId = existing.id;
+    state.view = "explorer";
+    pushAppHistory();
+    state.expandedDrives.clear();
+    resetFilters();
+    return;
+  }
+  if (meta.statusName === "STATUS_SCHEDULED" && !silent) {
+    const fc = formatWallClock(meta.startUtc);
+    showToast(`Scheduled for ${fc.dateStr} at ${fc.short} ${fc.tz} — play-by-play available once puck drop starts`);
+    return;
+  }
+  if (!silent) {
+    state.nhlLoadingId = meta.id;
+    renderScoreboard();
+  }
+  try {
+    const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/summary?event=${encodeURIComponent(meta.id)}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const comp = (data.header && data.header.competitions && data.header.competitions[0]) || {};
+    publishResult("nhl", meta.id, comp);
+    const teams = {};
+    let home = meta.home, away = meta.away;
+    (comp.competitors || []).forEach(c => {
+      const t = c.team || {};
+      const tid = String(t.id || "");
+      const obj = {
+        id: tid,
+        abbr: t.abbreviation || "",
+        name: t.displayName || t.abbreviation || "",
+        color: t.color ? `#${t.color}` : "#334155",
+        score: Number(c.score || 0),
+        ls: (c.linescores || []).map(x => Number(x.displayValue ?? x.value ?? 0)),
+        rec: (c.record && c.record[0] && c.record[0].displayValue) || "",
+      };
+      teams[tid] = obj;
+      if (c.homeAway === "home") home = obj;
+      else away = obj;
+    });
+
+    const playerTeams = {}, nhlBox = {};
+    ((data.boxscore && data.boxscore.players) || []).forEach(tb => {
+      const abbr = (tb.team && tb.team.abbreviation) || "";
+      if (!abbr) return;
+      const skaters = [], goalies = [];
+      (tb.statistics || []).forEach(grp => {
+        const gname = (grp.name || "").toLowerCase(), labels = grp.labels || [], names = grp.names || [];
+        const idx = (lbl, kn) => { const i = kn ? names.indexOf(kn) : -1; return i >= 0 ? i : labels.indexOf(lbl); };
+        (grp.athletes || []).forEach(a => {
+          const name = a.athlete?.displayName || "", st = a.stats || [];
+          if (!name || !st.length) return;
+          playerTeams[name] = abbr;
+          const gi = i => { if (i < 0 || i >= st.length) return 0; const n = parseInt(String(st[i]).replace("+", ""), 10); return Number.isFinite(n) ? n : 0; };
+          if (gname === "goalies") {
+            const sv = gi(idx("SV", "saves")), sa = gi(idx("SA", "shotsAgainst")), ga = gi(idx("GA", "goalsAgainst"));
+            const svp = st[idx("SV%", "savePct")] || (sa > 0 ? (sv / sa).toFixed(3) : ".000");
+            goalies.push({ name, SV: sv, SA: sa, GA: ga, SVP: svp, TOI: st[idx("TOI", "timeOnIce")] || "0:00" });
+          } else if (gname === "forwards" || gname === "defenses" || gname === "skaters") {
+            const G = gi(idx("G", "goals")), A = gi(idx("A", "assists"));
+            skaters.push({
+              name, pos: a.athlete?.position?.abbreviation || (gname === "forwards" ? "F" : "D"),
+              G, A, PTS: G + A, PM: gi(idx("+/-", "plusMinus")), SOG: gi(idx("S", "shotsTotal")),
+              HIT: gi(idx("HT", "hits")), BLK: gi(idx("BS", "blockedShots")), PIM: gi(idx("PIM", "penaltyMinutes")),
+              TOI: st[idx("TOI", "timeOnIce")] || "0:00",
+            });
+          }
+        });
+      });
+      nhlBox[abbr] = { skaters, goalies };
+    });
+
+    let missingWc = 0;
+    const credits=nhlCredits(data);
+    const plays = (data.plays || []).filter(p => p.text).map(p => {
+      const wc = p.wallclock || "";
+      if (!wc) missingWc++;
+      const tid = (p.team && p.team.id) ? String(p.team.id) : "";
+      return {
+        id: String(p.id || ""),
+        wc,
+        q: (p.period && p.period.number) || 0,
+        clk: (p.clock && p.clock.displayValue) || "",
+        as: Number(p.awayScore || 0),
+        hs: Number(p.homeScore || 0),
+        tm: (teams[tid] && teams[tid].abbr) || "",
+        sc: p.scoringPlay ? 1 : 0,
+        cat: classifyNhlClient(p), hc:credits.get(String(p.id)),
+        tx: p.text || "",
+      };
+    });
+    if (plays.length === 0) throw new Error("No play-by-play data returned for this NHL game.");
+    const safeIso = meta.date || (meta.startUtc ? getEtIsoDate(meta.startUtc) : "") || state.nhlDate || "";
+    const sd = formatShortDay(safeIso);
+    const loaded = {
+      id: meta.id,
+      label: `${away.abbr} @ ${home.abbr} — ${sd.md} (${meta.seasonTz || "EST"})`,
+      seasonTz: meta.seasonTz || "EST",
+      dateGroup: safeIso,
+      startUtc: meta.startUtc,
+      feedStatus: comp.status?.type || data.header?.status?.type || null,
+      statusName: comp.status?.type?.name || meta.statusName || existing?.statusName,
+      statusText: comp.status?.type?.shortDetail || meta.statusText || existing?.statusText,
+      venue: (data.gameInfo && data.gameInfo.venue && data.gameInfo.venue.fullName) || meta.venue || "",
+      away, home, missingWc, playerTeams, nhlBox, plays,
+      odds: extractOddsFromEspnSummary(data, meta.odds),
+    };
+    enrichedCache.clear();
+    const prevCount = existing && existing.plays ? existing.plays.length : 0;
+    if (!EMBEDDED_DATA.nhl) EMBEDDED_DATA.nhl = [];
+    if (!state.customGames.nhl) state.customGames.nhl = [];
+    const preIdx = EMBEDDED_DATA.nhl.findIndex(g => g.id === loaded.id);
+    if (preIdx >= 0) EMBEDDED_DATA.nhl[preIdx] = loaded;
+    const custIdx = state.customGames.nhl.findIndex(g => g.id === loaded.id);
+    if (custIdx >= 0) state.customGames.nhl[custIdx] = loaded;
+    else if (preIdx < 0) state.customGames.nhl.push(loaded);
+
+    state.nhlLoadingId = null;
+    if (silent) {
+      render();
+      const diff = plays.length - prevCount;
+      if (diff > 0) showToast(`Live NHL update: +${diff} new play${diff === 1 ? "" : "s"} (${away.abbr} ${away.score} @ ${home.abbr} ${home.score})`);
+    } else {
+      state.gameId = loaded.id;
+      state.view = "explorer";
+      pushAppHistory();
+      resetFilters();
+      showToast(`Loaded ${plays.length} plays for ${away.abbr} @ ${home.abbr}`);
+    }
+  } catch (err) {
+    state.nhlLoadingId = null;
+    if (!silent) {
+      renderScoreboard();
+      showToast(`Could not fetch NHL game from ESPN: ${err.message || "network error"}`);
+    }
+  }
+}
+
 const pregame=document.createElement("dialog");
 pregame.id="pregame";pregame.setAttribute("aria-labelledby","previewTitle");document.body.append(pregame);
 pregame.addEventListener("click",e=>{if(e.target.closest("[data-dismiss]")||e.target===pregame)pregame.close()});
@@ -3046,11 +3431,11 @@ function sportCard(g,preloadedIds,lg,idx=null) {
   const homeWon = isFinal && g.home.score > g.away.score;
   const awayLs = g.away.ls || [];
   const homeLs = g.home.ls || [];
-  const reg=lg==="cbb"?2:4, periods=Math.max(awayLs.length,homeLs.length,reg);
-  const qHeaders = Array.from({ length: periods }, (_, i) => i < reg ? (reg===2?"H":"Q")+(i+1) : (i === reg ? "OT" : `OT${i-reg+1}`));
+  const reg=lg==="cbb"?2:lg==="nhl"?3:4, periods=Math.max(awayLs.length,homeLs.length,reg);
+  const qHeaders = Array.from({ length: periods }, (_, i) => i < reg ? (lg==="nhl"?`${i+1}P`:(reg===2?"H":"Q")+(i+1)) : (i === reg ? "OT" : (lg==="nhl"&&i===reg+1?"SO":`OT${i-reg+1}`)));
 
   return `
-    <button type="button" ${isSched?'data-preview="'+lg+'" data-event="'+escapeHtml(String(g.id))+'"':""} ${otMark(g,lg)} data-${idx!==null?"home-idx":({nba:"nba-day-game",nfl:"nfl-week-game",cfb:"cfb-game",cbb:"cbb-game"})[lg]}="${escapeHtml(String(idx??g.id))}" class="${idx!==null?"homeCard":({nba:"nba-day-card",nfl:"nfl-wk-card",cfb:"cfb-game-card",cbb:"cbb-game-card"})[lg]} text-left w-full bg-white rounded-xl border ${isLoading ? "border-purple-500 ring-2 ring-purple-200" : "border-slate-200 hover:border-purple-400 hover:shadow-md"} p-4 transition flex flex-col gap-3 ${isSched ? "opacity-80" : ""}">
+    <button type="button" ${isSched?'data-preview="'+lg+'" data-event="'+escapeHtml(String(g.id))+'"':""} ${otMark(g,lg)} data-${idx!==null?"home-idx":({nba:"nba-day-game",nfl:"nfl-week-game",nhl:"nhl-day-game",cfb:"cfb-game",cbb:"cbb-game"})[lg]}="${escapeHtml(String(idx??g.id))}" class="${idx!==null?"homeCard":({nba:"nba-day-card",nfl:"nfl-wk-card",nhl:"nhl-day-card",cfb:"cfb-game-card",cbb:"cbb-game-card"})[lg]} text-left w-full bg-white rounded-xl border ${isLoading ? "border-purple-500 ring-2 ring-purple-200" : "border-slate-200 hover:border-purple-400 hover:shadow-md"} p-4 transition flex flex-col gap-3 ${isSched ? "opacity-80" : ""}">
       <div class="flex items-center justify-between gap-2 text-[11px]">
         <span class="font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 ${!isFinal && !isSched ? "text-emerald-700" : "text-slate-500"}">
           ${idx!==null?pfTags(lg,""):""} ${!isFinal && !isSched ? `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>` : ""}
@@ -3128,6 +3513,7 @@ function getTodayEtIso() {
 function getCurrentNbaDay(){return nearestGroup(EMBEDDED_DATA.nbaDays)||getTodayEtIso()}
 function getCurrentNflWeek(){return Number(nearestGroup(EMBEDDED_DATA.nflWeeks)||1)}
 function getCurrentCbbDay(){return nearestGroup(EMBEDDED_DATA.cbbDays)||getTodayEtIso()}
+function getCurrentNhlDay(){return nearestGroup(EMBEDDED_DATA.nhlDays)||getTodayEtIso()}
 function datePillClasses(active, isToday) {
   if (active && isToday) return "bg-purple-700 text-white border-2 border-purple-400 shadow-sm";
   if (active) return "bg-slate-900 text-white border border-slate-900 shadow-sm";
@@ -3211,6 +3597,71 @@ function renderScoreboard() {
       btn.addEventListener("click", () => {
         const meta = byId.get(btn.dataset.nbaDayGame);
         if (meta) openNbaDayGame(meta);
+      });
+    });
+  } else if (state.league === "nhl") {
+    const nhlDays = EMBEDDED_DATA.nhlDays || {};
+    const allDates = Object.keys(nhlDays).sort();
+    const selDate = allDates.includes(state.nhlDate) ? state.nhlDate : getCurrentNhlDay();
+    state.nhlDate = selDate;
+    const activeIdx = allDates.indexOf(selDate);
+    const dayGames = [...(nhlDays[selDate] || [])].sort((a, b) => (a.startUtc || "").localeCompare(b.startUtc || ""));
+    const preloadedIds = new Set(games.map(g => g.id));
+    const dayLabel = formatShortDay(selDate);
+
+    html += `
+      <section class="flex flex-col gap-4">
+        <div class="leagueRail">
+          <button id="nhlDatePrevBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-600 shrink-0 disabled:opacity-30" ${activeIdx <= 0 ? "disabled" : ""}>←</button>
+          <div id="nhlDateStrip" class="week-strip flex items-center gap-1.5 overflow-x-auto flex-1 py-0.5">
+            ${allDates.map(d => {
+              const cnt = (nhlDays[d] || []).length;
+              const sd = formatShortDay(d);
+              const active = d === selDate;
+              const isToday = d === getTodayEtIso();
+              return `<button type="button" data-nhl-date-tab="${d}" class="nhl-date-tab px-3 py-1.5 rounded-lg transition shrink-0 flex flex-col items-center leading-tight ${datePillClasses(active, isToday)}">
+                <span class="text-xs font-bold whitespace-nowrap">${sd.md}</span>
+                <span class="text-[9px] ${datePillSubClasses(active, isToday)}">${isToday ? "Today" : sd.dow} · ${cnt}</span>
+              </button>`;
+            }).join("")}
+          </div>
+          <button id="nhlDateNextBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-600 shrink-0 disabled:opacity-30" ${activeIdx >= allDates.length - 1 ? "disabled" : ""}>→</button>
+        </div>
+
+        <div class="flex items-end justify-between gap-2 flex-wrap">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 tracking-tight">${dayLabel.full}</h2>
+            <p class="text-xs text-slate-500">${dayGames.length} NHL games sorted by puck drop ascending · ${allDates.length} game days</p>
+          </div>
+          <span class="text-[11px] font-semibold text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-md">2026–27 NHL Season</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${dayGames.map(g => sportCard(g, preloadedIds, "nhl")).join("")}
+        </div>
+      </section>
+    `;
+
+    container.innerHTML = html;
+    container.querySelectorAll(".nhl-date-tab").forEach(btn => {
+      btn.addEventListener("click", () => { state.nhlDate = btn.dataset.nhlDateTab; replaceAppHistory(); renderScoreboard(); });
+    });
+    const prevBtn = document.getElementById("nhlDatePrevBtn");
+    const nextBtn = document.getElementById("nhlDateNextBtn");
+    if (prevBtn) prevBtn.addEventListener("click", () => {
+      if (activeIdx > 0) { state.nhlDate = allDates[activeIdx - 1]; replaceAppHistory(); renderScoreboard(); }
+    });
+    if (nextBtn) nextBtn.addEventListener("click", () => {
+      if (activeIdx >= 0 && activeIdx < allDates.length - 1) { state.nhlDate = allDates[activeIdx + 1]; replaceAppHistory(); renderScoreboard(); }
+    });
+    const activePill = container.querySelector(`.nhl-date-tab[data-nhl-date-tab="${selDate}"]`);
+    if (activePill) activePill.scrollIntoView({ behavior: "auto", inline: "center", block: "nearest" });
+
+    const byId = new Map(dayGames.map(g => [g.id, g]));
+    container.querySelectorAll(".nhl-day-card").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const meta = byId.get(btn.dataset.nhlDayGame);
+        if (meta) openNhlDayGame({ ...meta, date: selDate });
       });
     });
   } else if (state.league === "cfb") {
@@ -3302,6 +3753,20 @@ function renderPeriodMilestones(game, enriched) {
   });
 
   const cards = [];
+  if (isHockey()) {
+    if (qStarts.has(1)) { const f = qStarts.get(1); cards.push({ label: "1P Start", sub: "Puck Drop", time: f.display, tz: f.tz, tone: "indigo" }); }
+    if (qEnds.has(1) && qStarts.has(2)) {
+      const a = qEnds.get(1), b = qStarts.get(2), dur = Math.max(0, (b.ms - a.ms) / 1000);
+      cards.push({ label: "1st Int", sub: `${formatDelta(dur).replace("+", "")} break`, time: `${a.short} → ${b.short}`, tz: a.tz, tone: "amber" });
+    }
+    if (qStarts.has(2)) { const f = qStarts.get(2); cards.push({ label: "2P Start", sub: "2nd Period", time: f.display, tz: f.tz, tone: "slate" }); }
+    if (qEnds.has(2) && qStarts.has(3)) {
+      const a = qEnds.get(2), b = qStarts.get(3), dur = Math.max(0, (b.ms - a.ms) / 1000);
+      cards.push({ label: "2nd Int", sub: `${formatDelta(dur).replace("+", "")} break`, time: `${a.short} → ${b.short}`, tz: a.tz, tone: "amber" });
+    }
+    if (qStarts.has(3)) { const f = qStarts.get(3); cards.push({ label: "3P Start", sub: "3rd Period", time: f.display, tz: f.tz, tone: "slate" }); }
+    if (qStarts.has(4)) { const f = qStarts.get(4); cards.push({ label: "OT Start", sub: "Overtime", time: f.display, tz: f.tz, tone: "rose" }); }
+  } else {
   if (qStarts.has(1)) {
     const f = qStarts.get(1);
     cards.push({ label: "Q1 Start", sub: isBasketball() ? "Tip-off" : "Kickoff", time: f.display, tz: f.tz, tone: "indigo" });
@@ -3324,6 +3789,7 @@ function renderPeriodMilestones(game, enriched) {
   if (qStarts.has(5)) {
     const f = qStarts.get(5);
     cards.push({ label: "OT Start", sub: "Overtime", time: f.display, tz: f.tz, tone: "rose" });
+  }
   }
   const last = enriched[enriched.length - 1];
   const done=gameFinished(game);
@@ -3362,7 +3828,7 @@ function renderGameSelector() {
 function renderQuarterPills(game) {
   const qs = [...new Set(game.plays.map(p => p.q))].filter(x => x > 0).sort((a, b) => a - b);
   const el = document.getElementById("quarterPills");
-  const pills = [{ id: "all", label: "All Q" }, ...qs.map(q => ({ id: String(q), label: quarterLabel(q) }))];
+  const pills = [{ id: "all", label: isHockey() ? "All P" : "All Q" }, ...qs.map(q => ({ id: String(q), label: quarterLabel(q) }))];
   el.innerHTML = pills.map(p => {
     const active = String(state.quarter) === p.id;
     return `<button type="button" data-q="${p.id}" class="q-pill px-2.5 py-1 text-xs font-semibold rounded-lg transition ${active ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}">${p.label}</button>`;
@@ -3373,7 +3839,7 @@ function renderQuarterPills(game) {
 }
 
 function renderCategoryPills() {
-  const cats = isBasketball() ? NBA_CATS : NFL_CATS;
+  const cats = isBasketball() ? NBA_CATS : isHockey() ? NHL_CATS : NFL_CATS;
   const el = document.getElementById("categoryPills");
   el.innerHTML = cats.map(c => {
     const active = state.category === c.id;
@@ -3427,6 +3893,7 @@ function renderPlayerSelect(game, enriched) {
   }
   enriched.forEach(p => {
     if (p.player && !playerTeam.has(p.player)) playerTeam.set(p.player, p.tm || "");
+    if (p.third && !playerTeam.has(p.third))playerTeam.set(p.third,p.tm||"");
     if (p.secondary && !playerTeam.has(p.secondary)) playerTeam.set(p.secondary, "");
   });
   const names = [...playerTeam.keys()].sort((a, b) => a.localeCompare(b));
@@ -3475,7 +3942,10 @@ function renderBoxScore(game, enriched) {
   });
 
   const qs = [...new Set(game.plays.map(p => p.q))].filter(x => x > 0).sort((a, b) => a - b);
-  const splits = [
+  const splits = isHockey() ? [
+    { id: "full", label: "Full Game" },
+    ...qs.filter(q=>q<5).map(q => ({ id: String(q), label: quarterLabel(q) })),
+  ] : [
     { id: "full", label: "Full Game" },
     ...qs.map(q => ({ id: String(q), label: quarterLabel(q) })),
     { id: "h1", label: "1st Half" },
@@ -3491,14 +3961,125 @@ function renderBoxScore(game, enriched) {
   });
 
   const splitPlays = enriched.filter(p => playMatchesSplit(p.q, state.boxSplit));
-  const playerMap = new Map();
   const teamInfer = new Map();
-  if (game.playerTeams) {
-    Object.entries(game.playerTeams).forEach(([name, tm]) => teamInfer.set(name, tm));
+  if (game.playerTeams) Object.entries(game.playerTeams).forEach(([name, tm]) => teamInfer.set(name, tm));
+  enriched.forEach(p => { if (p.player && p.tm && !teamInfer.has(p.player)) teamInfer.set(p.player, p.tm); });
+  if (isHockey()) {
+    const teamsToShow = state.boxTeam === "both" ? [game.away, game.home] : [state.boxTeam === "away" ? game.away : game.home];
+    const bodyEl = document.getElementById("boxScoreBody");
+    const blocks = teamsToShow.map(team => {
+      let skaters = [], goalies = [];
+      if (state.boxSplit === "full" && game.nhlBox && game.nhlBox[team.abbr]) {
+        skaters = [...(game.nhlBox[team.abbr].skaters || [])].sort((a, b) => (b.PTS - a.PTS) || (b.G - a.G) || (b.SOG - a.SOG) || a.name.localeCompare(b.name));
+        goalies = [...(game.nhlBox[team.abbr].goalies || [])];
+      } else {
+        const sMap = new Map(), gMap = new Map();
+        const getS = n => { if (!sMap.has(n)) sMap.set(n, { name: n, pos: "", G: 0, A: 0, PTS: 0, PM: 0, SOG: 0, HIT: 0, BLK: 0, PIM: 0, TOI: "—" }); return sMap.get(n); };
+        const getG = n => { if (!gMap.has(n)) gMap.set(n, { name: n, SV: 0, SA: 0, GA: 0, SVP: "—", TOI: "—" }); return gMap.get(n); };
+        const goaliesForTeam=game.nhlBox?.[team.abbr]?.goalies||[];
+        const unassigned=new Set(goaliesForTeam.filter(r=>r.GA>0&&enriched.filter(p=>p.goalie===r.name).length!==r.GA).map(r=>r.name));
+        for(const r of goaliesForTeam)if(Number(r.SV)||Number(r.GA))getG(r.name);
+        splitPlays.forEach(p=>{
+          if(p.q>=5)return;
+          const ours=n=>n&&(teamInfer.get(n)||p.tm)===team.abbr;
+          if(ours(p.player)&&p.pStatLabel){
+            const r=getS(p.player);
+            if(p.pStatLabel==="G"){r.G++;r.PTS++;if(!p.noShot)r.SOG++}
+            else if(["SOG","HIT","BLK"].includes(p.pStatLabel))r[p.pStatLabel]++;
+            else if(p.pStatLabel==="PIM")r.PIM+=p.minutes;
+            else if(p.pStatLabel==="PEN")r.PIM="—";
+          }
+          if(p.sStatLabel==="A")for(const n of [p.secondary,p.third])if(ours(n)){const r=getS(n);r.A++;r.PTS++}
+          if(p.sStatLabel==="SV"&&p.secondary&&(teamInfer.get(p.secondary)?ours(p.secondary):p.tm!==team.abbr))getG(p.secondary).SV++;
+          if(ours(p.goalie))getG(p.goalie).GA++;
+        });
+        for(const r of sMap.values())r.PM="—";
+        for(const r of gMap.values()){
+          if(unassigned.has(r.name)||!goaliesForTeam.length){r.GA=r.SA="—";continue}
+          r.SA=r.SV+r.GA;
+          if(r.SA)r.SVP=(r.SV/r.SA).toFixed(3);
+        }
+        skaters = [...sMap.values()].sort((a, b) => (b.PTS - a.PTS) || (b.SOG - a.SOG) || a.name.localeCompare(b.name));
+        goalies = [...gMap.values()];
+      }
+      const sRows = skaters.map(r => {
+        const active = state.playerFilter === r.name;
+        const pmStr = r.PM > 0 ? `+${r.PM}` : String(r.PM ?? 0);
+        return `<tr data-box-player="${escapeHtml(r.name)}" class="box-player-row cursor-pointer transition ${active ? "bg-indigo-100/80 font-semibold" : "hover:bg-slate-50"}">
+          <td class="px-3 py-1.5 whitespace-nowrap text-slate-900 font-medium">
+            <span class="inline-block w-1.5 h-1.5 rounded-full mr-1.5" style="background:${team.color || "#334155"}"></span><button type="button" class="pf-profile" data-club="${escapeHtml(team.abbr)}" title="Open NHL player page">${escapeHtml(r.name)}</button>${r.pos ? ` <span class="text-[10px] text-slate-400">${escapeHtml(r.pos)}</span>` : ""}
+          </td>
+          <td class="px-2 py-1.5 text-center mono font-bold text-slate-900">${r.G}</td>
+          <td class="px-2 py-1.5 text-center mono text-slate-700">${r.A}</td>
+          <td class="px-2 py-1.5 text-center mono font-semibold text-indigo-700 bg-indigo-50/40">${r.PTS}</td>
+          <td class="px-2 py-1.5 text-center mono text-slate-600">${pmStr}</td>
+          <td class="px-2 py-1.5 text-center mono text-slate-700">${r.SOG}</td>
+          <td class="px-2 py-1.5 text-center mono text-slate-600">${r.HIT}</td>
+          <td class="px-2 py-1.5 text-center mono text-slate-600">${r.BLK}</td>
+          <td class="px-2 py-1.5 text-center mono text-slate-500">${r.PIM}</td>
+          <td class="px-2 py-1.5 text-center mono text-slate-500">${escapeHtml(r.TOI || "—")}</td>
+        </tr>`;
+      }).join("");
+      const gRows = goalies.map(g => `
+        <tr data-box-player="${escapeHtml(g.name)}" class="box-player-row cursor-pointer hover:bg-slate-50 transition">
+          <td class="px-3 py-1.5 whitespace-nowrap text-slate-900 font-medium">
+            <span class="inline-block w-1.5 h-1.5 rounded-full mr-1.5" style="background:${team.color || "#334155"}"></span><button type="button" class="pf-profile" data-club="${escapeHtml(team.abbr)}" title="Open NHL goalie page">${escapeHtml(g.name)}</button> <span class="text-[10px] text-slate-400">G</span>
+          </td>
+          <td class="px-2 py-1.5 text-center mono font-bold text-slate-900">${g.SV}</td>
+          <td class="px-2 py-1.5 text-center mono text-slate-700">${g.SA}</td>
+          <td class="px-2 py-1.5 text-center mono text-slate-700">${g.GA}</td>
+          <td class="px-2 py-1.5 text-center mono font-semibold text-emerald-700">${escapeHtml(String(g.SVP || "—"))}</td>
+          <td class="px-2 py-1.5 text-center mono text-slate-500">${escapeHtml(g.TOI || "—")}</td>
+        </tr>`).join("");
+      return `<div class="flex flex-col gap-3">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="sticky top-0 bg-slate-100 text-[10px] uppercase tracking-wider text-slate-600 border-b border-slate-200">
+            <tr>
+              <th class="px-3 py-2 font-semibold">${clubName(state.league, team)} Skaters</th>
+              <th class="px-2 py-2 text-center font-semibold">G</th>
+              <th class="px-2 py-2 text-center font-semibold">A</th>
+              <th class="px-2 py-2 text-center font-semibold text-indigo-700">PTS</th>
+              <th class="px-2 py-2 text-center font-semibold">+/-</th>
+              <th class="px-2 py-2 text-center font-semibold">SOG</th>
+              <th class="px-2 py-2 text-center font-semibold">HIT</th>
+              <th class="px-2 py-2 text-center font-semibold">BLK</th>
+              <th class="px-2 py-2 text-center font-semibold">PIM</th>
+              <th class="px-2 py-2 text-center font-semibold">TOI</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">${sRows || '<tr><td colspan="10" class="px-3 py-4 text-center text-slate-400">No skater stats in this period.</td></tr>'}</tbody>
+        </table>
+        ${goalies.length ? `<table class="w-full text-left border-collapse text-xs border-t border-slate-200">
+          <thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-600 border-b border-slate-200">
+            <tr>
+              <th class="px-3 py-1.5 font-semibold">${escapeHtml(team.abbr)} Goalies</th>
+              <th class="px-2 py-1.5 text-center font-semibold">SV</th>
+              <th class="px-2 py-1.5 text-center font-semibold">SA</th>
+              <th class="px-2 py-1.5 text-center font-semibold">GA</th>
+              <th class="px-2 py-1.5 text-center font-semibold">SV%</th>
+              <th class="px-2 py-1.5 text-center font-semibold">TOI</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">${gRows}</tbody>
+        </table>` : ""}
+      </div>`;
+    });
+    bodyEl.innerHTML = `<div class="grid grid-cols-1 ${teamsToShow.length === 2 ? "lg:grid-cols-2" : ""} gap-4">${blocks.join("")}</div>`;
+    bodyEl.querySelectorAll(".box-player-row").forEach(tr => {
+      tr.addEventListener("click", e => {
+        if (e.target.closest(".pf-profile")) {
+          const btn = e.target.closest(".pf-profile");
+          pfStart({ lg: "nhl", name: tr.dataset.boxPlayer, team: btn.dataset.club });
+          return;
+        }
+        state.playerFilter = state.playerFilter === tr.dataset.boxPlayer ? "all" : tr.dataset.boxPlayer;
+        render();
+      });
+    });
+    return;
   }
-  enriched.forEach(p => {
-    if (p.player && p.tm && !teamInfer.has(p.player)) teamInfer.set(p.player, p.tm);
-  });
+
+  const playerMap = new Map();
 
   const getRow = (name, tmGuess) => {
     if (!name) return null;
@@ -3792,6 +4373,12 @@ function catBadgeHtml(cat, sc) {
     kickoff: ["bg-indigo-50 text-indigo-700", "KO"],
     sub: ["bg-slate-100 text-slate-500", "SUB"],
     rebound: ["bg-sky-50 text-sky-700", "REB"],
+    goal: ["bg-emerald-100 text-emerald-800", "GOAL"],
+    shot: ["bg-sky-50 text-sky-700", "SHOT"],
+    hit: ["bg-orange-50 text-orange-700", "HIT"],
+    block: ["bg-indigo-50 text-indigo-700", "BLK"],
+    faceoff: ["bg-slate-100 text-slate-600", "FO"],
+    stoppage: ["bg-slate-100 text-slate-500", "STOP"],
   };
   if (map[cat]) return `<span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold ${map[cat][0]} mr-1.5">${map[cat][1]}</span>`;
   return "";
@@ -3847,6 +4434,38 @@ function buildRowHtml(p, game) {
             if (sv === undefined) return "";
             return `<span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded border border-indigo-200 bg-indigo-50 text-indigo-900 font-bold text-[9px] mono" title="${escapeHtml(p.secondary)}">${sv} ${escapeHtml(state.comboStat)}</span>`;
           })()}
+        </td>
+        <td class="px-3 py-2 text-slate-800 leading-snug">
+          ${playMeta}${catBadgeHtml(p.cat, p.sc)}${escapeHtml(p.tx)}
+        </td>
+      </tr>
+    `;
+  } else if (isHockey()) {
+    return `
+      <tr id="play-row-${escapeHtml(p.id)}" class="${rowBg} hover:bg-sky-50/40 transition-colors">
+        <td class="px-3 py-2 whitespace-nowrap mono font-medium text-slate-900">
+          ${escapeHtml(p.fc.display)} <span class="text-[10px] text-slate-400 font-normal">${escapeHtml(p.fc.tz)}</span>${deltaHtml}
+        </td>
+        <td class="px-3 py-2 whitespace-nowrap mono text-slate-700">
+          <span class="font-semibold">${quarterLabel(p.q)}</span> <span class="text-slate-500">${escapeHtml(p.clk)}</span>
+        </td>
+        <td class="px-3 py-2 whitespace-nowrap mono ${p.scoreChanged ? "font-bold text-slate-900" : "text-slate-600"}">
+          ${escapeHtml(game.away.abbr)} ${p.as} – ${p.hs} ${escapeHtml(game.home.abbr)}
+        </td>
+        <td class="px-3 py-2 whitespace-nowrap">
+          ${p.tm ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold text-white" style="background:${tmColor}">${escapeHtml(p.tm)}</span>` : `<span class="text-slate-300">—</span>`}
+        </td>
+        <td class="px-3 py-2 whitespace-nowrap ${p.sc ? "font-semibold text-slate-900" : "text-slate-700"}">
+          ${p.player ? escapeHtml(p.player) : `<span class="text-slate-300">—</span>`}
+        </td>
+        <td class="px-3 py-2 whitespace-nowrap text-center">
+          ${statBadgeHtml(p.pStatLabel, p.pStatTotal, p.pStatDelta)}
+        </td>
+        <td class="px-3 py-2 whitespace-nowrap text-slate-700">
+          ${p.secondary ? `<span class="inline-block px-1 py-0.5 rounded text-[9px] font-bold bg-sky-50 text-sky-700 mr-1">${escapeHtml(p.secRole)}</span>${escapeHtml(p.secondary)}${p.third?`<br><b>AST</b> ${escapeHtml(p.third)}`:""}` : `<span class="text-slate-300">—</span>`}
+        </td>
+        <td class="px-3 py-2 whitespace-nowrap text-center">
+          ${statBadgeHtml(p.sStatLabel, p.sStatTotal, 1)}${p.thirdTotal?`<br>${statBadgeHtml("A",p.thirdTotal,1)}`:""}
         </td>
         <td class="px-3 py-2 text-slate-800 leading-snug">
           ${playMeta}${catBadgeHtml(p.cat, p.sc)}${escapeHtml(p.tx)}
@@ -3915,6 +4534,20 @@ function renderTable(game, filtered) {
         <th class="px-3 py-2.5 font-semibold">Play Description</th>
       </tr>
     `;
+  } else if (isHockey()) {
+    thead.innerHTML = `
+      <tr>
+        <th class="px-3 py-2.5 font-semibold">Eastern Wall-Clock</th>
+        <th class="px-3 py-2.5 font-semibold">Per / Clock</th>
+        <th class="px-3 py-2.5 font-semibold">Score</th>
+        <th class="px-3 py-2.5 font-semibold">Team</th>
+        <th class="px-3 py-2.5 font-semibold">Player</th>
+        <th class="px-3 py-2.5 font-semibold text-center">Player Total</th>
+        <th class="px-3 py-2.5 font-semibold">Secondary Player</th>
+        <th class="px-3 py-2.5 font-semibold text-center">Sec. Total</th>
+        <th class="px-3 py-2.5 font-semibold">Play Description</th>
+      </tr>
+    `;
   } else {
     thead.innerHTML = `
       <tr>
@@ -3947,7 +4580,7 @@ function renderTable(game, filtered) {
   document.getElementById("filterSummary").textContent = activeFilters.length ? `Filters: ${activeFilters.join(" · ")}` : "All plays visible";
 
   if (filtered.length === 0) {
-    const cols = isBasketball() ? 10 : 11;
+    const cols = isBasketball() ? 10 : isHockey() ? 9 : 11;
     tbody.innerHTML = `<tr><td colspan="${cols}" class="px-4 py-10 text-center text-slate-500">No plays match the current filters. Try clicking <strong>Reset</strong>.</td></tr>`;
     return;
   }
@@ -4056,6 +4689,7 @@ function render() {
   const _onHome = state.view === "home";
   const _isNba = !_onHome && state.league === "nba";
   const _isNfl = !_onHome && state.league === "nfl";
+  const _isNhl = !_onHome && state.league === "nhl";
   const _isCfb = !_onHome && state.league === "cfb";
   const _isCbb = !_onHome && state.league === "cbb";
   const _isSoc = !_onHome && state.league === "soccer";
@@ -4063,6 +4697,8 @@ function render() {
   const _offCls = "px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white cursor-grab active:cursor-grabbing";
   document.getElementById("leagueBtnNba").className = _isNba ? _onCls : _offCls;
   document.getElementById("leagueBtnNfl").className = _isNfl ? _onCls : _offCls;
+  const _nhlTop = document.getElementById("leagueBtnNhl");
+  if (_nhlTop) _nhlTop.className = _isNhl ? _onCls : _offCls;
   const _cbTop = document.getElementById("leagueBtnCfb");
   if (_cbTop) _cbTop.className = _isCfb ? _onCls : _offCls;
   const _cbbTop = document.getElementById("leagueBtnCbb");
@@ -4108,12 +4744,15 @@ function render() {
 
   const isNba = state.league === "nba";
   const isNfl = state.league === "nfl";
+  const isNhl = state.league === "nhl";
   const isCfb = state.league === "cfb";
   const isSoccer = state.league === "soccer";
   const _on = "px-2.5 py-1 text-xs font-semibold rounded-md transition bg-indigo-600 text-white shadow-sm";
   const _off = "px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white";
   document.getElementById("leagueBtnNba").className = isNba ? _on : _off;
   document.getElementById("leagueBtnNfl").className = isNfl ? _on : _off;
+  const _nhlB = document.getElementById("leagueBtnNhl");
+  if (_nhlB) _nhlB.className = isNhl ? _on : _off;
   const _cb = document.getElementById("leagueBtnCfb");
   if (_cb) _cb.className = isCfb ? _on : _off;
   const _sb = document.getElementById("leagueBtnSoccer");
@@ -4160,7 +4799,7 @@ function render() {
 
   document.getElementById("kpiScore").textContent = `${game.away.abbr} ${game.away.score}  @  ${game.home.abbr} ${game.home.score}`;
   document.getElementById("kpiVenue").textContent = `${game.venue || "Verified venue"} · ${enriched[0]?.fc.dateStr || ""}`;
-  document.getElementById("kpiWindowLabel").textContent = state.league === "nba" ? "Tip-Off → Final Buzzer" : "Kickoff → Final Whistle";
+  document.getElementById("kpiWindowLabel").textContent = isBasketball() ? "Tip-Off → Final Buzzer" : isHockey() ? "Puck Drop → Final Horn" : "Kickoff → Final Whistle";
   const first = enriched[0];
   const last = enriched[enriched.length - 1];
   document.getElementById("kpiWindow").textContent = first && last
@@ -4190,13 +4829,17 @@ function exportCsv() {
   const game = getCurrentGame();
   const enriched = computeEnrichedPlays(game);
   const filtered = getFilteredPlays(enriched);
-  const headers = isBasketball()
+  const headers = isHockey()
+    ? ["play_id","utc_wallclock","eastern_time","tz","delta_sec","period","clock","away_score","home_score","team","player","player_stat","player_total","secondary_player","secondary_role","secondary_stat","secondary_total","second_assist","second_assist_total","goalie_against","penalty_minutes","category","description"]
+    : isBasketball()
     ? ["play_id", "utc_wallclock", "eastern_time", "tz", "delta_sec", "quarter", "clock", "away_score", "home_score", "team", "player", "player_stat", "player_total", "custom_stat_label", "player_custom_total", "secondary_player", "secondary_role", "secondary_total", "secondary_custom_total", "play_pts", "scoring_play", "category", "description"]
     : ["play_id", "utc_wallclock", "eastern_time", "tz", "delta_sec", "quarter", "clock", "drive", "down_distance", "yard_line", "red_zone", "away_score", "home_score", "team", "player", "player_stat", "player_total", "secondary_player", "secondary_role", "secondary_total", "secondary_custom_total", "play_pts", "scoring_play", "category", "description"];
   const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = [headers.join(",")];
   filtered.forEach(p => {
-    const base = isBasketball()
+    const base = isHockey()
+      ? [p.id,p.wc,p.fc.display,p.fc.tz,p.deltaSec,p.q,p.clk,p.as,p.hs,p.tm,p.player,p.pStatLabel,p.pStatTotal,p.secondary,p.secRole,p.sStatLabel,p.sStatTotal,p.third,p.thirdTotal,p.goalie,p.minutes||"",p.cat,p.tx]
+      : isBasketball()
       ? [p.id, p.wc, p.fc.display, p.fc.tz, p.deltaSec ?? "", p.q, p.clk, p.as, p.hs, p.tm, p.player ?? "", p.pStatLabel ?? "", p.pStatTotal ?? "", state.comboStat, (p.pCombos && p.pCombos[state.comboStat] !== undefined ? p.pCombos[state.comboStat] : ""), p.secondary ?? "", p.secRole ?? "", p.sStatTotal ?? "", (p.sCombos && p.sCombos[state.comboStat] !== undefined ? p.sCombos[state.comboStat] : ""), p.playPts || "", p.sc, p.cat, p.tx]
       : [p.id, p.wc, p.fc.display, p.fc.tz, p.deltaSec ?? "", p.q, p.clk, p.dr ?? "", p.dd ?? "", p.yl ?? "", p.rz ?? 0, p.as, p.hs, p.tm, p.player ?? "", p.pStatLabel ?? "", p.pStatTotal ?? "", p.secondary ?? "", p.secRole ?? "", p.sStatTotal ?? "", p.playPts || "", p.sc, p.cat, p.tx];
     lines.push(base.map(esc).join(","));
@@ -4337,6 +4980,7 @@ function buildHistoryState() {
     league: state.league,
     gameId: state.gameId || null,
     scoreboardDate: state.scoreboardDate || null,
+    nhlDate: state.nhlDate || null,
     nflWeek: state.nflWeek || null,
     cfbWeek: state.cfbWeek || null,
     cfbConf: state.cfbConf || null,
@@ -4355,6 +4999,7 @@ function buildHistoryHash() {
   if (state.league === "soccer") return `#soccer-${state.soccerDate || ""}`;
   if (state.league === "cbb") return `#cbb-${state.cbbDate || ""}`;
   if (state.league === "cfb") return `#cfb-${encodeURIComponent(state.cfbWeek || "Bowls")}`;
+  if (state.league === "nhl") return `#nhl-${state.nhlDate || ""}`;
   if (state.league === "nfl") return `#nfl-week-${state.nflWeek || 15}`;
   return `#nba-${state.scoreboardDate || ""}`;
 }
@@ -4378,6 +5023,7 @@ window.addEventListener("popstate", (e) => {
     if (st && st.view) {
       if (st.league) state.league = st.league;
       if (st.scoreboardDate) state.scoreboardDate = st.scoreboardDate;
+      if (st.nhlDate) state.nhlDate = st.nhlDate;
       if (st.nflWeek) state.nflWeek = st.nflWeek;
       if (st.cfbWeek) state.cfbWeek = st.cfbWeek;
       if (st.cfbConf) state.cfbConf = st.cfbConf;
@@ -4419,6 +5065,21 @@ document.getElementById("leagueBtnNba").addEventListener("click", () => {
   const latestFinalNba = [...dayGs].filter(g => g.statusName === "STATUS_FINAL").pop();
   const match = latestFinalNba && getLeagueGames().find(g => g.id === latestFinalNba.id);
   const _firstNba = getLeagueGames()[0]; state.gameId = (match || _firstNba) ? (match || _firstNba).id : null;
+  state.boxSplit = "full";
+  state.boxTeam = "both";
+  replaceAppHistory();
+  resetFilters();
+});
+const _nhlTabBtn = document.getElementById("leagueBtnNhl");
+if (_nhlTabBtn) _nhlTabBtn.addEventListener("click", () => {
+  if (state.view !== "home" && state.view !== "player" && state.view !== "team" && state.league === "nhl") return;
+  state.view = "scoreboard";
+  state.league = "nhl";
+  state.nhlDate = getCurrentNhlDay();
+  const dayGs = (EMBEDDED_DATA.nhlDays && EMBEDDED_DATA.nhlDays[state.nhlDate]) || [];
+  const latestFinalNhl = [...dayGs].filter(g => g.statusName === "STATUS_FINAL").pop();
+  const match = latestFinalNhl && getLeagueGames().find(g => g.id === latestFinalNhl.id);
+  const _firstNhl = getLeagueGames()[0]; state.gameId = (match || _firstNhl) ? (match || _firstNhl).id : null;
   state.boxSplit = "full";
   state.boxTeam = "both";
   replaceAppHistory();
@@ -4470,9 +5131,10 @@ document.getElementById("btnToggleBox").addEventListener("click", e => {
   render();
 });
 document.getElementById("btnLast2Min").addEventListener("click", () => {
-  state.quarter = "4";
+  const finalReg = isHockey() ? 3 : 4;
+  state.quarter = String(finalReg);
   const game = getCurrentGame();
-  const q4End = game.plays.filter(p => p.q === 4 && clockToSec(p.clk) <= 120);
+  const q4End = game.plays.filter(p => p.q === finalReg && clockToSec(p.clk) <= 120);
   if (q4End.length > 0) {
     const startFc = formatWallClock(q4End[0].wc);
     const endFc = formatWallClock(q4End[q4End.length - 1].wc);
@@ -4625,7 +5287,7 @@ function refreshVisibleScores(force=false){
  if(state.view==="home"){
   const today=getTodayEtIso(),yesterday=getEtIsoDate(new Date(Date.parse(today+"T12:00Z")-86400000).toISOString());
   const dates=[today,yesterday];
-  const jobs=["nba","nfl","cfb","cbb"].map(lg=>syncScores(lg,pfSchedule(lg).filter(g=>g.statusName!=="STATUS_FINAL"&&Date.parse(g.startUtc)<=Date.now()&&dates.includes(getEtIsoDate(g.startUtc))),force));
+  const jobs=["nba","nfl","nhl","cfb","cbb"].map(lg=>syncScores(lg,pfSchedule(lg).filter(g=>g.statusName!=="STATUS_FINAL"&&Date.parse(g.startUtc)<=Date.now()&&dates.includes(getEtIsoDate(g.startUtc))),force));
   for(const date of dates){
    const codes=new Set((EMBEDDED_DATA.soccer||[]).filter(m=>m.leagueCode&&!/FINAL|FULL_TIME|POSTPONED|CANCEL/.test(m.statusName)&&Date.parse(m.startUtc)<=Date.now()&&getEtIsoDate(m.startUtc)===date).map(m=>m.leagueCode));
    for(const code of codes)jobs.push(refreshHomeSoccer(date,code,force));
@@ -4634,11 +5296,12 @@ function refreshVisibleScores(force=false){
  }
  if(state.view==="scoreboard"&&state.league==="cfb")return syncScores("cfb",EMBEDDED_DATA.cfbWeeks[state.cfbWeek]||[],force);
  if(state.view==="scoreboard"&&state.league==="cbb")return syncScores("cbb",EMBEDDED_DATA.cbbDays[state.cbbDate]||[],force);
+ if(state.view==="scoreboard"&&state.league==="nhl")return syncScores("nhl",(EMBEDDED_DATA.nhlDays||{})[state.nhlDate]||[],force);
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(state.view==="home"&&homeDay!==getTodayEtIso())renderHome();else refreshVisibleScores()}});
 
 async function refreshCurrentScoreboardFromEspn() {
-  if(state.league==="cfb"||state.league==="cbb")return refreshVisibleScores(true);
+  if(state.league==="cfb"||state.league==="cbb"||state.league==="nhl")return refreshVisibleScores(true);
   try {
     const activeNbaDay = state.scoreboardDate || getMostRecentFinalNbaDay();
     if (state.league === "nba" && activeNbaDay) {
@@ -4790,6 +5453,7 @@ async function runLivePollRefresh() {
       const game = getLeagueGames().find(g => g.id === state.gameId);
       const meta = game ? { id: game.id, startUtc: game.date || game.startUtc, venue: game.venue || "", home: game.home, away: game.away } : { id: state.gameId };
       if (isBasketball()) await openNbaDayGame(meta, { silent: true, league: state.league });
+      else if (isHockey()) await openNhlDayGame(meta, { silent: true });
       else await openNflWeekGame(meta, { silent: true, league: state.league });
     } else if (state.league === "soccer") {
       await refreshSoccerLiveFromEspn();
@@ -5726,6 +6390,7 @@ function renderExplorerOdds(game) {
     _coreOddsAttempted.add(game.id);
     const sportMap = {
       nba: "basketball/leagues/nba",
+      nhl: "hockey/leagues/nhl",
       cbb: "basketball/leagues/mens-college-basketball",
       nfl: "football/leagues/nfl",
       cfb: "football/leagues/college-football",
@@ -5751,13 +6416,16 @@ function renderExplorerOdds(game) {
   const awayLs = Array.isArray(game.away && game.away.ls) ? game.away.ls : [];
   const homeLs = Array.isArray(game.home && game.home.ls) ? game.home.ls : [];
   const isHalves = state.league === "cbb";
-  const basePeriods = isHalves ? 2 : 4;
+  const isPeriods = state.league === "nhl";
+  const basePeriods = isHalves ? 2 : isPeriods ? 3 : 4;
   const maxPeriods = Math.max(basePeriods, awayLs.length, homeLs.length);
 
   const periodLabels = [];
   for (let i = 0; i < maxPeriods; i++) {
     if (isHalves) {
       periodLabels.push(i < 2 ? `${i + 1}H` : (maxPeriods === 3 ? "OT" : `OT${i - 1}`));
+    } else if (isPeriods) {
+      periodLabels.push(i < 3 ? `${i + 1}P` : (i === 3 ? "OT" : (i === 4 ? "SO" : `OT${i - 2}`)));
     } else {
       periodLabels.push(i < 4 ? `${i + 1}Q` : (maxPeriods === 5 ? "OT" : `OT${i - 3}`));
     }
@@ -5824,7 +6492,7 @@ function renderExplorerOdds(game) {
   box.innerHTML = `
     <div class="rounded-lg bg-slate-50 border border-slate-200/80 px-3 py-2.5 overflow-x-auto">
       <div class="flex items-center justify-between mb-1.5">
-        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">${isHalves ? "Scoring by Half" : "Scoring by Quarter"}${o ? " &amp; Odds" : ""}</span>
+        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">${isHalves ? "Scoring by Half" : isPeriods ? "Scoring by Period" : "Scoring by Quarter"}${o ? " &amp; Odds" : ""}</span>
         ${providerLabel}
       </div>
       <table class="w-full border-collapse">
@@ -5881,10 +6549,11 @@ function buildSoccerOddsBarHtml(m) {
 }
 
 // --- Home Page: Today's & Yesterday's Games (Priority: NFL > NBA > CFB > CBB > Soccer) ---
-const HOME_LEAGUE_PRIORITY = { nfl: 0, nba: 1, cfb: 2, cbb: 3, soccer: 4 };
+const HOME_LEAGUE_PRIORITY = { nfl: 0, nba: 1, nhl: 2, cfb: 3, cbb: 4, soccer: 5 };
 const HOME_LEAGUE_BADGE = {
   nfl: "bg-blue-900 text-white",
   nba: "bg-orange-600 text-white",
+  nhl: "bg-sky-800 text-white",
   cfb: "bg-purple-800 text-white",
   cbb: "bg-indigo-600 text-white",
   soccer: "bg-emerald-700 text-white",
@@ -5892,6 +6561,7 @@ const HOME_LEAGUE_BADGE = {
 const HOME_LEAGUE_LABEL = {
   nfl: "NFL",
   nba: "NBA",
+  nhl: "NHL",
   cfb: "CFB",
   cbb: "CBB",
   soccer: "Soccer",
@@ -5909,6 +6579,9 @@ function collectAllGamesForDate(isoDate) {
   // 2. NBA
   const nbaList = (EMBEDDED_DATA.nbaDays || {})[isoDate] || [];
   nbaList.forEach(g => out.push({ lg: "nba", g: { ...g, date: isoDate } }));
+  // 2b. NHL
+  const nhlList = (EMBEDDED_DATA.nhlDays || {})[isoDate] || [];
+  nhlList.forEach(g => out.push({ lg: "nhl", g: { ...g, date: isoDate } }));
   // 3. CFB (scan all weeks including Bowls)
   const cfbWeeks = EMBEDDED_DATA.cfbWeeks || {};
   Object.values(cfbWeeks).forEach(arr => {
@@ -6033,6 +6706,10 @@ function renderHomeSection(el, title, isoDate, items, expanded, expandKey) {
         state.league = "nba";
         state.scoreboardDate = isoDate;
         openNbaDayGame(item.g);
+      } else if (item.lg === "nhl") {
+        state.league = "nhl";
+        state.nhlDate = isoDate;
+        openNhlDayGame(item.g);
       } else if (item.lg === "cbb") {
         state.league = "cbb";
         state.cbbDate = isoDate;
@@ -6072,6 +6749,9 @@ function renderHomeTicker() {
   });
   Object.values(EMBEDDED_DATA.nbaDays || {}).forEach(arr => {
     (arr || []).forEach(g => { if (inWindow(g)) items.push({ lg: "nba", label: "NBA", g: { ...g, date: getEtIsoDate(g.startUtc) } }); });
+  });
+  Object.values(EMBEDDED_DATA.nhlDays || {}).forEach(arr => {
+    (arr || []).forEach(g => { if (inWindow(g)) items.push({ lg: "nhl", label: "NHL", g: { ...g, date: getEtIsoDate(g.startUtc) } }); });
   });
   Object.values(EMBEDDED_DATA.cfbWeeks || {}).forEach(arr => {
     (arr || []).forEach(g => { if (g.top25 && inWindow(g)) items.push({ lg: "cfb", label: "CFB", g }); });
@@ -6120,6 +6800,7 @@ function renderHomeTicker() {
       const it = items[Number(btn.dataset.tickerIdx)];
       if (!it) return;
       if (it.lg === "nba") { state.league = "nba"; state.scoreboardDate = it.g.date; openNbaDayGame(it.g); }
+      else if (it.lg === "nhl") { state.league = "nhl"; state.nhlDate = it.g.date; openNhlDayGame(it.g); }
       else if (it.lg === "cbb") { state.league = "cbb"; state.cbbDate = it.g.date; openNbaDayGame(it.g, { league: "cbb" }); }
       else if (it.lg === "nfl") { state.league = "nfl"; openNflWeekGame(it.g); }
       else if (it.lg === "cfb") { state.league = "cfb"; openNflWeekGame(it.g, { league: "cfb" }); }

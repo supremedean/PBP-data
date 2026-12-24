@@ -182,7 +182,7 @@ def main():
 
     # Preserve existing odds by game ID before refreshing
     prev_odds = {}
-    for bucket_key in ("nbaDays", "nflWeeks", "cbbDays", "cfbWeeks"):
+    for bucket_key in ("nbaDays", "nhlDays", "nflWeeks", "cbbDays", "cfbWeeks"):
         for _, gs in (data.get(bucket_key) or {}).items():
             for g in gs:
                 if g.get("odds"):
@@ -219,6 +219,31 @@ def main():
                 print(f"NBA {iso}: {len(games)} games")
         except Exception as e:
             print(f"NBA {iso} skipped: {e}")
+
+    # 1b. Refresh NHL (-3 to +7 days)
+    nhl_days = data.setdefault("nhlDays", {})
+    for delta in range(-3, 8):
+        d = today_et + datetime.timedelta(days=delta)
+        if d < datetime.date(2026, 10, 7):
+            continue
+        ymd = d.strftime("%Y%m%d")
+        iso = d.strftime("%Y-%m-%d")
+        url = f"https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates={ymd}"
+        try:
+            sb = fetch_json(url)
+            games = []
+            for ev in sb.get("events") or []:
+                parsed = parse_scoreboard_event(ev, prev_odds)
+                if parsed:
+                    games.append(parsed)
+                    if not parsed.get("odds"):
+                        odds_targets.append(("hockey", "nhl", parsed))
+            if games:
+                games.sort(key=lambda x: x["startUtc"])
+                nhl_days[iso] = games
+                print(f"NHL {iso}: {len(games)} games")
+        except Exception as e:
+            print(f"NHL {iso} skipped: {e}")
 
     # 2. Refresh NFL Weeks 1-18
     nfl_weeks = data.setdefault("nflWeeks", {})
