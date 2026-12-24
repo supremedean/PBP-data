@@ -967,7 +967,8 @@ function computeEnrichedPlays(game) {
 
   const result = game.plays.map((p, idx) => {
     const fc = formatWallClock(p.wc);
-    const deltaSec = (prevMs !== null && !Number.isNaN(fc.ms)) ? Math.max(0, (fc.ms - prevMs) / 1000) : null;
+    const reversedClock = isBasketball() && prevMs !== null && fc.ms < prevMs;
+    const deltaSec = (!reversedClock && prevMs !== null && !Number.isNaN(fc.ms)) ? Math.max(0, (fc.ms - prevMs) / 1000) : null;
     if (!Number.isNaN(fc.ms)) prevMs = fc.ms;
     const scoreSum = (p.as || 0) + (p.hs || 0);
     const scoreDelta = Math.max(0, scoreSum - prevScoreSum);
@@ -1072,7 +1073,7 @@ function computeEnrichedPlays(game) {
       ...p,
       idx,
       fc,
-      deltaSec,
+      deltaSec, reversedClock,
       scoreChanged,
       playPts,
       player: extracted.player,
@@ -1946,7 +1947,7 @@ function renderPeriodMilestones(game, enriched) {
     const htStart = qEnds.get(2);
     const htEnd = qStarts.get(3);
     const htDur = Math.max(0, (htEnd.ms - htStart.ms) / 1000);
-    cards.push({ label: "Halftime", sub: `${formatDelta(htDur).replace("+", "")} break`, time: `${htStart.short} → ${htEnd.short}`, tz: htStart.tz, tone: "amber" });
+    cards.push({ label: "Halftime", sub: isBasketball() && htEnd.ms < htStart.ms ? "Wallclock reversed" : `${formatDelta(htDur).replace("+", "")} break`, time: `${htStart.short} → ${htEnd.short}`, tz: htStart.tz, tone: "amber" });
   }
 
   if (qStarts.has(4)) {
@@ -2422,7 +2423,9 @@ function buildRowHtml(p, game) {
   const homeColor = game.home.color || "#334155";
   const tmColor = p.tm === game.away.abbr ? awayColor : (p.tm === game.home.abbr ? homeColor : "#64748b");
   const isLongStop = p.deltaSec !== null && p.deltaSec >= 90;
-  const deltaHtml = state.showDelta && p.deltaSec !== null
+  const deltaHtml = p.reversedClock
+    ? '<span class="text-xs text-amber-700 ml-1.5">Wallclock reversed</span>'
+    : state.showDelta && p.deltaSec !== null
     ? `<span class="mono text-[10px] px-1.5 py-0.5 rounded ml-1.5 ${isLongStop ? "bg-amber-100 text-amber-800 font-bold" : "bg-slate-100 text-slate-500"}">${formatDelta(p.deltaSec)}</span>`
     : "";
   const rowBg = p.sc ? "bg-emerald-50/40" : (isLongStop ? "bg-amber-50/30" : "");
@@ -2778,7 +2781,9 @@ function render() {
   const miss = game.missingWc || 0;
   const missEl = document.getElementById("kpiMissing");
   missEl.textContent = miss === 0 ? "0 missing wallclock timestamps" : `${miss} missing wallclock timestamps`;
-  missEl.className = miss === 0 ? "text-xs text-emerald-700 font-medium mt-0.5" : "text-xs text-amber-700 font-medium mt-0.5";
+  const reversed = enriched.filter(p => p.reversedClock).length;
+  if (reversed) missEl.textContent += ` · Reversed wallclock gaps: ${reversed}`;
+  missEl.className = !reversed && miss === 0 ? "text-xs text-emerald-700 font-medium mt-0.5" : "text-xs text-amber-700 font-medium mt-0.5";
 
   renderPeriodMilestones(game, enriched);
   renderPlayerSelect(game, enriched);
@@ -3200,65 +3205,84 @@ async function refreshCurrentScoreboardFromEspn() {
   } catch (e) { /* ignore transient offline error */ }
 }
 
+async function updateSoccerMatch(byId, code, label, ev) {
+  const comp = (ev.competitions && ev.competitions[0]) || {};
+  const st = (ev.status && ev.status.type) || {};
+  let home = null, away = null;
+  const tmap = {};
+  for (const c of (comp.competitors || [])) {
+    const t = c.team || {};
+    const tid = String(t.id || "");
+    const obj = { id: tid, abbr: t.abbreviation || "", name: t.displayName || t.name || "", color: t.color ? `#${t.color}` : "#334155", score: Number(c.score || 0) };
+    tmap[tid] = obj;
+    if (c.homeAway === "home") home = obj; else away = obj;
+  }
+  if (!home || !away) return false;
+  const prev = byId.get(String(ev.id));
+  let goals = prev?.goals || [];
+  let odds = prev?.odds || extractOddsFromEspnSummary(comp, null);
+  const scoresKnown = comp.competitors.length === 2 && comp.competitors.every(
+    c => /^(0|[1-9]\d*)$/.test(String(c.score))
+  );
+  const final = st.completed ?? ["STATUS_FINAL", "STATUS_FULL_TIME", "STATUS_FINAL_AET", "STATUS_FINAL_PEN"].includes(st.name);
+  const unchanged = final && scoresKnown && prev?.summaryVerified &&
+    prev.statusName === st.name && prev.home.id === home.id && prev.away.id === away.id &&
+    prev.home.score === home.score && prev.away.score === away.score;
+  let summaryVerified = Boolean(unchanged);
+  if (!unchanged && st.name !== "STATUS_SCHEDULED" && st.name !== "STATUS_POSTPONED") {
+    try {
+      const sr = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/summary?event=${ev.id}`, { cache: "no-store" });
+      if (sr.ok) {
+        const sm = await sr.json();
+        odds ||= extractOddsFromEspnSummary(sm, null);
+        if (!Array.isArray(sm.keyEvents)) throw new Error("Missing key events");
+        const freshGoals = [];
+        for (const ke of (sm.keyEvents || [])) {
+          const tt = ((ke.type && ke.type.text) || "").trim();
+          const isG = ke.scoringPlay || (tt.toLowerCase().includes("goal") && !tt.toLowerCase().includes("disallowed") && !tt.toLowerCase().includes("no goal"));
+          if (!isG || /disallowed|no goal|overturned|rescinded|goal kick/i.test(tt)) continue;
+          const parts = ke.participants || [];
+          const scorer = (parts[0] && parts[0].athlete && parts[0].athlete.displayName) || "";
+          let assist = (parts[1] && parts[1].athlete && parts[1].athlete.displayName) || "";
+          const txt = ke.text || ke.shortText || "";
+          if (!assist && txt) {
+            const mm = txt.match(/Assisted by\s+([^\.\(,]+?)(?:\s+with\b|\s+following\b|\s+from\b|\s+through\b|\s+after\b|[,\.])/i);
+            if (mm) assist = mm[1].trim();
+          }
+          const ti = tmap[String((ke.team && ke.team.id) || "")] || {};
+          freshGoals.push({ min: (ke.clock && ke.clock.displayValue) || "", wc: ke.wallclock || "", type: tt || "Goal", teamAbbr: ti.abbr || "", teamColor: ti.color || "#334155", scorer, assist, text: txt });
+        }
+        // An empty list alone can also mean the feed is incomplete.
+        if (scoresKnown && freshGoals.length === home.score + away.score) {
+          goals = freshGoals;
+          summaryVerified = Boolean(final);
+        } else if (!goals.length && freshGoals.length && (!scoresKnown || home.score + away.score > 0)) {
+          goals = freshGoals;
+        }
+      }
+    } catch (e) {}
+  }
+  byId.set(String(ev.id), {
+    id: String(ev.id), leagueCode: code, league: label, startUtc: ev.date || "",
+    statusName: st.name || "", statusText: st.shortDetail || st.detail || "",
+    venue: (comp.venue && comp.venue.fullName) || "", away, home, goals, odds, summaryVerified,
+  });
+  return true;
+}
+
 async function refreshSoccerLiveFromEspn() {
   const leagues = ALL_SOCCER_LEAGUES;
   const d = new Date();
   const ymd = d.getFullYear().toString() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
   const existing = Array.isArray(EMBEDDED_DATA.soccer) ? EMBEDDED_DATA.soccer : [];
-  const byId = new Map(existing.map(m => [m.id, m]));
+  const byId = new Map(existing.map(m => [String(m.id), m]));
   for (const [code, label] of leagues) {
     try {
       const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${ymd}`, { cache: "no-store" });
       if (!r.ok) continue;
       const sb = await r.json();
       for (const ev of (sb.events || [])) {
-        const comp = (ev.competitions && ev.competitions[0]) || {};
-        const st = (ev.status && ev.status.type) || {};
-        let home = null, away = null;
-        const tmap = {};
-        for (const c of (comp.competitors || [])) {
-          const t = c.team || {};
-          const tid = String(t.id || "");
-          const obj = { id: tid, abbr: t.abbreviation || "", name: t.displayName || t.name || "", color: t.color ? `#${t.color}` : "#334155", score: Number(c.score || 0) };
-          tmap[tid] = obj;
-          if (c.homeAway === "home") home = obj; else away = obj;
-        }
-        if (!home || !away) continue;
-        const prev = byId.get(String(ev.id));
-        const goals = prev ? [...(prev.goals || [])] : [];
-        if (st.name !== "STATUS_SCHEDULED" && st.name !== "STATUS_POSTPONED") {
-          try {
-            const sr = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/summary?event=${ev.id}`, { cache: "no-store" });
-            if (sr.ok) {
-              const sm = await sr.json();
-              const freshGoals = [];
-              for (const ke of (sm.keyEvents || [])) {
-                const tt = ((ke.type && ke.type.text) || "").trim();
-                const isG = ke.scoringPlay || (tt.toLowerCase().includes("goal") && !tt.toLowerCase().includes("disallowed") && !tt.toLowerCase().includes("no goal"));
-                if (!isG) continue;
-                const parts = ke.participants || [];
-                const scorer = (parts[0] && parts[0].athlete && parts[0].athlete.displayName) || "";
-                let assist = (parts[1] && parts[1].athlete && parts[1].athlete.displayName) || "";
-                const txt = ke.text || ke.shortText || "";
-                if (!assist && txt) {
-                  const mm = txt.match(/Assisted by\s+([^\.\(,]+?)(?:\s+with\b|\s+following\b|\s+from\b|\s+through\b|\s+after\b|[,\.])/i);
-                  if (mm) assist = mm[1].trim();
-                }
-                const ti = tmap[String((ke.team && ke.team.id) || "")] || {};
-                freshGoals.push({ min: (ke.clock && ke.clock.displayValue) || "", wc: ke.wallclock || "", type: tt || "Goal", teamAbbr: ti.abbr || "", teamColor: ti.color || "#334155", scorer, assist, text: txt });
-              }
-              if (freshGoals.length) {
-                goals.length = 0;
-                freshGoals.forEach(g => goals.push(g));
-              }
-            }
-          } catch (e) {}
-        }
-        byId.set(String(ev.id), {
-          id: String(ev.id), leagueCode: code, league: label, startUtc: ev.date || "",
-          statusName: st.name || "", statusText: st.shortDetail || st.detail || "",
-          venue: (comp.venue && comp.venue.fullName) || "", away, home, goals,
-        });
+        if (!await updateSoccerMatch(byId, code, label, ev)) continue;
       }
     } catch (e) {}
   }
@@ -3741,7 +3765,7 @@ async function fetchSoccerDayFromEspn(isoDate) {
   renderSoccer();
   const leagues = ALL_SOCCER_LEAGUES;
   const existing = Array.isArray(EMBEDDED_DATA.soccer) ? EMBEDDED_DATA.soccer : [];
-  const byId = new Map(existing.map(m => [m.id, m]));
+  const byId = new Map(existing.map(m => [String(m.id), m]));
   let added = 0;
   const sbResults = await Promise.all(leagues.map(async ([code, label]) => {
     try {
@@ -3755,47 +3779,7 @@ async function fetchSoccerDayFromEspn(isoDate) {
     try {
       const sb = { events };
       for (const ev of (sb.events || [])) {
-        const comp = (ev.competitions && ev.competitions[0]) || {};
-        const st = (ev.status && ev.status.type) || {};
-        let home = null, away = null;
-        const tmap = {};
-        for (const c of (comp.competitors || [])) {
-          const t = c.team || {};
-          const tid = String(t.id || "");
-          const obj = { id: tid, abbr: t.abbreviation || "", name: t.displayName || t.name || "", color: t.color ? `#${t.color}` : "#334155", score: Number(c.score || 0) };
-          tmap[tid] = obj;
-          if (c.homeAway === "home") home = obj; else away = obj;
-        }
-        if (!home || !away) continue;
-        const goals = [];
-        if (st.name !== "STATUS_SCHEDULED" && st.name !== "STATUS_POSTPONED") {
-          try {
-            const sr = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/summary?event=${ev.id}`, { cache: "no-store" });
-            if (sr.ok) {
-              const sm = await sr.json();
-              for (const ke of (sm.keyEvents || [])) {
-                const tt = ((ke.type && ke.type.text) || "").trim();
-                const isG = ke.scoringPlay || (tt.toLowerCase().includes("goal") && !tt.toLowerCase().includes("disallowed") && !tt.toLowerCase().includes("no goal"));
-                if (!isG) continue;
-                const parts = ke.participants || [];
-                const scorer = (parts[0] && parts[0].athlete && parts[0].athlete.displayName) || "";
-                let assist = (parts[1] && parts[1].athlete && parts[1].athlete.displayName) || "";
-                const txt = ke.text || ke.shortText || "";
-                if (!assist && txt) {
-                  const mm = txt.match(/Assisted by\s+([^\.\(,]+?)(?:\s+with\b|\s+following\b|\s+from\b|\s+through\b|\s+after\b|[,\.])/i);
-                  if (mm) assist = mm[1].trim();
-                }
-                const ti = tmap[String((ke.team && ke.team.id) || "")] || {};
-                goals.push({ min: (ke.clock && ke.clock.displayValue) || "", wc: ke.wallclock || "", type: tt || "Goal", teamAbbr: ti.abbr || "", teamColor: ti.color || "#334155", scorer, assist, text: txt });
-              }
-            }
-          } catch (e) {}
-        }
-        byId.set(String(ev.id), {
-          id: String(ev.id), leagueCode: code, league: label, startUtc: ev.date || "",
-          statusName: st.name || "", statusText: st.shortDetail || st.detail || "",
-          venue: (comp.venue && comp.venue.fullName) || "", away, home, goals,
-        });
+        if (!await updateSoccerMatch(byId, code, label, ev)) continue;
         added++;
       }
     } catch (e) {}
