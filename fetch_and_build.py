@@ -2,14 +2,15 @@
 """
 Standalone updater for Play-by-Play Wall-Clock Explorer (GitHub Pages).
 Zero third-party dependencies — uses Python 3 standard library only.
-Refreshes the 2026-27 NBA season scoreboard and 2026 NFL Weeks 1-18 scoreboard
-from ESPN's public API and rebuilds index.html from template.html.
+Refreshes NBA, NFL (Weeks 1-18), and CBB scoreboards + DraftKings odds
+(with ESPN core API fallback for live/finished games) and rebuilds index.html.
 """
 import datetime
 import json
 import os
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 DATA_FILE = "pbp_data_v2.json"
 TEMPLATE_FILE = "template.html"
@@ -21,14 +22,65 @@ def fetch_json(url, retries=3):
     for attempt in range(retries):
         try:
             req = urllib.request.Request(url, headers=HEADERS)
-            with urllib.request.urlopen(req, timeout=25) as resp:
+            with urllib.request.urlopen(req, timeout=20) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except Exception as e:
             last_err = e
-            time.sleep(1.0 * (attempt + 1))
+            time.sleep(0.8 * (attempt + 1))
     raise last_err
 
-def parse_scoreboard_event(ev):
+def parse_odds_obj(pc):
+    if not pc or not isinstance(pc, dict):
+        return None
+    away_o = pc.get("awayTeamOdds") or {}
+    home_o = pc.get("homeTeamOdds") or {}
+    draw_o = pc.get("drawOdds") or {}
+    def rint(v):
+        try:
+            return round(float(v)) if v is not None else None
+        except Exception:
+            return None
+    def rflt(v):
+        try:
+            return float(v) if v is not None else None
+        except Exception:
+            return None
+    spread = rflt(pc.get("spread"))
+    ou = rflt(pc.get("overUnder"))
+    away_ml = rint(away_o.get("moneyLine"))
+    home_ml = rint(home_o.get("moneyLine"))
+    draw_ml = rint(draw_o.get("moneyLine"))
+    if spread is None and ou is None and away_ml is None and home_ml is None:
+        return None
+    return {
+        "prov": (pc.get("provider") or {}).get("name") or "DraftKings",
+        "details": pc.get("details") or "",
+        "spread": spread,
+        "awayFav": bool(away_o.get("favorite")),
+        "homeFav": bool(home_o.get("favorite")),
+        "awaySpOdds": rint(away_o.get("spreadOdds")),
+        "homeSpOdds": rint(home_o.get("spreadOdds")),
+        "awayML": away_ml,
+        "homeML": home_ml,
+        "drawML": draw_ml,
+        "ou": ou,
+        "overOdds": rint(pc.get("overOdds")),
+        "underOdds": rint(pc.get("underOdds")),
+    }
+
+def fetch_core_odds(sport, league, gid):
+    url = f"https://sports.core.api.espn.com/v2/sports/{sport}/leagues/{league}/events/{gid}/competitions/{gid}/odds"
+    try:
+        j = fetch_json(url, retries=2)
+        items = j.get("items") or []
+        if not items:
+            return None
+        dk = next((x for x in items if (x.get("provider") or {}).get("name") == "DraftKings"), items[0])
+        return parse_odds_obj(dk)
+    except Exception:
+        return None
+
+def parse_scoreboard_event(ev, prev_odds_map=None):
     comp = (ev.get("competitions") or [{}])[0]
     st_type = (ev.get("status") or {}).get("type") or {}
     home = away = None
@@ -52,9 +104,14 @@ def parse_scoreboard_event(ev):
             away = obj
     if not home or not away:
         return None
+    gid = str(ev.get("id"))
+    sb_odds = comp.get("odds") or []
+    odds = parse_odds_obj(sb_odds[0]) if sb_odds else None
+    if not odds and prev_odds_map and gid in prev_odds_map:
+        odds = prev_odds_map[gid]
     venue = ((comp.get("venue") or {}).get("fullName")) or ""
-    return {
-        "id": str(ev.get("id")),
+    out = {
+        "id": gid,
         "startUtc": ev.get("date") or "",
         "statusName": st_type.get("name") or "",
         "statusText": st_type.get("shortDetail") or st_type.get("detail") or "",
@@ -62,17 +119,45 @@ def parse_scoreboard_event(ev):
         "away": away,
         "home": home,
     }
+    if odds:
+        out["odds"] = odds
+    return out
+
+def backfill_missing_odds(targets):
+    if not targets:
+        return 0
+    filled = 0
+    with ThreadPoolExecutor(max_workers=12) as ex:
+        futs = {ex.submit(fetch_core_odds, s, l, g["id"]): g for s, l, g in targets}
+        for fut in as_completed(futs):
+            g = futs[fut]
+            odds = fut.result()
+            if odds:
+                g["odds"] = odds
+                filled += 1
+    return filled
 
 def main():
     with open(DATA_FILE, "r", encoding="utf-8") as f:
         data = json.load(f)
 
-    # Refresh recent NBA days (last 4 days + today + tomorrow in ET)
+    # Preserve existing odds by game ID before refreshing
+    prev_odds = {}
+    for bucket_key in ("nbaDays", "nflWeeks", "cbbDays", "cfbWeeks"):
+        for _, gs in (data.get(bucket_key) or {}).items():
+            for g in gs:
+                if g.get("odds"):
+                    prev_odds[str(g["id"])] = g["odds"]
+
     now_utc = datetime.datetime.now(datetime.timezone.utc)
     et_offset = datetime.timedelta(hours=-5)
     today_et = (now_utc + et_offset).date()
+
+    odds_targets = []
+
+    # 1. Refresh NBA (-3 to +7 days)
     nba_days = data.setdefault("nbaDays", {})
-    for delta in range(-3, 2):
+    for delta in range(-3, 8):
         d = today_et + datetime.timedelta(days=delta)
         if d < datetime.date(2026, 10, 20):
             continue
@@ -83,9 +168,11 @@ def main():
             sb = fetch_json(url)
             games = []
             for ev in sb.get("events") or []:
-                parsed = parse_scoreboard_event(ev)
+                parsed = parse_scoreboard_event(ev, prev_odds)
                 if parsed:
                     games.append(parsed)
+                    if not parsed.get("odds"):
+                        odds_targets.append(("basketball", "nba", parsed))
             if games:
                 games.sort(key=lambda x: x["startUtc"])
                 nba_days[iso] = games
@@ -93,7 +180,7 @@ def main():
         except Exception as e:
             print(f"NBA {iso} skipped: {e}")
 
-    # Refresh NFL Weeks 1-18
+    # 2. Refresh NFL Weeks 1-18
     nfl_weeks = data.setdefault("nflWeeks", {})
     for wk in range(1, 19):
         url = f"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week={wk}"
@@ -101,15 +188,21 @@ def main():
             sb = fetch_json(url)
             games = []
             for ev in sb.get("events") or []:
-                parsed = parse_scoreboard_event(ev)
+                parsed = parse_scoreboard_event(ev, prev_odds)
                 if parsed:
                     games.append(parsed)
+                    if not parsed.get("odds") and wk >= 15:
+                        odds_targets.append(("football", "nfl", parsed))
             if games:
                 games.sort(key=lambda x: x["startUtc"])
                 nfl_weeks[str(wk)] = games
                 print(f"NFL Week {wk}: {len(games)} games")
         except Exception as e:
             print(f"NFL Week {wk} skipped: {e}")
+
+    # 3. Backfill missing odds from ESPN core API (handles live/final games where /scoreboard strips odds)
+    filled = backfill_missing_odds(odds_targets)
+    print(f"Backfilled {filled}/{len(odds_targets)} missing odds from ESPN core API")
 
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, separators=(",", ":"))

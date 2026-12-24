@@ -65,6 +65,18 @@
     .table-scroll::-webkit-scrollbar-thumb:hover { background: var(--pp-accent); }
     .week-strip::-webkit-scrollbar { height: 5px; }
     .week-strip::-webkit-scrollbar-thumb { background: #d4cee8; border-radius: 4px; }
+    @keyframes pbpMarquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .pbp-ticker-track {
+      display: flex;
+      width: max-content;
+      animation: pbpMarquee 40s linear infinite;
+    }
+    .pbp-ticker-wrap:hover .pbp-ticker-track {
+      animation-play-state: paused;
+    }
     @media (max-width: 640px) {
       .hide-xs { display: none; }
     }
@@ -81,18 +93,18 @@
           ← Scores
         </button>
         <div class="flex items-center gap-2 shrink-0">
-          <div class="w-7 h-7 rounded-md pp-brand-badge flex items-center justify-center font-extrabold text-[11px] mono shadow-sm">ET</div>
-          <h1 class="text-sm sm:text-base font-bold tracking-tight">PBP</h1>
+          <button id="btnGoHome" type="button" class="text-sm sm:text-base font-bold tracking-tight whitespace-nowrap text-white hover:text-[#00e58f] transition">Play by Play</button>
         </div>
       </div>
 
       <!-- Right: compact NBA/NFL switch + hamburger menu -->
       <div class="flex items-center gap-2 shrink-0 relative">
-        <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700" role="tablist" aria-label="League selector">
-          <button id="leagueBtnNba" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition bg-indigo-600 text-white shadow-sm">NBA</button>
-          <button id="leagueBtnNfl" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white">NFL</button>
-          <button id="leagueBtnCfb" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white">CFB</button>
-          <button id="leagueBtnSoccer" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white">Soccer</button>
+        <div id="leagueTabsBar" class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700" role="tablist" aria-label="League selector (drag to reorder)" title="Drag tabs to reorder">
+          <button id="leagueBtnNba" data-league-tab="nba" draggable="true" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition bg-indigo-600 text-white shadow-sm cursor-grab active:cursor-grabbing">NBA</button>
+          <button id="leagueBtnNfl" data-league-tab="nfl" draggable="true" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white cursor-grab active:cursor-grabbing">NFL</button>
+          <button id="leagueBtnCfb" data-league-tab="cfb" draggable="true" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white cursor-grab active:cursor-grabbing">CFB</button>
+          <button id="leagueBtnCbb" data-league-tab="cbb" draggable="true" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white cursor-grab active:cursor-grabbing">CBB</button>
+          <button id="leagueBtnSoccer" data-league-tab="soccer" draggable="true" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white cursor-grab active:cursor-grabbing">Soccer</button>
         </div>
 
         <button id="btnHeaderMenu" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="headerMenuPanel" class="relative inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
@@ -133,6 +145,31 @@
       </div>
     </div>
   </header>
+
+  <!-- VIEW 0: HOME PAGE (Today's & Yesterday's Games) -->
+  <main id="homeView" class="hidden max-w-[1200px] w-full mx-auto px-3 sm:px-4 py-4 flex-1 flex flex-col gap-5">
+    <!-- Rolling Finished-Games Ticker (Last 24h: NBA, NFL, Top 25 CFB & CBB) -->
+    <div id="homeTicker" class="hidden w-full overflow-hidden rounded-xl bg-slate-900 text-white border border-slate-800 shadow-sm"></div>
+    <section class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <span class="text-sm font-bold text-slate-900">Home</span>
+        <span id="homeDateSubtitle" class="text-xs text-slate-500 mono"></span>
+      </div>
+      <div class="flex items-center gap-2">
+        <label for="homeLeagueSelect" class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">League</label>
+        <select id="homeLeagueSelect" aria-label="Filter home games by league" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 min-w-[150px]">
+          <option value="all">All Leagues</option>
+          <option value="nfl">NFL</option>
+          <option value="nba">NBA</option>
+          <option value="cfb">CFB (College Football)</option>
+          <option value="cbb">CBB (College Basketball)</option>
+          <option value="soccer">Soccer</option>
+        </select>
+      </div>
+    </section>
+    <div id="homeTodaySection" class="flex flex-col gap-3"></div>
+    <div id="homeYesterdaySection" class="flex flex-col gap-3"></div>
+  </main>
 
   <!-- VIEW 3: SOCCER GOALS & ASSISTS (Eastern Wall-Clock) -->
   <main id="soccerView" class="hidden max-w-[1200px] w-full mx-auto px-3 sm:px-4 py-5 flex-1 flex flex-col gap-4">
@@ -198,6 +235,9 @@
         </div>
       </div>
 
+      <!-- Pre-Match / Closing Odds (6-Box Sportsbook Grid) -->
+      <div id="explorerOddsBox" class="hidden pt-1"></div>
+
       <!-- Quarter & Halftime Wall-Clock Timestamps Strip -->
       <div class="pt-1">
         <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Period &amp; Halftime Wall-Clock Timestamps</div>
@@ -218,6 +258,18 @@
         <div id="boxSplitPills" class="flex items-center gap-1 flex-wrap"></div>
       </div>
       <div id="boxScoreBody" class="overflow-x-auto max-h-80 overflow-y-auto table-scroll rounded-lg border border-slate-200"></div>
+    </section>
+
+    <!-- Collapsible Injury Report & DNPs (below Box Score) -->
+    <section id="injuryReportSection" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <button id="btnToggleInjury" type="button" class="w-full px-4 py-3 flex items-center justify-between gap-2 hover:bg-slate-50/80 transition text-left">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <h2 class="text-sm font-semibold text-slate-900">Injury Report &amp; DNPs</h2>
+          <span id="injurySummaryBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 mono">0</span>
+        </div>
+        <span id="injuryToggleLabel" class="text-xs font-semibold text-indigo-600">Show ▾</span>
+      </button>
+      <div id="injuryReportBody" class="hidden border-t border-slate-200 p-4 flex flex-col gap-3"></div>
     </section>
 
     <!-- NFL Big Plays & Scoring Timestamps (between Box Score & Filters) -->
@@ -523,7 +575,10 @@ const NFL_CATS = [
 ];
 
 const state = {
-  view: "scoreboard", // 'scoreboard' | 'explorer'
+  view: "home",
+  homeLeague: "all",
+  homeTodayExpanded: false,
+  homeYesterdayExpanded: false, // 'scoreboard' | 'explorer'
   league: "nba",
   tzMode: "auto",
   gameId: EMBEDDED_DATA.nba[0].id,
@@ -551,6 +606,13 @@ const state = {
   cfbWeek: "Bowls",
   cfbConf: "All",
   cfbLoadingId: null,
+  cbbDate: null,
+  cbbConf: "All",
+  cbbLoadingId: null,
+  showInjuryReport: false,
+  injuryTeam: "both",
+  nbaDayInjExpanded: false,
+  nbaDayInjScope: "slate",
   nbaLoadingId: null,
   nflBoxCat: "passing",
   comboStat: "PRA",
@@ -560,7 +622,7 @@ const state = {
   timeFrom: "",
   timeTo: "",
   activeScriptTab: "nba_py",
-  customGames: { nba: [], nfl: [], cfb: [] },
+  customGames: { nba: [], nfl: [], cfb: [], cbb: [] },
   expandedDrives: new Set(),
 };
 
@@ -575,6 +637,9 @@ function showToast(msg) {
 
 function isFootball() {
   return state.league === "nfl" || state.league === "cfb";
+}
+function isBasketball() {
+  return state.league === "nba" || state.league === "cbb";
 }
 function getLeagueGames() {
   return [...(EMBEDDED_DATA[state.league] || []), ...(state.customGames[state.league] || [])];
@@ -909,7 +974,7 @@ function computeEnrichedPlays(game) {
     const scoreChanged = scoreDelta > 0;
     prevScoreSum = scoreSum;
 
-    const extracted = state.league === "nba" ? extractNbaPlayers(p.tx, roster) : extractNflPlay(p.tx, p.cat, p.sc);
+    const extracted = isBasketball() ? extractNbaPlayers(p.tx, roster) : extractNflPlay(p.tx, p.cat, p.sc);
     const txLow = String(p.tx || "").toLowerCase();
 
     let playPts = 0;
@@ -919,7 +984,7 @@ function computeEnrichedPlays(game) {
     let sStatLabel = "";
     let sStatTotal = null;
 
-    if (state.league === "nba") {
+    if (isBasketball()) {
       if (p.sc && scoreDelta > 0 && extracted.player) {
         playPts = scoreDelta;
         pStatLabel = "PTS";
@@ -992,7 +1057,7 @@ function computeEnrichedPlays(game) {
     // Strictly separate combo rolling totals: pCombos belongs ONLY to primary player, sCombos ONLY to secondary player
     const pCombos = {};
     const sCombos = {};
-    if (state.league === "nba") {
+    if (isBasketball()) {
       ["PRA", "P+R", "P+A", "R+A", "PTS", "REB", "AST", "S+B"].forEach(ck => {
         if (extracted.player && comboUsesStat(ck, pStatLabel)) {
           pCombos[ck] = computeComboValue(stats, extracted.player, ck);
@@ -1243,6 +1308,8 @@ async function openNflWeekGame(meta, opts = {}) {
       away,
       home,
       missingWc,
+      odds: extractOddsFromEspnSummary(data, meta.odds),
+      ...extractInjuriesAndDnps(data),
       drives: drivesMeta,
       plays,
     };
@@ -1293,7 +1360,7 @@ function buildNflWeekCardHtml(g, preloadedIds) {
   const qHeaders = Array.from({ length: periods }, (_, i) => i < 4 ? `Q${i + 1}` : (i === 4 ? "OT" : `OT${i - 3}`));
 
   return `
-    <button type="button" data-nfl-week-game="${escapeHtml(g.id)}" class="nfl-wk-card text-left w-full bg-white rounded-xl border ${isLoading ? "border-purple-500 ring-2 ring-purple-200" : "border-slate-200 hover:border-purple-400 hover:shadow-md"} p-4 transition flex flex-col gap-3 ${isSched ? "opacity-80" : ""}">
+    <button type="button" data-nfl-week-game="${escapeHtml(g.id)}"  class="nfl-wk-card text-left w-full bg-white rounded-xl border ${isLoading ? "border-purple-500 ring-2 ring-purple-200" : "border-slate-200 hover:border-purple-400 hover:shadow-md"} p-4 transition flex flex-col gap-3 ${isSched ? "opacity-80" : ""}">
       <div class="flex items-center justify-between gap-2 text-[11px]">
         <span class="font-semibold uppercase tracking-wider ${isSched ? "text-slate-400" : "text-slate-600"}">
           ${escapeHtml(isFinal ? "Final" : (g.statusText || "Scheduled"))} · ${escapeHtml(startFc.dateStr)}
@@ -1386,6 +1453,7 @@ function getMostRecentFinalNbaDay() {
 }
 
 function formatShortDay(isoDate) {
+  if (!isoDate || typeof isoDate !== "string" || !isoDate.includes("-")) return { short: "", long: "", wd: "", md: "" };
   const [y, m, d] = isoDate.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
   return {
@@ -1475,7 +1543,9 @@ async function openNbaDayGame(meta, opts = {}) {
     renderScoreboard();
   }
   try {
-    const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event=${encodeURIComponent(meta.id)}`, { cache: "no-store" });
+    const _bSportPath = opts.league === "cbb" ? "basketball/mens-college-basketball" : "basketball/nba";
+    const _bTargetLeague = opts.league === "cbb" ? "cbb" : "nba";
+    const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${_bSportPath}/summary?event=${encodeURIComponent(meta.id)}`, { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     const comp = (data.header && data.header.competitions && data.header.competitions[0]) || {};
@@ -1536,7 +1606,8 @@ async function openNbaDayGame(meta, opts = {}) {
     if (plays.length === 0) throw new Error("No play-by-play data returned for this game.");
     const isLive = meta.statusName !== "STATUS_FINAL";
     const minByQ = computeNbaMinClient(plays, starters, playerTeams, isLive);
-    const sd = formatShortDay(meta.date);
+    const _safeIsoDate = meta.date || (meta.startUtc ? getEtIsoDate(meta.startUtc) : "") || (opts.league === "cbb" ? state.cbbDate : state.scoreboardDate) || "";
+    const sd = formatShortDay(_safeIsoDate);
     const loaded = {
       id: meta.id,
       label: `${away.abbr} @ ${home.abbr} — ${sd.md} (${meta.seasonTz})`,
@@ -1546,19 +1617,24 @@ async function openNbaDayGame(meta, opts = {}) {
       startUtc: meta.startUtc,
       venue: (data.gameInfo && data.gameInfo.venue && data.gameInfo.venue.fullName) || meta.venue || "",
       away, home, missingWc, minByQ, playerTeams, plays,
+      odds: extractOddsFromEspnSummary(data, meta.odds),
+      ...extractInjuriesAndDnps(data),
     };
     const prevCount = existing && existing.plays ? existing.plays.length : 0;
-    const preIdx = (EMBEDDED_DATA.nba || []).findIndex(g => g.id === loaded.id);
-    if (preIdx >= 0) EMBEDDED_DATA.nba[preIdx] = loaded;
-    const custIdx = state.customGames.nba.findIndex(g => g.id === loaded.id);
-    if (custIdx >= 0) state.customGames.nba[custIdx] = loaded;
-    else if (preIdx < 0) state.customGames.nba.push(loaded);
+    if (!EMBEDDED_DATA[_bTargetLeague]) EMBEDDED_DATA[_bTargetLeague] = [];
+    if (!state.customGames[_bTargetLeague]) state.customGames[_bTargetLeague] = [];
+    const preIdx = EMBEDDED_DATA[_bTargetLeague].findIndex(g => g.id === loaded.id);
+    if (preIdx >= 0) EMBEDDED_DATA[_bTargetLeague][preIdx] = loaded;
+    const custIdx = state.customGames[_bTargetLeague].findIndex(g => g.id === loaded.id);
+    if (custIdx >= 0) state.customGames[_bTargetLeague][custIdx] = loaded;
+    else if (preIdx < 0) state.customGames[_bTargetLeague].push(loaded);
 
     state.nbaLoadingId = null;
+    state.cbbLoadingId = null;
     if (silent) {
       render();
       const diff = plays.length - prevCount;
-      if (diff > 0) showToast(`Live NBA update: +${diff} new play${diff === 1 ? "" : "s"} (${away.abbr} ${away.score} @ ${home.abbr} ${home.score})`);
+      if (diff > 0) showToast(`Live ${_bTargetLeague.toUpperCase()} update: +${diff} new play${diff === 1 ? "" : "s"} (${away.abbr} ${away.score} @ ${home.abbr} ${home.score})`);
     } else {
       state.gameId = loaded.id;
       state.view = "explorer";
@@ -1568,6 +1644,7 @@ async function openNbaDayGame(meta, opts = {}) {
     }
   } catch (err) {
     state.nbaLoadingId = null;
+    state.cbbLoadingId = null;
     if (!silent) {
       renderScoreboard();
       showToast(`Could not fetch game from ESPN: ${err.message || "network error"}`);
@@ -1589,7 +1666,7 @@ function buildNbaDayCardHtml(g, preloadedIds) {
   const qHeaders = Array.from({ length: periods }, (_, i) => i < 4 ? `Q${i + 1}` : (i === 4 ? "OT" : `OT${i - 3}`));
 
   return `
-    <button type="button" data-nba-day-game="${escapeHtml(g.id)}" class="nba-day-card text-left w-full bg-white rounded-xl border ${isLoading ? "border-purple-500 ring-2 ring-purple-200" : "border-slate-200 hover:border-purple-400 hover:shadow-md"} p-4 transition flex flex-col gap-3 ${isSched ? "opacity-80" : ""}">
+    <button type="button" data-nba-day-game="${escapeHtml(g.id)}"  class="nba-day-card text-left w-full bg-white rounded-xl border ${isLoading ? "border-purple-500 ring-2 ring-purple-200" : "border-slate-200 hover:border-purple-400 hover:shadow-md"} p-4 transition flex flex-col gap-3 ${isSched ? "opacity-80" : ""}">
       <div class="flex items-center justify-between gap-2 text-[11px]">
         <span class="font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 ${!isFinal && !isSched ? "text-emerald-700" : "text-slate-500"}">
           ${!isFinal && !isSched ? `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>` : ""}
@@ -1660,6 +1737,52 @@ function buildNbaDayCardHtml(g, preloadedIds) {
   `;
 }
 
+function getTodayEtIso() {
+  return getEtIsoDate(new Date().toISOString());
+}
+function getCurrentNbaDay() {
+  const nbaDays = EMBEDDED_DATA.nbaDays || {};
+  const allDates = Object.keys(nbaDays).sort();
+  if (!allDates.length) return "";
+  const today = getTodayEtIso();
+  if (allDates.includes(today)) return today;
+  // Nearest available date <= today, else first future date
+  const past = allDates.filter(d => d <= today);
+  return past.length ? past[past.length - 1] : allDates[0];
+}
+function getCurrentNflWeek() {
+  const nflWeeks = EMBEDDED_DATA.nflWeeks || {};
+  const today = getTodayEtIso();
+  // Pick the first week that still has a game >= today (active/current week); else latest week with finals
+  for (let w = 1; w <= 18; w++) {
+    const arr = nflWeeks[String(w)] || [];
+    if (arr.some(g => getEtIsoDate(g.startUtc) >= today)) return w;
+  }
+  const latest = getMostRecentFinalNfl();
+  return latest ? latest.week : 18;
+}
+function getCurrentCbbDay() {
+  const cbbDays = EMBEDDED_DATA.cbbDays || {};
+  const allDates = Object.keys(cbbDays).sort();
+  if (!allDates.length) return "";
+  const today = getTodayEtIso();
+  if (allDates.includes(today)) return today;
+  const past = allDates.filter(d => d <= today);
+  return past.length ? past[past.length - 1] : allDates[0];
+}
+function datePillClasses(active, isToday) {
+  if (active && isToday) return "bg-purple-700 text-white border-2 border-purple-400 shadow-sm";
+  if (active) return "bg-slate-900 text-white border border-slate-900 shadow-sm";
+  if (isToday) return "bg-purple-50 hover:bg-purple-100 text-purple-900 border-2 border-purple-400";
+  return "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200";
+}
+function datePillSubClasses(active, isToday) {
+  if (active && isToday) return "text-purple-200";
+  if (active) return "text-slate-300";
+  if (isToday) return "text-purple-700 font-semibold";
+  return "text-slate-400";
+}
+
 function renderScoreboard() {
   const games = getLeagueGames();
   const container = document.getElementById("scoreboardContent");
@@ -1668,7 +1791,7 @@ function renderScoreboard() {
   if (state.league === "nba") {
     const nbaDays = EMBEDDED_DATA.nbaDays || {};
     const allDates = Object.keys(nbaDays).sort();
-    const selDate = allDates.includes(state.scoreboardDate) ? state.scoreboardDate : getMostRecentFinalNbaDay();
+    const selDate = allDates.includes(state.scoreboardDate) ? state.scoreboardDate : getCurrentNbaDay();
     state.scoreboardDate = selDate;
     const activeIdx = allDates.indexOf(selDate);
     const dayGames = [...(nbaDays[selDate] || [])].sort((a, b) => (a.startUtc || "").localeCompare(b.startUtc || ""));
@@ -1684,9 +1807,10 @@ function renderScoreboard() {
               const cnt = (nbaDays[d] || []).length;
               const sd = formatShortDay(d);
               const active = d === selDate;
-              return `<button type="button" data-date-tab="${d}" class="date-tab px-3 py-1.5 rounded-lg transition shrink-0 flex flex-col items-center leading-tight ${active ? "bg-slate-900 text-white shadow-sm" : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"}">
+              const isToday = d === getTodayEtIso();
+              return `<button type="button" data-date-tab="${d}" class="date-tab px-3 py-1.5 rounded-lg transition shrink-0 flex flex-col items-center leading-tight ${datePillClasses(active, isToday)}">
                 <span class="text-xs font-bold whitespace-nowrap">${sd.md}</span>
-                <span class="text-[9px] ${active ? "text-slate-300" : "text-slate-400"}">${sd.dow} · ${cnt}</span>
+                <span class="text-[9px] ${datePillSubClasses(active, isToday)}">${isToday ? "Today" : sd.dow} · ${cnt}</span>
               </button>`;
             }).join("")}
           </div>
@@ -1704,6 +1828,7 @@ function renderScoreboard() {
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           ${dayGames.map(g => buildNbaDayCardHtml(g, preloadedIds)).join("")}
         </div>
+
       </section>
     `;
 
@@ -1732,6 +1857,9 @@ function renderScoreboard() {
     });
   } else if (state.league === "cfb") {
     renderCfbScoreboard(container, new Set(getLeagueGames().map(g => g.id)));
+    return;
+  } else if (state.league === "cbb") {
+    renderCbbScoreboard(container, new Set(getLeagueGames().map(g => g.id)));
     return;
   } else {
     const nflWeeks = EMBEDDED_DATA.nflWeeks || {};
@@ -1808,7 +1936,7 @@ function renderPeriodMilestones(game, enriched) {
   const cards = [];
   if (qStarts.has(1)) {
     const f = qStarts.get(1);
-    cards.push({ label: "Q1 Start", sub: state.league === "nba" ? "Tip-off" : "Kickoff", time: f.display, tz: f.tz, tone: "indigo" });
+    cards.push({ label: "Q1 Start", sub: isBasketball() ? "Tip-off" : "Kickoff", time: f.display, tz: f.tz, tone: "indigo" });
   }
   if (qStarts.has(2)) {
     const f = qStarts.get(2);
@@ -1875,7 +2003,7 @@ function renderQuarterPills(game) {
 }
 
 function renderCategoryPills() {
-  const cats = state.league === "nba" ? NBA_CATS : NFL_CATS;
+  const cats = isBasketball() ? NBA_CATS : NFL_CATS;
   const el = document.getElementById("categoryPills");
   el.innerHTML = cats.map(c => {
     const active = state.category === c.id;
@@ -2008,7 +2136,7 @@ function renderBoxScore(game, enriched) {
       playerMap.set(name, {
         name,
         tm: teamInfer.get(name) || tmGuess || "",
-        MIN: state.league === "nba" ? getSplitMinutesSec(game, name, state.boxSplit) : 0,
+        MIN: isBasketball() ? getSplitMinutesSec(game, name, state.boxSplit) : 0,
         PTS: 0, REB: 0, AST: 0, STL: 0, BLK: 0, TOV: 0, PF: 0,
         REC: 0, INT: 0, SCK: 0, TKL: 0, PEN: 0,
       });
@@ -2019,14 +2147,14 @@ function renderBoxScore(game, enriched) {
   };
 
   // Seed NBA players who logged minutes in this split even if 0 counting stats
-  if (state.league === "nba" && game.minByQ) {
+  if (isBasketball() && game.minByQ) {
     Object.keys(game.minByQ).forEach(name => {
       if (getSplitMinutesSec(game, name, state.boxSplit) > 0) getRow(name, teamInfer.get(name));
     });
   }
 
   splitPlays.forEach(p => {
-    if (state.league === "nba") {
+    if (isBasketball()) {
       if (p.player && p.pStatLabel) {
         const r = getRow(p.player, p.tm);
         if (r) {
@@ -2068,7 +2196,7 @@ function renderBoxScore(game, enriched) {
     const tRows = allRows.filter(r => r.tm === team.abbr)
       .sort((a, b) => (b.PTS - a.PTS) || (b.MIN - a.MIN) || ((b.PTS + b.REB + b.AST) - (a.PTS + a.REB + a.AST)) || a.name.localeCompare(b.name));
 
-    if (state.league === "nba") {
+    if (isBasketball()) {
       const tot = tRows.reduce((acc, r) => {
         acc.MIN += r.MIN;
         acc.PTS += r.PTS; acc.REB += r.REB; acc.AST += r.AST;
@@ -2299,7 +2427,7 @@ function buildRowHtml(p, game) {
     : "";
   const rowBg = p.sc ? "bg-emerald-50/40" : (isLongStop ? "bg-amber-50/30" : "");
 
-  if (state.league === "nba") {
+  if (isBasketball()) {
     return `
       <tr id="play-row-${escapeHtml(p.id)}" class="${rowBg} hover:bg-indigo-50/40 transition-colors">
         <td class="px-3 py-2 whitespace-nowrap mono font-medium text-slate-900">
@@ -2389,7 +2517,7 @@ function renderTable(game, filtered) {
   const thead = document.getElementById("tableHead");
   const tbody = document.getElementById("tableBody");
 
-  if (state.league === "nba") {
+  if (isBasketball()) {
     thead.innerHTML = `
       <tr>
         <th class="px-3 py-2.5 font-semibold">Eastern Wall-Clock</th>
@@ -2436,7 +2564,7 @@ function renderTable(game, filtered) {
   document.getElementById("filterSummary").textContent = activeFilters.length ? `Filters: ${activeFilters.join(" · ")}` : "All plays visible";
 
   if (filtered.length === 0) {
-    const cols = state.league === "nba" ? 10 : 11;
+    const cols = isBasketball() ? 10 : 11;
     tbody.innerHTML = `<tr><td colspan="${cols}" class="px-4 py-10 text-center text-slate-500">No plays match the current filters. Try clicking <strong>Reset</strong>.</td></tr>`;
     return;
   }
@@ -2541,20 +2669,36 @@ function renderNflBigPlays(game, enriched) {
 
 function render() {
   // Header buttons
-  const _isNba = state.league === "nba";
-  const _isNfl = state.league === "nfl";
-  const _isCfb = state.league === "cfb";
-  const _isSoc = state.league === "soccer";
-  const _onCls = "px-2.5 py-1 text-xs font-semibold rounded-md transition bg-indigo-600 text-white shadow-sm";
-  const _offCls = "px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white";
+  const _onHome = state.view === "home";
+  const _isNba = !_onHome && state.league === "nba";
+  const _isNfl = !_onHome && state.league === "nfl";
+  const _isCfb = !_onHome && state.league === "cfb";
+  const _isCbb = !_onHome && state.league === "cbb";
+  const _isSoc = !_onHome && state.league === "soccer";
+  const _onCls = "px-2.5 py-1 text-xs font-semibold rounded-md transition bg-indigo-600 text-white shadow-sm cursor-grab active:cursor-grabbing";
+  const _offCls = "px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white cursor-grab active:cursor-grabbing";
   document.getElementById("leagueBtnNba").className = _isNba ? _onCls : _offCls;
   document.getElementById("leagueBtnNfl").className = _isNfl ? _onCls : _offCls;
   const _cbTop = document.getElementById("leagueBtnCfb");
   if (_cbTop) _cbTop.className = _isCfb ? _onCls : _offCls;
+  const _cbbTop = document.getElementById("leagueBtnCbb");
+  if (_cbbTop) _cbbTop.className = _isCbb ? _onCls : _offCls;
   const _sbTop = document.getElementById("leagueBtnSoccer");
   if (_sbTop) _sbTop.className = _isSoc ? _onCls : _offCls;
 
+  const homeEl = document.getElementById("homeView");
   const soccerEl = document.getElementById("soccerView");
+  if (_onHome) {
+    if (homeEl) homeEl.classList.remove("hidden");
+    if (soccerEl) soccerEl.classList.add("hidden");
+    document.getElementById("scoreboardView").classList.add("hidden");
+    document.getElementById("explorerView").classList.add("hidden");
+    document.getElementById("btnBackScores").classList.add("hidden");
+    renderHome();
+    return;
+  }
+  if (homeEl) homeEl.classList.add("hidden");
+
   if (state.league === "soccer") {
     if (soccerEl) soccerEl.classList.remove("hidden");
     document.getElementById("scoreboardView").classList.add("hidden");
@@ -2599,7 +2743,7 @@ function render() {
   renderGameSelector();
   const csEl = document.getElementById("comboStatSelect");
   if (csEl) {
-    csEl.classList.toggle("hidden", state.league !== "nba");
+    csEl.classList.toggle("hidden", !isBasketball());
     csEl.value = state.comboStat;
   }
   renderQuarterPills(game);
@@ -2638,7 +2782,9 @@ function render() {
 
   renderPeriodMilestones(game, enriched);
   renderPlayerSelect(game, enriched);
+  renderExplorerOdds(game);
   renderBoxScore(game, enriched);
+  renderInjuryReport(game);
   renderNflBigPlays(game, enriched);
   renderTable(game, filtered);
 }
@@ -2647,13 +2793,13 @@ function exportCsv() {
   const game = getCurrentGame();
   const enriched = computeEnrichedPlays(game);
   const filtered = getFilteredPlays(enriched);
-  const headers = state.league === "nba"
+  const headers = isBasketball()
     ? ["play_id", "utc_wallclock", "eastern_time", "tz", "delta_sec", "quarter", "clock", "away_score", "home_score", "team", "player", "player_stat", "player_total", "custom_stat_label", "player_custom_total", "secondary_player", "secondary_role", "secondary_total", "secondary_custom_total", "play_pts", "scoring_play", "category", "description"]
     : ["play_id", "utc_wallclock", "eastern_time", "tz", "delta_sec", "quarter", "clock", "drive", "down_distance", "yard_line", "red_zone", "away_score", "home_score", "team", "player", "player_stat", "player_total", "secondary_player", "secondary_role", "secondary_total", "secondary_custom_total", "play_pts", "scoring_play", "category", "description"];
   const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = [headers.join(",")];
   filtered.forEach(p => {
-    const base = state.league === "nba"
+    const base = isBasketball()
       ? [p.id, p.wc, p.fc.display, p.fc.tz, p.deltaSec ?? "", p.q, p.clk, p.as, p.hs, p.tm, p.player ?? "", p.pStatLabel ?? "", p.pStatTotal ?? "", state.comboStat, (p.pCombos && p.pCombos[state.comboStat] !== undefined ? p.pCombos[state.comboStat] : ""), p.secondary ?? "", p.secRole ?? "", p.sStatTotal ?? "", (p.sCombos && p.sCombos[state.comboStat] !== undefined ? p.sCombos[state.comboStat] : ""), p.playPts || "", p.sc, p.cat, p.tx]
       : [p.id, p.wc, p.fc.display, p.fc.tz, p.deltaSec ?? "", p.q, p.clk, p.dr ?? "", p.dd ?? "", p.yl ?? "", p.rz ?? 0, p.as, p.hs, p.tm, p.player ?? "", p.pStatLabel ?? "", p.pStatTotal ?? "", p.secondary ?? "", p.secRole ?? "", p.sStatTotal ?? "", p.playPts || "", p.sc, p.cat, p.tx];
     lines.push(base.map(esc).join(","));
@@ -2795,14 +2941,18 @@ function buildHistoryState() {
     nflWeek: state.nflWeek || null,
     cfbWeek: state.cfbWeek || null,
     cfbConf: state.cfbConf || null,
+    cbbDate: state.cbbDate || null,
+    cbbConf: state.cbbConf || null,
     soccerDate: state.soccerDate || null,
   };
 }
 function buildHistoryHash() {
+  if (state.view === "home") return `#home`;
   if (state.view === "explorer" && state.gameId) {
     return `#${state.league}-game-${encodeURIComponent(state.gameId)}`;
   }
   if (state.league === "soccer") return `#soccer-${state.soccerDate || ""}`;
+  if (state.league === "cbb") return `#cbb-${state.cbbDate || ""}`;
   if (state.league === "cfb") return `#cfb-${encodeURIComponent(state.cfbWeek || "Bowls")}`;
   if (state.league === "nfl") return `#nfl-week-${state.nflWeek || 15}`;
   return `#nba-${state.scoreboardDate || ""}`;
@@ -2828,11 +2978,15 @@ window.addEventListener("popstate", (e) => {
       if (st.nflWeek) state.nflWeek = st.nflWeek;
       if (st.cfbWeek) state.cfbWeek = st.cfbWeek;
       if (st.cfbConf) state.cfbConf = st.cfbConf;
+      if (st.cbbDate) state.cbbDate = st.cbbDate;
+      if (st.cbbConf) state.cbbConf = st.cbbConf;
       if (st.soccerDate) state.soccerDate = st.soccerDate;
       if (st.view === "explorer" && st.gameId && getLeagueGames().some(g => g.id === st.gameId)) {
         state.gameId = st.gameId;
         state.view = "explorer";
         pushAppHistory();
+      } else if (st.view === "home") {
+        state.view = "home";
       } else {
         state.view = "scoreboard";
       }
@@ -2854,9 +3008,10 @@ document.getElementById("btnBackScores").addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: "auto" });
 });
 document.getElementById("leagueBtnNba").addEventListener("click", () => {
-  if (state.league === "nba") return;
+  if (state.view !== "home" && state.league === "nba") return;
+  state.view = "scoreboard";
   state.league = "nba";
-  state.scoreboardDate = getMostRecentFinalNbaDay();
+  state.scoreboardDate = getCurrentNbaDay();
   const dayGs = (EMBEDDED_DATA.nbaDays && EMBEDDED_DATA.nbaDays[state.scoreboardDate]) || [];
   const latestFinalNba = [...dayGs].filter(g => g.statusName === "STATUS_FINAL").pop();
   const match = latestFinalNba && getLeagueGames().find(g => g.id === latestFinalNba.id);
@@ -2867,11 +3022,12 @@ document.getElementById("leagueBtnNba").addEventListener("click", () => {
   resetFilters();
 });
 document.getElementById("leagueBtnNfl").addEventListener("click", () => {
-  if (state.league === "nfl") return;
+  if (state.view !== "home" && state.league === "nfl") return;
+  state.view = "scoreboard";
   state.league = "nfl";
+  state.nflWeek = getCurrentNflWeek();
   const latest = getMostRecentFinalNfl();
   if (latest) {
-    state.nflWeek = latest.week;
     const pre = getLeagueGames().find(g => g.id === latest.id);
     if (pre) state.gameId = pre.id;
     else state.gameId = getLeagueGames()[0].id;
@@ -2939,7 +3095,7 @@ function openScriptTab(tab) {
 }
 document.getElementById("btnIngestion").addEventListener("click", () => {
   document.getElementById("ingestionModal").classList.remove("hidden");
-  openScriptTab(state.league === "nba" ? "nba_py" : "nfl_py");
+  openScriptTab(isBasketball() ? "nba_py" : "nfl_py");
 });
 document.getElementById("closeIngestion").addEventListener("click", () => document.getElementById("ingestionModal").classList.add("hidden"));
 document.querySelectorAll(".script-tab").forEach(btn => btn.addEventListener("click", () => openScriptTab(btn.dataset.tab)));
@@ -3118,7 +3274,7 @@ async function runLivePollRefresh() {
     if (state.view === "explorer" && state.gameId) {
       const game = getLeagueGames().find(g => g.id === state.gameId);
       const meta = game ? { id: game.id, startUtc: game.date || game.startUtc, venue: game.venue || "", home: game.home, away: game.away } : { id: state.gameId };
-      if (state.league === "nba") await openNbaDayGame(meta, { silent: true });
+      if (isBasketball()) await openNbaDayGame(meta, { silent: true, league: state.league });
       else await openNflWeekGame(meta, { silent: true, league: state.league });
     } else if (state.league === "soccer") {
       await refreshSoccerLiveFromEspn();
@@ -3176,7 +3332,7 @@ function buildCfbCardHtml(g, preloadedIds) {
   const confTags = (g.confs || []).slice(0, 2).map(c => `<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(c)}</span>`).join("");
 
   return `
-    <button type="button" data-cfb-game="${escapeHtml(g.id)}" class="cfb-game-card text-left w-full bg-white rounded-xl border ${isLoading ? "border-purple-500 ring-2 ring-purple-200" : "border-slate-200 hover:border-purple-400 hover:shadow-md"} p-3.5 transition flex flex-col gap-2.5 ${isSched ? "opacity-85" : ""}">
+    <button type="button" data-cfb-game="${escapeHtml(g.id)}"  class="cfb-game-card text-left w-full bg-white rounded-xl border ${isLoading ? "border-purple-500 ring-2 ring-purple-200" : "border-slate-200 hover:border-purple-400 hover:shadow-md"} p-3.5 transition flex flex-col gap-2.5 ${isSched ? "opacity-85" : ""}">
       <div class="flex items-center justify-between gap-2 text-[11px]">
         <span class="font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 ${isLive ? "text-emerald-700" : (isSched ? "text-slate-400" : "text-slate-600")}">
           ${isLive ? `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>` : ""}
@@ -3222,10 +3378,15 @@ function renderCfbScoreboard(container, preloadedIds) {
   const wk = String(state.cfbWeek);
   const weekGames = [...(cfbWeeks[wk] || [])].sort((a, b) => (a.startUtc || "").localeCompare(b.startUtc || ""));
 
-  const confChoices = ["All", "Top 25", "SEC", "ACC", "Big Ten", "Big 12", "Pac-12", "AAC", "Sun Belt", "MWC", "C-USA", "MAC", "Ind."];
+  const isCfpGame = (g) => /college football playoff|\bcfp\b/i.test(String(g.note || ""));
+  const hasPlayoff = weekGames.some(isCfpGame);
+  const confChoices = hasPlayoff
+    ? ["All", "Playoff", "Top 25", "SEC", "ACC", "Big Ten", "Big 12", "Pac-12", "AAC", "Sun Belt", "MWC", "C-USA", "MAC", "Ind."]
+    : ["All", "Top 25", "SEC", "ACC", "Big Ten", "Big 12", "Pac-12", "AAC", "Sun Belt", "MWC", "C-USA", "MAC", "Ind."];
   const confCounts = {};
   confChoices.forEach(c => {
     if (c === "All") confCounts[c] = weekGames.length;
+    else if (c === "Playoff") confCounts[c] = weekGames.filter(isCfpGame).length;
     else if (c === "Top 25") confCounts[c] = weekGames.filter(g => g.top25).length;
     else confCounts[c] = weekGames.filter(g => (g.confs || []).includes(c)).length;
   });
@@ -3233,6 +3394,7 @@ function renderCfbScoreboard(container, preloadedIds) {
   const activeConf = confChoices.includes(state.cfbConf) ? state.cfbConf : "All";
   const filtered = weekGames.filter(g => {
     if (activeConf === "All") return true;
+    if (activeConf === "Playoff") return isCfpGame(g);
     if (activeConf === "Top 25") return g.top25;
     return (g.confs || []).includes(activeConf);
   });
@@ -3256,7 +3418,7 @@ function renderCfbScoreboard(container, preloadedIds) {
       <div id="cfbConfStrip" class="week-strip flex items-center gap-1.5 overflow-x-auto py-0.5">
         ${confChoices.filter(c => c === "All" || c === "Top 25" || confCounts[c] > 0).map(c => {
           const active = c === activeConf;
-          const special = c === "Top 25";
+          const special = c === "Top 25" || c === "Playoff";
           return `<button type="button" data-cfb-conf="${escapeHtml(c)}" class="shrink-0 px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition ${active ? (special ? "bg-purple-700 text-white border-purple-700" : "bg-slate-900 text-white border-slate-900") : (special ? "bg-purple-50 text-purple-800 border-purple-200 hover:border-purple-400" : "bg-slate-50 text-slate-700 border-slate-200 hover:border-purple-400")}">${escapeHtml(c)} <span class="opacity-70 font-normal">${confCounts[c]}</span></button>`;
         }).join("")}
       </div>
@@ -3331,8 +3493,195 @@ function renderCfbScoreboard(container, preloadedIds) {
 const _leagueBtnCfb = document.getElementById("leagueBtnCfb");
 if (_leagueBtnCfb) {
   _leagueBtnCfb.addEventListener("click", () => {
-    if (state.league === "cfb") return;
+    if (state.view !== "home" && state.league === "cfb") return;
     state.league = "cfb";
+    state.view = "scoreboard";
+    replaceAppHistory();
+    render();
+    window.scrollTo({ top: 0, behavior: "auto" });
+  });
+}
+
+
+// --- College Basketball (CBB - Men's D1) Scoreboard: Date Slider + Top 25 + Conference Filters ---
+function buildCbbCardHtml(g, preloadedIds) {
+  const startFc = formatWallClock(g.startUtc);
+  const isFinal = g.statusName === "STATUS_FINAL";
+  const isSched = g.statusName === "STATUS_SCHEDULED";
+  const isLive = !isFinal && !isSched;
+  const isPreloaded = preloadedIds.has(g.id);
+  const isLoading = state.cbbLoadingId === g.id;
+  const awayWon = isFinal && g.away.score > g.home.score;
+  const homeWon = isFinal && g.home.score > g.away.score;
+  const awayRk = g.away.rank ? `<span class="text-[10px] font-bold text-purple-700 mr-1">#${g.away.rank}</span>` : "";
+  const homeRk = g.home.rank ? `<span class="text-[10px] font-bold text-purple-700 mr-1">#${g.home.rank}</span>` : "";
+  const confTags = (g.confs || []).slice(0, 2).map(c => `<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(c)}</span>`).join("");
+
+  return `
+    <button type="button" data-cbb-game="${escapeHtml(g.id)}"  class="cbb-game-card text-left w-full bg-white rounded-xl border ${isLoading ? "border-purple-500 ring-2 ring-purple-200" : "border-slate-200 hover:border-purple-400 hover:shadow-md"} p-3.5 transition flex flex-col gap-2.5 ${isSched ? "opacity-85" : ""}">
+      <div class="flex items-center justify-between gap-2 text-[11px]">
+        <span class="font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 ${isLive ? "text-emerald-700" : (isSched ? "text-slate-400" : "text-slate-600")}">
+          ${isLive ? `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>` : ""}
+          ${escapeHtml(isFinal ? "Final" : (g.statusText || "Scheduled"))}
+        </span>
+        <span class="mono text-[10px] font-semibold px-1.5 py-0.5 rounded ${isPreloaded ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"}">
+          ${escapeHtml(startFc.short)} ${escapeHtml(startFc.tz)}
+        </span>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(g.away.color)}"></span>
+            <span class="text-sm ${awayWon ? "font-bold text-slate-900" : "font-medium text-slate-700"} truncate">${awayRk}${escapeHtml(g.away.name)}</span>
+            ${g.away.rec ? `<span class="text-[10px] text-slate-400 mono shrink-0">${escapeHtml(g.away.rec)}</span>` : ""}
+          </div>
+          <span class="mono text-base ${awayWon ? "font-extrabold text-slate-900" : "font-semibold text-slate-500"}">${isSched ? "—" : g.away.score}</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(g.home.color)}"></span>
+            <span class="text-sm ${homeWon ? "font-bold text-slate-900" : "font-medium text-slate-700"} truncate">${homeRk}${escapeHtml(g.home.name)}</span>
+            ${g.home.rec ? `<span class="text-[10px] text-slate-400 mono shrink-0">${escapeHtml(g.home.rec)}</span>` : ""}
+          </div>
+          <span class="mono text-base ${homeWon ? "font-extrabold text-slate-900" : "font-semibold text-slate-500"}">${isSched ? "—" : g.home.score}</span>
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+        <div class="flex items-center gap-1 flex-wrap">${confTags}${g.top25 ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">TOP 25</span>` : ""}</div>
+        <span class="text-[10px] font-semibold ${isLoading ? "text-purple-600" : "text-slate-400"}">${isLoading ? "Loading PBP…" : (isSched ? "Upcoming" : "Open PBP →")}</span>
+      </div>
+    </button>`;
+}
+
+function renderCbbScoreboard(container, preloadedIds) {
+  const cbbDays = EMBEDDED_DATA.cbbDays || {};
+  const allDates = Object.keys(cbbDays).sort();
+  if (!state.cbbDate || !allDates.includes(state.cbbDate)) {
+    state.cbbDate = getCurrentCbbDay();
+  }
+  const selDate = state.cbbDate;
+  const dayGames = [...(cbbDays[selDate] || [])].sort((a, b) => (a.startUtc || "").localeCompare(b.startUtc || ""));
+
+  const confChoices = ["All", "Top 25", "SEC", "ACC", "Big Ten", "Big 12", "Big East", "WCC", "A-10", "AAC", "MWC", "Sun Belt", "MVC", "MAC", "C-USA", "CAA", "SoCon", "Big West", "Other"];
+  const confCounts = {};
+  confChoices.forEach(c => {
+    if (c === "All") confCounts[c] = dayGames.length;
+    else if (c === "Top 25") confCounts[c] = dayGames.filter(g => g.top25).length;
+    else confCounts[c] = dayGames.filter(g => (g.confs || []).includes(c)).length;
+  });
+
+  const activeConf = confChoices.includes(state.cbbConf) ? state.cbbConf : "All";
+  const filtered = dayGames.filter(g => {
+    if (activeConf === "All") return true;
+    if (activeConf === "Top 25") return g.top25;
+    return (g.confs || []).includes(activeConf);
+  });
+
+  const top25Games = activeConf === "All" ? filtered.filter(g => g.top25) : [];
+  const otherGames = activeConf === "All" ? filtered.filter(g => !g.top25) : filtered;
+  const idx = allDates.indexOf(selDate);
+
+  let html = `
+    <section class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-600">College Basketball (Men's D1) · ${escapeHtml(formatShortIsoDate(selDate))}</span>
+        <span class="text-[11px] text-slate-500 mono">${filtered.length} of ${dayGames.length} games</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="cbbPrevDay" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-600 shrink-0 disabled:opacity-30" ${idx <= 0 ? "disabled" : ""}>←</button>
+        <div id="cbbDateStrip" class="week-strip flex items-center gap-1.5 overflow-x-auto flex-1 py-0.5">
+          ${allDates.map(d => {
+            const active = d === selDate;
+            const isToday = d === getTodayEtIso();
+            const sd = formatShortDay(d);
+            const cnt = (cbbDays[d] || []).length;
+            return `<button type="button" data-cbb-date="${d}" class="shrink-0 px-3 py-1.5 rounded-lg transition flex flex-col items-center leading-tight ${datePillClasses(active, isToday)}">
+              <span class="text-xs font-bold whitespace-nowrap">${sd.md}</span>
+              <span class="text-[9px] ${datePillSubClasses(active, isToday)}">${isToday ? "Today" : sd.dow} · ${cnt}</span>
+            </button>`;
+          }).join("")}
+        </div>
+        <button id="cbbNextDay" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-600 shrink-0 disabled:opacity-30" ${idx >= allDates.length - 1 ? "disabled" : ""}>→</button>
+      </div>
+      <div id="cbbConfStrip" class="week-strip flex items-center gap-1.5 overflow-x-auto py-0.5">
+        ${confChoices.filter(c => c === "All" || c === "Top 25" || confCounts[c] > 0).map(c => {
+          const active = c === activeConf;
+          const special = c === "Top 25";
+          return `<button type="button" data-cbb-conf="${escapeHtml(c)}" class="shrink-0 px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition ${active ? (special ? "bg-purple-700 text-white border-purple-700" : "bg-slate-900 text-white border-slate-900") : (special ? "bg-purple-50 text-purple-800 border-purple-200 hover:border-purple-400" : "bg-slate-50 text-slate-700 border-slate-200 hover:border-purple-400")}">${escapeHtml(c)} <span class="opacity-70 font-normal">${confCounts[c]}</span></button>`;
+        }).join("")}
+      </div>
+    </section>
+  `;
+
+  if (top25Games.length) {
+    html += `
+      <section class="flex flex-col gap-2.5">
+        <div class="flex items-center gap-2 px-1">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-purple-800">Top 25 Matchups</h2>
+          <span class="text-[11px] text-purple-600 mono">${top25Games.length}</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${top25Games.map(g => buildCbbCardHtml(g, preloadedIds)).join("")}
+        </div>
+      </section>
+    `;
+  }
+
+  if (otherGames.length) {
+    html += `
+      <section class="flex flex-col gap-2.5">
+        <div class="flex items-center gap-2 px-1">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">${activeConf === "All" ? (top25Games.length ? "All Other D1 Games" : "Games") : escapeHtml(activeConf) + " Games"}</h2>
+          <span class="text-[11px] text-slate-400 mono">${otherGames.length}</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${otherGames.map(g => buildCbbCardHtml(g, preloadedIds)).join("")}
+        </div>
+      </section>
+    `;
+  }
+
+  if (!filtered.length) {
+    html += `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">No games found for ${escapeHtml(activeConf)} on ${escapeHtml(formatShortIsoDate(selDate))}.</div>`;
+  }
+
+  container.innerHTML = html;
+
+  container.querySelectorAll("[data-cbb-date]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.cbbDate = btn.dataset.cbbDate;
+      replaceAppHistory();
+      renderScoreboard();
+    });
+  });
+  const pBtn = container.querySelector("#cbbPrevDay");
+  const nBtn = container.querySelector("#cbbNextDay");
+  if (pBtn && idx > 0) pBtn.addEventListener("click", () => { state.cbbDate = allDates[idx - 1]; replaceAppHistory(); renderScoreboard(); });
+  if (nBtn && idx < allDates.length - 1) nBtn.addEventListener("click", () => { state.cbbDate = allDates[idx + 1]; replaceAppHistory(); renderScoreboard(); });
+  container.querySelectorAll("[data-cbb-conf]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.cbbConf = btn.dataset.cbbConf;
+      renderScoreboard();
+    });
+  });
+  const byId = new Map(dayGames.map(g => [g.id, g]));
+  container.querySelectorAll("[data-cbb-game]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const meta = byId.get(btn.dataset.cbbGame);
+      if (!meta) return;
+      state.cbbLoadingId = meta.id;
+      renderScoreboard();
+      openNbaDayGame({ ...meta, date: state.cbbDate }, { league: "cbb" });
+    });
+  });
+}
+
+const _leagueBtnCbb = document.getElementById("leagueBtnCbb");
+if (_leagueBtnCbb) {
+  _leagueBtnCbb.addEventListener("click", () => {
+    if (state.view !== "home" && state.league === "cbb") return;
+    state.league = "cbb";
+    state.cbbDate = getCurrentCbbDay();
     state.view = "scoreboard";
     replaceAppHistory();
     render();
@@ -3468,7 +3817,8 @@ function renderSoccer() {
   if (!pillsEl || !contentEl) return;
 
   // Build sorted list of available dates from loaded matches
-  const dateSet = new Set();
+  const todayIso = getTodayEtIso();
+  const dateSet = new Set([todayIso]);
   all.forEach(m => {
     const iso = getEtIsoDate(m.startUtc);
     if (iso) dateSet.add(iso);
@@ -3476,7 +3826,7 @@ function renderSoccer() {
   if (state.soccerDate) dateSet.add(state.soccerDate);
   const allDates = Array.from(dateSet).sort();
   if (!state.soccerDate || !allDates.includes(state.soccerDate)) {
-    state.soccerDate = allDates[allDates.length - 1] || "";
+    state.soccerDate = allDates.includes(todayIso) ? todayIso : (allDates[allDates.length - 1] || "");
   }
   const selDate = state.soccerDate;
   if (pickerEl && selDate) pickerEl.value = selDate;
@@ -3484,8 +3834,13 @@ function renderSoccer() {
   if (stripEl) {
     stripEl.innerHTML = allDates.map(d => {
       const active = d === selDate;
+      const isToday = d === todayIso;
+      const sd = formatShortDay(d);
       const cnt = all.filter(m => getEtIsoDate(m.startUtc) === d).length;
-      return `<button type="button" data-soccer-date="${d}" class="shrink-0 px-2.5 py-1 text-xs font-semibold rounded-lg border transition ${active ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:border-purple-400"}">${escapeHtml(formatShortIsoDate(d))} <span class="opacity-70 font-normal">${cnt}</span></button>`;
+      return `<button type="button" data-soccer-date="${d}" class="shrink-0 px-3 py-1.5 rounded-lg transition flex flex-col items-center leading-tight ${datePillClasses(active, isToday)}">
+        <span class="text-xs font-bold whitespace-nowrap">${sd.md}</span>
+        <span class="text-[9px] ${datePillSubClasses(active, isToday)}">${isToday ? "Today" : sd.dow} · ${cnt}</span>
+      </button>`;
     }).join("");
     stripEl.querySelectorAll("[data-soccer-date]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -3577,6 +3932,7 @@ function renderSoccer() {
           </div>
         </div>`;
 
+    html += buildSoccerOddsBarHtml(m);
     if (isSched) {
       html += `<div class="px-4 py-3 text-xs text-slate-400">Kickoff scheduled for ${escapeHtml(startFc.short)} ${escapeHtml(startFc.tz)}.</div>`;
     } else if (!goals.length) {
@@ -3649,11 +4005,840 @@ if (_soccerSearchEl) {
 const _leagueBtnSoccer = document.getElementById("leagueBtnSoccer");
 if (_leagueBtnSoccer) {
   _leagueBtnSoccer.addEventListener("click", () => {
-    if (state.league === "soccer") return;
+    if (state.view !== "home" && state.league === "soccer") return;
+    state.view = "scoreboard";
     state.league = "soccer";
     replaceAppHistory();
     render();
     window.scrollTo({ top: 0, behavior: "auto" });
+  });
+}
+
+
+
+
+// --- Pre-Match / Closing Odds Helpers (DraftKings via ESPN pickcenter) ---
+function fmtAmer(v) {
+  if (v === null || v === undefined || isNaN(v)) return "—";
+  const n = Math.round(Number(v));
+  return n > 0 ? `+${n}` : `${n}`;
+}
+function fmtSpreadPair(g) {
+  const o = g && g.odds;
+  if (!o) return { away: "—", home: "—" };
+  const absSp = (o.spread !== null && o.spread !== undefined && !isNaN(o.spread)) ? Math.abs(Number(o.spread)) : null;
+  let awaySp = "—", homeSp = "—";
+  if (absSp !== null && absSp > 0) {
+    const det = String(o.details || "").trim();
+    const m = det.match(/^([A-Z0-9&]+)\s+([-+]?\d+(?:\.\d+)?)/i);
+    if (m) {
+      const favAbbr = m[1].toUpperCase();
+      const val = Math.abs(parseFloat(m[2]));
+      const valStr = Number.isInteger(val) ? `${val}` : val.toFixed(1);
+      if (g.away && String(g.away.abbr || "").toUpperCase() === favAbbr) {
+        awaySp = `-${valStr}`; homeSp = `+${valStr}`;
+      } else if (g.home && String(g.home.abbr || "").toUpperCase() === favAbbr) {
+        homeSp = `-${valStr}`; awaySp = `+${valStr}`;
+      } else if (o.awayFav) {
+        awaySp = `-${valStr}`; homeSp = `+${valStr}`;
+      } else if (o.homeFav) {
+        homeSp = `-${valStr}`; awaySp = `+${valStr}`;
+      }
+    } else if (o.awayFav) {
+      awaySp = `-${absSp}`; homeSp = `+${absSp}`;
+    } else if (o.homeFav) {
+      homeSp = `-${absSp}`; awaySp = `+${absSp}`;
+    }
+  } else if (absSp === 0) {
+    awaySp = "PK"; homeSp = "PK";
+  }
+  return { away: awaySp, home: homeSp };
+}
+function buildOdds6BoxHtml(g) {
+  const o = g && g.odds;
+  if (!o) return "";
+  const sp = fmtSpreadPair(g);
+  const ou = (o.ou !== null && o.ou !== undefined && !isNaN(o.ou)) ? Number(o.ou) : null;
+  const ouStr = ou !== null ? (Number.isInteger(ou) ? `${ou}` : ou.toFixed(1)) : "—";
+  const aSpO = o.awaySpOdds !== null && o.awaySpOdds !== undefined ? `<span class="text-slate-400 text-[9px] ml-0.5">${fmtAmer(o.awaySpOdds)}</span>` : "";
+  const hSpO = o.homeSpOdds !== null && o.homeSpOdds !== undefined ? `<span class="text-slate-400 text-[9px] ml-0.5">${fmtAmer(o.homeSpOdds)}</span>` : "";
+  const oO = o.overOdds !== null && o.overOdds !== undefined ? `<span class="text-slate-400 text-[9px] ml-0.5">${fmtAmer(o.overOdds)}</span>` : "";
+  const uO = o.underOdds !== null && o.underOdds !== undefined ? `<span class="text-slate-400 text-[9px] ml-0.5">${fmtAmer(o.underOdds)}</span>` : "";
+
+  return `
+    <div class="mt-1 pt-2 border-t border-slate-100">
+      <div class="grid grid-cols-3 gap-1 text-[10px] mono">
+        <div class="text-[8.5px] uppercase tracking-wider text-slate-400 font-sans font-semibold px-1">Spread</div>
+        <div class="text-[8.5px] uppercase tracking-wider text-slate-400 font-sans font-semibold px-1 text-center">ML</div>
+        <div class="text-[8.5px] uppercase tracking-wider text-slate-400 font-sans font-semibold px-1 text-right">Total</div>
+        <div class="bg-slate-50 border border-slate-200/80 rounded px-1.5 py-0.5 font-semibold text-slate-800 whitespace-nowrap">${sp.away}${aSpO}</div>
+        <div class="bg-slate-50 border border-slate-200/80 rounded px-1.5 py-0.5 font-semibold text-slate-800 text-center whitespace-nowrap">${fmtAmer(o.awayML)}</div>
+        <div class="bg-slate-50 border border-slate-200/80 rounded px-1.5 py-0.5 font-semibold text-slate-800 text-right whitespace-nowrap">${ou !== null ? `O ${ouStr}` : "—"}${oO}</div>
+        <div class="bg-slate-50 border border-slate-200/80 rounded px-1.5 py-0.5 font-semibold text-slate-800 whitespace-nowrap">${sp.home}${hSpO}</div>
+        <div class="bg-slate-50 border border-slate-200/80 rounded px-1.5 py-0.5 font-semibold text-slate-800 text-center whitespace-nowrap">${fmtAmer(o.homeML)}</div>
+        <div class="bg-slate-50 border border-slate-200/80 rounded px-1.5 py-0.5 font-semibold text-slate-800 text-right whitespace-nowrap">${ou !== null ? `U ${ouStr}` : "—"}${uO}</div>
+      </div>
+    </div>`;
+}
+function extractOddsFromEspnSummary(data, fallback) {
+  const pcs = (data && (data.pickcenter || data.odds)) || [];
+  const pc = pcs[0];
+  if (!pc || typeof pc !== "object") return fallback || null;
+  const awayO = pc.awayTeamOdds || {};
+  const homeO = pc.homeTeamOdds || {};
+  const drawO = pc.drawOdds || {};
+  const rint = v => (v !== null && v !== undefined && !isNaN(Number(v))) ? Math.round(Number(v)) : null;
+  const rflt = v => (v !== null && v !== undefined && !isNaN(Number(v))) ? Number(v) : null;
+  const awayML = rint(awayO.moneyLine);
+  const homeML = rint(homeO.moneyLine);
+  const drawML = rint(drawO.moneyLine);
+  const ou = rflt(pc.overUnder);
+  if (awayML === null && homeML === null && ou === null && !pc.details) return fallback || null;
+  return {
+    prov: (pc.provider && pc.provider.name) || "DraftKings",
+    details: pc.details || "",
+    spread: rflt(pc.spread),
+    awayFav: Boolean(awayO.favorite),
+    homeFav: Boolean(homeO.favorite),
+    awaySpOdds: rint(awayO.spreadOdds),
+    homeSpOdds: rint(homeO.spreadOdds),
+    awayML, homeML, drawML, ou,
+    overOdds: rint(pc.overOdds),
+    underOdds: rint(pc.underOdds),
+  };
+}
+
+function extractInjuriesAndDnps(data) {
+  const injuries = [];
+  ((data && data.injuries) || []).forEach(ti => {
+    const t = ti.team || {};
+    const tabbr = t.abbreviation || "";
+    const tcolor = t.color ? `#${t.color}` : "#334155";
+    (ti.injuries || []).forEach(it => {
+      const ath = it.athlete || {};
+      const det = it.details || {};
+      const parts = [det.side, det.type, det.detail].filter(p => p && p !== "Not Specified");
+      injuries.push({
+        team: tabbr,
+        teamColor: tcolor,
+        name: ath.displayName || "",
+        pos: (ath.position && ath.position.abbreviation) || "",
+        status: it.status || "",
+        date: it.date || "",
+        injury: parts.join(" ").trim() || it.shortComment || "",
+        returnDate: det.returnDate || "",
+      });
+    });
+  });
+  const dnps = [];
+  const seen = new Set();
+  (((data && data.boxscore && data.boxscore.players) || [])).forEach(tb => {
+    const t = tb.team || {};
+    const tabbr = t.abbreviation || "";
+    const tcolor = t.color ? `#${t.color}` : "#334155";
+    (tb.statistics || []).forEach(sb => {
+      (sb.athletes || []).forEach(ath => {
+        if (!ath.didNotPlay) return;
+        const nm = (ath.athlete && ath.athlete.displayName) || "";
+        const key = `${tabbr}|${nm}`;
+        if (!nm || seen.has(key)) return;
+        seen.add(key);
+        dnps.push({
+          team: tabbr,
+          teamColor: tcolor,
+          name: nm,
+          pos: (ath.athlete && ath.athlete.position && ath.athlete.position.abbreviation) || "",
+          reason: ath.reason || "DNP",
+        });
+      });
+    });
+  });
+  return { injuries, dnps };
+}
+
+function countTeamGamesSince(teamAbbr, reportUtc, refUtc) {
+  if (!teamAbbr || !reportUtc) return null;
+  const rMs = Date.parse(reportUtc);
+  const endMs = refUtc ? Date.parse(refUtc) : Date.now();
+  if (isNaN(rMs) || isNaN(endMs) || rMs > endMs + 86400000) return null;
+  const abbrUp = String(teamAbbr).toUpperCase();
+  let buckets = [];
+  if (state.league === "nba") buckets = Object.values(EMBEDDED_DATA.nbaDays || {});
+  else if (state.league === "nfl") buckets = Object.values(EMBEDDED_DATA.nflWeeks || {});
+  else if (state.league === "cfb") buckets = Object.values(EMBEDDED_DATA.cfbWeeks || {});
+  else if (state.league === "cbb") buckets = Object.values(EMBEDDED_DATA.cbbDays || {});
+
+  let cnt = 0;
+  buckets.forEach(arr => {
+    (arr || []).forEach(g => {
+      if (g.statusName !== "STATUS_FINAL") return;
+      const gMs = Date.parse(g.startUtc || "");
+      if (isNaN(gMs) || gMs < rMs || gMs > endMs + 3600000) return;
+      const a = String((g.away && g.away.abbr) || "").toUpperCase();
+      const h = String((g.home && g.home.abbr) || "").toUpperCase();
+      if (a === abbrUp || h === abbrUp) cnt++;
+    });
+  });
+  return cnt;
+}
+
+function injuryStatusPill(status) {
+  const s = String(status || "").toLowerCase();
+  if (s.includes("out") || s.includes("injured reserve") || s === "ir") {
+    return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">${escapeHtml(status)}</span>`;
+  }
+  if (s.includes("doubtful")) {
+    return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200">${escapeHtml(status)}</span>`;
+  }
+  return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">${escapeHtml(status || "Listed")}</span>`;
+}
+
+
+// --- NBA Date-Page Injury Report Breakdown (Most Updated Report + Click to Expand All Updates) ---
+function renderInjuryReport(game) {
+  const sec = document.getElementById("injuryReportSection");
+  const body = document.getElementById("injuryReportBody");
+  const badge = document.getElementById("injurySummaryBadge");
+  const lbl = document.getElementById("injuryToggleLabel");
+  if (!sec || !body) return;
+
+  // NBA-only injury report & DNP tracker
+  if (state.league !== "nba" || !game) {
+    sec.classList.add("hidden");
+    return;
+  }
+
+  const awayAbbr = String((game.away && game.away.abbr) || "").toUpperCase();
+  const homeAbbr = String((game.home && game.home.abbr) || "").toUpperCase();
+  const awayColor = (game.away && game.away.color) || "#334155";
+  const homeColor = (game.home && game.home.color) || "#334155";
+  const mpgMap = EMBEDDED_DATA.nbaMpg || {};
+  const rosters = EMBEDDED_DATA.nbaRosters || {};
+
+  // Build set of players who actually played in this game (logged >0 seconds or appeared in minByQ / non-DNP plays)
+  const playedSet = new Set();
+  if (game.minByQ) {
+    Object.entries(game.minByQ).forEach(([nm, qObj]) => {
+      const tot = Object.values(qObj || {}).reduce((a, b) => a + Number(b || 0), 0);
+      if (tot > 0) playedSet.add(nm.toLowerCase());
+    });
+  }
+  const dnpNames = new Set((game.dnps || []).map(d => String(d.name || "").toLowerCase()));
+  Object.keys(game.playerTeams || {}).forEach(nm => {
+    if (!dnpNames.has(nm.toLowerCase())) playedSet.add(nm.toLowerCase());
+  });
+
+  // Merge all 3 sources: ESPN injury report + boxscore DNPs + missing team roster players (e.g. Curry, Draymond)
+  const byKey = new Map();
+  const addEntry = (team, teamColor, name, pos, status, injury, date, reason) => {
+    if (!name) return;
+    const tUp = String(team || "").toUpperCase();
+    const key = `${tUp}|${name.toLowerCase()}`;
+    const mpg = mpgMap[name] !== undefined ? mpgMap[name] : null;
+    if (!byKey.has(key)) {
+      byKey.set(key, { team: tUp, teamColor, name, pos: pos || "", status: status || "", injury: injury || "", date: date || "", reason: reason || "", mpg });
+    } else {
+      const cur = byKey.get(key);
+      if (!cur.pos && pos) cur.pos = pos;
+      if (!cur.status && status) cur.status = status;
+      if (!cur.injury && injury) cur.injury = injury;
+      if (!cur.date && date) cur.date = date;
+      if (!cur.reason && reason) cur.reason = reason;
+    }
+  };
+
+  (game.injuries || []).forEach(it => {
+    if (!playedSet.has(String(it.name || "").toLowerCase())) {
+      addEntry(it.team, it.teamColor, it.name, it.pos, it.status, it.injury, it.date, "");
+    }
+  });
+  (game.dnps || []).forEach(d => {
+    addEntry(d.team, d.teamColor, d.name, d.pos, "DNP", d.reason || "Coach's Decision", "", d.reason || "DNP");
+  });
+  [[awayAbbr, awayColor], [homeAbbr, homeColor]].forEach(([abbr, col]) => {
+    (rosters[abbr] || []).forEach(rp => {
+      if (!playedSet.has(String(rp.name || "").toLowerCase())) {
+        addEntry(abbr, col, rp.name, rp.pos, "Out / Inactive", "Did not play", "", "Inactive");
+      }
+    });
+  });
+
+  const combined = Array.from(byKey.values()).sort((a, b) => {
+    const ma = a.mpg !== null ? a.mpg : -1;
+    const mb = b.mpg !== null ? b.mpg : -1;
+    if (mb !== ma) return mb - ma;
+    return a.name.localeCompare(b.name);
+  });
+
+  if (!combined.length) {
+    sec.classList.add("hidden");
+    return;
+  }
+  sec.classList.remove("hidden");
+
+  if (badge) badge.textContent = `${combined.length} out / DNP`;
+  if (lbl) lbl.textContent = state.showInjuryReport ? "Hide ▴" : "Show ▾";
+  body.classList.toggle("hidden", !state.showInjuryReport);
+  if (!state.showInjuryReport) return;
+
+  const filterTeam = state.injuryTeam || "both";
+  const rows = combined.filter(x => filterTeam === "both" || x.team === filterTeam.toUpperCase());
+  const refUtc = game.startUtc || game.date || "";
+
+  let html = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-semibold">
+        ${[["both", "Both Teams"], [awayAbbr, awayAbbr], [homeAbbr, homeAbbr]].filter(([v]) => v).map(([val, label]) => `
+          <button type="button" data-inj-team="${escapeHtml(val)}" class="px-2.5 py-1 rounded-md transition ${filterTeam === val ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}">${escapeHtml(label)}</button>
+        `).join("")}
+      </div>
+      <span class="text-[10px] text-slate-400">Sorted by season Avg MIN · includes active roster DNPs + ESPN injury reports</span>
+    </div>
+    <div class="overflow-x-auto rounded-lg border border-slate-200">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
+            <th class="py-2 px-3 font-semibold">Team</th>
+            <th class="py-2 px-3 font-semibold">Player</th>
+            <th class="py-2 px-3 font-semibold text-right whitespace-nowrap">Avg MIN</th>
+            <th class="py-2 px-3 font-semibold">Status</th>
+            <th class="py-2 px-3 font-semibold">Injury / Reason</th>
+            <th class="py-2 px-3 font-semibold whitespace-nowrap">Reported (ET)</th>
+            <th class="py-2 px-3 font-semibold text-right whitespace-nowrap">Games Since</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${rows.map(it => {
+            const fc = it.date ? formatWallClock(it.date) : null;
+            const ts = fc ? `${fc.dateStr} · ${fc.short} ${fc.tz}` : "—";
+            const missed = countTeamGamesSince(it.team, it.date, refUtc);
+            const missedStr = missed === null ? "—" : (missed === 0 ? "0" : `${missed} gm${missed === 1 ? "" : "s"}`);
+            const mpgStr = it.mpg !== null ? it.mpg.toFixed(1) : "—";
+            return `<tr class="hover:bg-slate-50/70">
+              <td class="py-2 px-3 whitespace-nowrap"><span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold text-white" style="background:${escapeHtml(it.teamColor || "#334155")}">${escapeHtml(it.team)}</span></td>
+              <td class="py-2 px-3 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(it.name)}${it.pos ? ` <span class="text-[10px] font-normal text-slate-400">${escapeHtml(it.pos)}</span>` : ""}</td>
+              <td class="py-2 px-3 mono text-right font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(mpgStr)}</td>
+              <td class="py-2 px-3 whitespace-nowrap">${injuryStatusPill(it.status)}</td>
+              <td class="py-2 px-3 text-slate-700">${escapeHtml(it.injury || it.reason || "—")}</td>
+              <td class="py-2 px-3 mono text-[11px] text-slate-600 whitespace-nowrap">${escapeHtml(ts)}</td>
+              <td class="py-2 px-3 mono text-right font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(missedStr)}</td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>`;
+
+  body.innerHTML = html;
+  body.querySelectorAll("[data-inj-team]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.injuryTeam = btn.dataset.injTeam;
+      renderInjuryReport(game);
+    });
+  });
+}
+
+const _coreOddsAttempted = new Set();
+function renderExplorerOdds(game) {
+  const box = document.getElementById("explorerOddsBox");
+  if (!box || !game) return;
+  const o = game.odds || null;
+
+  // Lazy core-API fallback if odds not yet attached
+  if (!o && game.id && !_coreOddsAttempted.has(game.id)) {
+    _coreOddsAttempted.add(game.id);
+    const sportMap = {
+      nba: "basketball/leagues/nba",
+      cbb: "basketball/leagues/mens-college-basketball",
+      nfl: "football/leagues/nfl",
+      cfb: "football/leagues/college-football",
+    };
+    const spPath = sportMap[state.league];
+    if (spPath) {
+      fetch(`https://sports.core.api.espn.com/v2/sports/${spPath}/events/${encodeURIComponent(game.id)}/competitions/${encodeURIComponent(game.id)}/odds`, { cache: "no-store" })
+        .then(r => r.ok ? r.json() : null)
+        .then(j => {
+          const items = (j && j.items) || [];
+          const dk = items.find(x => x && x.provider && x.provider.name === "DraftKings") || items[0];
+          if (!dk) return;
+          const parsed = extractOddsFromEspnSummary({ pickcenter: [dk] }, null);
+          if (parsed) {
+            game.odds = parsed;
+            if (state.gameId === game.id && state.view === "explorer") renderExplorerOdds(game);
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  const awayLs = Array.isArray(game.away && game.away.ls) ? game.away.ls : [];
+  const homeLs = Array.isArray(game.home && game.home.ls) ? game.home.ls : [];
+  const isHalves = state.league === "cbb";
+  const basePeriods = isHalves ? 2 : 4;
+  const maxPeriods = Math.max(basePeriods, awayLs.length, homeLs.length);
+
+  const periodLabels = [];
+  for (let i = 0; i < maxPeriods; i++) {
+    if (isHalves) {
+      periodLabels.push(i < 2 ? `${i + 1}H` : (maxPeriods === 3 ? "OT" : `OT${i - 1}`));
+    } else {
+      periodLabels.push(i < 4 ? `${i + 1}Q` : (maxPeriods === 5 ? "OT" : `OT${i - 3}`));
+    }
+  }
+
+  const hasScores = awayLs.length > 0 || homeLs.length > 0 || (game.away && game.away.score > 0) || (game.home && game.home.score > 0);
+  if (!hasScores && !o) {
+    box.classList.add("hidden");
+    box.innerHTML = "";
+    return;
+  }
+
+  const awayWon = (game.away.score || 0) > (game.home.score || 0);
+  const homeWon = (game.home.score || 0) > (game.away.score || 0);
+
+  const buildPeriodCells = (ls) => periodLabels.map((_, idx) => {
+    const val = idx < ls.length && ls[idx] !== null && ls[idx] !== undefined ? ls[idx] : "—";
+    return `<td class="px-2 py-1.5 text-center mono text-xs text-slate-700 tabular-nums">${val}</td>`;
+  }).join("");
+
+  let oddsHeaderHtml = "";
+  let awayOddsHtml = "";
+  let homeOddsHtml = "";
+  let providerLabel = "";
+
+  if (o) {
+    const sp = fmtSpreadPair(game);
+    const ou = (o.ou !== null && o.ou !== undefined && !isNaN(o.ou)) ? Number(o.ou) : null;
+    const ouStr = ou !== null ? (Number.isInteger(ou) ? `${ou}` : ou.toFixed(1)) : "—";
+    const aSpO = o.awaySpOdds !== null && o.awaySpOdds !== undefined ? `<span class="text-slate-400 text-[10px] ml-0.5">${fmtAmer(o.awaySpOdds)}</span>` : "";
+    const hSpO = o.homeSpOdds !== null && o.homeSpOdds !== undefined ? `<span class="text-slate-400 text-[10px] ml-0.5">${fmtAmer(o.homeSpOdds)}</span>` : "";
+    const oO = o.overOdds !== null && o.overOdds !== undefined ? `<span class="text-slate-400 text-[10px] ml-0.5">${fmtAmer(o.overOdds)}</span>` : "";
+    const uO = o.underOdds !== null && o.underOdds !== undefined ? `<span class="text-slate-400 text-[10px] ml-0.5">${fmtAmer(o.underOdds)}</span>` : "";
+    providerLabel = `<span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">${escapeHtml(o.prov || "DraftKings")}</span>`;
+
+    oddsHeaderHtml = `
+      <th class="pl-3 pr-1 pb-1.5 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-400 border-l border-slate-200 whitespace-nowrap w-[96px]">Spread</th>
+      <th class="px-1 pb-1.5 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap w-[72px]">ML</th>
+      <th class="pl-1 pr-0 pb-1.5 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap w-[108px]">Total</th>`;
+
+    awayOddsHtml = `
+      <td class="pl-3 pr-1 py-1 border-l border-slate-200 align-middle">
+        <div class="bg-white border border-slate-200 rounded px-1.5 py-1 mono text-[11px] font-semibold text-slate-900 text-center whitespace-nowrap">${sp.away}${aSpO}</div>
+      </td>
+      <td class="px-1 py-1 align-middle">
+        <div class="bg-white border border-slate-200 rounded px-1.5 py-1 mono text-[11px] font-semibold text-slate-900 text-center whitespace-nowrap">${fmtAmer(o.awayML)}</div>
+      </td>
+      <td class="pl-1 pr-0 py-1 align-middle">
+        <div class="bg-white border border-slate-200 rounded px-1.5 py-1 mono text-[11px] font-semibold text-slate-900 text-center whitespace-nowrap">${ou !== null ? `O ${ouStr}` : "—"}${oO}</div>
+      </td>`;
+
+    homeOddsHtml = `
+      <td class="pl-3 pr-1 py-1 border-l border-slate-200 align-middle">
+        <div class="bg-white border border-slate-200 rounded px-1.5 py-1 mono text-[11px] font-semibold text-slate-900 text-center whitespace-nowrap">${sp.home}${hSpO}</div>
+      </td>
+      <td class="px-1 py-1 align-middle">
+        <div class="bg-white border border-slate-200 rounded px-1.5 py-1 mono text-[11px] font-semibold text-slate-900 text-center whitespace-nowrap">${fmtAmer(o.homeML)}</div>
+      </td>
+      <td class="pl-1 pr-0 py-1 align-middle">
+        <div class="bg-white border border-slate-200 rounded px-1.5 py-1 mono text-[11px] font-semibold text-slate-900 text-center whitespace-nowrap">${ou !== null ? `U ${ouStr}` : "—"}${uO}</div>
+      </td>`;
+  }
+
+  box.innerHTML = `
+    <div class="rounded-lg bg-slate-50 border border-slate-200/80 px-3 py-2.5 overflow-x-auto">
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">${isHalves ? "Scoring by Half" : "Scoring by Quarter"}${o ? " &amp; Odds" : ""}</span>
+        ${providerLabel}
+      </div>
+      <table class="w-full border-collapse">
+        <thead>
+          <tr class="border-b border-slate-200/80">
+            <th class="pr-3 pb-1.5 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-400">Team</th>
+            ${periodLabels.map(lbl => `<th class="px-2 pb-1.5 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-400 w-10">${lbl}</th>`).join("")}
+            <th class="px-2.5 pb-1.5 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-600 w-12">Full</th>
+            ${oddsHeaderHtml}
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="border-b border-slate-200/60">
+            <td class="pr-3 py-1.5">
+              <div class="flex items-center gap-1.5 whitespace-nowrap">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${escapeHtml(game.away.color || "#334155")}"></span>
+                <span class="text-xs font-bold ${awayWon ? "text-slate-900" : "text-slate-700"}">${escapeHtml(game.away.name || game.away.abbr)}</span>
+              </div>
+            </td>
+            ${buildPeriodCells(awayLs)}
+            <td class="px-2.5 py-1.5 text-center mono text-xs font-bold ${awayWon ? "text-slate-900" : "text-slate-700"} tabular-nums">${hasScores ? (game.away.score ?? "—") : "—"}</td>
+            ${awayOddsHtml}
+          </tr>
+          <tr>
+            <td class="pr-3 py-1.5">
+              <div class="flex items-center gap-1.5 whitespace-nowrap">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${escapeHtml(game.home.color || "#334155")}"></span>
+                <span class="text-xs font-bold ${homeWon ? "text-slate-900" : "text-slate-700"}">${escapeHtml(game.home.name || game.home.abbr)}</span>
+              </div>
+            </td>
+            ${buildPeriodCells(homeLs)}
+            <td class="px-2.5 py-1.5 text-center mono text-xs font-bold ${homeWon ? "text-slate-900" : "text-slate-700"} tabular-nums">${hasScores ? (game.home.score ?? "—") : "—"}</td>
+            ${homeOddsHtml}
+          </tr>
+        </tbody>
+      </table>
+    </div>`;
+  box.classList.remove("hidden");
+}
+
+function buildSoccerOddsBarHtml(m) {
+  const o = m && m.odds;
+  if (!o) return "";
+  const ou = (o.ou !== null && o.ou !== undefined && !isNaN(o.ou)) ? Number(o.ou) : null;
+  const ouStr = ou !== null ? `O/U ${Number.isInteger(ou) ? ou : ou.toFixed(1)}` : "";
+  return `
+    <div class="px-4 py-1.5 bg-slate-50/50 border-b border-slate-100 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] mono text-slate-600">
+      <span class="font-sans text-[9px] font-bold uppercase tracking-wider text-slate-400">Odds (${escapeHtml(o.prov || "DK")})</span>
+      <span><strong class="text-slate-800">${escapeHtml(m.home.abbr)}</strong> ${fmtAmer(o.homeML)}</span>
+      <span><strong class="text-slate-800">Draw</strong> ${fmtAmer(o.drawML)}</span>
+      <span><strong class="text-slate-800">${escapeHtml(m.away.abbr)}</strong> ${fmtAmer(o.awayML)}</span>
+      ${ouStr ? `<span class="text-slate-300">|</span><span><strong class="text-slate-800">${ouStr}</strong> (O ${fmtAmer(o.overOdds)} / U ${fmtAmer(o.underOdds)})</span>` : ""}
+    </div>`;
+}
+
+// --- Home Page: Today's & Yesterday's Games (Priority: NFL > NBA > CFB > CBB > Soccer) ---
+const HOME_LEAGUE_PRIORITY = { nfl: 0, nba: 1, cfb: 2, cbb: 3, soccer: 4 };
+const HOME_LEAGUE_BADGE = {
+  nfl: "bg-blue-900 text-white",
+  nba: "bg-orange-600 text-white",
+  cfb: "bg-purple-800 text-white",
+  cbb: "bg-indigo-600 text-white",
+  soccer: "bg-emerald-700 text-white",
+};
+const HOME_LEAGUE_LABEL = {
+  nfl: "NFL",
+  nba: "NBA",
+  cfb: "CFB",
+  cbb: "CBB",
+  soccer: "Soccer",
+};
+
+function collectAllGamesForDate(isoDate) {
+  const out = [];
+  // 1. NFL (scan all weeks for matching ET date)
+  const nflWeeks = EMBEDDED_DATA.nflWeeks || {};
+  Object.values(nflWeeks).forEach(arr => {
+    (arr || []).forEach(g => {
+      if (getEtIsoDate(g.startUtc) === isoDate) out.push({ lg: "nfl", g });
+    });
+  });
+  // 2. NBA
+  const nbaList = (EMBEDDED_DATA.nbaDays || {})[isoDate] || [];
+  nbaList.forEach(g => out.push({ lg: "nba", g: { ...g, date: isoDate } }));
+  // 3. CFB (scan all weeks including Bowls)
+  const cfbWeeks = EMBEDDED_DATA.cfbWeeks || {};
+  Object.values(cfbWeeks).forEach(arr => {
+    (arr || []).forEach(g => {
+      if (getEtIsoDate(g.startUtc) === isoDate) out.push({ lg: "cfb", g });
+    });
+  });
+  // 4. CBB
+  const cbbList = (EMBEDDED_DATA.cbbDays || {})[isoDate] || [];
+  cbbList.forEach(g => out.push({ lg: "cbb", g: { ...g, date: isoDate } }));
+  // 5. Soccer
+  const socList = Array.isArray(EMBEDDED_DATA.soccer) ? EMBEDDED_DATA.soccer : [];
+  socList.forEach(g => {
+    if (getEtIsoDate(g.startUtc) === isoDate) out.push({ lg: "soccer", g });
+  });
+
+  // Sort: NFL > NBA > CFB > CBB > Soccer, then most recent kickoff first within each league
+  out.sort((a, b) => {
+    const pDiff = (HOME_LEAGUE_PRIORITY[a.lg] ?? 9) - (HOME_LEAGUE_PRIORITY[b.lg] ?? 9);
+    if (pDiff !== 0) return pDiff;
+    return (b.g.startUtc || "").localeCompare(a.g.startUtc || "");
+  });
+  return out;
+}
+
+function buildHomeCardHtml(item, idx) {
+  const { lg, g } = item;
+  const startFc = formatWallClock(g.startUtc);
+  const isFinal = g.statusName === "STATUS_FINAL" || g.statusName === "STATUS_FULL_TIME";
+  const isSched = g.statusName === "STATUS_SCHEDULED";
+  const isLive = !isFinal && !isSched;
+  const awayWon = isFinal && lg !== "soccer" && g.away.score > g.home.score;
+  const homeWon = isFinal && lg !== "soccer" && g.home.score > g.away.score;
+  const borderStyle = "";
+  const lgTag = lg === "soccer" ? escapeHtml(g.league || "Soccer") : HOME_LEAGUE_LABEL[lg];
+  const badgeCls = HOME_LEAGUE_BADGE[lg] || "bg-slate-800 text-white";
+  const awayRk = g.away.rank ? `<span class="text-[10px] font-bold text-purple-700 mr-1">#${g.away.rank}</span>` : "";
+  const homeRk = g.home.rank ? `<span class="text-[10px] font-bold text-purple-700 mr-1">#${g.home.rank}</span>` : "";
+
+  return `
+    <button type="button" data-home-idx="${idx}" class="text-left w-full bg-white rounded-xl border border-slate-200 hover:border-purple-400 hover:shadow-md p-3.5 transition flex flex-col gap-2.5 ${isSched ? "opacity-85" : ""}" ${borderStyle}>
+      <div class="flex items-center justify-between gap-2 text-[11px]">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider shrink-0 ${badgeCls}">${lgTag}</span>
+          <span class="font-semibold uppercase tracking-wider truncate inline-flex items-center gap-1 ${isLive ? "text-emerald-700" : (isSched ? "text-slate-400" : "text-slate-500")}">
+            ${isLive ? `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>` : ""}
+            ${escapeHtml(isFinal ? (lg === "soccer" ? "FT" : "Final") : (g.statusText || "Scheduled"))}
+          </span>
+        </div>
+        <span class="mono text-[10px] font-semibold text-slate-500 shrink-0">${escapeHtml(startFc.short)} ${escapeHtml(startFc.tz)}</span>
+      </div>
+      <div class="flex flex-col gap-1">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(g.away.color)}"></span>
+            <span class="text-sm ${awayWon ? "font-bold text-slate-900" : "font-medium text-slate-700"} truncate">${awayRk}${escapeHtml(g.away.name)}</span>
+          </div>
+          <span class="mono text-base ${awayWon ? "font-extrabold text-slate-900" : "font-semibold text-slate-500"}">${isSched ? "—" : g.away.score}</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(g.home.color)}"></span>
+            <span class="text-sm ${homeWon ? "font-bold text-slate-900" : "font-medium text-slate-700"} truncate">${homeRk}${escapeHtml(g.home.name)}</span>
+          </div>
+          <span class="mono text-base ${homeWon ? "font-extrabold text-slate-900" : "font-semibold text-slate-500"}">${isSched ? "—" : g.home.score}</span>
+        </div>
+      </div>
+      ${lg === "soccer" ? (g.odds ? `<div class="mt-1 pt-1.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1 text-[10px] mono text-slate-600"><span><strong class="text-slate-800">${escapeHtml(g.away.abbr)}</strong> ${fmtAmer(g.odds.awayML)}</span><span><strong class="text-slate-800">D</strong> ${fmtAmer(g.odds.drawML)}</span><span><strong class="text-slate-800">${escapeHtml(g.home.abbr)}</strong> ${fmtAmer(g.odds.homeML)}</span>${g.odds.ou !== null && g.odds.ou !== undefined ? `<span>O/U ${g.odds.ou}</span>` : ""}</div>` : "") : buildOdds6BoxHtml(g)}
+    </button>`;
+}
+
+function renderHomeSection(el, title, isoDate, items, expanded, expandKey) {
+  if (!el) return;
+  const shown = expanded ? items : items.slice(0, 10);
+  const remaining = Math.max(0, items.length - 10);
+  let html = `
+    <div class="flex items-center justify-between px-1">
+      <div class="flex items-center gap-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-800">${escapeHtml(title)}</h2>
+        <span class="text-[11px] text-slate-500 mono">${escapeHtml(formatShortIsoDate(isoDate))}</span>
+      </div>
+      <span class="text-[11px] text-slate-400 mono">${items.length} game${items.length === 1 ? "" : "s"}</span>
+    </div>`;
+
+  if (!items.length) {
+    html += `<div class="bg-white rounded-xl border border-slate-200 p-6 text-center text-xs text-slate-500">No games found for this filter.</div>`;
+  } else {
+    html += `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      ${shown.map((it, i) => buildHomeCardHtml(it, `${expandKey}_${i}`)).join("")}
+    </div>`;
+    if (remaining > 0) {
+      html += `<div class="flex justify-center pt-1">
+        <button type="button" data-home-toggle="${expandKey}" class="px-4 py-2 text-xs font-semibold rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 shadow-sm transition">
+          ${expanded ? "Show Less (Top 10)" : `View More (${remaining} more)`}
+        </button>
+      </div>`;
+    }
+  }
+  el.innerHTML = html;
+
+  const tBtn = el.querySelector(`[data-home-toggle="${expandKey}"]`);
+  if (tBtn) {
+    tBtn.addEventListener("click", () => {
+      state[expandKey] = !state[expandKey];
+      renderHome();
+    });
+  }
+  el.querySelectorAll("[data-home-idx]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const i = Number(btn.dataset.homeIdx.split("_").pop());
+      const item = shown[i];
+      if (!item) return;
+      if (item.lg === "soccer") {
+        state.league = "soccer";
+        state.soccerDate = isoDate;
+        state.view = "scoreboard";
+        pushAppHistory();
+        render();
+        window.scrollTo({ top: 0, behavior: "auto" });
+      } else if (item.lg === "nba") {
+        state.league = "nba";
+        state.scoreboardDate = isoDate;
+        openNbaDayGame(item.g);
+      } else if (item.lg === "cbb") {
+        state.league = "cbb";
+        state.cbbDate = isoDate;
+        openNbaDayGame(item.g, { league: "cbb" });
+      } else if (item.lg === "nfl") {
+        state.league = "nfl";
+        openNflWeekGame(item.g);
+      } else if (item.lg === "cfb") {
+        state.league = "cfb";
+        openNflWeekGame(item.g, { league: "cfb" });
+      }
+    });
+  });
+}
+
+
+function renderHomeTicker() {
+  const tickerEl = document.getElementById("homeTicker");
+  if (!tickerEl) return;
+  const nowMs = Date.now();
+  const cutoffMs = nowMs - 24 * 60 * 60 * 1000;
+  const todayIso = getEtIsoDate(new Date().toISOString());
+  const [ty, tm, td] = todayIso.split("-").map(Number);
+  const yestIso = new Date(Date.UTC(ty, tm - 1, td - 1, 12, 0, 0)).toISOString().slice(0, 10);
+
+  const inWindow = (g) => {
+    if (g.statusName !== "STATUS_FINAL") return false;
+    const ms = Date.parse(g.startUtc || "");
+    if (!isNaN(ms) && ms >= cutoffMs && ms <= nowMs + 3600000) return true;
+    const iso = getEtIsoDate(g.startUtc);
+    return iso === todayIso || iso === yestIso;
+  };
+
+  const items = [];
+  Object.values(EMBEDDED_DATA.nflWeeks || {}).forEach(arr => {
+    (arr || []).forEach(g => { if (inWindow(g)) items.push({ lg: "nfl", label: "NFL", g }); });
+  });
+  Object.values(EMBEDDED_DATA.nbaDays || {}).forEach(arr => {
+    (arr || []).forEach(g => { if (inWindow(g)) items.push({ lg: "nba", label: "NBA", g: { ...g, date: getEtIsoDate(g.startUtc) } }); });
+  });
+  Object.values(EMBEDDED_DATA.cfbWeeks || {}).forEach(arr => {
+    (arr || []).forEach(g => { if (g.top25 && inWindow(g)) items.push({ lg: "cfb", label: "CFB", g }); });
+  });
+  Object.values(EMBEDDED_DATA.cbbDays || {}).forEach(arr => {
+    (arr || []).forEach(g => { if (g.top25 && inWindow(g)) items.push({ lg: "cbb", label: "CBB", g: { ...g, date: getEtIsoDate(g.startUtc) } }); });
+  });
+
+  if (!items.length) {
+    tickerEl.classList.add("hidden");
+    return;
+  }
+
+  items.sort((a, b) => {
+    const pd = (HOME_LEAGUE_PRIORITY[a.lg] ?? 9) - (HOME_LEAGUE_PRIORITY[b.lg] ?? 9);
+    if (pd !== 0) return pd;
+    return (b.g.startUtc || "").localeCompare(a.g.startUtc || "");
+  });
+
+  const makeChip = (it, i) => {
+    const { g, label } = it;
+    const aWon = g.away.score > g.home.score;
+    const hWon = g.home.score > g.away.score;
+    const aRk = g.away.rank ? `#${g.away.rank} ` : "";
+    const hRk = g.home.rank ? `#${g.home.rank} ` : "";
+    return `<button type="button" data-ticker-idx="${i}" class="shrink-0 inline-flex items-center gap-2 px-3 py-2 border-r border-slate-800 hover:bg-slate-800 transition text-[11px] mono whitespace-nowrap">
+      <span class="font-sans text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-800 text-[#00e58f]">${label}</span>
+      <span class="${aWon ? "font-bold text-white" : "text-slate-400"}">${escapeHtml(aRk + g.away.abbr)} ${g.away.score}</span>
+      <span class="text-slate-600">–</span>
+      <span class="${hWon ? "font-bold text-white" : "text-slate-400"}">${escapeHtml(hRk + g.home.abbr)} ${g.home.score}</span>
+      <span class="text-[9px] text-slate-500 font-sans uppercase">F</span>
+    </button>`;
+  };
+
+  const singleHtml = items.map((it, i) => makeChip(it, i)).join("");
+  tickerEl.innerHTML = `<div class="pbp-ticker-wrap flex items-center">
+    <div class="shrink-0 px-2.5 py-2 bg-slate-950 border-r border-slate-800 text-[9px] font-bold uppercase tracking-wider text-slate-400">Final · 24h</div>
+    <div class="overflow-hidden flex-1">
+      <div class="pbp-ticker-track">${singleHtml}${singleHtml}</div>
+    </div>
+  </div>`;
+  tickerEl.classList.remove("hidden");
+
+  tickerEl.querySelectorAll("[data-ticker-idx]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const it = items[Number(btn.dataset.tickerIdx)];
+      if (!it) return;
+      if (it.lg === "nba") { state.league = "nba"; state.scoreboardDate = it.g.date; openNbaDayGame(it.g); }
+      else if (it.lg === "cbb") { state.league = "cbb"; state.cbbDate = it.g.date; openNbaDayGame(it.g, { league: "cbb" }); }
+      else if (it.lg === "nfl") { state.league = "nfl"; openNflWeekGame(it.g); }
+      else if (it.lg === "cfb") { state.league = "cfb"; openNflWeekGame(it.g, { league: "cfb" }); }
+    });
+  });
+}
+
+function renderHome() {
+  const nowIso = getEtIsoDate(new Date().toISOString());
+  const [y, m, d] = nowIso.split("-").map(Number);
+  const yestIso = new Date(Date.UTC(y, m - 1, d - 1, 12, 0, 0)).toISOString().slice(0, 10);
+
+  const sub = document.getElementById("homeDateSubtitle");
+  if (sub) sub.textContent = `Today (${formatShortIsoDate(nowIso)}) & Yesterday (${formatShortIsoDate(yestIso)})`;
+
+  const sel = document.getElementById("homeLeagueSelect");
+  if (sel) sel.value = state.homeLeague;
+
+  const filterFn = (it) => state.homeLeague === "all" || it.lg === state.homeLeague;
+  const todayItems = collectAllGamesForDate(nowIso).filter(filterFn);
+  const yestItems = collectAllGamesForDate(yestIso).filter(filterFn);
+
+  renderHomeTicker();
+  renderHomeSection(document.getElementById("homeTodaySection"), "Today's Games", nowIso, todayItems, state.homeTodayExpanded, "homeTodayExpanded");
+  renderHomeSection(document.getElementById("homeYesterdaySection"), "Yesterday's Games", yestIso, yestItems, state.homeYesterdayExpanded, "homeYesterdayExpanded");
+}
+
+const _homeLgSel = document.getElementById("homeLeagueSelect");
+if (_homeLgSel) {
+  _homeLgSel.addEventListener("change", (e) => {
+    state.homeLeague = e.target.value || "all";
+    state.homeTodayExpanded = false;
+    state.homeYesterdayExpanded = false;
+    renderHome();
+  });
+}
+
+const _btnGoHome = document.getElementById("btnGoHome");
+if (_btnGoHome) {
+  _btnGoHome.addEventListener("click", () => {
+    state.view = "home";
+    pushAppHistory();
+    render();
+    window.scrollTo({ top: 0, behavior: "auto" });
+  });
+}
+
+// --- Draggable League Tab Reordering (persisted in localStorage) ---
+(function initDraggableLeagueTabs() {
+  const bar = document.getElementById("leagueTabsBar");
+  if (!bar) return;
+  const STORAGE_KEY = "pbp_league_order_v1";
+  const applyOrder = (order) => {
+    order.forEach(key => {
+      const btn = bar.querySelector(`[data-league-tab="${key}"]`);
+      if (btn) bar.appendChild(btn);
+    });
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (Array.isArray(saved) && saved.length) applyOrder(saved);
+  } catch (e) {}
+
+  let dragBtn = null;
+  bar.addEventListener("dragstart", (e) => {
+    const target = e.target.closest("[data-league-tab]");
+    if (!target) return;
+    dragBtn = target;
+    target.classList.add("opacity-50");
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = "move";
+      try { e.dataTransfer.setData("text/plain", target.dataset.leagueTab || ""); } catch (err) {}
+    }
+  });
+  bar.addEventListener("dragover", (e) => {
+    if (!dragBtn) return;
+    e.preventDefault();
+    const over = e.target.closest("[data-league-tab]");
+    if (!over || over === dragBtn) return;
+    const rect = over.getBoundingClientRect();
+    const after = (e.clientX - rect.left) > rect.width / 2;
+    bar.insertBefore(dragBtn, after ? over.nextSibling : over);
+  });
+  bar.addEventListener("dragend", () => {
+    if (!dragBtn) return;
+    dragBtn.classList.remove("opacity-50");
+    dragBtn = null;
+    const newOrder = Array.from(bar.querySelectorAll("[data-league-tab]")).map(b => b.dataset.leagueTab);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(newOrder)); } catch (e) {}
+  });
+})();
+
+const _btnToggleInjury = document.getElementById("btnToggleInjury");
+if (_btnToggleInjury) {
+  _btnToggleInjury.addEventListener("click", () => {
+    state.showInjuryReport = !state.showInjuryReport;
+    const g = getCurrentGame();
+    if (g) renderInjuryReport(g);
   });
 }
 
