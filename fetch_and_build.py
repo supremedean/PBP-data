@@ -137,6 +137,45 @@ def backfill_missing_odds(targets):
                 filled += 1
     return filled
 
+def refresh_college_calendar(data, today, prev_odds):
+    from zoneinfo import ZoneInfo
+    eastern = ZoneInfo("America/New_York")
+    days = data.setdefault("cbbDays", {})
+    by_id = {str(g["id"]): g for games in days.values() for g in games}
+    teams = {t["id"]: t for g in by_id.values() for t in (g["home"], g["away"])}
+    for offset in range(-2, 11):
+        date = today + datetime.timedelta(days=offset)
+        try:
+            feed = fetch_json(f"https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?dates={date:%Y%m%d}&groups=50&limit=500")
+            for ev in feed.get("events") or []:
+                game = parse_scoreboard_event(ev, prev_odds)
+                if not game or not game["startUtc"]:
+                    continue
+                comp = ev["competitions"][0]
+                old = by_id.get(game["id"], {})
+                if old.get("statusName") == "STATUS_FINAL" and game["statusName"] != "STATUS_FINAL":
+                    continue
+                for c in comp["competitors"]:
+                    team = game[c["homeAway"]]
+                    backup = teams.get(team["id"], {})
+                    team["abbr"] = team["abbr"] or backup.get("abbr") or team["id"]
+                    team["rec"] = team["rec"] or backup.get("rec", "")
+                    rank = (c.get("curatedRank") or {}).get("current")
+                    team["rank"] = int(rank) if str(rank).isdigit() and 1 <= int(rank) <= 25 else None
+                    team["conf"] = backup.get("conf") or "Other"
+                game["timeTbd"] = comp.get("timeValid") is False or game["statusText"] == "TBD"
+                game["confs"] = sorted({game[k]["conf"] for k in ("home","away")})
+                game["top25"] = bool(game["home"]["rank"] or game["away"]["rank"])
+                by_id[game["id"]] = game
+        except Exception as err:
+            print(f"CBB {date} skipped: {err}")
+    updated = {}
+    for game in sorted(by_id.values(), key=lambda g: g["startUtc"]):
+        day = datetime.datetime.fromisoformat(game["startUtc"].replace("Z", "+00:00")).astimezone(eastern).date()
+        updated.setdefault(day.isoformat(), []).append(game)
+    data["cbbDays"] = updated
+
+
 def main():
     with open(DATA_FILE, "r", encoding="utf-8") as f:
         data = json.load(f)
@@ -153,6 +192,7 @@ def main():
     et_offset = datetime.timedelta(hours=-5)
     today_et = (now_utc + et_offset).date()
 
+    refresh_college_calendar(data, today_et, prev_odds)
     odds_targets = []
 
     # 1. Refresh NBA (-3 to +7 days)
