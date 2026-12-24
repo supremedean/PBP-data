@@ -137,6 +137,27 @@ body.pf-offline{margin:0}
 .pf-offline #headerMenuPanel button{display:block}
 .pf-offline #playerView button,.pf-offline #pf button{box-sizing:border-box}
 #playerView button:disabled{opacity:.65}
+#pfStats[hidden]{display:none!important}
+#pfStats{font-size:14px;margin:6px 0 14px}
+#pfStats label{color:#645e71;font-size:12px;font-weight:600}
+#pfStats select,#pfLine{font:inherit;color:#201735;background:white;border:1px solid #ded9eb;padding:7px 34px 7px 9px;border-radius:8px;margin-left:3px}
+#pfLine{width:78px;padding-right:4px;box-sizing:border-box}
+#pfTotals{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0 14px}
+#pfTotals button{flex:1 0 66px;padding:7px 5px;line-height:1.4;font-size:11px;color:#625678}
+#pfTotals button b{display:block;font-size:18px;color:#211b32}
+#pfTotals button[aria-pressed=true],#pfTotals button[aria-pressed=true] b{background:#5f2ac3;color:white}
+#pfTotals button:hover{border-color:#733bda}
+#pfTrend{background:white;border:1px solid #ded9eb;border-radius:14px;padding:14px 18px}
+#pfStats small{display:block;font-size:12px;color:#665f74}
+.pf-controls{display:flex;gap:10px;flex-wrap:wrap}
+.pf-charts{display:grid;grid-template-columns:1.7fr 1fr;gap:24px;align-items:center;margin:10px 0}
+#pfSlider{display:block;width:100%;accent-color:#6730c7;cursor:pointer;margin:6px 0}
+#pfGraph svg{display:block;width:100%;max-height:173px}
+#pfSummary{font-weight:700;color:#51239e;margin-bottom:6px}
+#pfResults div{display:grid;grid-template-columns:1fr 1fr 55px 52px;gap:4px;border-top:1px solid #eeeaf5;font-size:12px;padding:4px 0;font-variant-numeric:tabular-nums}
+#pfResults b,#pfResults strong{text-align:right}
+#pfLog .pf-running{font-size:11px;white-space:normal;color:#5621a5;font-family:inherit;font-weight:600;min-width:130px}
+@media(max-width:680px){.pf-charts{grid-template-columns:1fr;gap:8px}#pfTrend{padding:12px}#pfStats select{max-width:153px}#pfTotals button{flex-basis:21%}#pfLog .pf-running{width:100%}#pfGraph svg{min-height:100px}}
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
@@ -215,6 +236,22 @@ body.pf-offline{margin:0}
     </div>
     <p id="pfStatus" role="status"></p>
     <nav id="pfCards" aria-label="Games with player events"></nav>
+    <section id="pfStats" hidden>
+      <div class="pf-line"><strong id="pfGame"></strong><label>Period <select id="pfPeriod" aria-label="Period for player and last five">
+        <option value="all">Full game</option><option value="h1">First half</option><option value="h2">Second half</option>
+        <option value="1">First quarter</option><option value="2">Second quarter</option><option value="3">Third quarter</option><option value="4">Fourth quarter</option><option value="ot">Overtime</option>
+      </select></label></div>
+      <div id="pfTotals" aria-label="Filter events by statistic"></div>
+      <section id="pfTrend">
+        <div class="pf-line"><div><strong>Previous 5 games</strong><small id="pfRange"></small></div>
+          <div class="pf-controls"><label>Stat <select id="pfMarket"></select></label>
+          <label>Line <input id="pfLine" type="number" step="0.5" value="0.5"></label></div>
+        </div>
+        <div class="pf-charts"><div><div id="pfGraph"></div><input id="pfSlider" type="range" aria-label="Adjust comparison line" step="0.5" value="0.5"></div>
+        <div><div id="pfSummary" aria-live="polite"></div><div id="pfResults"></div></div></div>
+        <small id="pfCoverage"></small>
+      </section>
+    </section>
     <section id="pfLog" aria-label="Player play-by-play"></section>
     <p id="pfNote">Matches full names and initial–surname mentions anywhere in the play, including secondary roles. Shared initials can overlap. Times are Eastern and come from ESPN. Missing times are never estimated.</p>
   </main>
@@ -1280,7 +1317,7 @@ async function pfDownload(x,g,signal) {
   for (const p of plays) {
     if (!p.text || (p.id && seen.has(p.id))) continue;
     seen.add(p.id);
-    rows.push([p.wallclock||"",p.period?.number,p.clock?.displayValue,p.text,p.awayScore,p.homeScore]);
+    rows.push([p.wallclock||"",p.period?.number,p.clock?.displayValue,p.text,p.awayScore,p.homeScore,p.scoreValue]);
   }
   if (!rows.length || signal.aborted) throw Error("No plays");
   const meta={...g};
@@ -1288,6 +1325,7 @@ async function pfDownload(x,g,signal) {
   if (st) {meta.statusName=st.name;meta.statusText=st.shortDetail||st.detail; }
   for (const t of comp?.competitors||[]) if (["away","home"].includes(t.homeAway) && t.score!=null)
     meta[t.homeAway]={...g[t.homeAway],score:t.score};
+  if(x.lg==="nba" && st?.completed)meta.pfBox=pfReadBox(data.boxscore?.players);
   return {meta,rows,final:st?.completed ?? meta.statusName==="STATUS_FINAL"};
 }
 async function pfLoad(x) {
@@ -1298,7 +1336,13 @@ async function pfLoad(x) {
   for (const g of [...x.games.values()].sort((a,b)=>Date.parse(b.startUtc)-Date.parse(a.startUtc))) {
     if (Date.parse(g.startUtc)>Date.now() && !g.local) continue;
     const cached=pfCache.get(x.lg+g.id);
-    const snapshot=x.lg==="nfl" && EMBEDDED_DATA.playerNFL?.[g.id];
+    const snapshot=x.lg==="nfl" ? EMBEDDED_DATA.playerNFL?.[g.id] : x.lg==="nba" ? EMBEDDED_DATA.playerNBA?.[g.id] : null;
+    if(snapshot && x.lg==="nba"){
+      g.statusName="STATUS_FINAL";g.statusText="Final";
+      const last=snapshot.at(-1);
+      g.away={...g.away,score:last[4]};g.home={...g.home,score:last[5]};
+      g.pfBox=EMBEDDED_DATA.playerBoxes?.[g.id];
+    }
     const rows=cached?.rows || snapshot || g.local?.map(p=>[p.wc,p.q,p.clk,p.tx,p.as,p.hs]);
     if (rows) {pfRecord(x,cached?.meta||g,rows);x.checked++;}
     if (cached?.final || snapshot || (rows && g.statusName==="STATUS_FINAL")) continue;
@@ -1345,7 +1389,7 @@ function pfDraw(x) {
     return `<span><i style="background:${color}"></i>${esc(t.abbr)}<b>${esc(String(t.score??"–"))}</b></span>`;
   }
   const day=g=>Number.isFinite(Date.parse(g.startUtc))?fmtDateAuto.format(new Date(g.startUtc)):esc(g.dateGroup||"");
-  const cards=hits.map(({g,rows})=>`<button data-game="${esc(g.id)}" aria-pressed="${g===current.g}"><small>${day(g).split(",")[0]} <strong>${rows.length} plays</strong></small>${team(g.away)}${team(g.home)}</button>`).join("");
+  const cards=hits.map(({g,rows})=>`<button data-game="${esc(g.id)}" aria-pressed="${g===current.g}"><small>${day(g).split(",")[0]} <strong>${rows.length} play${rows.length===1?"":"s"}</strong></small>${team(g.away)}${team(g.home)}</button>`).join("");
   if (cards!==x.cards) {
     const focused=strip.contains(document.activeElement);
     strip.innerHTML=cards;strip.scrollLeft=scroll;x.cards=cards;
@@ -1357,13 +1401,17 @@ function pfDraw(x) {
     }
   }
   const log=pfEl("Log");
+  const enabled=!!current && !!pfMarkets[x.lg];
+  pfEl("Stats").hidden=!enabled;
   if (!current) {
     log.innerHTML='<div class="pf-line">'+(x.remaining?"Looking for recorded events…":"No matching events in checked logs. Try a full name, an initial and surname, or choose a team.")+'</div>';
     return;
   }
-  const {g,rows}=current;
+  const {g}=current;
+  const events=enabled?pfPanel(x,hits,current):null;
+  const rows=events?events.map(e=>e.row):current.rows;
   let last=NaN,missing=0;
-  const body=rows.map(([wc,q,clk,tx,a,h])=>{
+  const body=rows.map(([wc,q,clk,tx,a,h],i)=>{
     const ms=Date.parse(wc);
     let time="Unavailable";
     if (Number.isFinite(ms)) {
@@ -1372,10 +1420,10 @@ function pfDraw(x) {
     const m=tx.match(x.pattern);
     const desc=esc(tx.slice(0,m.index))+"<mark>"+esc(m[0])+"</mark>"+esc(tx.slice(m.index+m[0].length));
     const period=!q?"—":x.lg==="cbb"?(q<=2?"H"+q:"OT"+(q-2)):quarterLabel(q);
-    return `<tr><td>${time}</td><td>${esc(period)} · ${esc(clk||"—")}</td><td>${esc(String(a??"–"))}–${esc(String(h??"–"))}</td><td>${desc}</td></tr>`;
+    return `<tr><td>${time}</td><td>${esc(period)} · ${esc(clk||"—")}</td><td>${esc(String(a??"–"))}–${esc(String(h??"–"))}</td>${enabled?'<td class="pf-running">'+esc(pfBadges(events[i],x.lg))+'</td>':""}<td>${desc}</td></tr>`;
   }).join("");
-  log.innerHTML=`<div class="pf-line"><strong>${esc(g.away.abbr)} @ ${esc(g.home.abbr)} · ${day(g)} · ${esc(g.statusText||"")}</strong><span>${rows.length} events · ${missing} missing times</span></div>
-    <table><thead><tr><th>Eastern time</th><th>Period · Clock</th><th>Score</th><th>Play description</th></tr></thead><tbody>${body}</tbody></table>`;
+  log.innerHTML=`<div class="pf-line"><strong>${esc(g.away.abbr)} @ ${esc(g.home.abbr)} · ${day(g)} · ${esc(g.statusText||"")}</strong><span>${rows.length} event${rows.length===1?"":"s"} · ${missing} missing times</span></div>
+    <table><thead><tr><th>Eastern time</th><th>Period · Clock</th><th>Score</th>${enabled?"<th>Running totals</th>":""}<th>Play description</th></tr></thead><tbody>${body||'<tr><td colspan="5">No matching plays in this period.</td></tr>'}</tbody></table>`;
 }
 pfOptions();
 pfEl("League").onchange=pfOptions;
@@ -1394,6 +1442,193 @@ pfEl("Cards").onclick=e=>{
 };
 pfEl("Refresh").onclick=()=>pfLoad(pfActive);
 pfEl("Live").onclick=toggleLivePoll;
+// A play can credit different people. Match only the name in the relevant role.
+// A zero-yard catch still credits both reception and yardage markets.
+function pfDelta(lg, pattern, row) {
+  let text = String(row[3] || "").replace(/\s+/g," ").trim();
+  if (!pattern.test(text)) return {};
+  if (lg === "nba" || lg === "cbb") {
+    const secondary = text.match(/\(([^()]+?) (assists|steals|blocks)\)/i);
+    if (secondary && pattern.test(secondary[1])) {
+      return { [{assists:"AST", steals:"STL", blocks:"BLK"}[secondary[2].toLowerCase()]]:1 };
+    }
+    const primary = text.split("(")[0].trim();
+    if (!pattern.test(primary)) return {};
+    const block = primary.match(/^(.+?) blocks /i);
+    if (block) return pattern.test(block[1]) ? {BLK:1} : {};
+    if (/\bmakes\b/i.test(primary)) {
+      const value=Number(row[6]);
+      if ([1,2,3].includes(value)) return value===3 ? {PTS:3,"3PM":1} : {PTS:value};
+      if (/free throw/i.test(primary)) return {PTS:1};
+      if (/\b(?:three|3)[ -](?:point(?:er)?|pt)\b/i.test(primary)) return {PTS:3,"3PM":1};
+      return {PTS:2};
+    }
+    if (/\brebound\b/i.test(primary)) return {REB:1};
+    if (/\bturnover\b/i.test(primary)) return {TOV:1};
+    if (/\bfoul\b/i.test(primary) && !/technical|double tech/i.test(primary)) return {PF:1};
+    return {};
+  }
+  // ESPN appends the corrected ruling to the original call.
+  text = text.split(/\bREVERSED\.\s*/i).pop().replace(/^.*reported in as eligible\.\s*/i,"")
+    .replace(/^(?:\([^)]*\)\s*)+/,"").replace(/#\d+\s+/g,"");
+  if (/\bno play\b|two.point (?:attempt|conversion)|extra point attempt/i.test(text)) return {};
+  // An offense can recover a botched snap before throwing a legal pass.
+  text = text.replace(/^.*?FUMBLES.*?recovers? at [^.]+\.\s*(?=[^,]*? pass\b)/i,"");
+  const play = text.split(/\b(?:FUMBLES?|PENALTY|Lateral to)\b/i)[0];
+  const yards = parseNflYards(play) ?? 0;
+  const td = /\btouchdown\b/i.test(play);
+  const pass = play.match(/^(.+?) pass\b(.*)$/i);
+  if (pass) {
+    const passer = pattern.test(pass[1]);
+    if (/\bintercepted\b/i.test(pass[2])) return passer ? {ATT:1,INT:1} : {};
+    if (/\bincomplete\b/i.test(pass[2])) return passer ? {ATT:1} : {};
+    const target = pass[2].match(/\bto\s+(.+?)(?=\s+(?:to|for|pushed|ran|out|at|ob|inside|on)\b|[([,]|$)/i);
+    if (!target) return {};
+    if (passer) return {ATT:1,CMP:1,PASSY:yards,...(td ? {PASSTD:1} : {})};
+    if (pattern.test(target[1])) return {REC:1,RECY:yards,...(td ? {RECTD:1} : {})};
+    return {};
+  }
+  const runner = play.match(/^(.+?) (?:rush(?:es)?|up the middle|left (?:guard|tackle|end)|right (?:guard|tackle|end)|scrambles|kneels)\b/i);
+  if (runner && pattern.test(runner[1])) return {RUSH:1,RUSHY:yards,...(td ? {RUSHTD:1} : {})};
+  return {};
+}
+const pfMarkets={
+  nfl:{REC:"Receptions",RECY:"Receiving yards",RECTD:"Receiving TDs",RUSH:"Rush attempts",RUSHY:"Rushing yards",RUSHTD:"Rushing TDs",CMP:"Completions",ATT:"Pass attempts",PASSY:"Passing yards",PASSTD:"Passing TDs",INT:"Picks thrown"},
+  nba:{PTS:"Points",REB:"Rebounds",AST:"Assists",PRA:"Points + rebounds + assists","P+R":"Points + rebounds","P+A":"Points + assists","R+A":"Rebounds + assists",STL:"Steals",BLK:"Blocks","S+B":"Steals + blocks","3PM":"Threes made",TOV:"Turnovers",PF:"Personal fouls"}
+};
+const pfCombos={PRA:["PTS","REB","AST"],"P+R":["PTS","REB"],"P+A":["PTS","AST"],"R+A":["REB","AST"],"S+B":["STL","BLK"]};
+const pfShort={RECY:"Rec yds",RECTD:"Rec TD",RUSH:"Rush",RUSHY:"Rush yds",RUSHTD:"Rush TD",PASSY:"Pass yds",PASSTD:"Pass TD"};
+const pfDate=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",month:"short",day:"numeric"});
+function pfSplit(q,period){
+  return period==="all" || (period==="h1" && (q===1||q===2)) || (period==="h2" && (q===3||q===4)) || (period==="ot" && q>4) || Number(period)===q;
+}
+function pfAggregate(x,hit){
+  const period=pfEl("Period").value;
+  if(hit.stats?.period===period)return hit.stats;
+  const totals=Object.fromEntries(Object.keys(pfMarkets[x.lg]).map(k=>[k,0])),events=[];
+  for(const row of hit.rows){
+    if(!pfSplit(Number(row[1]),period))continue;
+    const delta={...pfDelta(x.lg,x.pattern,row)};
+    if(x.lg==="nba")for(const [k,parts] of Object.entries(pfCombos)){
+      if(parts.some(p=>p in delta))delta[k]=parts.reduce((n,p)=>n+(delta[p]||0),0);
+    }
+    for(const k of Object.keys(delta))totals[k]+=delta[k];
+    events.push({row,delta,running:{...totals}});
+  }
+  const box=period==="all" && hit.g.pfBox && Object.entries(hit.g.pfBox).filter(([name])=>x.pattern.test(name));
+  if(box?.length===1){
+    Object.assign(totals,box[0][1]);
+    for(const [k,parts] of Object.entries(pfCombos))totals[k]=parts.reduce((n,p)=>n+totals[p],0);
+  }
+  return hit.stats={period,totals,events};
+}
+function pfBadges(event,lg){
+  if(!event)return "";
+  const {delta:d,running:r}=event;
+  if(lg==="nba"){
+    const keys=Object.keys(d);
+    return keys.map(k=>k+" "+r[k]).join(" · ")||"—";
+  }
+  if("REC" in d)return r.REC+" REC · "+r.RECY+" YDS"+(r.RECTD?" · "+r.RECTD+" TD":"");
+  if("RUSH" in d)return r.RUSH+" RUSH · "+r.RUSHY+" YDS"+(r.RUSHTD?" · "+r.RUSHTD+" TD":"");
+  if("ATT" in d)return r.CMP+"/"+r.ATT+" · "+r.PASSY+" YDS · "+r.PASSTD+" TD · "+r.INT+" INT";
+  return "—";
+}
+function pfTrendDraw(x){
+  if(!x.previous)return;
+  const market=pfEl("Market").value,field=pfEl("Line"),slider=pfEl("Slider");
+  const data=x.previous.map(hit=>{
+    const g=hit.g,away=g.away.abbr,home=g.home.abbr;
+    return {v:pfAggregate(x,hit).totals[market],date:pfDate.format(new Date(g.startUtc)),opp:x.clubs.includes(away)?"@ "+home:x.clubs.includes(home)?"vs "+away:away+"–"+home};
+  });
+  const values=data.map(d=>d.v),line=field.valueAsNumber;
+  if(!Number.isFinite(line))return;
+  const low=Math.min(0,...values,line),high=Math.max(1,...values,line);
+  slider.min=Math.floor(Math.min(0,...values,line));
+  slider.max=Math.ceil(Math.max(5,...values.map(v=>v*1.25),line));
+  slider.step=Number.isInteger(line*2)?"0.5":"any";
+  slider.value=line;
+  const y=v=>124-(v-low)*95/(high-low);
+  const over=values.filter(v=>v>line).length,tie=values.filter(v=>v===line).length;
+  const count=data.length;
+  pfEl("Summary").textContent=count?over+" of "+count+" over · "+(count-over-tie)+" under · "+tie+" tied":"No earlier appearances available";
+  pfEl("Range").textContent=pfEl("Period").selectedOptions[0].textContent+" · Newest first"+(count?" · Average "+(values.reduce((s,v)=>s+v,0)/count).toFixed(2):"");
+  let bars="",list="";
+  data.forEach(({v,date,opp},i)=>{
+    const color=v>line?"#087859":v<line?"#c93349":"#635b74";
+    const label=v>line?"Over":v<line?"Under":"Tie";
+    const cx=48+i*96,top=Math.min(y(0),y(v)),height=Math.max(4,Math.abs(y(0)-y(v)));
+    bars+=`<rect x="${cx-24}" y="${top-(v===0?4:0)}" width="48" height="${height}" fill="${color}" rx="3"/>
+      <text x="${cx}" y="${top-8}" fill="${color}" font-weight="700">${v}</text>
+      <text x="${cx}" y="148" fill="#504661">${date}</text>`;
+    list+=`<div><span>${date}</span><span>${escapeHtml(opp)}</span><b>${v}</b><strong style="color:${color}">${label}</strong></div>`;
+  });
+  pfEl("Graph").innerHTML=count?`<svg viewBox="0 0 536 158" aria-hidden="true" text-anchor="middle" font-size="15">
+    <path d="M0 ${y(0)}H480" stroke="#ded9eb"/>${bars}
+    <path d="M0 ${y(line)}H482" stroke="#422285" stroke-dasharray="5 4" stroke-width="1.7"/>
+    <text x="508" y="${y(line)+5}" fill="#5425af" font-weight="700">${line}</text></svg>`:"";
+  pfEl("Results").innerHTML=list;
+}
+function pfPanel(x,hits,current){
+  if(!x.ready){
+    x.ready=true;x.filter="";x.lines={};
+    pfEl("Period").value="all";
+    pfEl("Market").innerHTML=Object.entries(pfMarkets[x.lg]).map(([k,label])=>`<option value="${k}">${label}</option>`).join("");
+    pfEl("Line").value=x.lg==="nba"?19.5:0.5;
+  }
+  const g=current.g,stat=pfAggregate(x,current);
+  pfEl("Game").textContent=g.away.abbr+" @ "+g.home.abbr+" · "+(Number.isFinite(Date.parse(g.startUtc))?fmtDateAuto.format(new Date(g.startUtc)):"Game")+" · Player totals";
+  pfEl("Totals").innerHTML=Object.entries({"":current.rows.length,...stat.totals}).map(([k,v])=>
+    `<button data-stat="${k}" title="${pfMarkets[x.lg][k]||"All events"}" aria-pressed="${x.filter===k}">${pfShort[k]||k||"All plays"}<b>${k?v:stat.events.length}</b></button>`).join("");
+  // Choose full-game appearances before applying a period or stat filter.
+  x.previous=hits.filter(h=>Date.parse(h.g.startUtc)<Date.parse(g.startUtc) && (/FINAL/.test(h.g.statusName)||/^Final/i.test(h.g.statusText))).slice(0,5);
+  const incomplete=x.failed||x.remaining||x.pending;
+  pfEl("Coverage").textContent=(incomplete?"Partial coverage · Some games are loading or unavailable. ":"")+
+    "Prior completed games with a player mention. No events in the selected period count as zero. Halves exclude overtime. Full-game NBA totals use ESPN box scores when available. Splits and running totals come from plays and may differ after corrections.";
+  pfTrendDraw(x);
+  return stat.events.filter(e=>!x.filter||x.filter in e.delta);
+}
+pfEl("Period").onchange=()=>pfDraw(pfActive);
+pfEl("Totals").onclick=e=>{
+  const b=e.target.closest("button[data-stat]");
+  if(!b)return;
+  const x=pfActive;
+  x.filter=b.dataset.stat===x.filter?"":b.dataset.stat;
+  pfDraw(x);
+};
+pfEl("Market").onchange=e=>{
+  const k=e.target.value;
+  pfEl("Line").value=pfActive.lines[k]??({PTS:19.5,PRA:29.5,RECY:39.5,PASSY:199.5,RUSHY:9.5}[k]??0.5);
+  pfTrendDraw(pfActive);
+};
+pfEl("Slider").oninput=e=>{
+  pfEl("Line").value=e.target.value;
+  pfEl("Line").dispatchEvent(new Event("input"));
+};
+pfEl("Line").oninput=e=>{
+  if(!Number.isFinite(e.target.valueAsNumber))return;
+  pfActive.lines[pfEl("Market").value]=e.target.valueAsNumber;
+  pfTrendDraw(pfActive);
+};
+pfEl("Line").onchange=e=>{
+  if(!Number.isFinite(e.target.valueAsNumber))e.target.value=pfEl("Slider").value;
+  pfTrendDraw(pfActive);
+};
+function pfReadBox(teams){
+  const result={};
+  for(const team of teams||[])for(const group of team.statistics||[])for(const a of group.athletes||[]){
+    const name=a.athlete?.displayName;
+    if(!name||!a.stats?.length)continue;
+    const stats={};
+    for(const k of ["PTS","REB","AST","STL","BLK","TOV","PF","3PM"]){
+      const n=parseInt(a.stats[group.labels?.indexOf(({TOV:"TO","3PM":"3PT"})[k]||k)],10);
+      if(Number.isFinite(n))stats[k]=n;
+    }
+    if("PTS" in stats)result[name]=stats;
+  }
+  return result;
+}
+
 
 // ---------- VIEW 1: SCOREBOARD ----------
 function buildGameCardHtml(g) {
