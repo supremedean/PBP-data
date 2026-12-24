@@ -15,6 +15,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 DATA_FILE = "pbp_data_v2.json"
 TEMPLATE_FILE = "template.html"
 OUT_HTML = "index.html"
+LOG_DIR = "logs"
+PLAY_LOGS = {"playerNBA": "nba", "playerNFL": "nfl", "playerNHL": "nhl"}
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; PBP-WallClock-Updater/1.0)"}
 
 def fetch_json(url, retries=3):
@@ -272,10 +274,19 @@ def main():
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, separators=(",", ":"))
 
+    build_page(data)
+
+
+def build_page(data):
     with open(TEMPLATE_FILE, "r", encoding="utf-8") as f:
         tpl = f.read()
-    with open(DATA_FILE, "r", encoding="utf-8") as f:
-        raw = f.read()
+    # Season play logs ship as separate files that player pages load on demand
+    os.makedirs(LOG_DIR, exist_ok=True)
+    page = dict(data)
+    for key, league in PLAY_LOGS.items():
+        with open(os.path.join(LOG_DIR, league + ".json"), "w", encoding="utf-8") as f:
+            json.dump(page.pop(key, {}), f, separators=(",", ":"))
+    raw = json.dumps(page, separators=(",", ":")).replace("<", "\\u003c")
     out = tpl.replace("__PBP_DATA_PLACEHOLDER__", raw)
     with open(OUT_HTML, "w", encoding="utf-8") as f:
         f.write(out)
