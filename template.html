@@ -498,7 +498,11 @@ header.inGame #pf #pfName{height:34px}
 #clubGames{overflow:hidden}
 #clubMore{width:100%;margin-top:8px;border-radius:10px;padding:10px;background:var(--pp-surface-alt);color:var(--pp-accent);font-weight:650;font-size:13px}
 #pfScope .teamLink{font-weight:650;color:var(--pp-accent);text-transform:none;letter-spacing:normal}
-</style></head>
+</style><style>
+#tableBody tr[id] td:first-child .play-window,#pfLog tbody td:first-child .play-window{font-size:11px;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--pp-text-muted)}
+@media(max-width:760px){#tableBody tr[id] td:first-child .play-window,#pfLog tbody td:first-child .play-window{font-size:12px}}
+</style>
+</head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
 
   <!-- Top Header (Slim single-row bar for mobile & desktop) -->
@@ -815,7 +819,7 @@ header.inGame #pf #pfName{height:34px}
           <span id="tableStatus" class="font-semibold text-slate-700">—</span>
           <span id="filterSummary" class="text-slate-500"></span>
         </div>
-        <div class="text-[11px] text-slate-500 hidden sm:block">Amber Δ badge indicates ≥ 90s real-world gap between plays</div>
+        <div class="text-[11px] text-slate-500 hidden sm:block">Amber gaps are ≥ 90s. Ranges use the surrounding plays.</div>
       </div>
 
       <div id="tableScroll" class="table-scroll overflow-x-auto overflow-y-auto max-h-[620px]">
@@ -1125,11 +1129,11 @@ const fmtDateAuto = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric",
 });
 
-function formatWallClock(utcIso) {
+function formatWallClock(utcIso, mode=state.tzMode) {
   if (!utcIso) return { display: "—", short: "—", tz: "", hhmm: "", ms: NaN, dateStr: "" };
   const d = new Date(utcIso);
   if (Number.isNaN(d.getTime())) return { display: "—", short: "—", tz: "", hhmm: "", ms: NaN, dateStr: "" };
-  if (state.tzMode === "auto") {
+  if (mode === "auto") {
     const parts = fmtAuto.formatToParts(d);
     const tz = (parts.find(p => p.type === "timeZoneName") || {}).value || "ET";
     const timeStr = fmtAuto.format(d).replace(` ${tz}`, "");
@@ -1558,9 +1562,92 @@ function extractNhlPlayers(tx, roster) {
   return { player: "", secondary: "", secRole: "", kind: "other" };
 }
 
+// Keep official play order and provider times. A stale substitution must not
+// become the baseline for either the next time interval or the next score.
+function basketballTimeline(plays) {
+  const timeline=plays.map(p=>{
+    const [wc,q,clk,tx,away,home]=Array.isArray(p)?p:[p.wc,p.q,p.clk,p.tx,p.as,p.hs];
+    return {ms:typeof wc==="number"?wc:Date.parse(wc),q,clk,away,home,
+      sub:p.cat==="sub"||/enters the game for|substitution/i.test(tx||"")};
+  });
+  let lastTime=null;
+  for(let i=0;i<timeline.length;i++){
+    const item=timeline[i], prev=timeline[i-1];
+    const {ms,sub}=item;
+    if(sub && prev && item.q===prev.q && item.clk===prev.clk &&
+       item.away<=prev.away && item.home<=prev.home){
+      item.away=prev.away;
+      item.home=prev.home;
+    }
+    item.deltaSec=null;
+    item.reversedClock=false;
+    if(!Number.isFinite(ms))continue;
+    if(lastTime!==null && ms<lastTime){
+      item.reversedClock=true;
+      continue;
+    }
+    // Some review batches carry an end-of-game time. A sustained return
+    // to earlier times should not invalidate the rest of the game.
+    if(lastTime===null || ms-lastTime>=90000){
+      const earlier=new Set();
+      for(let j=i+1;j<timeline.length&&j<=i+20;j++){
+        const next=timeline[j];
+        if(next.sub||!Number.isFinite(next.ms)||next.ms===ms)continue;
+        if(next.ms>ms)break;
+        if(lastTime===null||next.ms>=lastTime)earlier.add(next.ms);
+        if(earlier.size>=3){item.reversedClock=true;break;}
+      }
+      if(item.reversedClock)continue;
+    }
+    if(lastTime!==null)item.deltaSec=(ms-lastTime)/1000;
+    lastTime=ms;
+  }
+  // Resolve the bounds before applying any player or event filters.
+  let left=null;
+  for(const item of timeline){
+    if(item.reversedClock)item.startMs=left;
+    else if(Number.isFinite(item.ms))left=item.ms;
+  }
+  let right=null;
+  for(let i=timeline.length-1;i>=0;i--){
+    const item=timeline[i];
+    if(item.reversedClock)item.endMs=right;
+    else if(Number.isFinite(item.ms))right=item.ms;
+  }
+  return timeline;
+}
+
+function timeWindow(item,mode=state.tzMode){
+  const empty={display:"Time unavailable",ms:NaN,tz:"",hhmm:"",short:"—",dateStr:""};
+  if(!Number.isFinite(item.startMs)||!Number.isFinite(item.endMs))return empty;
+  const lo=formatWallClock(item.startMs,mode),hi=formatWallClock(item.endMs,mode);
+  if(lo.tz!==hi.tz || !lo.display || !hi.display)return empty;
+  const meridian=hi.display.match(/\s[AP]M$/)?.[0];
+  const start=meridian&&lo.display.endsWith(meridian)?lo.display.slice(0,-meridian.length):lo.display;
+  const display=item.startMs===item.endMs?"≈ "+lo.display:start+"–"+hi.display;
+  return {...empty,display,tz:hi.tz,start:lo.hhmm,end:hi.hhmm,
+    fromUtc:new Date(item.startMs).toISOString(),toUtc:new Date(item.endMs).toISOString()};
+}
+
+function matchesTimeWindow(fc,from,to){
+  if(!from&&!to)return true;
+  if(!fc.start||!fc.end)return false;
+  const spans=(a,b)=>a<=b?[[a,b]]:[[a,"23:59"],["00:00",b]];
+  return spans(fc.start,fc.end).some(([a,b])=>spans(from||"00:00",to||"23:59").some(([c,d])=>a<=d&&c<=b));
+}
+
+function basketballPoints(text,value,change) {
+  if(/free throw/i.test(text))return 1;
+  if([1,2,3].includes(Number(value)))return Number(value);
+  if(/\b(?:three|3)[ -](?:point(?:er)?|pt)\b/i.test(text))return 3;
+  if([1,2,3].includes(change))return change;
+  return /\bmakes\b/i.test(text)?2:0;
+}
+
 function computeEnrichedPlays(game) {
   const cacheKey = `${state.league}|${game.id}|${state.tzMode}|${game.plays.length}`;
   if (enrichedCache.has(cacheKey)) return enrichedCache.get(cacheKey);
+  const timeline=isBasketball()?basketballTimeline(game.plays):null;
   let prevMs = null;
   let prevScoreSum = 0;
   const stats = new Map();
@@ -1570,12 +1657,16 @@ function computeEnrichedPlays(game) {
   const roster = game.playerTeams ? Object.keys(game.playerTeams).sort((a, b) => b.length - a.length) : [];
 
   const result = game.plays.map((p, idx) => {
-    const fc = formatWallClock(p.wc);
-    const reversedClock = isBasketball() && prevMs !== null && fc.ms < prevMs;
-    const deltaSec = (!reversedClock && prevMs !== null && !Number.isNaN(fc.ms)) ? Math.max(0, (fc.ms - prevMs) / 1000) : null;
+    const timing=timeline?.[idx];
+    const fc=timing?.reversedClock?timeWindow(timing):formatWallClock(p.wc);
+    if(timing && (timing.away!==p.as||timing.home!==p.hs))p={...p,as:timing.away,hs:timing.home};
+    const reversedClock=timing?.reversedClock??false;
+    const deltaSec=timing?timing.deltaSec:
+      (prevMs!==null && Number.isFinite(fc.ms)?Math.max(0,(fc.ms-prevMs)/1000):null);
     if (!Number.isNaN(fc.ms)) prevMs = fc.ms;
     const scoreSum = (p.as || 0) + (p.hs || 0);
-    const scoreDelta = Math.max(0, scoreSum - prevScoreSum);
+    const change=Math.max(0,scoreSum-prevScoreSum);
+    const scoreDelta=timing && p.sc ? basketballPoints(p.tx,p.scoreValue,change) : change;
     const scoreChanged = scoreDelta > 0;
     prevScoreSum = scoreSum;
 
@@ -1751,6 +1842,7 @@ function getFilteredPlays(enriched) {
     if (state.teamFilter !== "all" && p.tm !== state.teamFilter) return false;
     if (state.playerFilter !== "all" && p.player !== state.playerFilter && p.secondary !== state.playerFilter && p.third !== state.playerFilter && p.goalie !== state.playerFilter) return false;
     if (isFootball() && state.driveFilter !== "all" && p.dr !== Number(state.driveFilter)) return false;
+    if(p.reversedClock&&!matchesTimeWindow(p.fc,state.timeFrom,state.timeTo))return false;
     if (state.timeFrom && p.fc.hhmm && p.fc.hhmm < state.timeFrom) return false;
     if (state.timeTo && p.fc.hhmm && p.fc.hhmm > state.timeTo) return false;
     if (q) {
@@ -1856,6 +1948,19 @@ function pfStart(query, restore=false) {
 }
 function pfRecord(x,g,rows) {
   g={...g,playerClub:x.games.get(String(g.id))?.playerClub||x.clubs[0]};
+  if(x.lg==="nba"||x.lg==="cbb"){
+    const timeline=basketballTimeline(rows);
+    rows=rows.map((r,i)=>{
+      const t=timeline[i];
+      const prev=timeline[i-1];
+      const infer=r[6]==null && /\bmakes\b/i.test(r[3]);
+      if(!infer&&!t.reversedClock && r[4]===t.away && r[5]===t.home)return r;
+      const copy=r.slice();
+      if(infer)copy[6]=basketballPoints(r[3],null,t.away+t.home-(prev?.away||0)-(prev?.home||0));
+      copy[4]=t.away;copy[5]=t.home;if(t.reversedClock)copy.timeWindow=timeWindow(t,"auto");
+      return copy;
+    });
+  }
   const matches=rows.filter(p=>x.lg==="nhl"?hockeyMatches(x.pattern,p):x.pattern.test(p[3]||""));
   const hockeyBox=x.lg==="nhl"&&Object.entries(g.pfBox||{}).find(([n])=>x.pattern.test(n))?.[1];
   const unknownGA=hockeyBox?.GA>0&&matches.filter(r=>r[7]?.[5]&&x.pattern.test(r[7][5])).length!==hockeyBox.GA;
@@ -1964,13 +2069,13 @@ async function pfLoad(x) {
     const cached=pfCache.get(x.lg+g.id);
     const snapshot=x.lg==="nfl" ? EMBEDDED_DATA.playerNFL?.[g.id] : x.lg==="nba" ? EMBEDDED_DATA.playerNBA?.[g.id] : x.lg==="nhl" ? EMBEDDED_DATA.playerNHL?.[g.id] : null;
     if(snapshot&&x.lg==="nhl")g.pfBox=EMBEDDED_DATA.playerBoxes?.[g.id];
-    if(snapshot && x.lg==="nba"){
+    if(snapshot && !cached && x.lg==="nba"){
       g.statusName="STATUS_FINAL";g.statusText="Final";
       const last=snapshot.at(-1);
       g.away={...g.away,score:last[4]};g.home={...g.home,score:last[5]};
       g.pfBox=EMBEDDED_DATA.playerBoxes?.[g.id];
     }
-    const rows=cached?.rows || snapshot || g.local?.map(p=>[p.wc,p.q,p.clk,p.tx,p.as,p.hs,p.sc,p.hc]);
+    const rows=cached?.rows || snapshot || g.local?.map(p=>[p.wc,p.q,p.clk,p.tx,p.as,p.hs,(x.lg==="nba"||x.lg==="cbb")?p.scoreValue:p.sc,p.hc]);
     if (rows) {pfRecord(x,cached?.meta||g,rows);x.checked++;}
     if (cached?.final || snapshot || (rows && g.statusName==="STATUS_FINAL" && x.lg!=="cbb")) continue;
     if (!x.clubs.length) {x.pending++;continue;}
@@ -2043,8 +2148,12 @@ function pfDraw(x) {
   const body=rows.map(([wc,q,clk,tx,a,h],i)=>{
     const ms=Date.parse(wc);
     let time="Unavailable";
-    if (Number.isFinite(ms)) {
-      time=fmtAuto.format(new Date(ms))+(ms<last?" ⚠":""); last=ms;
+    if(rows[i].timeWindow){
+      const win=rows[i].timeWindow;
+      time='<span class="play-window" title="Exact time unavailable. Range uses surrounding plays.">'+esc(win.display+" "+win.tz)+'</span>';
+    }else if (Number.isFinite(ms)) {
+      const warn=x.lg==="nba"||x.lg==="cbb"?false:ms<last;
+      time=fmtAuto.format(new Date(ms))+(warn?' <span title="Source time out of order" aria-label="Source time out of order">⚠</span>':""); last=ms;
     } else missing++;
     const m=tx.match(x.pattern);
     const desc=!m?esc(tx):esc(tx.slice(0,m.index))+"<mark>"+esc(m[0])+"</mark>"+esc(tx.slice(m.index+m[0].length));
@@ -3185,6 +3294,7 @@ async function openNbaDayGame(meta, opts = {}) {
         hs: Number(p.homeScore || 0),
         tm: (teams[tid] && teams[tid].abbr) || "",
         sc: p.scoringPlay ? 1 : 0,
+        scoreValue: p.scoreValue,
         cat: classifyNbaClient(p),
         tx: p.text || "",
       };
@@ -3210,6 +3320,12 @@ async function openNbaDayGame(meta, opts = {}) {
       ...extractInjuriesAndDnps(data),
     };
     const prevCount = existing && existing.plays ? existing.plays.length : 0;
+    for(const key of enrichedCache.keys())if(key.startsWith(_bTargetLeague+"|"+loaded.id+"|"))enrichedCache.delete(key);
+    const final=loaded.feedStatus?.completed??loaded.statusName==="STATUS_FINAL";
+    const profileMeta={...meta,away,home,statusName:loaded.statusName,statusText:loaded.statusText};
+    if(final)profileMeta.pfBox=pfReadBox(data.boxscore?.players,_bTargetLeague);
+    pfCache.set(_bTargetLeague+loaded.id,{final,meta:profileMeta,
+      rows:plays.filter(p=>p.tx).map(p=>[p.wc,p.q,p.clk,p.tx,p.as,p.hs,p.scoreValue])});
     if (!EMBEDDED_DATA[_bTargetLeague]) EMBEDDED_DATA[_bTargetLeague] = [];
     if (!state.customGames[_bTargetLeague]) state.customGames[_bTargetLeague] = [];
     const preIdx = EMBEDDED_DATA[_bTargetLeague].findIndex(g => g.id === loaded.id);
@@ -3747,7 +3863,7 @@ function renderPeriodMilestones(game, enriched) {
   const qStarts = new Map();
   const qEnds = new Map();
   enriched.forEach(p => {
-    if (!p.q || Number.isNaN(p.fc.ms)) return;
+    if (!p.q || p.reversedClock || Number.isNaN(p.fc.ms)) return;
     if (!qStarts.has(p.q)) qStarts.set(p.q, p.fc);
     qEnds.set(p.q, p.fc);
   });
@@ -3793,8 +3909,8 @@ function renderPeriodMilestones(game, enriched) {
   }
   const last = enriched[enriched.length - 1];
   const done=gameFinished(game);
-  const recent=done?last:enriched.findLast(p=>Number.isFinite(p.fc.ms));
-  if (recent && Number.isFinite(recent.fc.ms)) {
+  const recent=done?last:enriched.findLast(p=>!p.reversedClock&&Number.isFinite(p.fc.ms));
+  if (recent && !recent.reversedClock && Number.isFinite(recent.fc.ms)) {
     cards.push({ label: done?"Final":"Last update", sub: done?"End of Game":"Latest timed play", time: recent.fc.display, tz: recent.fc.tz, tone: done?"emerald":"indigo" });
   }
 
@@ -4389,9 +4505,7 @@ function buildRowHtml(p, game) {
   const homeColor = game.home.color || "#334155";
   const tmColor = p.tm === game.away.abbr ? awayColor : (p.tm === game.home.abbr ? homeColor : "#64748b");
   const isLongStop = p.deltaSec !== null && p.deltaSec >= 90;
-  const deltaHtml = p.reversedClock
-    ? '<span class="text-xs text-amber-700 ml-1.5">Wallclock reversed</span>'
-    : state.showDelta && p.deltaSec !== null
+  const deltaHtml = state.showDelta && p.deltaSec !== null
     ? `<span class="mono text-[10px] px-1.5 py-0.5 rounded ml-1.5 ${isLongStop ? "bg-amber-100 text-amber-800 font-bold" : "bg-slate-100 text-slate-500"}">${formatDelta(p.deltaSec)}</span>`
     : "";
   const playMeta=`<div class="playMeta"><span>${escapeHtml(game.away.abbr)} ${p.as} – ${p.hs} ${escapeHtml(game.home.abbr)}</span>${deltaHtml}<button class="playExpand" type="button" aria-expanded="false">Details</button></div>`;
@@ -4401,7 +4515,7 @@ function buildRowHtml(p, game) {
     return `
       <tr id="play-row-${escapeHtml(p.id)}" class="${rowBg} hover:bg-indigo-50/40 transition-colors">
         <td class="px-3 py-2 whitespace-nowrap mono font-medium text-slate-900">
-          ${escapeHtml(p.fc.display)} <span class="text-[10px] text-slate-400 font-normal">${escapeHtml(p.fc.tz)}</span>${deltaHtml}
+          ${p.reversedClock?`<span class="play-window" title="Exact time unavailable. Range uses surrounding plays.">${escapeHtml(p.fc.display)} <small>${escapeHtml(p.fc.tz)}</small></span>`:`${escapeHtml(p.fc.display)} <span class="text-[10px] text-slate-400 font-normal">${escapeHtml(p.fc.tz)}</span>${deltaHtml}`}
         </td>
         <td class="px-3 py-2 whitespace-nowrap mono text-slate-700">
           <span class="font-semibold">${quarterLabel(p.q)}</span> <span class="text-slate-500">${escapeHtml(p.clk)}</span>
@@ -4800,8 +4914,8 @@ function render() {
   document.getElementById("kpiScore").textContent = `${game.away.abbr} ${game.away.score}  @  ${game.home.abbr} ${game.home.score}`;
   document.getElementById("kpiVenue").textContent = `${game.venue || "Verified venue"} · ${enriched[0]?.fc.dateStr || ""}`;
   document.getElementById("kpiWindowLabel").textContent = isBasketball() ? "Tip-Off → Final Buzzer" : isHockey() ? "Puck Drop → Final Horn" : "Kickoff → Final Whistle";
-  const first = enriched[0];
-  const last = enriched[enriched.length - 1];
+  const first = enriched.find(p=>!p.reversedClock);
+  const last = enriched.findLast(p=>!p.reversedClock);
   document.getElementById("kpiWindow").textContent = first && last
     ? `${first.fc.short} → ${last.fc.short} ${first.fc.tz}` : "—";
   const totalSec = (first && last && !Number.isNaN(first.fc.ms) && !Number.isNaN(last.fc.ms))
@@ -4812,7 +4926,7 @@ function render() {
   const missEl = document.getElementById("kpiMissing");
   missEl.textContent = miss === 0 ? "0 missing wallclock timestamps" : `${miss} missing wallclock timestamps`;
   const reversed = enriched.filter(p => p.reversedClock).length;
-  if (reversed) missEl.textContent += ` · Reversed wallclock gaps: ${reversed}`;
+  if (reversed) missEl.textContent += ` · Exact time unavailable: ${reversed}`;
   missEl.className = !reversed && miss === 0 ? "text-xs text-emerald-700 font-medium mt-0.5" : "text-xs text-amber-700 font-medium mt-0.5";
 
   document.getElementById("teamShortcuts").innerHTML=[game.away,game.home].map(t=>teamLink(state.league,t.abbr)).join("");
@@ -4835,13 +4949,15 @@ function exportCsv() {
     ? ["play_id", "utc_wallclock", "eastern_time", "tz", "delta_sec", "quarter", "clock", "away_score", "home_score", "team", "player", "player_stat", "player_total", "custom_stat_label", "player_custom_total", "secondary_player", "secondary_role", "secondary_total", "secondary_custom_total", "play_pts", "scoring_play", "category", "description"]
     : ["play_id", "utc_wallclock", "eastern_time", "tz", "delta_sec", "quarter", "clock", "drive", "down_distance", "yard_line", "red_zone", "away_score", "home_score", "team", "player", "player_stat", "player_total", "secondary_player", "secondary_role", "secondary_total", "secondary_custom_total", "play_pts", "scoring_play", "category", "description"];
   const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  if(isBasketball())headers.push("window_start_utc","window_end_utc");
   const lines = [headers.join(",")];
   filtered.forEach(p => {
     const base = isHockey()
       ? [p.id,p.wc,p.fc.display,p.fc.tz,p.deltaSec,p.q,p.clk,p.as,p.hs,p.tm,p.player,p.pStatLabel,p.pStatTotal,p.secondary,p.secRole,p.sStatLabel,p.sStatTotal,p.third,p.thirdTotal,p.goalie,p.minutes||"",p.cat,p.tx]
       : isBasketball()
-      ? [p.id, p.wc, p.fc.display, p.fc.tz, p.deltaSec ?? "", p.q, p.clk, p.as, p.hs, p.tm, p.player ?? "", p.pStatLabel ?? "", p.pStatTotal ?? "", state.comboStat, (p.pCombos && p.pCombos[state.comboStat] !== undefined ? p.pCombos[state.comboStat] : ""), p.secondary ?? "", p.secRole ?? "", p.sStatTotal ?? "", (p.sCombos && p.sCombos[state.comboStat] !== undefined ? p.sCombos[state.comboStat] : ""), p.playPts || "", p.sc, p.cat, p.tx]
+      ? [p.id, p.reversedClock?"":p.wc, p.fc.display, p.fc.tz, p.deltaSec ?? "", p.q, p.clk, p.as, p.hs, p.tm, p.player ?? "", p.pStatLabel ?? "", p.pStatTotal ?? "", state.comboStat, (p.pCombos && p.pCombos[state.comboStat] !== undefined ? p.pCombos[state.comboStat] : ""), p.secondary ?? "", p.secRole ?? "", p.sStatTotal ?? "", (p.sCombos && p.sCombos[state.comboStat] !== undefined ? p.sCombos[state.comboStat] : ""), p.playPts || "", p.sc, p.cat, p.tx]
       : [p.id, p.wc, p.fc.display, p.fc.tz, p.deltaSec ?? "", p.q, p.clk, p.dr ?? "", p.dd ?? "", p.yl ?? "", p.rz ?? 0, p.as, p.hs, p.tm, p.player ?? "", p.pStatLabel ?? "", p.pStatTotal ?? "", p.secondary ?? "", p.secRole ?? "", p.sStatTotal ?? "", p.playPts || "", p.sc, p.cat, p.tx];
+    if(isBasketball())base.push(p.fc.fromUtc,p.fc.toUtc);
     lines.push(base.map(esc).join(","));
   });
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
