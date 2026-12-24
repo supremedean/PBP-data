@@ -1098,6 +1098,7 @@ async function openNflWeekGame(meta, opts = {}) {
   if (existing && !silent) {
     state.gameId = existing.id;
     state.view = "explorer";
+    pushAppHistory();
     state.expandedDrives.clear();
     resetFilters();
     return;
@@ -1186,8 +1187,8 @@ async function openNflWeekGame(meta, opts = {}) {
       plays,
     };
     const prevCount = existing && existing.plays ? existing.plays.length : 0;
-    const preIdx = (PBP_DATA.nfl || []).findIndex(g => g.id === loadedGame.id);
-    if (preIdx >= 0) PBP_DATA.nfl[preIdx] = loadedGame;
+    const preIdx = (EMBEDDED_DATA.nfl || []).findIndex(g => g.id === loadedGame.id);
+    if (preIdx >= 0) EMBEDDED_DATA.nfl[preIdx] = loadedGame;
     const custIdx = state.customGames.nfl.findIndex(g => g.id === loadedGame.id);
     if (custIdx >= 0) state.customGames.nfl[custIdx] = loadedGame;
     else if (preIdx < 0) state.customGames.nfl.push(loadedGame);
@@ -1200,6 +1201,7 @@ async function openNflWeekGame(meta, opts = {}) {
     } else {
       state.gameId = loadedGame.id;
       state.view = "explorer";
+      pushAppHistory();
       state.expandedDrives.clear();
       resetFilters();
       showToast(`Loaded ${plays.length} plays for ${away.abbr} @ ${home.abbr}`);
@@ -1394,6 +1396,7 @@ async function openNbaDayGame(meta, opts = {}) {
   if (existing && !silent) {
     state.gameId = existing.id;
     state.view = "explorer";
+    pushAppHistory();
     state.expandedDrives.clear();
     resetFilters();
     return;
@@ -1481,8 +1484,8 @@ async function openNbaDayGame(meta, opts = {}) {
       away, home, missingWc, minByQ, playerTeams, plays,
     };
     const prevCount = existing && existing.plays ? existing.plays.length : 0;
-    const preIdx = (PBP_DATA.nba || []).findIndex(g => g.id === loaded.id);
-    if (preIdx >= 0) PBP_DATA.nba[preIdx] = loaded;
+    const preIdx = (EMBEDDED_DATA.nba || []).findIndex(g => g.id === loaded.id);
+    if (preIdx >= 0) EMBEDDED_DATA.nba[preIdx] = loaded;
     const custIdx = state.customGames.nba.findIndex(g => g.id === loaded.id);
     if (custIdx >= 0) state.customGames.nba[custIdx] = loaded;
     else if (preIdx < 0) state.customGames.nba.push(loaded);
@@ -1495,6 +1498,7 @@ async function openNbaDayGame(meta, opts = {}) {
     } else {
       state.gameId = loaded.id;
       state.view = "explorer";
+      pushAppHistory();
       resetFilters();
       showToast(`Loaded ${plays.length} plays for ${away.abbr} @ ${home.abbr}`);
     }
@@ -2672,6 +2676,7 @@ function handleImport() {
       state.league = league;
       state.gameId = customId;
       state.view = "explorer";
+      pushAppHistory();
       resetFilters();
       document.getElementById("importModal").classList.add("hidden");
       showToast(`Imported ${plays.length} plays into ${league.toUpperCase()}`);
@@ -2683,8 +2688,67 @@ function handleImport() {
   reader.readAsText(file);
 }
 
+// --- Browser History (Back / Forward button support) ---
+let _isPoppingHistory = false;
+function buildHistoryState() {
+  return {
+    view: state.view,
+    league: state.league,
+    gameId: state.gameId || null,
+    scoreboardDate: state.scoreboardDate || null,
+    nflWeek: state.nflWeek || null,
+  };
+}
+function buildHistoryHash() {
+  if (state.view === "explorer" && state.gameId) {
+    return `#${state.league}-game-${encodeURIComponent(state.gameId)}`;
+  }
+  if (state.league === "nfl") return `#nfl-week-${state.nflWeek || 15}`;
+  return `#nba-${state.scoreboardDate || ""}`;
+}
+function pushAppHistory() {
+  if (_isPoppingHistory || !window.history || !window.history.pushState) return;
+  const st = buildHistoryState();
+  const h = buildHistoryHash();
+  if (location.hash === h && window.history.state && window.history.state.view === st.view) return;
+  try { window.history.pushState(st, "", h); } catch (e) {}
+}
+function replaceAppHistory() {
+  if (!window.history || !window.history.replaceState) return;
+  try { window.history.replaceState(buildHistoryState(), "", buildHistoryHash()); } catch (e) {}
+}
+window.addEventListener("popstate", (e) => {
+  const st = e.state;
+  _isPoppingHistory = true;
+  try {
+    if (st && st.view) {
+      if (st.league) state.league = st.league;
+      if (st.scoreboardDate) state.scoreboardDate = st.scoreboardDate;
+      if (st.nflWeek) state.nflWeek = st.nflWeek;
+      if (st.view === "explorer" && st.gameId && getLeagueGames().some(g => g.id === st.gameId)) {
+        state.gameId = st.gameId;
+        state.view = "explorer";
+        pushAppHistory();
+      } else {
+        state.view = "scoreboard";
+      }
+    } else {
+      state.view = "scoreboard";
+    }
+    render();
+    window.scrollTo({ top: 0, behavior: "auto" });
+  } finally {
+    _isPoppingHistory = false;
+  }
+});
+
 // Event bindings
-document.getElementById("btnBackScores").addEventListener("click", () => { state.view = "scoreboard"; render(); });
+document.getElementById("btnBackScores").addEventListener("click", () => {
+  state.view = "scoreboard";
+  pushAppHistory();
+  render();
+  window.scrollTo({ top: 0, behavior: "auto" });
+});
 document.getElementById("leagueBtnNba").addEventListener("click", () => {
   if (state.league === "nba") return;
   state.league = "nba";
@@ -2819,12 +2883,13 @@ function updateLivePollButton() {
 
 async function refreshCurrentScoreboardFromEspn() {
   try {
-    if (state.league === "nba" && state.selectedNbaDay) {
-      const ymd = state.selectedNbaDay.replace(/-/g, "");
+    const activeNbaDay = state.scoreboardDate || getMostRecentFinalNbaDay();
+    if (state.league === "nba" && activeNbaDay) {
+      const ymd = activeNbaDay.replace(/-/g, "");
       const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${ymd}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
-      const dayBucket = (PBP_DATA.nbaDays || {})[state.selectedNbaDay];
+      const dayBucket = (EMBEDDED_DATA.nbaDays || {})[activeNbaDay];
       if (!dayBucket || !Array.isArray(data.events)) return;
       const byId = {};
       data.events.forEach(ev => { byId[String(ev.id)] = ev; });
@@ -2844,11 +2909,11 @@ async function refreshCurrentScoreboardFromEspn() {
         });
       });
       renderScoreboard();
-    } else if (state.league === "nfl" && state.selectedNflWeek) {
-      const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${state.selectedNflWeek}`, { cache: "no-store" });
+    } else if (state.league === "nfl" && state.nflWeek) {
+      const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${state.nflWeek}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
-      const wkBucket = (PBP_DATA.nflWeeks || {})[String(state.selectedNflWeek)];
+      const wkBucket = (EMBEDDED_DATA.nflWeeks || {})[String(state.nflWeek)];
       if (!wkBucket || !Array.isArray(data.events)) return;
       const byId = {};
       data.events.forEach(ev => { byId[String(ev.id)] = ev; });
@@ -2918,7 +2983,10 @@ function toggleLivePoll() {
 
 document.getElementById("btnLivePoll").addEventListener("click", toggleLivePoll);
 
-window.addEventListener("DOMContentLoaded", render);
+window.addEventListener("DOMContentLoaded", () => {
+  replaceAppHistory();
+  render();
+});
 </script>
 </body>
 </html>
