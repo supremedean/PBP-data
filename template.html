@@ -80,6 +80,63 @@
     @media (max-width: 640px) {
       .hide-xs { display: none; }
     }
+:where(.hidden) {display:none}
+#pf,#playerView {box-sizing:border-box;width:100%;margin:auto;font-family:Inter,system-ui,sans-serif}
+#pf {display:flex;gap:7px;max-width:900px;padding:0 14px 10px}
+#pf input,#pf select,#pf button,#playerView button {font-family:inherit;font-size:13px;font-weight:600;border-radius:8px;padding:8px 12px;border:1px solid #ded9eb;background:white;color:#272036;cursor:pointer}
+#pf input {flex:1;min-width:0;cursor:text}
+#pf select {width:160px}
+#pfLeague{width:94px!important}
+#pf button,#pfLive[aria-pressed=true]{background:#7136d6;color:white;border-color:#7136d6}
+#playerView{max-width:1160px;padding:24px 16px;flex:1;color:#211b32}
+#playerView h1 {font-weight:800;font-size:clamp(22px,4vw,32px);letter-spacing:-.04em;margin:0}
+.pf-line {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.pf-label,#pfLog th {font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:#6834c0}
+#pfStatus,#pfNote {color:#605871;font-size:13px;margin:8px 0 14px}
+#pfCards{display:flex;overflow:auto;gap:8px;padding:2px 1px 12px;scroll-snap-type:x proximity}
+#pfCards button{min-width:148px;scroll-snap-align:start;padding:9px 12px}
+#pfCards button:hover,#playerView button:focus-visible {border-color:#7541df}
+#pfCards button[aria-pressed=true]{background:#291851;color:white;border-color:#291851}
+#pfCards small {display:flex;justify-content:space-between;gap:10px;font-size:11px;opacity:.85;margin-bottom:5px}
+#pfCards span{display:flex;justify-content:space-between;line-height:1.55;align-items:center}
+#pfCards i{border-radius:100%;width:9px;height:9px;margin-right:6px;box-shadow:0 0 0 1px #aaa}
+#pfCards b{margin-left:auto;font-variant-numeric:tabular-nums}
+#pfLog{background:white;border:1px solid #ded9eb;border-radius:14px;overflow:hidden;margin-top:8px}
+#pfLog .pf-line{padding:16px;font-size:14px}
+#pfLog table{width:100%;border-collapse:collapse;text-align:left;font-size:13px;line-height:1.55}
+#pfLog td,#pfLog th{border-top:1px solid #ebe8f3;padding:12px 14px}
+#pfLog th{background:#f0edf8;color:#625971}
+#pfLog tbody tr:hover{background:#faf9ff}
+#pfLog td:not(:last-child){white-space:nowrap;font:12px ui-monospace,monospace}
+#pfLog td:first-child{color:#5522ac;font-weight:bold}
+#pfLog mark{background:#ede4ff;color:#51209f;font-weight:700;border-radius:3px}
+@media(max-width:680px){
+ header>div:first-child{height:auto!important;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+ #leagueTabsBar button{padding:4px 6px}
+ #pf{display:grid;grid-template-columns:90px 1fr auto}
+ #pfName{grid-column:2/4}
+ #pf #pfTeam{grid-column:1/3;max-width:none!important;width:100%}
+ #playerView{padding:16px 10px}
+ #pfLog thead{display:none}
+ #pfLog tr{display:flex;flex-wrap:wrap;border-top:1px solid #ebe8f3;padding:10px;gap:8px}
+ #pfLog td{border:0;padding:0}
+ #pfLog td:last-child{width:100%}
+}
+
+#pfLog th:not(:last-child){white-space:nowrap}
+#pf input,#pf select,#pf button {box-sizing:border-box}
+#pf input{width:100%}
+@media(max-width:680px){#pfLeague{width:90px!important}#pf select{padding-left:7px}}
+
+body.pf-offline{margin:0}
+.pf-offline header>div:first-child,.pf-offline header>div:first-child>div{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap}
+.pf-offline header>div:first-child{padding:8px 12px}
+.pf-offline header>div button {background:#292539;color:white;border:0;border-radius:6px;font-weight:600;padding:6px;cursor:pointer}
+.pf-offline #btnHeaderMenu svg{width:16px;height:16px}
+.pf-offline #headerMenuPanel{position:absolute;right:10px;top:46px;background:#211b32;padding:10px;z-index:10}
+.pf-offline #headerMenuPanel button{display:block}
+.pf-offline #playerView button,.pf-offline #pf button{box-sizing:border-box}
+#playerView button:disabled{opacity:.65}
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
@@ -144,7 +201,24 @@
         </div>
       </div>
     </div>
+    <form id="pf" role="search" aria-label="Player events">
+      <select id="pfLeague" aria-label="Player league"><option value="nfl">NFL</option><option value="nba">NBA</option><option value="cfb">CFB</option><option value="cbb">CBB</option></select>
+      <input id="pfName" type="search" list="pfNames" aria-label="Player name" placeholder="Search players, e.g. Hunter Henry" autocomplete="off" required minlength="2" maxlength="80">
+      <datalist id="pfNames"></datalist>
+      <select id="pfTeam" aria-label="Limit to team"></select>
+      <button type="submit">Find plays</button>
+    </form>
   </header>
+  <main id="playerView" class="hidden">
+    <div class="pf-line"><div><div class="pf-label" id="pfScope"></div><h1 id="pfTitle"></h1></div>
+      <div><button id="pfRefresh">Refresh</button> <button id="pfLive">Live 30s</button></div>
+    </div>
+    <p id="pfStatus" role="status"></p>
+    <nav id="pfCards" aria-label="Games with player events"></nav>
+    <section id="pfLog" aria-label="Player play-by-play"></section>
+    <p id="pfNote">Matches full names and initial–surname mentions anywhere in the play, including secondary roles. Shared initials can overlap. Times are Eastern and come from ESPN. Missing times are never estimated.</p>
+  </main>
+
 
   <!-- VIEW 0: HOME PAGE (Today's & Yesterday's Games) -->
   <main id="homeView" class="hidden max-w-[1200px] w-full mx-auto px-3 sm:px-4 py-4 flex-1 flex flex-col gap-5">
@@ -1120,6 +1194,206 @@ function getFilteredPlays(enriched) {
     return true;
   });
 }
+
+// Player lookup keeps compact game logs separate from the full explorer cache.
+const pfEl = key => document.getElementById("pf"+key);
+const pfSports = {
+  nfl:["nflWeeks","football/nfl"], nba:["nbaDays","basketball/nba"],
+  cfb:["cfbWeeks","football/college-football"], cbb:["cbbDays","basketball/mens-college-basketball"]
+};
+const pfCache = new Map();
+let pfActive = null;
+function pfSchedule(lg) {
+  return Object.values(EMBEDDED_DATA[pfSports[lg][0]] || {}).flat();
+}
+function pfDirectory(lg) {
+  if (lg === "nfl") return EMBEDDED_DATA.playerTeamsNFL || {};
+  const names = {};
+  if (lg === "nba") for (const [team,roster] of Object.entries(EMBEDDED_DATA.nbaRosters || {}))
+    for (const a of roster) (names[a.name] ||= []).push(team);
+  return names;
+}
+function pfOptions() {
+  const lg = pfEl("League").value, teams = new Map();
+  for (const g of pfSchedule(lg)) for (const t of [g.home,g.away]) teams.set(t.abbr,t.name);
+  pfEl("Team").innerHTML = '<option value="">Auto team</option>'+[...teams].sort().map(([abbr,name]) =>
+    `<option value="${escapeHtml(abbr)}">${escapeHtml(abbr)} · ${escapeHtml(name)}</option>`).join("");
+  pfEl("Names").innerHTML = Object.entries(pfDirectory(lg)).map(([name,clubs]) =>
+    `<option value="${escapeHtml(name)}">${escapeHtml(clubs.join(" / "))}</option>`).join("");
+}
+function pfNormalize(s) {
+  return s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+}
+function pfPattern(name) {
+  const words = name.trim().replace(/,?\s+(?:jr|sr|ii|iii|iv|v)\.?$/i,"").split(/\s+|\.\s*/).filter(Boolean);
+  const quote = s => s.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g,"\\$&").replace(/['’]/g,"['’]?").replace(/-/g,"[- ]?");
+  const full = words.map(quote).join("[. ]+");
+  const short = words.length>1 ? "|" + quote(words[0][0]) + "(?:\\.\\s*|\\s+)" + quote(words.at(-1)) : "";
+  return new RegExp("(?<![\\p{L}\\d])(?:"+full+short+")(?![\\p{L}\\d])","iu");
+}
+function pfStop() {
+  pfActive?.controller?.abort();
+  pfActive = null;
+}
+function pfStart(query, restore=false) {
+  pfStop();
+  const {lg,name,team} = query;
+  pfEl("League").value=lg; pfOptions(); pfEl("Name").value=name; pfEl("Team").value=team;
+  const dir=pfDirectory(lg), key=pfNormalize(name);
+  let canonical=Object.keys(dir).find(n=>pfNormalize(n)===key);
+  if (!canonical) {
+    const matches=Object.keys(dir).filter(n=>{
+      const parts=n.replace(/,?\s+(?:jr|sr|ii|iii|iv|v)\.?$/i,"").split(/\s+/);
+      return pfNormalize(parts[0][0]+parts.at(-1))===key || pfNormalize(parts.join(""))===key;
+    });
+    if (matches.length===1) canonical=matches[0];
+  }
+  const clubs=team ? [team] : canonical ? dir[canonical] : [];
+  const x=pfActive={query,lg,clubs,pattern:pfPattern(canonical||name),games:new Map(),hits:new Map(),selected:query.selected||"",failed:0};
+  state.view="player"; state.league=lg;
+  if (!restore) pushAppHistory();
+  render(); window.scrollTo(0,0);
+  pfEl("Scope").textContent=[lg.toUpperCase(),...clubs,"Player events"].join("  ·  ");
+  pfEl("Title").textContent=canonical||name;
+  pfEl("Cards").scrollLeft=0;
+  const loaded=[...(EMBEDDED_DATA[lg]||[]),...(state.customGames[lg]||[])];
+  for (const g of [...pfSchedule(lg),...loaded]) {
+    const id=String(g.id);
+    if (clubs.length && ![g.away.abbr,g.home.abbr].some(t=>clubs.includes(t))) continue;
+    if (!x.games.has(id)) x.games.set(id,{...g,id});
+    if (g.plays?.length) x.games.get(id).local=g.plays;
+  }
+  pfLoad(x);
+}
+function pfRecord(x,g,rows) {
+  const matches=rows.filter(p=>x.pattern.test(p[3]||""));
+  if (matches.length) x.hits.set(g.id,{g,rows:matches});
+  else x.hits.delete(g.id);
+}
+async function pfDownload(x,g,signal) {
+  const res=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[x.lg][1]+"/summary?event="+encodeURIComponent(g.id),{signal,cache:"no-store"});
+  if (!res.ok) throw Error("Summary unavailable");
+  const data=await res.json(), comp=data.header?.competitions?.[0];
+  const drives=[...(data.drives?.previous||[]),data.drives?.current];
+  const plays=x.lg==="nfl"||x.lg==="cfb" ? drives.flatMap(d=>d?.plays||[]) : data.plays||[];
+  const seen=new Set(), rows=[];
+  for (const p of plays) {
+    if (!p.text || (p.id && seen.has(p.id))) continue;
+    seen.add(p.id);
+    rows.push([p.wallclock||"",p.period?.number,p.clock?.displayValue,p.text,p.awayScore,p.homeScore]);
+  }
+  if (!rows.length || signal.aborted) throw Error("No plays");
+  const meta={...g};
+  const st=comp?.status?.type;
+  if (st) {meta.statusName=st.name;meta.statusText=st.shortDetail||st.detail; }
+  for (const t of comp?.competitors||[]) if (["away","home"].includes(t.homeAway) && t.score!=null)
+    meta[t.homeAway]={...g[t.homeAway],score:t.score};
+  return {meta,rows,final:st?.completed ?? meta.statusName==="STATUS_FINAL"};
+}
+async function pfLoad(x) {
+  if (!x || x.busy) return;
+  x.busy=true; x.failed=0; x.checked=0; x.pending=0;
+  x.controller=new AbortController();
+  const queue=[];
+  for (const g of [...x.games.values()].sort((a,b)=>Date.parse(b.startUtc)-Date.parse(a.startUtc))) {
+    if (Date.parse(g.startUtc)>Date.now() && !g.local) continue;
+    const cached=pfCache.get(x.lg+g.id);
+    const snapshot=x.lg==="nfl" && EMBEDDED_DATA.playerNFL?.[g.id];
+    const rows=cached?.rows || snapshot || g.local?.map(p=>[p.wc,p.q,p.clk,p.tx,p.as,p.hs]);
+    if (rows) {pfRecord(x,cached?.meta||g,rows);x.checked++;}
+    if (cached?.final || snapshot || (rows && g.statusName==="STATUS_FINAL")) continue;
+    if (!x.clubs.length) {x.pending++;continue;}
+    queue.push({g,had:!!rows});
+  }
+  x.remaining=queue.length;
+  pfDraw(x);
+  async function worker() {
+    while (x===pfActive && queue.length) {
+      const {g,had}=queue.shift();
+      try {
+        const signal=AbortSignal.any ? AbortSignal.any([x.controller.signal,AbortSignal.timeout(12000)]) : x.controller.signal;
+        const result=await pfDownload(x,g,signal);
+        if (x!==pfActive) return;
+        pfCache.set(x.lg+g.id,result);
+        pfRecord(x,result.meta,result.rows);
+        if (!had) x.checked++;
+      } catch {x.failed++;}
+      if (x!==pfActive) return;
+      x.remaining--;
+      pfDraw(x);
+    }
+  }
+  await Promise.all([worker(),worker(),worker()]);
+  x.busy=false;
+  if (x===pfActive) pfDraw(x);
+}
+function pfDraw(x) {
+  const hits=[...x.hits.values()].sort((a,b)=>Date.parse(b.g.startUtc)-Date.parse(a.g.startUtc));
+  const current=x.hits.get(x.selected)||hits[0];
+  const status=[x.checked+" game logs checked",hits.length+" with mentions"];
+  if (x.remaining) status.push("Loading "+x.remaining+" more…");
+  if (x.failed) status.push(x.failed+" unavailable or stale · Refresh to retry");
+  if (x.pending) status.push("Choose a team to load missing games from ESPN");
+  if (!x.clubs.length && x.lg==="nfl") status.push("All teams · choose a team for live updates");
+  if (x.clubs.length && !x.remaining && !x.failed && !x.busy && state.livePoll) status.push("Checked "+fmtAuto.format(new Date()));
+  pfEl("Status").textContent=status.join("  ·  ");
+  pfEl("Refresh").disabled=x.busy;
+  const strip=pfEl("Cards"),scroll=strip.scrollLeft;
+  const esc=escapeHtml;
+  function team(t) {
+    const color=/^#[0-9a-f]{6}$/i.test(t.color)?t.color:"#655893";
+    return `<span><i style="background:${color}"></i>${esc(t.abbr)}<b>${esc(String(t.score??"–"))}</b></span>`;
+  }
+  const day=g=>Number.isFinite(Date.parse(g.startUtc))?fmtDateAuto.format(new Date(g.startUtc)):esc(g.dateGroup||"");
+  const cards=hits.map(({g,rows})=>`<button data-game="${esc(g.id)}" aria-pressed="${g===current.g}"><small>${day(g).split(",")[0]} <strong>${rows.length} plays</strong></small>${team(g.away)}${team(g.home)}</button>`).join("");
+  if (cards!==x.cards) {
+    const focused=strip.contains(document.activeElement);
+    strip.innerHTML=cards;strip.scrollLeft=scroll;x.cards=cards;
+    const chosen=strip.querySelector('[aria-pressed="true"]');
+    if (focused) chosen?.focus({preventScroll:true});
+    if (chosen && current.g.id===x.selected && x.lastSelection!==x.selected && (chosen.getBoundingClientRect().left<strip.getBoundingClientRect().left || chosen.getBoundingClientRect().right>strip.getBoundingClientRect().right)) {
+      strip.scrollLeft+=chosen.getBoundingClientRect().left-strip.getBoundingClientRect().left-8;
+      x.lastSelection=x.selected;
+    }
+  }
+  const log=pfEl("Log");
+  if (!current) {
+    log.innerHTML='<div class="pf-line">'+(x.remaining?"Looking for recorded events…":"No matching events in checked logs. Try a full name, an initial and surname, or choose a team.")+'</div>';
+    return;
+  }
+  const {g,rows}=current;
+  let last=NaN,missing=0;
+  const body=rows.map(([wc,q,clk,tx,a,h])=>{
+    const ms=Date.parse(wc);
+    let time="Unavailable";
+    if (Number.isFinite(ms)) {
+      time=fmtAuto.format(new Date(ms))+(ms<last?" ⚠":""); last=ms;
+    } else missing++;
+    const m=tx.match(x.pattern);
+    const desc=esc(tx.slice(0,m.index))+"<mark>"+esc(m[0])+"</mark>"+esc(tx.slice(m.index+m[0].length));
+    const period=!q?"—":x.lg==="cbb"?(q<=2?"H"+q:"OT"+(q-2)):quarterLabel(q);
+    return `<tr><td>${time}</td><td>${esc(period)} · ${esc(clk||"—")}</td><td>${esc(String(a??"–"))}–${esc(String(h??"–"))}</td><td>${desc}</td></tr>`;
+  }).join("");
+  log.innerHTML=`<div class="pf-line"><strong>${esc(g.away.abbr)} @ ${esc(g.home.abbr)} · ${day(g)} · ${esc(g.statusText||"")}</strong><span>${rows.length} events · ${missing} missing times</span></div>
+    <table><thead><tr><th>Eastern time</th><th>Period · Clock</th><th>Score</th><th>Play description</th></tr></thead><tbody>${body}</tbody></table>`;
+}
+pfOptions();
+pfEl("League").onchange=pfOptions;
+pfEl("").onsubmit=e=>{
+  e.preventDefault();
+  const name=pfEl("Name").value.trim();
+  if (pfNormalize(name).length<2) {pfEl("Name").focus(); return;}
+  pfStart({lg:pfEl("League").value,name,team:pfEl("Team").value});
+};
+pfEl("Cards").onclick=e=>{
+  const b=e.target.closest("button[data-game]");
+  if (!b || !pfActive) return;
+  pfActive.selected=pfActive.query.selected=b.dataset.game;
+  pfDraw(pfActive);replaceAppHistory();
+  pfEl("Cards").querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+};
+pfEl("Refresh").onclick=()=>pfLoad(pfActive);
+pfEl("Live").onclick=toggleLivePoll;
 
 // ---------- VIEW 1: SCOREBOARD ----------
 function buildGameCardHtml(g) {
@@ -2691,6 +2965,14 @@ function render() {
 
   const homeEl = document.getElementById("homeView");
   const soccerEl = document.getElementById("soccerView");
+  document.getElementById("playerView").classList.toggle("hidden",state.view!=="player");
+  if (state.view==="player") {
+    for (const id of ["homeView","soccerView","scoreboardView","explorerView","btnBackScores"]) document.getElementById(id).classList.add("hidden");
+    pfEl("Live").setAttribute("aria-pressed",String(state.livePoll));
+    pfEl("Live").textContent=state.livePoll?"Live 30s · On":"Live 30s · Off";
+    return;
+  }
+  if (pfActive) pfStop();
   if (_onHome) {
     if (homeEl) homeEl.classList.remove("hidden");
     if (soccerEl) soccerEl.classList.add("hidden");
@@ -2939,6 +3221,7 @@ function handleImport() {
 let _isPoppingHistory = false;
 function buildHistoryState() {
   return {
+    player: state.view==="player" ? pfActive?.query : null,
     view: state.view,
     league: state.league,
     gameId: state.gameId || null,
@@ -2952,6 +3235,7 @@ function buildHistoryState() {
   };
 }
 function buildHistoryHash() {
+  if (state.view==="player" && pfActive) return "#player-"+state.league+"-"+encodeURIComponent(pfActive.query.name)+"-"+encodeURIComponent(pfActive.query.team);
   if (state.view === "home") return `#home`;
   if (state.view === "explorer" && state.gameId) {
     return `#${state.league}-game-${encodeURIComponent(state.gameId)}`;
@@ -2977,6 +3261,7 @@ window.addEventListener("popstate", (e) => {
   const st = e.state;
   _isPoppingHistory = true;
   try {
+    if (st?.view==="player" && st.player) {pfStart(st.player,true);return;}
     if (st && st.view) {
       if (st.league) state.league = st.league;
       if (st.scoreboardDate) state.scoreboardDate = st.scoreboardDate;
@@ -3013,7 +3298,7 @@ document.getElementById("btnBackScores").addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: "auto" });
 });
 document.getElementById("leagueBtnNba").addEventListener("click", () => {
-  if (state.view !== "home" && state.league === "nba") return;
+  if (state.view !== "home" && state.view !== "player" && state.league === "nba") return;
   state.view = "scoreboard";
   state.league = "nba";
   state.scoreboardDate = getCurrentNbaDay();
@@ -3027,7 +3312,7 @@ document.getElementById("leagueBtnNba").addEventListener("click", () => {
   resetFilters();
 });
 document.getElementById("leagueBtnNfl").addEventListener("click", () => {
-  if (state.view !== "home" && state.league === "nfl") return;
+  if (state.view !== "home" && state.view !== "player" && state.league === "nfl") return;
   state.view = "scoreboard";
   state.league = "nfl";
   state.nflWeek = getCurrentNflWeek();
@@ -3132,6 +3417,8 @@ document.getElementById("confirmImport").addEventListener("click", handleImport)
 
 // --- 30-Second Client-Side Live Polling (CORS-enabled ESPN API, $0 server cost) ---
 function updateLivePollButton() {
+  pfEl("Live").setAttribute("aria-pressed",String(state.livePoll));
+  pfEl("Live").textContent=state.livePoll?"Live 30s · On":"Live 30s · Off";
   const btn = document.getElementById("btnLivePoll");
   const dot = document.getElementById("livePollDot");
   const lbl = document.getElementById("livePollLabel");
@@ -3295,7 +3582,8 @@ async function runLivePollRefresh() {
   state.liveBusy = true;
   updateLivePollButton();
   try {
-    if (state.view === "explorer" && state.gameId) {
+    if (state.view==="player") await pfLoad(pfActive);
+    else if (state.view === "explorer" && state.gameId) {
       const game = getLeagueGames().find(g => g.id === state.gameId);
       const meta = game ? { id: game.id, startUtc: game.date || game.startUtc, venue: game.venue || "", home: game.home, away: game.away } : { id: state.gameId };
       if (isBasketball()) await openNbaDayGame(meta, { silent: true, league: state.league });
@@ -3517,7 +3805,7 @@ function renderCfbScoreboard(container, preloadedIds) {
 const _leagueBtnCfb = document.getElementById("leagueBtnCfb");
 if (_leagueBtnCfb) {
   _leagueBtnCfb.addEventListener("click", () => {
-    if (state.view !== "home" && state.league === "cfb") return;
+    if (state.view !== "home" && state.view !== "player" && state.league === "cfb") return;
     state.league = "cfb";
     state.view = "scoreboard";
     replaceAppHistory();
@@ -3703,7 +3991,7 @@ function renderCbbScoreboard(container, preloadedIds) {
 const _leagueBtnCbb = document.getElementById("leagueBtnCbb");
 if (_leagueBtnCbb) {
   _leagueBtnCbb.addEventListener("click", () => {
-    if (state.view !== "home" && state.league === "cbb") return;
+    if (state.view !== "home" && state.view !== "player" && state.league === "cbb") return;
     state.league = "cbb";
     state.cbbDate = getCurrentCbbDay();
     state.view = "scoreboard";
@@ -3989,7 +4277,7 @@ if (_soccerSearchEl) {
 const _leagueBtnSoccer = document.getElementById("leagueBtnSoccer");
 if (_leagueBtnSoccer) {
   _leagueBtnSoccer.addEventListener("click", () => {
-    if (state.view !== "home" && state.league === "soccer") return;
+    if (state.view !== "home" && state.view !== "player" && state.league === "soccer") return;
     state.view = "scoreboard";
     state.league = "soccer";
     replaceAppHistory();
@@ -4855,6 +5143,8 @@ if (_btnToggleInjury) {
 })();
 
 window.addEventListener("DOMContentLoaded", () => {
+  if (!window.tailwind) document.body.classList.add("pf-offline");
+  if (history.state?.view==="player" && history.state.player) {pfStart(history.state.player,true);return;}
   replaceAppHistory();
   render();
 });
