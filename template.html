@@ -91,6 +91,8 @@
         <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700" role="tablist" aria-label="League selector">
           <button id="leagueBtnNba" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition bg-indigo-600 text-white shadow-sm">NBA</button>
           <button id="leagueBtnNfl" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white">NFL</button>
+          <button id="leagueBtnCfb" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white">CFB</button>
+          <button id="leagueBtnSoccer" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white">Soccer</button>
         </div>
 
         <button id="btnHeaderMenu" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="headerMenuPanel" class="relative inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
@@ -131,6 +133,25 @@
       </div>
     </div>
   </header>
+
+  <!-- VIEW 3: SOCCER GOALS & ASSISTS (Eastern Wall-Clock) -->
+  <main id="soccerView" class="hidden max-w-[1200px] w-full mx-auto px-3 sm:px-4 py-5 flex-1 flex flex-col gap-4">
+    <section class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-col gap-3">
+      <div class="flex items-center gap-2">
+        <button id="soccerPrevDay" type="button" class="px-2 py-1.5 text-xs font-bold rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700">←</button>
+        <div id="soccerDateStrip" class="week-strip flex items-center gap-1.5 overflow-x-auto flex-1 py-0.5"></div>
+        <button id="soccerNextDay" type="button" class="px-2 py-1.5 text-xs font-bold rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700">→</button>
+        <input id="soccerDatePicker" type="date" aria-label="Jump to date" class="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700 mono" />
+      </div>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div id="soccerLeaguePills" class="flex items-center gap-1.5 flex-wrap"></div>
+        <div class="relative min-w-[200px] sm:w-64">
+          <input id="soccerSearchInput" type="search" placeholder="Search player, team, match..." class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+      </div>
+    </section>
+    <div id="soccerContent" class="flex flex-col gap-4"></div>
+  </main>
 
   <!-- VIEW 1: SCOREBOARD LANDING PAGE -->
   <main id="scoreboardView" class="max-w-[1200px] w-full mx-auto px-4 py-6 flex-1 flex flex-col gap-6">
@@ -523,6 +544,13 @@ const state = {
   liveCountdown: 30,
   liveTimer: null,
   liveBusy: false,
+  soccerLeague: "All",
+  soccerSearch: "",
+  soccerDate: null,
+  soccerDateLoading: false,
+  cfbWeek: "Bowls",
+  cfbConf: "All",
+  cfbLoadingId: null,
   nbaLoadingId: null,
   nflBoxCat: "passing",
   comboStat: "PRA",
@@ -532,7 +560,7 @@ const state = {
   timeFrom: "",
   timeTo: "",
   activeScriptTab: "nba_py",
-  customGames: { nba: [], nfl: [] },
+  customGames: { nba: [], nfl: [], cfb: [] },
   expandedDrives: new Set(),
 };
 
@@ -545,8 +573,11 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.add("hidden"), 2400);
 }
 
+function isFootball() {
+  return state.league === "nfl" || state.league === "cfb";
+}
 function getLeagueGames() {
-  return [...EMBEDDED_DATA[state.league], ...state.customGames[state.league]];
+  return [...(EMBEDDED_DATA[state.league] || []), ...(state.customGames[state.league] || [])];
 }
 
 function getCurrentGame() {
@@ -712,8 +743,10 @@ function extractNbaPlayers(tx, roster) {
 
 function parseNflYards(tx) {
   if (/\bno gain\b/i.test(tx)) return 0;
-  const m = tx.match(/\bfor\s+(-?\d+)\s+yard/i);
-  return m ? parseInt(m[1], 10) : null;
+  const m = tx.match(/\bfor\s+(-?\d+)\s+yard[s]?(?:\s+(gain|loss))?/i);
+  if (!m) return null;
+  const val = parseInt(m[1], 10);
+  return (m[2] && m[2].toLowerCase() === "loss") ? -Math.abs(val) : val;
 }
 
 function extractNflPlay(tx, cat, sc) {
@@ -727,16 +760,19 @@ function extractNflPlay(tx, cat, sc) {
   const ydsRaw = parseNflYards(clean);
   const yds = ydsRaw !== null ? ydsRaw : 0;
 
-  // Strip leading tags like "(Shotgun) " and "C.Vinson reported in as eligible. "
+  // Strip leading tags like "(14:15) ", "(Shotgun) ", "No Huddle-Shotgun ", CFB jersey numbers "#8 ", and eligibility notes
   let body = clean.replace(/^(?:\([^)]*\)\s*)+/, "");
+  body = body.replace(/^(?:No Huddle[- ]Shotgun|No Huddle[- ]Pistol|No Huddle|Shotgun|Pistol|Wildcat|Direct Snap)\s+/i, "");
+  body = body.replace(/#\d+\s+/g, "");
   body = body.replace(/^[A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?\s+reported in as eligible\.\s*/i, "");
   body = body.replace(/^(?:\([^)]*\)\s*)+/, "");
+  body = body.replace(/^(?:No Huddle[- ]Shotgun|No Huddle[- ]Pistol|No Huddle|Shotgun|Pistol|Wildcat|Direct Snap)\s+/i, "");
 
-  const passIntRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\b.*?INTERCEPTED by\s+([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)/;
-  const sackRe    = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+sacked\b/;
-  const passIncRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\s+incomplete/;
-  const passCmpRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\b.*?\bto\s+([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)/;
-  const rushVerbRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+(?:up the middle|left |right |scrambles|kneels)/i;
+  const passIntRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\b.*?INTERCEPTED by\s+([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)/i;
+  const sackRe    = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+sacked\b/i;
+  const passIncRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\s+incomplete/i;
+  const passCmpRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\b.*?\bto\s+([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)/i;
+  const rushVerbRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+(?:rush\b|up the middle|left |right |scrambles|kneels)/i;
   const leadNameRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\b/;
 
   let player = "";
@@ -984,7 +1020,7 @@ function computeEnrichedPlays(game) {
       sStatTotal,
       pCombos,
       sCombos,
-      nfl: state.league === "nfl" ? extracted : null,
+      nfl: isFootball() ? extracted : null,
     };
   });
   enrichedCache.set(cacheKey, result);
@@ -996,7 +1032,7 @@ function getFilteredPlays(enriched) {
   return enriched.filter(p => {
     if (state.quarter !== "all" && p.q !== Number(state.quarter)) return false;
     if (state.scoringOnly && !p.sc) return false;
-    if (state.league === "nfl" && state.redzoneOnly && !p.rz) return false;
+    if (isFootball() && state.redzoneOnly && !p.rz) return false;
     if (state.category !== "all") {
       if (state.category === "assist") {
         if (p.secRole !== "AST") return false;
@@ -1008,7 +1044,7 @@ function getFilteredPlays(enriched) {
     }
     if (state.teamFilter !== "all" && p.tm !== state.teamFilter) return false;
     if (state.playerFilter !== "all" && p.player !== state.playerFilter && p.secondary !== state.playerFilter) return false;
-    if (state.league === "nfl" && state.driveFilter !== "all" && p.dr !== Number(state.driveFilter)) return false;
+    if (isFootball() && state.driveFilter !== "all" && p.dr !== Number(state.driveFilter)) return false;
     if (state.timeFrom && p.fc.hhmm && p.fc.hhmm < state.timeFrom) return false;
     if (state.timeTo && p.fc.hhmm && p.fc.hhmm > state.timeTo) return false;
     if (q) {
@@ -1135,7 +1171,9 @@ async function openNflWeekGame(meta, opts = {}) {
     renderScoreboard();
   }
   try {
-    const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${encodeURIComponent(meta.id)}`, { cache: "no-store" });
+    const _sportPath = opts.league === "cfb" ? "football/college-football" : "football/nfl";
+    const _targetLeague = opts.league === "cfb" ? "cfb" : "nfl";
+    const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${_sportPath}/summary?event=${encodeURIComponent(meta.id)}`, { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     const comp = (data.header && data.header.competitions && data.header.competitions[0]) || {};
@@ -1209,17 +1247,20 @@ async function openNflWeekGame(meta, opts = {}) {
       plays,
     };
     const prevCount = existing && existing.plays ? existing.plays.length : 0;
-    const preIdx = (EMBEDDED_DATA.nfl || []).findIndex(g => g.id === loadedGame.id);
-    if (preIdx >= 0) EMBEDDED_DATA.nfl[preIdx] = loadedGame;
-    const custIdx = state.customGames.nfl.findIndex(g => g.id === loadedGame.id);
-    if (custIdx >= 0) state.customGames.nfl[custIdx] = loadedGame;
-    else if (preIdx < 0) state.customGames.nfl.push(loadedGame);
+    if (!EMBEDDED_DATA[_targetLeague]) EMBEDDED_DATA[_targetLeague] = [];
+    if (!state.customGames[_targetLeague]) state.customGames[_targetLeague] = [];
+    const preIdx = EMBEDDED_DATA[_targetLeague].findIndex(g => g.id === loadedGame.id);
+    if (preIdx >= 0) EMBEDDED_DATA[_targetLeague][preIdx] = loadedGame;
+    const custIdx = state.customGames[_targetLeague].findIndex(g => g.id === loadedGame.id);
+    if (custIdx >= 0) state.customGames[_targetLeague][custIdx] = loadedGame;
+    else if (preIdx < 0) state.customGames[_targetLeague].push(loadedGame);
 
     state.nflLoadingId = null;
+    state.cfbLoadingId = null;
     if (silent) {
       render();
       const diff = plays.length - prevCount;
-      if (diff > 0) showToast(`Live NFL update: +${diff} new play${diff === 1 ? "" : "s"} (${away.abbr} ${away.score} @ ${home.abbr} ${home.score})`);
+      if (diff > 0) showToast(`Live ${_targetLeague.toUpperCase()} update: +${diff} new play${diff === 1 ? "" : "s"} (${away.abbr} ${away.score} @ ${home.abbr} ${home.score})`);
     } else {
       state.gameId = loadedGame.id;
       state.view = "explorer";
@@ -1230,6 +1271,7 @@ async function openNflWeekGame(meta, opts = {}) {
     }
   } catch (err) {
     state.nflLoadingId = null;
+    state.cfbLoadingId = null;
     if (!silent) {
       renderScoreboard();
       showToast(`Could not fetch game from ESPN: ${err.message || "network error"}`);
@@ -1688,6 +1730,9 @@ function renderScoreboard() {
         if (meta) openNbaDayGame(meta);
       });
     });
+  } else if (state.league === "cfb") {
+    renderCfbScoreboard(container, new Set(getLeagueGames().map(g => g.id)));
+    return;
   } else {
     const nflWeeks = EMBEDDED_DATA.nflWeeks || {};
     const wk = state.nflWeek;
@@ -1859,7 +1904,7 @@ function renderTeamFilter(game) {
 
 function renderNflControls(game) {
   const box = document.getElementById("nflControls");
-  if (state.league !== "nfl") { box.classList.add("hidden"); return; }
+  if (!isFootball()) { box.classList.add("hidden"); return; }
   box.classList.remove("hidden");
   const sel = document.getElementById("driveSelect");
   const drives = game.drives || [];
@@ -2381,11 +2426,11 @@ function renderTable(game, filtered) {
   const activeFilters = [];
   if (state.quarter !== "all") activeFilters.push(quarterLabel(Number(state.quarter)));
   if (state.scoringOnly) activeFilters.push("Scoring");
-  if (state.league === "nfl" && state.redzoneOnly) activeFilters.push("Red Zone");
+  if (isFootball() && state.redzoneOnly) activeFilters.push("Red Zone");
   if (state.category !== "all") activeFilters.push(state.category.toUpperCase());
   if (state.teamFilter !== "all") activeFilters.push(state.teamFilter);
   if (state.playerFilter !== "all") activeFilters.push(`Player: ${state.playerFilter}`);
-  if (state.league === "nfl" && state.driveFilter !== "all") activeFilters.push(`Drive ${state.driveFilter}`);
+  if (isFootball() && state.driveFilter !== "all") activeFilters.push(`Drive ${state.driveFilter}`);
   if (state.timeFrom || state.timeTo) activeFilters.push(`${state.timeFrom || "start"}–${state.timeTo || "end"}`);
   if (state.search.trim()) activeFilters.push(`"${state.search.trim()}"`);
   document.getElementById("filterSummary").textContent = activeFilters.length ? `Filters: ${activeFilters.join(" · ")}` : "All plays visible";
@@ -2396,7 +2441,7 @@ function renderTable(game, filtered) {
     return;
   }
 
-  if (state.league === "nfl" && state.nflView === "drives") {
+  if (isFootball() && state.nflView === "drives") {
     const byDrive = new Map();
     filtered.forEach(p => {
       const k = p.dr || 0;
@@ -2444,7 +2489,7 @@ function renderTable(game, filtered) {
 function renderNflBigPlays(game, enriched) {
   const sec = document.getElementById("nflBigPlaysSection");
   if (!sec) return;
-  if (state.league !== "nfl") {
+  if (!isFootball()) {
     sec.classList.add("hidden");
     return;
   }
@@ -2496,16 +2541,45 @@ function renderNflBigPlays(game, enriched) {
 
 function render() {
   // Header buttons
+  const _isNba = state.league === "nba";
+  const _isNfl = state.league === "nfl";
+  const _isCfb = state.league === "cfb";
+  const _isSoc = state.league === "soccer";
+  const _onCls = "px-2.5 py-1 text-xs font-semibold rounded-md transition bg-indigo-600 text-white shadow-sm";
+  const _offCls = "px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white";
+  document.getElementById("leagueBtnNba").className = _isNba ? _onCls : _offCls;
+  document.getElementById("leagueBtnNfl").className = _isNfl ? _onCls : _offCls;
+  const _cbTop = document.getElementById("leagueBtnCfb");
+  if (_cbTop) _cbTop.className = _isCfb ? _onCls : _offCls;
+  const _sbTop = document.getElementById("leagueBtnSoccer");
+  if (_sbTop) _sbTop.className = _isSoc ? _onCls : _offCls;
+
+  const soccerEl = document.getElementById("soccerView");
+  if (state.league === "soccer") {
+    if (soccerEl) soccerEl.classList.remove("hidden");
+    document.getElementById("scoreboardView").classList.add("hidden");
+    document.getElementById("explorerView").classList.add("hidden");
+    document.getElementById("btnBackScores").classList.add("hidden");
+    renderSoccer();
+    return;
+  }
+  if (soccerEl) soccerEl.classList.add("hidden");
   document.getElementById("btnBackScores").classList.toggle("hidden", state.view === "scoreboard");
   document.getElementById("scoreboardView").classList.toggle("hidden", state.view !== "scoreboard");
   document.getElementById("explorerView").classList.toggle("hidden", state.view !== "explorer");
 
-  document.getElementById("leagueBtnNba").className = state.league === "nba"
-    ? "px-3 py-1.5 text-xs font-semibold rounded-md transition bg-indigo-600 text-white shadow-sm"
-    : "px-3 py-1.5 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white";
-  document.getElementById("leagueBtnNfl").className = state.league === "nfl"
-    ? "px-3 py-1.5 text-xs font-semibold rounded-md transition bg-teal-600 text-white shadow-sm"
-    : "px-3 py-1.5 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white";
+  const isNba = state.league === "nba";
+  const isNfl = state.league === "nfl";
+  const isCfb = state.league === "cfb";
+  const isSoccer = state.league === "soccer";
+  const _on = "px-2.5 py-1 text-xs font-semibold rounded-md transition bg-indigo-600 text-white shadow-sm";
+  const _off = "px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-300 hover:text-white";
+  document.getElementById("leagueBtnNba").className = isNba ? _on : _off;
+  document.getElementById("leagueBtnNfl").className = isNfl ? _on : _off;
+  const _cb = document.getElementById("leagueBtnCfb");
+  if (_cb) _cb.className = isCfb ? _on : _off;
+  const _sb = document.getElementById("leagueBtnSoccer");
+  if (_sb) _sb.className = isSoccer ? _on : _off;
   document.getElementById("tzBtnAuto").className = state.tzMode === "auto"
     ? "px-2.5 py-1.5 text-xs font-medium rounded-md transition bg-emerald-600 text-white"
     : "px-2.5 py-1.5 text-xs font-medium rounded-md transition text-slate-300 hover:text-white";
@@ -2719,12 +2793,17 @@ function buildHistoryState() {
     gameId: state.gameId || null,
     scoreboardDate: state.scoreboardDate || null,
     nflWeek: state.nflWeek || null,
+    cfbWeek: state.cfbWeek || null,
+    cfbConf: state.cfbConf || null,
+    soccerDate: state.soccerDate || null,
   };
 }
 function buildHistoryHash() {
   if (state.view === "explorer" && state.gameId) {
     return `#${state.league}-game-${encodeURIComponent(state.gameId)}`;
   }
+  if (state.league === "soccer") return `#soccer-${state.soccerDate || ""}`;
+  if (state.league === "cfb") return `#cfb-${encodeURIComponent(state.cfbWeek || "Bowls")}`;
   if (state.league === "nfl") return `#nfl-week-${state.nflWeek || 15}`;
   return `#nba-${state.scoreboardDate || ""}`;
 }
@@ -2747,6 +2826,9 @@ window.addEventListener("popstate", (e) => {
       if (st.league) state.league = st.league;
       if (st.scoreboardDate) state.scoreboardDate = st.scoreboardDate;
       if (st.nflWeek) state.nflWeek = st.nflWeek;
+      if (st.cfbWeek) state.cfbWeek = st.cfbWeek;
+      if (st.cfbConf) state.cfbConf = st.cfbConf;
+      if (st.soccerDate) state.soccerDate = st.soccerDate;
       if (st.view === "explorer" && st.gameId && getLeagueGames().some(g => g.id === st.gameId)) {
         state.gameId = st.gameId;
         state.view = "explorer";
@@ -2778,7 +2860,7 @@ document.getElementById("leagueBtnNba").addEventListener("click", () => {
   const dayGs = (EMBEDDED_DATA.nbaDays && EMBEDDED_DATA.nbaDays[state.scoreboardDate]) || [];
   const latestFinalNba = [...dayGs].filter(g => g.statusName === "STATUS_FINAL").pop();
   const match = latestFinalNba && getLeagueGames().find(g => g.id === latestFinalNba.id);
-  state.gameId = (match || getLeagueGames()[0]).id;
+  const _firstNba = getLeagueGames()[0]; state.gameId = (match || _firstNba) ? (match || _firstNba).id : null;
   state.boxSplit = "full";
   state.boxTeam = "away";
   replaceAppHistory();
@@ -2962,6 +3044,72 @@ async function refreshCurrentScoreboardFromEspn() {
   } catch (e) { /* ignore transient offline error */ }
 }
 
+async function refreshSoccerLiveFromEspn() {
+  const leagues = ALL_SOCCER_LEAGUES;
+  const d = new Date();
+  const ymd = d.getFullYear().toString() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+  const existing = Array.isArray(EMBEDDED_DATA.soccer) ? EMBEDDED_DATA.soccer : [];
+  const byId = new Map(existing.map(m => [m.id, m]));
+  for (const [code, label] of leagues) {
+    try {
+      const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${ymd}`, { cache: "no-store" });
+      if (!r.ok) continue;
+      const sb = await r.json();
+      for (const ev of (sb.events || [])) {
+        const comp = (ev.competitions && ev.competitions[0]) || {};
+        const st = (ev.status && ev.status.type) || {};
+        let home = null, away = null;
+        const tmap = {};
+        for (const c of (comp.competitors || [])) {
+          const t = c.team || {};
+          const tid = String(t.id || "");
+          const obj = { id: tid, abbr: t.abbreviation || "", name: t.displayName || t.name || "", color: t.color ? `#${t.color}` : "#334155", score: Number(c.score || 0) };
+          tmap[tid] = obj;
+          if (c.homeAway === "home") home = obj; else away = obj;
+        }
+        if (!home || !away) continue;
+        const prev = byId.get(String(ev.id));
+        const goals = prev ? [...(prev.goals || [])] : [];
+        if (st.name !== "STATUS_SCHEDULED" && st.name !== "STATUS_POSTPONED") {
+          try {
+            const sr = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/summary?event=${ev.id}`, { cache: "no-store" });
+            if (sr.ok) {
+              const sm = await sr.json();
+              const freshGoals = [];
+              for (const ke of (sm.keyEvents || [])) {
+                const tt = ((ke.type && ke.type.text) || "").trim();
+                const isG = ke.scoringPlay || (tt.toLowerCase().includes("goal") && !tt.toLowerCase().includes("disallowed") && !tt.toLowerCase().includes("no goal"));
+                if (!isG) continue;
+                const parts = ke.participants || [];
+                const scorer = (parts[0] && parts[0].athlete && parts[0].athlete.displayName) || "";
+                let assist = (parts[1] && parts[1].athlete && parts[1].athlete.displayName) || "";
+                const txt = ke.text || ke.shortText || "";
+                if (!assist && txt) {
+                  const mm = txt.match(/Assisted by\s+([^\.\(,]+?)(?:\s+with\b|\s+following\b|\s+from\b|\s+through\b|\s+after\b|[,\.])/i);
+                  if (mm) assist = mm[1].trim();
+                }
+                const ti = tmap[String((ke.team && ke.team.id) || "")] || {};
+                freshGoals.push({ min: (ke.clock && ke.clock.displayValue) || "", wc: ke.wallclock || "", type: tt || "Goal", teamAbbr: ti.abbr || "", teamColor: ti.color || "#334155", scorer, assist, text: txt });
+              }
+              if (freshGoals.length) {
+                goals.length = 0;
+                freshGoals.forEach(g => goals.push(g));
+              }
+            }
+          } catch (e) {}
+        }
+        byId.set(String(ev.id), {
+          id: String(ev.id), leagueCode: code, league: label, startUtc: ev.date || "",
+          statusName: st.name || "", statusText: st.shortDetail || st.detail || "",
+          venue: (comp.venue && comp.venue.fullName) || "", away, home, goals,
+        });
+      }
+    } catch (e) {}
+  }
+  EMBEDDED_DATA.soccer = Array.from(byId.values()).sort((a, b) => (b.startUtc || "").localeCompare(a.startUtc || ""));
+  if (state.league === "soccer") renderSoccer();
+}
+
 async function runLivePollRefresh() {
   if (state.liveBusy) return;
   state.liveBusy = true;
@@ -2971,7 +3119,9 @@ async function runLivePollRefresh() {
       const game = getLeagueGames().find(g => g.id === state.gameId);
       const meta = game ? { id: game.id, startUtc: game.date || game.startUtc, venue: game.venue || "", home: game.home, away: game.away } : { id: state.gameId };
       if (state.league === "nba") await openNbaDayGame(meta, { silent: true });
-      else await openNflWeekGame(meta, { silent: true });
+      else await openNflWeekGame(meta, { silent: true, league: state.league });
+    } else if (state.league === "soccer") {
+      await refreshSoccerLiveFromEspn();
     } else {
       await refreshCurrentScoreboardFromEspn();
     }
@@ -3008,6 +3158,504 @@ function toggleLivePoll() {
 
 document.getElementById("btnLivePoll").addEventListener("click", toggleLivePoll);
 
+
+
+
+// --- College Football (CFB) Scoreboard: Weeks 1-15 + Bowls, Top 25 + Conference Filters ---
+function buildCfbCardHtml(g, preloadedIds) {
+  const startFc = formatWallClock(g.startUtc);
+  const isFinal = g.statusName === "STATUS_FINAL";
+  const isSched = g.statusName === "STATUS_SCHEDULED";
+  const isLive = !isFinal && !isSched;
+  const isPreloaded = preloadedIds.has(g.id);
+  const isLoading = state.cfbLoadingId === g.id;
+  const awayWon = isFinal && g.away.score > g.home.score;
+  const homeWon = isFinal && g.home.score > g.away.score;
+  const awayRk = g.away.rank ? `<span class="text-[10px] font-bold text-purple-700 mr-1">#${g.away.rank}</span>` : "";
+  const homeRk = g.home.rank ? `<span class="text-[10px] font-bold text-purple-700 mr-1">#${g.home.rank}</span>` : "";
+  const confTags = (g.confs || []).slice(0, 2).map(c => `<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(c)}</span>`).join("");
+
+  return `
+    <button type="button" data-cfb-game="${escapeHtml(g.id)}" class="cfb-game-card text-left w-full bg-white rounded-xl border ${isLoading ? "border-purple-500 ring-2 ring-purple-200" : "border-slate-200 hover:border-purple-400 hover:shadow-md"} p-3.5 transition flex flex-col gap-2.5 ${isSched ? "opacity-85" : ""}">
+      <div class="flex items-center justify-between gap-2 text-[11px]">
+        <span class="font-semibold uppercase tracking-wider inline-flex items-center gap-1.5 ${isLive ? "text-emerald-700" : (isSched ? "text-slate-400" : "text-slate-600")}">
+          ${isLive ? `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>` : ""}
+          ${escapeHtml(isFinal ? "Final" : (g.statusText || "Scheduled"))} · ${escapeHtml(startFc.dateStr)}
+        </span>
+        <span class="mono text-[10px] font-semibold px-1.5 py-0.5 rounded ${isPreloaded ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600"}">
+          ${escapeHtml(startFc.short)} ${escapeHtml(startFc.tz)}
+        </span>
+      </div>
+      ${g.note ? `<div class="text-[10px] font-semibold text-purple-700 truncate">${escapeHtml(g.note)}</div>` : ""}
+      <div class="flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(g.away.color)}"></span>
+            <span class="text-sm ${awayWon ? "font-bold text-slate-900" : "font-medium text-slate-700"} truncate">${awayRk}${escapeHtml(g.away.name)}</span>
+            ${g.away.rec ? `<span class="text-[10px] text-slate-400 mono shrink-0">${escapeHtml(g.away.rec)}</span>` : ""}
+          </div>
+          <span class="mono text-base ${awayWon ? "font-extrabold text-slate-900" : "font-semibold text-slate-500"}">${isSched ? "—" : g.away.score}</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${escapeHtml(g.home.color)}"></span>
+            <span class="text-sm ${homeWon ? "font-bold text-slate-900" : "font-medium text-slate-700"} truncate">${homeRk}${escapeHtml(g.home.name)}</span>
+            ${g.home.rec ? `<span class="text-[10px] text-slate-400 mono shrink-0">${escapeHtml(g.home.rec)}</span>` : ""}
+          </div>
+          <span class="mono text-base ${homeWon ? "font-extrabold text-slate-900" : "font-semibold text-slate-500"}">${isSched ? "—" : g.home.score}</span>
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+        <div class="flex items-center gap-1 flex-wrap">${confTags}${g.top25 ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">TOP 25</span>` : ""}</div>
+        <span class="text-[10px] font-semibold ${isLoading ? "text-purple-600" : "text-slate-400"}">${isLoading ? "Loading PBP…" : (isSched ? "Upcoming" : "Open PBP →")}</span>
+      </div>
+    </button>`;
+}
+
+function renderCfbScoreboard(container, preloadedIds) {
+  const cfbWeeks = EMBEDDED_DATA.cfbWeeks || {};
+  const weekOrder = [];
+  for (let i = 1; i <= 15; i++) if (cfbWeeks[String(i)]) weekOrder.push(String(i));
+  if (cfbWeeks["Bowls"]) weekOrder.push("Bowls");
+  if (!weekOrder.includes(String(state.cfbWeek))) state.cfbWeek = weekOrder[weekOrder.length - 1] || "Bowls";
+
+  const wk = String(state.cfbWeek);
+  const weekGames = [...(cfbWeeks[wk] || [])].sort((a, b) => (a.startUtc || "").localeCompare(b.startUtc || ""));
+
+  const confChoices = ["All", "Top 25", "SEC", "ACC", "Big Ten", "Big 12", "Pac-12", "AAC", "Sun Belt", "MWC", "C-USA", "MAC", "Ind."];
+  const confCounts = {};
+  confChoices.forEach(c => {
+    if (c === "All") confCounts[c] = weekGames.length;
+    else if (c === "Top 25") confCounts[c] = weekGames.filter(g => g.top25).length;
+    else confCounts[c] = weekGames.filter(g => (g.confs || []).includes(c)).length;
+  });
+
+  const activeConf = confChoices.includes(state.cfbConf) ? state.cfbConf : "All";
+  const filtered = weekGames.filter(g => {
+    if (activeConf === "All") return true;
+    if (activeConf === "Top 25") return g.top25;
+    return (g.confs || []).includes(activeConf);
+  });
+
+  const top25Games = activeConf === "All" ? filtered.filter(g => g.top25) : [];
+  const otherGames = activeConf === "All" ? filtered.filter(g => !g.top25) : filtered;
+
+  let html = `
+    <section class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-600">College Football · ${wk === "Bowls" ? "Bowls & CFP" : `Week ${wk}`}</span>
+        <span class="text-[11px] text-slate-500 mono">${filtered.length} of ${weekGames.length} games</span>
+      </div>
+      <div id="cfbWeekStrip" class="week-strip flex items-center gap-1.5 overflow-x-auto py-0.5">
+        ${weekOrder.map(w => {
+          const active = w === wk;
+          const lbl = w === "Bowls" ? "Bowls" : `Wk ${w}`;
+          return `<button type="button" data-cfb-wk="${escapeHtml(w)}" class="shrink-0 px-3 py-1.5 text-xs font-semibold rounded-lg border transition ${active ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:border-purple-400"}">${lbl}</button>`;
+        }).join("")}
+      </div>
+      <div id="cfbConfStrip" class="week-strip flex items-center gap-1.5 overflow-x-auto py-0.5">
+        ${confChoices.filter(c => c === "All" || c === "Top 25" || confCounts[c] > 0).map(c => {
+          const active = c === activeConf;
+          const special = c === "Top 25";
+          return `<button type="button" data-cfb-conf="${escapeHtml(c)}" class="shrink-0 px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition ${active ? (special ? "bg-purple-700 text-white border-purple-700" : "bg-slate-900 text-white border-slate-900") : (special ? "bg-purple-50 text-purple-800 border-purple-200 hover:border-purple-400" : "bg-slate-50 text-slate-700 border-slate-200 hover:border-purple-400")}">${escapeHtml(c)} <span class="opacity-70 font-normal">${confCounts[c]}</span></button>`;
+        }).join("")}
+      </div>
+    </section>
+  `;
+
+  if (top25Games.length) {
+    html += `
+      <section class="flex flex-col gap-2.5">
+        <div class="flex items-center gap-2 px-1">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-purple-800">Top 25 Matchups</h2>
+          <span class="text-[11px] text-purple-600 mono">${top25Games.length}</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${top25Games.map(g => buildCfbCardHtml(g, preloadedIds)).join("")}
+        </div>
+      </section>
+    `;
+  }
+
+  if (otherGames.length) {
+    html += `
+      <section class="flex flex-col gap-2.5">
+        <div class="flex items-center gap-2 px-1">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">${activeConf === "All" ? (top25Games.length ? "All Other FBS Games" : "Games") : escapeHtml(activeConf) + " Games"}</h2>
+          <span class="text-[11px] text-slate-400 mono">${otherGames.length}</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          ${otherGames.map(g => buildCfbCardHtml(g, preloadedIds)).join("")}
+        </div>
+      </section>
+    `;
+  }
+
+  if (!filtered.length) {
+    html += `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">No games found for ${escapeHtml(activeConf)} in ${wk === "Bowls" ? "Bowls & CFP" : `Week ${wk}`}.</div>`;
+  }
+
+  container.innerHTML = html;
+
+  container.querySelectorAll("[data-cfb-wk]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.cfbWeek = btn.dataset.cfbWk;
+      replaceAppHistory();
+      renderScoreboard();
+    });
+  });
+  container.querySelectorAll("[data-cfb-conf]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.cfbConf = btn.dataset.cfbConf;
+      renderScoreboard();
+    });
+  });
+  const byId = new Map(weekGames.map(g => [g.id, g]));
+  container.querySelectorAll("[data-cfb-game]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const meta = byId.get(btn.dataset.cfbGame);
+      if (!meta) return;
+      state.cfbLoadingId = meta.id;
+      renderScoreboard();
+      openNflWeekGame(meta, { league: "cfb" });
+    });
+  });
+
+  // Scroll active week pill into view
+  const activeWkBtn = container.querySelector(`[data-cfb-wk="${wk}"]`);
+  if (activeWkBtn && activeWkBtn.scrollIntoView) {
+    activeWkBtn.scrollIntoView({ behavior: "auto", inline: "center", block: "nearest" });
+  }
+}
+
+const _leagueBtnCfb = document.getElementById("leagueBtnCfb");
+if (_leagueBtnCfb) {
+  _leagueBtnCfb.addEventListener("click", () => {
+    if (state.league === "cfb") return;
+    state.league = "cfb";
+    state.view = "scoreboard";
+    replaceAppHistory();
+    render();
+    window.scrollTo({ top: 0, behavior: "auto" });
+  });
+}
+
+// --- Soccer Goals & Assists View (Eastern Wall-Clock) ---
+function soccerGoalBadge(type) {
+  const t = String(type || "").toLowerCase();
+  if (t.includes("own goal")) return `<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">OG</span>`;
+  if (t.includes("penalty")) return `<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">PEN</span>`;
+  if (t.includes("free-kick") || t.includes("free kick")) return `<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">FK</span>`;
+  if (t.includes("header")) return `<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">HDR</span>`;
+  return "";
+}
+
+
+const ALL_SOCCER_LEAGUES = [
+  ["eng.1","EPL"],["eng.2","Championship"],["esp.1","La Liga"],["ita.1","Serie A"],
+  ["ger.1","Bundesliga"],["fra.1","Ligue 1"],["ned.1","Eredivisie"],["por.1","Primeira Liga"],
+  ["sco.1","Scottish Prem"],["tur.1","Süper Lig"],["usa.1","MLS"],["mex.1","Liga MX"],
+  ["bra.1","Brasileirão"],["arg.1","Liga Argentina"],["sau.1","Saudi Pro"],
+  ["uefa.champions","UCL"],["uefa.europa","Europa League"],["uefa.europa.conf","Conference Lg"],
+  ["eng.fa","FA Cup"],["eng.league_cup","Carabao Cup"],["esp.copa_del_rey","Copa del Rey"],
+  ["ita.coppa_italia","Coppa Italia"],["ger.dfb_pokal","DFB-Pokal"],["fra.coupe_de_france","Coupe de France"],
+  ["conmebol.libertadores","Libertadores"],["concacaf.champions","CONCACAF CL"],["fifa.cwc","Club World Cup"],
+  ["fifa.friendly","Intl Friendly"],["uefa.nations","Nations League"],["caf.nations","AFCON"],
+  ["conmebol.america","Copa América"],["fifa.world","World Cup"],
+  ["fifa.worldq.uefa","WCQ UEFA"],["fifa.worldq.conmebol","WCQ CONMEBOL"],["fifa.worldq.concacaf","WCQ CONCACAF"]
+];
+
+function getEtIsoDate(utcStr) {
+  if (!utcStr) return "";
+  try {
+    const dt = new Date(utcStr);
+    if (isNaN(dt.getTime())) return "";
+    const tz = state.tzMode === "fixed" ? "Etc/GMT+5" : "America/New_York";
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(dt);
+    const y = parts.find(p => p.type === "year").value;
+    const m = parts.find(p => p.type === "month").value;
+    const d = parts.find(p => p.type === "day").value;
+    return `${y}-${m}-${d}`;
+  } catch (e) { return ""; }
+}
+
+function formatShortIsoDate(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", weekday: "short", timeZone: "UTC" }).format(dt);
+}
+
+async function fetchSoccerDayFromEspn(isoDate) {
+  const ymd = isoDate.replace(/-/g, "");
+  state.soccerDateLoading = true;
+  renderSoccer();
+  const leagues = ALL_SOCCER_LEAGUES;
+  const existing = Array.isArray(EMBEDDED_DATA.soccer) ? EMBEDDED_DATA.soccer : [];
+  const byId = new Map(existing.map(m => [m.id, m]));
+  let added = 0;
+  const sbResults = await Promise.all(leagues.map(async ([code, label]) => {
+    try {
+      const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${ymd}`, { cache: "no-store" });
+      if (!r.ok) return { code, label, events: [] };
+      const sb = await r.json();
+      return { code, label, events: sb.events || [] };
+    } catch (e) { return { code, label, events: [] }; }
+  }));
+  for (const { code, label, events } of sbResults) {
+    try {
+      const sb = { events };
+      for (const ev of (sb.events || [])) {
+        const comp = (ev.competitions && ev.competitions[0]) || {};
+        const st = (ev.status && ev.status.type) || {};
+        let home = null, away = null;
+        const tmap = {};
+        for (const c of (comp.competitors || [])) {
+          const t = c.team || {};
+          const tid = String(t.id || "");
+          const obj = { id: tid, abbr: t.abbreviation || "", name: t.displayName || t.name || "", color: t.color ? `#${t.color}` : "#334155", score: Number(c.score || 0) };
+          tmap[tid] = obj;
+          if (c.homeAway === "home") home = obj; else away = obj;
+        }
+        if (!home || !away) continue;
+        const goals = [];
+        if (st.name !== "STATUS_SCHEDULED" && st.name !== "STATUS_POSTPONED") {
+          try {
+            const sr = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/summary?event=${ev.id}`, { cache: "no-store" });
+            if (sr.ok) {
+              const sm = await sr.json();
+              for (const ke of (sm.keyEvents || [])) {
+                const tt = ((ke.type && ke.type.text) || "").trim();
+                const isG = ke.scoringPlay || (tt.toLowerCase().includes("goal") && !tt.toLowerCase().includes("disallowed") && !tt.toLowerCase().includes("no goal"));
+                if (!isG) continue;
+                const parts = ke.participants || [];
+                const scorer = (parts[0] && parts[0].athlete && parts[0].athlete.displayName) || "";
+                let assist = (parts[1] && parts[1].athlete && parts[1].athlete.displayName) || "";
+                const txt = ke.text || ke.shortText || "";
+                if (!assist && txt) {
+                  const mm = txt.match(/Assisted by\s+([^\.\(,]+?)(?:\s+with\b|\s+following\b|\s+from\b|\s+through\b|\s+after\b|[,\.])/i);
+                  if (mm) assist = mm[1].trim();
+                }
+                const ti = tmap[String((ke.team && ke.team.id) || "")] || {};
+                goals.push({ min: (ke.clock && ke.clock.displayValue) || "", wc: ke.wallclock || "", type: tt || "Goal", teamAbbr: ti.abbr || "", teamColor: ti.color || "#334155", scorer, assist, text: txt });
+              }
+            }
+          } catch (e) {}
+        }
+        byId.set(String(ev.id), {
+          id: String(ev.id), leagueCode: code, league: label, startUtc: ev.date || "",
+          statusName: st.name || "", statusText: st.shortDetail || st.detail || "",
+          venue: (comp.venue && comp.venue.fullName) || "", away, home, goals,
+        });
+        added++;
+      }
+    } catch (e) {}
+  }
+  EMBEDDED_DATA.soccer = Array.from(byId.values()).sort((a, b) => (b.startUtc || "").localeCompare(a.startUtc || ""));
+  state.soccerDate = isoDate;
+  state.soccerDateLoading = false;
+  replaceAppHistory();
+  renderSoccer();
+  if (!added) showToast(`No major-league matches found on ${formatShortIsoDate(isoDate)}`);
+}
+
+function renderSoccer() {
+  const all = Array.isArray(EMBEDDED_DATA.soccer) ? EMBEDDED_DATA.soccer : [];
+  const pillsEl = document.getElementById("soccerLeaguePills");
+  const contentEl = document.getElementById("soccerContent");
+  const stripEl = document.getElementById("soccerDateStrip");
+  const pickerEl = document.getElementById("soccerDatePicker");
+  if (!pillsEl || !contentEl) return;
+
+  // Build sorted list of available dates from loaded matches
+  const dateSet = new Set();
+  all.forEach(m => {
+    const iso = getEtIsoDate(m.startUtc);
+    if (iso) dateSet.add(iso);
+  });
+  if (state.soccerDate) dateSet.add(state.soccerDate);
+  const allDates = Array.from(dateSet).sort();
+  if (!state.soccerDate || !allDates.includes(state.soccerDate)) {
+    state.soccerDate = allDates[allDates.length - 1] || "";
+  }
+  const selDate = state.soccerDate;
+  if (pickerEl && selDate) pickerEl.value = selDate;
+
+  if (stripEl) {
+    stripEl.innerHTML = allDates.map(d => {
+      const active = d === selDate;
+      const cnt = all.filter(m => getEtIsoDate(m.startUtc) === d).length;
+      return `<button type="button" data-soccer-date="${d}" class="shrink-0 px-2.5 py-1 text-xs font-semibold rounded-lg border transition ${active ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:border-purple-400"}">${escapeHtml(formatShortIsoDate(d))} <span class="opacity-70 font-normal">${cnt}</span></button>`;
+    }).join("");
+    stripEl.querySelectorAll("[data-soccer-date]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.soccerDate = btn.dataset.soccerDate;
+        replaceAppHistory();
+        renderSoccer();
+      });
+    });
+    const activeDateBtn = stripEl.querySelector(`[data-soccer-date="${selDate}"]`);
+    if (activeDateBtn && activeDateBtn.scrollIntoView) {
+      activeDateBtn.scrollIntoView({ behavior: "auto", inline: "center", block: "nearest" });
+    }
+  }
+
+  const dayMatches = selDate ? all.filter(m => getEtIsoDate(m.startUtc) === selDate) : all;
+
+  const leaguesSet = new Set(["All"]);
+  dayMatches.forEach(m => { if (m.league) leaguesSet.add(m.league); });
+  const leagues = Array.from(leaguesSet);
+  if (!leagues.includes(state.soccerLeague)) state.soccerLeague = "All";
+  pillsEl.innerHTML = leagues.map(lg => {
+    const active = state.soccerLeague === lg;
+    const cnt = lg === "All" ? dayMatches.length : dayMatches.filter(m => m.league === lg).length;
+    return `<button type="button" data-soccer-lg="${escapeHtml(lg)}" class="px-2.5 py-1 text-xs font-semibold rounded-lg border transition ${active ? "bg-indigo-600 text-white border-indigo-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:border-purple-400"}">${escapeHtml(lg)} <span class="opacity-70 font-normal">${cnt}</span></button>`;
+  }).join("");
+  pillsEl.querySelectorAll("[data-soccer-lg]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.soccerLeague = btn.dataset.soccerLg;
+      renderSoccer();
+    });
+  });
+
+  if (state.soccerDateLoading) {
+    contentEl.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-purple-700 font-medium">Fetching verified goals &amp; assists from ESPN for ${escapeHtml(formatShortIsoDate(selDate))}…</div>`;
+    return;
+  }
+
+  const q = (state.soccerSearch || "").trim().toLowerCase();
+  const filtered = dayMatches.filter(m => {
+    if (state.soccerLeague !== "All" && m.league !== state.soccerLeague) return false;
+    if (!q) return true;
+    const blob = [
+      m.league, m.venue, m.away && m.away.name, m.away && m.away.abbr,
+      m.home && m.home.name, m.home && m.home.abbr,
+      ...(m.goals || []).map(g => `${g.scorer} ${g.assist} ${g.teamAbbr} ${g.type}`)
+    ].join(" ").toLowerCase();
+    return blob.includes(q);
+  }).sort((a, b) => (a.startUtc || "").localeCompare(b.startUtc || ""));
+
+  if (!filtered.length) {
+    contentEl.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500 flex flex-col items-center gap-3">
+      <div>No loaded matches for ${escapeHtml(formatShortIsoDate(selDate))}.</div>
+      <button type="button" id="btnFetchSoccerDate" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white">Fetch ${escapeHtml(formatShortIsoDate(selDate))} from ESPN</button>
+    </div>`;
+    const fb = document.getElementById("btnFetchSoccerDate");
+    if (fb && selDate) fb.addEventListener("click", () => fetchSoccerDayFromEspn(selDate));
+    return;
+  }
+
+  let html = `<section class="flex flex-col gap-3">
+    <div class="flex items-center justify-between px-1">
+      <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">${escapeHtml(formatShortIsoDate(selDate))}</h2>
+      <span class="text-[11px] text-slate-400 mono">${filtered.length} match${filtered.length === 1 ? "" : "es"}</span>
+    </div>
+    <div class="grid grid-cols-1 gap-3">`;
+
+  filtered.forEach(m => {
+    const startFc = formatWallClock(m.startUtc);
+    const goals = m.goals || [];
+    const isFinal = m.statusName === "STATUS_FULL_TIME" || m.statusName === "STATUS_FINAL";
+    const isSched = m.statusName === "STATUS_SCHEDULED";
+    html += `
+      <article class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-900 text-white">${escapeHtml(m.league)}</span>
+            <span class="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${escapeHtml(m.away.color)}"></span>
+              ${escapeHtml(m.away.name)}
+              <span class="mono px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-900">${isSched ? "vs" : `${m.away.score} – ${m.home.score}`}</span>
+              ${escapeHtml(m.home.name)}
+              <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${escapeHtml(m.home.color)}"></span>
+            </span>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-slate-500 mono">
+            <span>${escapeHtml(isFinal ? "FT" : (m.statusText || ""))}</span>
+            <span>·</span>
+            <span>KO ${escapeHtml(startFc.short)} ${escapeHtml(startFc.tz)}</span>
+          </div>
+        </div>`;
+
+    if (isSched) {
+      html += `<div class="px-4 py-3 text-xs text-slate-400">Kickoff scheduled for ${escapeHtml(startFc.short)} ${escapeHtml(startFc.tz)}.</div>`;
+    } else if (!goals.length) {
+      html += `<div class="px-4 py-3 text-xs text-slate-500">No goals recorded.</div>`;
+    } else {
+      html += `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-white text-[10px] uppercase tracking-wider text-slate-500 border-b border-slate-100">
+                <th class="py-2 px-3 sm:px-4 font-semibold whitespace-nowrap">Eastern Time</th>
+                <th class="py-2 px-2 font-semibold whitespace-nowrap">Min</th>
+                <th class="py-2 px-2 font-semibold whitespace-nowrap">Team</th>
+                <th class="py-2 px-3 font-semibold">Scorer</th>
+                <th class="py-2 px-3 sm:px-4 font-semibold">Assist</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${goals.map(g => {
+                const gfc = g.wc ? formatWallClock(g.wc) : null;
+                const timeStr = gfc ? `${gfc.time || gfc.short} ${gfc.tz}` : "—";
+                return `<tr class="hover:bg-slate-50/80 transition">
+                  <td class="py-2 px-3 sm:px-4 mono font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(timeStr)}</td>
+                  <td class="py-2 px-2 mono text-slate-600 whitespace-nowrap">${escapeHtml(g.min || "—")}</td>
+                  <td class="py-2 px-2 whitespace-nowrap"><span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold text-white" style="background:${escapeHtml(g.teamColor || "#334155")}">${escapeHtml(g.teamAbbr || "")}</span></td>
+                  <td class="py-2 px-3 font-semibold text-slate-900">${escapeHtml(g.scorer || "Unknown")}${soccerGoalBadge(g.type)}</td>
+                  <td class="py-2 px-3 sm:px-4 text-slate-700">${g.assist ? escapeHtml(g.assist) : `<span class="text-slate-400">Unassisted</span>`}</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>`;
+    }
+    html += `</article>`;
+  });
+  html += `</div></section>`;
+  contentEl.innerHTML = html;
+}
+
+const _soccerPrev = document.getElementById("soccerPrevDay");
+const _soccerNext = document.getElementById("soccerNextDay");
+const _soccerPicker = document.getElementById("soccerDatePicker");
+function shiftSoccerDate(deltaDays) {
+  const base = state.soccerDate || getEtIsoDate(new Date().toISOString());
+  const [y, m, d] = base.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays, 12, 0, 0));
+  const nextIso = dt.toISOString().slice(0, 10);
+  state.soccerDate = nextIso;
+  replaceAppHistory();
+  renderSoccer();
+}
+if (_soccerPrev) _soccerPrev.addEventListener("click", () => shiftSoccerDate(-1));
+if (_soccerNext) _soccerNext.addEventListener("click", () => shiftSoccerDate(1));
+if (_soccerPicker) _soccerPicker.addEventListener("change", (e) => {
+  const val = e.target.value;
+  if (!val) return;
+  state.soccerDate = val;
+  replaceAppHistory();
+  renderSoccer();
+});
+
+const _soccerSearchEl = document.getElementById("soccerSearchInput");
+if (_soccerSearchEl) {
+  _soccerSearchEl.addEventListener("input", (e) => {
+    state.soccerSearch = e.target.value || "";
+    renderSoccer();
+  });
+}
+
+const _leagueBtnSoccer = document.getElementById("leagueBtnSoccer");
+if (_leagueBtnSoccer) {
+  _leagueBtnSoccer.addEventListener("click", () => {
+    if (state.league === "soccer") return;
+    state.league = "soccer";
+    replaceAppHistory();
+    render();
+    window.scrollTo({ top: 0, behavior: "auto" });
+  });
+}
 
 // --- Header Hamburger Menu Toggle ---
 (function initHeaderMenu() {
