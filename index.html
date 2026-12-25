@@ -4825,6 +4825,7 @@ function drawPreview(){
  <div class="pvGrid">
  ${chance?`<section class="pvWide"><h2>Win probability</h2><div class="pvChance"><span>${e(g.away.abbr)} ${pc(chance.away)}</span><span>${pc(chance.home)} ${e(g.home.abbr)}</span></div><div class="pvBar" aria-hidden="true"><i class="${chance.away>=chance.home?"lead":""}" style="flex:${chance.away}"></i><i class="${chance.home>chance.away?"lead":""}" style="flex:${chance.home}"></i></div><p class="pvNote">Before the game · ${chance.from}</p></section>`:""}
  ${x.sim&&!started?`<section class="pvWide">${simOdds(x)}</section>`:""}
+ ${x.sim&&!started&&lg==="nba"?`<section class="pvWide">${SimPage.playersHtml(x.sim)}</section>`:""}
  ${x.firstTd?`<section class="pvWide ftSection">${firstTdSection(x.firstTd,x.sim)}</section>`:""}
  <section><h2>Game odds</h2>${o?`<table><thead><tr><th>${e(o.prov||"")}</th><th>Spread</th><th>Moneyline</th><th>Total</th></tr></thead><tbody>${teams.map((t,i)=>`<tr><th>${e(t.abbr)}</th><td>${i?sp.home:sp.away}</td><td>${fmtAmer(i?o.homeML:o.awayML)}</td><td>${o.ou==null?"—":(i?"U ":"O ")+Number(o.ou)}</td></tr>`).join("")}</tbody></table>`:`<p class="pvNote">${x.loading?"Checking for odds…":"No odds listed yet."}</p>`}</section>
  <section><h2>Team comparison</h2><table><thead><tr><th></th>${teams.map(t=>`<th>${e(t.abbr)}</th>`).join("")}</tr></thead><tbody>
@@ -4853,6 +4854,7 @@ async function previewGame(lg,g,restore=false){
  render();window.scrollTo(0,0);
  loadChance(lg,g).then(c=>{if(c&&preview===x){x.chance=c;drawPreview();}}).catch(()=>{});
  if(lg==="nfl")Promise.all([firstTdFor(g.id,g.away.abbr,g.home.abbr).catch(()=>null),simGame(g.id).catch(()=>null),simFile("edges.json").catch(()=>null)]).then(([f,sim,test])=>{if((f||sim)&&preview===x){x.firstTd=f;x.sim=sim;x.simTest=test;drawPreview();}});
+ if(lg==="nba")simGame(g.id,lg).then(sim=>{if(sim&&preview===x){x.sim=sim;drawPreview();}}).catch(()=>{});
  if(Date.parse(g.startUtc)>Date.now())loadProps(lg,g).then(list=>{if(preview===x){x.props=list;if(!x.loading)drawPreview();}}).catch(()=>{});
  const get=async id=>{const res=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[lg][1]+"/summary?event="+encodeURIComponent(id),{signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error("Unavailable");return res.json();};
  try{

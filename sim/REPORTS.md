@@ -954,6 +954,7 @@ GitHub's documentation says scheduled runs can be delayed or dropped, and one he
 - A pregame run is missed only if GitHub drops every start in the 11 hours before it. That risk is real: the site's update job is due every 4 hours, and after 02:07 UTC on 2026-12-25 no scheduled start had come by 07:20.
 - A waiting run also does the daily and evening runs that come up while it waits. The first version did not, and the 8:00 am run on 2026-12-25 was missed that way.
 - While it waits, it looks at the site's update job every half hour and starts it if its newest run is over 5 hours old. GitHub left a gap of 16 hours between scheduled starts on 2026-12-24 and 25. The job's own schedule is unchanged.
+- After each pregame run it starts the first touchdown model too. That model had relied on GitHub's scheduled starts, and on its first day none came before the inactive list was out.
 
 The waiting uses GitHub's free minutes for public repositories. On a Sunday it holds one machine for about 16 hours, mostly idle.
 
@@ -970,7 +971,7 @@ The waiting uses GitHub's free minutes for public repositories. On a Sunday it h
 They affect only games that have not been played, and are fixed in `sim/ingest/live.py`.
 
 - **Next week's rosters.** nflverse has no roster rows for a week until it begins. Games in week 17 came out with no players at all. The newest roster is now carried forward.
-- **Inactives.** nflverse adds them after the game. ESPN lists them with the starting quarterback. In six week 15 games its list included every player nflverse later marked inactive. **Not yet checked:** when ESPN fills the list in before kickoff. Until it does, the run uses injury reports alone.
+- **Inactives.** nflverse adds them after the game. ESPN lists them with the starting quarterback. In six week 15 games its list included every player nflverse later marked inactive. On 2026-12-25 both lists were complete 90 minutes before Green Bay at Chicago, the first game checked live, and no inactive player was projected. Until a list is out, the run uses injury reports alone.
 
 - **Starting quarterbacks.** Until the inactive list is out, the roster file can point at the wrong starter. For week 16 it had Andy Dalton instead of Daniel Jones for Atlanta and Tyler Shough instead of Spencer Rattler for New Orleans. DraftKings lists passing lines for one quarterback per team, so he is now treated as the starter unless he is ruled out. If he can't be matched to a player on that team, the game is not simulated. This rule was added after looking at week 16 and has no backtest.
 

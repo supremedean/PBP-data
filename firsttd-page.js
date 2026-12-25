@@ -349,9 +349,9 @@ const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, fi
     return p && finite(p.game_first) && p.p_active !== 0 ? { chance: pct(p.game_first / plays(p)), fair: price(p.fair?.game_first) } : null;
   }
   // The simulator's file for a game, found by ESPN's id. Null when it isn't simulated.
-  async function simGame(espn) {
-    const index = await simFile("index.json"), row = index.sample ? null : index.games?.find(g => String(g.espn) === String(espn));
-    return row ? simFile(row.file) : null;
+  async function simGame(espn, league = "nfl") {
+    const index = await simFile("index.json", league), row = index.sample ? null : index.games?.find(g => String(g.espn) === String(espn));
+    return row ? simFile(row.file, league) : null;
   }
   // What the simulator counted for each player. Its files count only sims where he plays, so the chance here adds in the ones where he sits.
   function simChances(d) {
