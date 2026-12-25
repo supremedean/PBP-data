@@ -89,7 +89,7 @@ Nothing here cleared the bar: time zones crossed, early body-clock kickoffs, sho
 
 - Near-observed weather is stored with a time after the game, and a test shows that removing it changes nothing.
 - Stadium notes are used only to fit effects, never as an input.
-- The 2024 to 2026 seasons have been used as a check before, so they are not untouched.
+- **2024 to 2026 helped choose what was kept, so they are not a clean test of it.** A step was dropped if it gained nothing there. That removed one step, rain on scrambles, so the effect on the results above should be small. The sizes of the effects come from 2014 to 2023 only. These seasons had also been looked at in earlier phases.
 - **2021 to 2023 are not a fair test of these effects,** because they were fitted on those seasons. No day-before forecast exists for them either, so they run on usual weather for the month. This replaces the blurred weather planned in Phase 0.
 - Only 48 games in the check had wind of 15 mph or more, and 42 had rain or snow.
 - Taking past weather out of the team effects was tried. It gains almost nothing, so it is not done.
@@ -97,6 +97,7 @@ Nothing here cleared the bar: time zones crossed, early body-clock kickoffs, sho
 ## Commands
 
 ```
+python -m sim.ingest.build --weather-from 2020   # the default starts in 2022, which is too late for this fit
 python -m sim.backtest.conditions --prepare   # once, downloads seasons from 2011
 python -m sim.backtest.conditions --write     # fit, select, check and save sim/params/conditions.json
 python -m sim.backtest.conditions --engine    # the first table, about 5 minutes
