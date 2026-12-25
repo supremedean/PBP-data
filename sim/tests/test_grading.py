@@ -237,3 +237,13 @@ def test_track_record_has_every_field_the_page_reads(graded, games):
     assert [w["live"] for w in r["weeks"]] == [False, True] and r["weeks"][0]["n"] == 1
     assert "NaN" not in json.dumps(r)
     assert record.build(now=KICK)["stats"] == [] and record.build(now=KICK)["games"] is None
+
+
+def test_the_saved_trust_correction_keeps_a_whole_distribution():
+    from sim.calibrate import trust
+    s, p = trust.load(), np.full(21, 1 / 21)
+    assert 0 <= s["trust"] <= 1 and abs(s["lift"]) < 0.5
+    low, q = trust.apply(0, p, 5.5, s)
+    raw, now = ds.over(0, p, 5.5), ds.over(low, q, 5.5)
+    assert abs(np.sum(q) - 1) < 1e-6 and 0.5 - 0.05 < now < raw  # pulled toward an even chance
+    assert trust.apply(0, p, None, s)[1] is p  # no line, no change
