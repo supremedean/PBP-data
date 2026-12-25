@@ -736,6 +736,6 @@ Replay files are about 240 KB, or 135 KB compressed, so they are written only fr
 
 ```
 python -m sim.live --all                  # simulate the coming week into sim/cache/out, publish nothing
-python -m sim.live --games 2026_17_BUF_MIA
+python -m sim.live --games 2026_16_GB_CHI
 python -m sim.grade --folder some/folder  # grade files published there
 ```

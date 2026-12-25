@@ -107,22 +107,15 @@ def build_store():
     found = live.add_sheets(store, live.sheets(soon["espn"].to_list()), IdMap(nflverse.read("players"), nflverse.read("rosters", season)).espn, at)
     store.save()
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    used = {"code": commit, "nflverse": max(t for t in (stamp(v) for k, v in versions.items() if str(season) in k or k == "games.parquet") if t)}
+    # The exporter reads this for the versions in each game file.
+    (store.root / "meta.json").write_text(json.dumps({"built": at.isoformat(), "seasons": f"{seasons[0]}-{season}", "sources": versions}, indent=1, sort_keys=True))
     print(f"store built in {(now() - at).seconds}s, {filled} rosters carried forward, inactives known for {sorted(found) or 'no games'}", flush=True)
-    return at, season, used, found
+    return at, season, {"code": commit}, found
 
 
 def plan_season(at):
     from .snapshot import season_of
     return season_of(at)
-
-
-def stamp(http_date):
-    from email.utils import parsedate_to_datetime
-    try:
-        return iso(parsedate_to_datetime(http_date))
-    except (TypeError, ValueError):
-        return None
 
 
 def ids_of(espn):
@@ -343,6 +336,8 @@ def main():
         jobs = [plan.Job(g.espn, g.kickoff, at, "by hand", plan.FULL_SIMS, g.kickoff - at <= plan.REPLAY) for g in state(at)]
         if a.games:
             names = {e: g for e, (g, _) in ids_of(j.espn for j in jobs).items()}
+            if late := set(a.games) - set(names.values()):
+                raise SystemExit(f"not among the coming week's games: {', '.join(sorted(late))}")
             jobs = [j for j in jobs if names.get(j.espn) in a.games]
         ok = len(work(jobs)) == len(jobs) and bool(jobs)
         sys.exit(0 if ok else 1)
