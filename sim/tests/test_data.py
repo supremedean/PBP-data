@@ -156,3 +156,14 @@ def test_league_fit_ignores_later_plays(store):
     a = fit(store.view(at).read("plays"), at)
     b = fit(Store({"plays": store.table("plays").filter(pl.col("season") <= 2025)}).view(at).read("plays"), at)
     assert all(np.array_equal(a[k], b[k]) for k in a)
+
+
+def test_team_models_ignore_later_games(store):
+    """The whole team pipeline, from raw plays to simulated scores, with everything after the moment replaced by nonsense."""
+    from sim.project import project
+    game = "2024_15_BUF_DET"
+    at = pregame(store.table("schedule").filter(pl.col("game_id") == game)["kickoff"][0])
+    a, b = (project(s, game, at, sims=300, seed=4)[2].score for s in (store, poisoned(store, at)))
+    assert (a == b).all()
+    with pytest.raises(ValueError):
+        project(store, game, at + timedelta(seconds=1), sims=10)

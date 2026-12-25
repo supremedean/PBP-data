@@ -3,12 +3,15 @@
 Every sim is one slot in a set of arrays. Each step plays the next kickoff or snap in every game that is still going.
 Team 0 is home and team 1 is away. `yl` is yards to the end zone the offense is attacking.
 Before a kickoff, `off` is the team about to receive.
+
+`shifts` holds what sets these two teams apart from the league (see models/teams.py): name -> [home offense, away offense],
+or one such pair per sim (2 x sims) to play different games side by side. Without it both teams are average.
 """
 import numpy as np
 
 from ..models import league as lg
 from ..models import situation as sit
-from ..models.tables import draw
+from ..models.tables import draw, tilt
 
 RUN, PASS, SACK, SCRAMBLE, KNEEL, SPIKE, PUNT, FIELD_GOAL, KICKOFF, FREE_KICK, ONSIDE, PENALTY = range(12)
 KINDS = ["run", "pass", "sack", "scramble", "kneel", "spike", "punt", "field_goal", "kickoff", "free_kick", "onside_kick", "penalty"]
@@ -22,8 +25,9 @@ MAX_STEPS = 400
 
 
 class Game:
-    def __init__(self, league, sims=10_000, seed=0, playoff=False):
+    def __init__(self, league, sims=10_000, seed=0, playoff=False, shifts=None):
         self.p, self.n, self.playoff = league, sims, playoff
+        self.shifts = {k: np.asarray(v) for k, v in (shifts or {}).items()}
         self.rng = np.random.Generator(np.random.PCG64(seed))
         zero = lambda: np.zeros(sims, np.int64)
         self.score, self.timeouts = np.zeros((2, sims), np.int64), np.full((2, sims), 3)
@@ -51,6 +55,10 @@ class Game:
         else:
             raise RuntimeError("a simulated game did not finish")
         return {k: np.concatenate([r[k] for r in self.log]) for k in FIELDS}
+
+    def shift(self, name, offense, sims):
+        s = self.shifts.get(name)
+        return 0 if s is None else s[offense] if s.ndim == 1 else s[offense, sims]
 
     # -- helpers -------------------------------------------------------------------------------------------------
 
@@ -153,13 +161,16 @@ class Game:
         diff = self.score[o, i] - self.score[1 - o, i]
         g = sit.group(ctx)
         dd = sit.down_distance(d, t)
-        kind = np.where(u[0] < p.passes.predict(ctx, dd, sit.field(y), g * sit.N_DOWN_DISTANCE + dd), PASS, RUN)
+        kind = np.where(u[0] < p.passes.predict(ctx, dd, sit.field(y), g * sit.N_DOWN_DISTANCE + dd, shift=self.shift("passes", o, i)), PASS, RUN)
         early = d < 4
         kind[early & self.moving[i] & (u[1] < p.spike[ctx])] = SPIKE
         kind[early & (u[2] < p.quick_kick[sit.quick_kick(q, c, diff, y)])] = FIELD_GOAL
         kind[early & (u[3] < p.kneel[sit.kneel(q, c, diff, d, y, self.timeouts[1 - o, i])])] = KNEEL
         code = sit.fourth(q, c, diff, t, y)
         boot, three = p.fourth_punt[code], p.fourth_field_goal[code]
+        go = np.clip(1 - boot - three, 1e-3, 1 - 1e-3)
+        less = (1 - tilt(go, self.shift("go", o, i))) / (1 - go)
+        boot, three = boot * less, three * less
         fourth = ~early
         last_chance = (q >= 5) & (diff < 0)  # behind in overtime, so a punt ends the game
         kind[fourth & (u[1] < three) & (y <= 52)] = FIELD_GOAL
@@ -174,14 +185,14 @@ class Game:
         down, togo, yl = self.down[i], self.togo[i], self.yl[i]
         ctx = sit.context(self.qtr[i], self.clock[i], self.score[o, i] - self.score[d, i], yl)
         kind, g, dd = self.choose(i, ctx, u[0:4])
-        flag = u[4] < p.flag[g * 4 + down - 1]
+        flag = u[4] < tilt(p.flag[g * 4 + down - 1], self.shift("flag", o, i))
         kind[flag] = PENALTY
 
         gain, air = np.zeros(n, np.int64), np.zeros(n, np.int64)
         result = np.zeros(n, np.int64)
-        self.passes(kind, result, gain, air, ctx, g, dd, down, togo, yl, u[5:12])
+        self.passes(i, kind, result, gain, air, o, g, dd, down, togo, yl, u[5:12])
         m = kind == RUN
-        gain[m] = draw(p.run_yards, lg.run_code(yl[m], togo[m]), u[8, m])
+        gain[m] = draw(p.run_yards, lg.run_code(yl[m], togo[m]), tilt(u[8, m], self.shift("run_yards", o[m], i[m])))
         gain[kind == KNEEL] = -1
         result[kind == SPIKE] = INCOMPLETE
         play = kind <= SPIKE
@@ -234,7 +245,7 @@ class Game:
         live = draw(p.dt_live, 0, u[19])
         seconds = np.where(incomplete, draw(p.dt_incomplete, 0, u[20]), live)
         kept = runs & ~used
-        seconds[kept] = draw(p.dt, lg.clock_code(ctx, np.where(np.isin(kind, [RUN, SCRAMBLE]), lg.RUN, lg.CATCH), out), u[20])[kept]
+        seconds[kept] = draw(p.dt, lg.clock_code(ctx, np.where(np.isin(kind, [RUN, SCRAMBLE]), lg.RUN, lg.CATCH), out), tilt(u[20], self.shift("pace", o, i)))[kept]
         stop = runs & used
         seconds[stop] = draw(p.dt_timeout, ctx, u[20])[stop]
         kneel = (kind == KNEEL) & kept
@@ -271,26 +282,26 @@ class Game:
         self.write(i, row, kind=kind, result=result, end_clock=end, yards=np.where(flag, move, gain), air=air,
                    first_down=fresh & ball & ~turned & ~downs, scored=scored, try_points=got)
 
-    def passes(self, kind, result, gain, air, ctx, g, dd, down, togo, yl, u):
+    def passes(self, i, kind, result, gain, air, o, g, dd, down, togo, yl, u):
         """Works through a dropback: sack, scramble, throwaway, depth, interception, catch, yards after catch."""
         p, f = self.p, sit.field(yl)
         drop = kind == PASS
-        sack = drop & (u[0] < p.sack.predict(dd, f, g))
-        run = drop & ~sack & (u[1] < p.scramble.predict(dd, f, g))
+        sack = drop & (u[0] < p.sack.predict(dd, f, g, shift=self.shift("sack", o, i)))
+        run = drop & ~sack & (u[1] < p.scramble.predict(dd, f, g, shift=self.shift("scramble", o, i)))
         kind[sack], kind[run] = SACK, SCRAMBLE
         gain[sack] = draw(p.sack_yards, (yl >= lg.BACKED_UP).astype(int), u[2])[sack]
         gain[run] = draw(p.scramble_yards, f, u[2])[run]
         away = drop & ~sack & ~run & (u[2] < p.no_target.predict(dd, f, g))
         result[away] = THROWAWAY
         t = np.flatnonzero(drop & ~sack & ~run & ~away)
-        depth = draw(p.air, f[t] * 8 + lg.togo_code(down[t], togo[t]), u[3, t]).astype(np.int64)
+        depth = draw(p.air, f[t] * 8 + lg.togo_code(down[t], togo[t]), tilt(u[3, t], self.shift("air", o[t], i[t]))).astype(np.int64)
         keys = [lg.air_code(depth), f[t] * 2 + (depth >= yl[t]), g[t] * 2 + (down[t] >= 3)]
         air[t] = depth
-        picked = u[4, t] < p.intercept.predict(*keys)
-        caught = ~picked & (u[5, t] < p.complete.predict(*keys))
+        picked = u[4, t] < p.intercept.predict(*keys, shift=self.shift("intercept", o[t], i[t]))
+        caught = ~picked & (u[5, t] < p.complete.predict(*keys, shift=self.shift("complete", o[t], i[t])))
         result[t] = np.select([picked, caught], [INTERCEPTED, COMPLETE], INCOMPLETE)
         room = yl[t] - depth
-        after = np.where(room > 0, draw(p.after_catch, lg.catch_code(depth, np.maximum(room, 1)), u[6, t]), 0)
+        after = np.where(room > 0, draw(p.after_catch, lg.catch_code(depth, np.maximum(room, 1)), tilt(u[6, t], self.shift("after_catch", o[t], i[t]))), 0)
         gain[t] = np.where(caught, depth + after, 0)
 
     def call_timeout(self, i, o, ctx, moving, still, u):

@@ -1,0 +1,13 @@
+{
+ "passes": {"half_life": 16, "carry": 0.7, "off": 23.21, "def": 92.83},
+ "sack": {"half_life": 40, "carry": 0.7, "off": 17.2, "def": 68.8},
+ "scramble": {"half_life": 40, "carry": 0.35, "off": 3.19, "def": 102.03},
+ "air": {"half_life": 16, "carry": 0.7, "off": 87.62, "def": 87.62},
+ "intercept": {"half_life": 40, "carry": 0.7, "off": 48.01, "def": 24.0},
+ "complete": {"half_life": 40, "carry": 0.7, "off": 49.38, "def": 98.76},
+ "after_catch": {"half_life": 40, "carry": 0.7, "off": 28.44, "def": 113.75},
+ "run_yards": {"half_life": 40, "carry": 0.35, "off": 64.87, "def": 64.87},
+ "go": {"half_life": 40, "carry": 0.7, "off": 4.29, "def": 17.15},
+ "pace": {"half_life": 16, "carry": 0.7, "off": 27.69, "def": 221.5},
+ "flag": {"half_life": 40, "carry": 0.7, "off": null, "def": 253.29}
+}

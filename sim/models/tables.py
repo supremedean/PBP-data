@@ -51,6 +51,14 @@ def censored_table(code, values, ended, n, least=60):
     return out
 
 
+def tilt(p, shift):
+    """Move a probability by a shift on the logit scale. On a quantile, a positive shift means larger values."""
+    if np.ndim(shift) == 0 and shift == 0:
+        return p
+    e = np.exp(shift)
+    return p * e / (1 - p + p * e)
+
+
 def draw(tab, code, u):
     return tab[code, (u * Q).astype(np.int32)]
 
@@ -86,5 +94,5 @@ class Logit:
     def logit(self, *codes):
         return self.coefs[0][0] + sum(b[c] for b, c in zip(self.coefs[1:], codes))
 
-    def predict(self, *codes):
-        return 1 / (1 + np.exp(-self.logit(*codes)))
+    def predict(self, *codes, shift=0):
+        return 1 / (1 + np.exp(-self.logit(*codes) - shift))
