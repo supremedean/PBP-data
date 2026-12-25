@@ -230,3 +230,21 @@ test("best plays links", () => {
   assert.deepEqual(P.readHash("#sim/plays"), { league: "nfl", top: "plays" });
   assert.deepEqual(P.readHash("#sim/nba/plays"), { league: "nba", top: "plays" });
 });
+
+test("the saved list on Best plays is the one the page's own rule would make", () => {
+  const list = P.gaps(games.map(g => g[0]).filter(d => d.meta.game)).slice(0, 10);
+  const saved = { rows: list.map((r, i) => ({ rank: i + 1, game: r.d.meta.game, kickoff: r.d.meta.kickoff, player: r.p.id, name: r.p.name, team: r.d.meta[r.p.team].abbr, p_play: r.p.p_play, ...Object.fromEntries(["stat", "over", "line", "price", "sim", "book", "gap", "win", "lose"].map(k => [k, r[k]])) })) };
+  const html = P.gapsCard(games.map(g => g[0]), saved, "", null);
+  assert.equal(html.match(/data-player=/g).length, 10); assert.ok(list.every(r => html.includes(`data-player="${r.p.id}" data-stat="${r.stat}" data-in="${r.d.meta.game}"`))); assert.doesNotMatch(html, /undefined|NaN/);
+  assert.match(P.gapsCard(games.map(g => g[0]), { rows: saved.rows.map(r => ({ ...r, kickoff: "2020-01-01T18:00:00Z" })) }, "", null), /· locked/);
+  assert.match(P.gapsCard(games.map(g => g[0]), null, "", null), /No list has been saved/);
+});
+
+test("the live record says how little a few picks prove, and leaves returns blank without prices", () => {
+  const few = { n: 10, games: 3, record: [6, 4, 0], void: 1, rate: .6, range: null, expected: .55, brier: .243 }, many = { ...few, n: 2000, games: 300, record: [1100, 890, 10], rate: .553, range: [.52, .586], money: { n: 2000, got: .04, range: [.01, .07] }, book: { n: 2000, ours: .246, theirs: .247, gap: -.001, range: [-.002, .0004] }, moves: { n: 1000, toward: 400, away: 300 } };
+  const x = t => ({ updated: "2026-12-26T14:00:00Z", from: "2026-12-26T01:15:00Z", to: "2026-12-26T01:15:00Z", games: 3, groups: { day: { all: t, sides: { over: t, under: t }, stats: { RECY: t } } } });
+  const a = P.savedHtml(x(few)), b = P.savedHtml(x(many));
+  assert.match(a, /10 picks can't show whether this beats the book/); assert.match(a, /no prices/); assert.match(a, /Dec 25, 2026/); assert.doesNotMatch(a + b, /undefined|NaN/);
+  assert.match(b, /made money by more than luck/); assert.match(b, /52% to 59%/); assert.match(b, /difference could be luck/); assert.match(b, /\+4\.0¢/);
+  assert.match(P.savedHtml(null), /None have been graded yet/); assert.match(P.savedHtml({ groups: {} }), /None have been graded yet/);
+});
