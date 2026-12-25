@@ -68,10 +68,32 @@ def test_a_planted_future_row_is_invisible(store):
     assert len(Store({"injuries": pl.concat([store.table("injuries"), early])}).view(at).read("injuries").filter(pl.col("full_name") == "PLANTED")) == 1
 
 
+def too_early(df, built):
+    """Rows marked public before their game can be over. Normally that means kickoff plus five hours.
+
+    A score that was already posted when the store was built was public by then, so the build time is accepted too, but
+    never less than two and a half hours after kickoff.
+    """
+    ends = pl.col("kickoff") + timedelta(hours=5)
+    posted = pl.max_horizontal(pl.lit(built), pl.col("kickoff") + timedelta(hours=2, minutes=30))
+    return df.filter(pl.col("as_of") < pl.min_horizontal(ends, posted))
+
+
 @pytest.mark.parametrize("name", ["plays", "player_week", "snaps", "ftn", "results"])
 def test_nothing_from_a_game_is_public_before_it_ends(store, name):
-    df = store.table(name)
-    assert len(df.filter(pl.col("as_of") < pl.col("kickoff") + timedelta(hours=5))) == 0
+    built = utc(json.loads((ROOT / "meta.json").read_text())["built"])
+    assert len(too_early(store.table(name), built)) == 0
+
+
+def test_the_early_result_check_still_catches_leaks():
+    """Houston at Philadelphia, week 16 of 2026: final at 04:16, store built at 05:01, under five hours after kickoff."""
+    kickoff, built = utc("2026-12-25T01:15Z"), utc("2026-12-25T05:01:07Z")
+    row = lambda as_of: pl.DataFrame({"kickoff": [kickoff], "as_of": [as_of]})
+    second = timedelta(seconds=1)
+    assert len(too_early(row(built), built)) == 0
+    assert len(too_early(row(built - second), built)) == 1                    # public before anyone could have loaded it
+    assert len(too_early(row(kickoff + timedelta(hours=1)), kickoff + timedelta(hours=1))) == 1  # a score from a game still going on
+    assert len(too_early(row(kickoff + timedelta(hours=5) - second), built + timedelta(days=30))) == 1  # an old game
 
 
 def test_observed_weather_is_never_a_pregame_input(store):
