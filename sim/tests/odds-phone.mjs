@@ -28,9 +28,9 @@ for (const [label, width, height] of [["phone", 390, 844], ["desktop", 1280, 900
   await page.waitForFunction(() => /odds read/.test(document.querySelector("#previewView").textContent));
   const said = await box.innerText();
   check(`${name}: six bets with a price`, await box.locator("tbody tr").count() === 6 && !(await box.locator("tbody").allInnerTexts()).join().includes("—"), said);
-  check(`${name}: the long shot at a huge price is named, unless the line moved`, said.includes(`${row.away.abbr} to win (+900)`) === !move, said);
+  check(`${name}: prices are shown without any edge`, /\+900/.test(said) && !/Bet at|Per \$1|would pay|%/.test(said), said);
   check(`${name}: a moved line is explained, and only then`, /Since this simulation ran, the spread went/.test(said) === (move > 0), said);
-  check(`${name}: says how such bets did before`, /aren't proven/.test(said), said);
+  check(`${name}: says why there is no edge`, /haven't held up/.test(said), said);
   check(`${name}: nothing sticks out`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".smOdds :is(th,td)")].every(c => c.scrollWidth <= c.clientWidth + 1)));
   if (shots) await box.screenshot({ path: path.join(shots, `odds-${label}-${move}.png`) });
   await box.locator(".smFull").click(); await page.waitForSelector(".sim .smHead");
