@@ -5,7 +5,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from sim.backtest.partial import compare
+from sim.backtest.partial import compare, coverage
 from sim.engine import cast as ca
 from sim.engine import game as gm
 from sim.ingest.store import ROOT, Store
@@ -169,3 +169,8 @@ def test_partial_game_test_compares_with_normal_games_only():
     _, miss, normal, *_ = compare(d, "snaps", 10, rounds=20, who=pl.col("report") == "questionable")
     assert (miss, normal) == (2.0, 1.0)
     assert compare(d, "snaps", 10, rounds=20)[1] == 3.0
+
+
+def test_short_game_ranges_count_only_short_games():
+    d = pl.DataFrame({"group": ["WR"] * 4 + ["QB"], "sim_snaps": [30.0, 30.0, 5.0, 30.0, 60.0], "last_partial": [True, True, True, False, True], "place_snaps": [0.5, 0.95, 0.5, 0.5, 0.5]})
+    assert coverage(d, "snaps", 10) == (2, 0.5)

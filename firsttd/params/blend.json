@@ -1,0 +1,5 @@
+{
+ "model_weight": 0.0,
+ "edges_shown": false,
+ "why": "On 2026 closing prices a weight learned on earlier weeks was 0 at DraftKings, 0.07 at BetMGM and 0 at FanDuel, and betting 2-point edges lost money. Raise the weight or show edges only after firsttd/holdout.py passes."
+}

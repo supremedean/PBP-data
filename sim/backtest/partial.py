@@ -1,4 +1,7 @@
-"""The partial-game test: are players coming off a short game projected as well as everyone else?
+"""The partial-game test: are the ranges honest for players coming off a short game?
+
+The target, set by Dean on 2026-12-25: their 80% ranges hold the result 77% to 83% of the time. How much more they are missed by
+than other players is shown too, but that is mostly the situation and not a target.
 
     python -m sim.backtest.partial <players file from sim.backtest.players>
 
@@ -29,10 +32,21 @@ def compare(d, stat, least, rounds=500, seed=0, who=pl.col("last_partial")):
     return len(a), a.mean(), b.mean(), *np.quantile(a[pick].mean(1) / b[pick].mean(1), [0.025, 0.975])
 
 
+def coverage(d, stat, least):
+    """How many players came off a short game, and the share of their results inside the 80% range."""
+    x = d.filter((pl.col("group") != "QB") & (pl.col(f"sim_{stat}") >= least) & pl.col("last_partial"))
+    return len(x), x[f"place_{stat}"].is_between(0.1, 0.9).mean()
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("file")
     d = pl.read_parquet(ap.parse_args().file)
+    print("after a short game: players, share inside the 80% range (target 77% to 83%)")
+    for stat, least in STATS.items():
+        n, inside = coverage(d, stat, least)
+        print(f"{stat:12}{n:8}{100 * inside:7.1f}%" if n else f"{stat:12}{n:8}")
+    print("\naverage miss, next to players with a normal game")
     print(f"{'':12}{'players':>8}{'short':>8}{'normal':>8}{'ratio':>7}  95% range")
     for stat, least in STATS.items():
         n, a, b, low, high = compare(d, stat, least)

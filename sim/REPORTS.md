@@ -555,7 +555,7 @@ New tests check that player totals equal team totals in every sim, that no count
 
 Finished 2026-12-25. This section is the full test of everything together. The parts below it explain each piece.
 
-**Status:** done. Four of the five acceptance targets that Phase 5 can measure are met, one of them only after the final calibration step. The partial-game target is missed for snaps and carries. Dean waived the review stop on 2026-12-25.
+**Status:** done. Four of the five acceptance targets that Phase 5 can measure are met, one of them only after the final calibration step. The partial-game target as first written is missed for snaps and carries. On 2026-12-25 Dean replaced it with one on the 80% ranges, which is met (see the short-game follow-up at the end). Dean waived the review stop on 2026-12-25.
 
 ### Acceptance targets, 2024 to 2026
 
@@ -565,7 +565,8 @@ Finished 2026-12-25. This section is the full test of everything together. The p
 | 80% ranges hold the result 77% to 83% of the time | All 13 player stats, 78.2% to 82.6%. Margins 83.0%, totals 82.3% | Yes |
 | Prop Brier score better than `props-model.js` | 0.2507 against 0.2645 on the same 5,265 props (z = 5.7) | Yes |
 | Margin miss within 0.3 points of the closing spread | 9.54 against 9.57 | Yes |
-| Partial-game test | Snaps 15% worse, carries 24% worse. The other four are within noise | No |
+| Partial-game test, as first written | Snaps 15% worse, carries 24% worse. The other four are within noise | No |
+| Partial-game test, new target: 80% ranges after a short game hold the result 77% to 83% of the time | All six stats, 78.2% to 82.1% | Yes |
 
 The other two targets, run time on GitHub and the visuals on a phone, belong to Phases 6 and 7.
 
@@ -1076,18 +1077,20 @@ Inputs for the snap model were chosen on 2021 to 2023 with a quick snaps-only re
 | Made-up lines, 2024 to 2026 | 30,554 | 0.2214 | 0.2214 | -0.2 |
 | Made-up lines, 2021 to 2023 | 32,768 | 0.2203 | 0.2202 | -0.9 |
 
-### A fairer target
+### The target from now on
 
-Short-game ranges should be honest rather than as narrow as everyone else's. The share of results inside the 80% range, for short-game players (goal: 77% to 83%):
+On 2026-12-25 Dean replaced the original target: ranges for short-game players should be honest, rather than as narrow as everyone else's. The new target was chosen after these results were known, so live weeks are its real test. The share of results inside the 80% range, for short-game players (goal: 77% to 83%):
 
 | | 2021 to 2023 | 2024 to 2026 |
 |---|---|---|
 | Snaps | 74% | 80% |
-| Carries | 75% | 78% |
+| Targets | 79% | 81% |
 | Receptions | 81% | 82% |
 | Receiving yards | 81% | 81% |
+| Carries | 75% | 78% |
+| Rushing yards | 75% | 78% |
 
-By that measure the last three seasons pass on all four. Snaps and carries were too narrow in the earlier ones.
+2024 to 2026 passes on all six. In 2021 to 2023 the ranges for snaps, carries and rushing yards were too narrow. The two rushing rows rest on fewer than 120 players each.
 
 ### Limits
 
