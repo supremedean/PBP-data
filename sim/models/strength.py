@@ -7,14 +7,12 @@ shift together, in the mix that separates good offenses from bad ones, until the
 import numpy as np
 import polars as pl
 
-from ..engine.game import Game
+from ..engine.game import QUALITY, Game
 from .teams import Effects
 
 # Fitted on 2021 to 2023 by sim.backtest.tune, and checked on later seasons.
 HALF_LIFE, CARRY, OFF_GAMES, DEF_GAMES = 30, 0.8, 8, 24
 MARGIN_SCALE, TOTAL_SCALE = 1.44, 0.88
-# Shift per point of team quality for each model.
-QUALITY = {"sack": -0.030, "intercept": -0.036, "complete": 0.020, "after_catch": 0.016, "run_yards": 0.0165, "air": 0.007}
 RESPONSE = 0.5  # points gained per unit of quality, roughly; the search corrects it
 
 

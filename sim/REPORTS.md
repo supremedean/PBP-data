@@ -1119,21 +1119,48 @@ Built 2026-12-25. Every game has a **Your run** view: a visitor plays the game o
 
 Built 2026-12-25. The page of each simulated game that hasn't started compares the book's spread, moneyline and total with the simulator, and links to the full simulation. The chances come from the game file's margin and total counts at the book's current number (`edges()` in `sim-page.js`).
 
-**These edges have not paid.** At closing prices, over 1,583 games from 2021 to 2026, taking every bet the simulator expected to gain on:
+**These edges are not proven.** At closing prices, over 1,584 games from 2021 to 2026, taking every bet the simulator expected to gain on, with the late-lead fix described below:
 
 | | Bets | Won, lost, pushed | Expected per $1 | Real per $1 | 95% range |
 |---|---|---|---|---|---|
-| Spread | 701 | 331-354-16 | +3.1¢ | −5.0¢ | −12.2¢ to +2.2¢ |
-| Moneyline | 1,085 | 355-726-4 | +8.7¢ | −3.5¢ | −12.6¢ to +5.5¢ |
-| Total | 733 | 354-376-3 | +2.8¢ | −5.7¢ | −12.7¢ to +1.4¢ |
+| Spread | 756 | 370-366-20 | +3.1¢ | −1.8¢ | −8.7¢ to +5.0¢ |
+| Moneyline | 848 | 330-515-3 | +5.0¢ | +1.6¢ | −8.2¢ to +11.3¢ |
+| Total | 738 | 348-383-7 | +2.7¢ | −7.4¢ | −14.4¢ to −0.5¢ |
 
-- That is about what the book's cut costs on any bet. Bigger expected gains did no better: above 5¢, the results were −15.8¢, −3.7¢ and −18.2¢.
-- **The simulator is too kind to underdogs.** It gave them 35.5% on average. The moneyline said 33.7%, and 33.3% won. Most moneyline edges on the page are this.
+- Before the fix the same test gave −5.0¢, −3.5¢ and −5.7¢. The moneyline gain is well within luck, and the fix was fitted on three of these seasons.
 - So the page puts this result above the table and highlights no bet. It names a bet only when the gain is bigger than the luck in the number of sims.
 - If the line has moved since the run, the gap may only be the move. The page says so and names no bet on it. A moved spread counts for the moneyline too.
-- The replay used 1,000 sims a game against 10,000 live, so more of its small edges are chance. The 2024 and 2025 games were replayed without weather, because the free weather service had reached its limit. Their margin and total misses match the full test (9.56 and 10.22 on 2024 to 2026).
+- The replay used 1,000 sims a game against 10,000 live, so more of its small edges are chance. The 2024 and 2025 games were replayed without weather, because the free weather service had reached its limit. After the fix every season was replayed that way.
 
 ```
 python -m sim.backtest.edges <score files> --out data/sim/edges.json
 node sim/tests/odds-phone.mjs
+```
+
+## Late leads
+
+Built 2026-12-25. The simulator gave underdogs too good a chance to win: 35.5% on average, when the moneyline said 33.7% and 33.3% won.
+
+**Cause.** Simulated margins spread too widely around the line, and nearly all of that came from the fourth quarter. In real games the team that trails after three quarters wins back about 0.12 points of margin for each point it is behind (2020 −0.135, 2021 to 2023 −0.124, 2024 to 2026 −0.132). In the simulator it won back 0.01. Through three quarters its margins were close to real ones.
+
+**Fix.** From the fourth quarter on, each point of lead takes a little quality off the leading offense and adds the same to the trailing one, in the mix that separates good offenses from bad (`PULL` in `sim/engine/game.py`). It stops growing at 16 points, because real games show no more than that beyond a two-score lead. Its size, 0.44, was fitted to the real fourth quarter of 2021 to 2023.
+
+| | 2021 to 2023, before | after | 2024 and 2025, before | after | 2026, before | after |
+|---|---|---|---|---|---|---|
+| Underdog's chance (moneyline) | 35.7% (33.9%) | 34.3% | 35.4% (33.7%) | 33.9% | 35.1% (33.4%) | 33.9% |
+| Win Brier (moneyline) | 0.2163 (0.2155) | 0.2153 | 0.2079 (0.2061) | 0.2065 | 0.2148 (0.2125) | 0.2107 (0.2119) |
+| Margins inside the 50% range | 58.1% | 52.2% | 57.2% | 52.2% | 55.0% | 53.4% |
+| Margins inside the 80% range | 84.3% | 80.5% | 82.6% | 78.8% | 83.7% | 80.6% |
+| Margin CRPS | 7.163 | 7.109 | 6.993 | 6.977 | 6.755 | 6.665 |
+
+- 2026 after the fix has one more game than before, so its two moneyline scores differ.
+- **Average margins and totals did not move.** Each game is still aimed at the line.
+- **Players did not get better or worse.** Across 13 stats the CRPS moved by 0.3% at most, and every 80% range still holds 77% to 83%.
+- This does not beat the moneyline. It brings the simulator level with it.
+- Games still end within 3 points a little too rarely: about 21% of sims against 25% of real games.
+- "Before" for 2021 to 2023 and 2026 used weather and "after" did not, because the free weather service had reached its limit. For 2024 and 2025 neither did.
+- The Track record page still shows games graded with the earlier engine.
+
+```
+python -m sim.backtest.leads      # about 3 minutes; prints the pull that fits
 ```

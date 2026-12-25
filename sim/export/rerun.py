@@ -9,7 +9,7 @@ import os
 import numpy as np
 
 from ..engine import cast as people
-from ..engine.game import WOBBLE
+from ..engine.game import PULL, PULL_CAP, QUALITY, WOBBLE
 from ..models.league import LOGITS
 from ..models.players import SETTINGS
 from ..models.tables import Q
@@ -97,7 +97,7 @@ def side(cast, s):
 
 def setup(engine, playoff, shifts, sides, betas):
     """engine: where the week's tables are, inside data/sim. betas: from replay.fit_win_probability."""
-    return {"engine": engine, "playoff": playoff, **spread(shifts), "sides": sides, "win": [None if b is None else b.round(4).tolist() for b in betas]}
+    return {"engine": engine, "playoff": playoff, "pull": {"cap": PULL_CAP, "shifts": {k: round(PULL * v, 6) for k, v in QUALITY.items()}}, **spread(shifts), "sides": sides, "win": [None if b is None else b.round(4).tolist() for b in betas]}
 
 
 def same_format(path):
