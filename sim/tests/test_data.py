@@ -189,3 +189,12 @@ def test_team_models_ignore_later_games(store):
     assert (a == b).all()
     with pytest.raises(ValueError):
         project(store, game, at + timedelta(seconds=1), sims=10)
+
+
+def test_the_current_model_can_be_graded_on_real_lines(store):
+    from sim.backtest import props
+
+    old = props.check(props.old_model(store), store)
+    rows = props.settled(props.grade(old, props.actuals(store, [2026]), props.book_lines(store)))
+    # Phase 0 counted 5,252 of these by separate code, through week 15.
+    assert len(rows) > 5200 and set(rows["stat"]) == set(props.FLOOR) and rows["p_last"].is_between(0, 1).all()
