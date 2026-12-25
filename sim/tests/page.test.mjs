@@ -1,0 +1,102 @@
+// The simulator page: arithmetic, replay unpacking and every chart, on the sample files.
+// Run: python -m sim.export.sample && node --test sim/tests/page.test.mjs
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import test from "node:test";
+
+const P = createRequire(import.meta.url)("../../sim-page.js"), dir = new URL("../cache/sample/", import.meta.url);
+const read = p => JSON.parse(readFileSync(new URL(p, dir), "utf8"));
+const index = read("index.json"), games = index.games.map(g => [read(g.file), read(g.replay)]), record = read("record.json");
+const near = (a, b, d = 1e-3) => assert.ok(Math.abs(a - b) <= d, `${a} is not ${b}`);
+const add = l => l.reduce((a, b) => a + b, 0);
+
+test("chances on the page match the exporter's", () => {
+  let lines = 0;
+  for (const [d] of games) for (const x of [d.margin, d.total, ...d.players.flatMap(p => Object.values(p.stats))]) {
+    for (const [line, over, push] of [...(x.line ? [[x.line.value, x.line.over, x.line.push]] : []), ...(x.alts || [])]) { const c = P.split(x, line); near(c.over, over); near(c.push, push); near(c.over + c.push + c.under, 1, 1e-9); lines++; }
+  }
+  assert.ok(lines > 300);
+});
+
+test("fair odds", () => {
+  assert.equal(P.fair(.5, .5), "+100");
+  assert.equal(P.fair(.6, .4), "−150");
+  assert.equal(P.fair(.4, .6), "+150");
+  assert.equal(P.fair(.45, .45), "+100"); // a 10% push does not change the price
+  assert.equal(P.fair(0, 1), "—");
+});
+
+test("bars hold every sim and never straddle the line", () => {
+  for (const [d] of games) for (const x of [d.margin, d.total, ...d.players.flatMap(p => Object.values(p.stats))]) for (const line of [null, x.q[2], x.q[2] + .5, x.line?.value ?? null]) for (const most of [8, 25, 60]) {
+    const b = P.bins(x, most, line);
+    near(add(b.bars.map(r => r.under + r.push + r.over)), 1, 1e-9);
+    assert.ok(b.bars.length <= most + 2 && b.bars.length >= 1);
+    if (line != null) for (const r of b.bars) assert.ok(!(r.under && r.over));
+  }
+});
+
+test("replays rebuild to the stored final score and legal drives", () => {
+  for (const [d, r] of games) {
+    const teams = [d.meta.home, d.meta.away], used = new Set();
+    for (const s of r.sims) {
+      const plays = P.decode(s, r.codes), all = P.drives(plays);
+      assert.deepEqual(plays.at(-1).score, [s.home, s.away]);
+      assert.equal(add(all.map(x => x.plays.length)), plays.length);
+      assert.deepEqual(all.flatMap(x => x.plays.map(p => p.i)), plays.map(p => p.i));
+      assert.equal(add(all.map(x => x.points)), s.home + s.away);
+      plays.forEach((p, i) => {
+        assert.ok(p.clock >= p.end && p.end >= 0, "clock runs forward and never below zero");
+        assert.ok(p.win >= 0 && p.win <= 1);
+        if (p.quarter === 1 || p.quarter === 3) assert.ok(p.clock > 900 && p.clock <= 1800); else if (p.quarter < 5) assert.ok(p.clock <= 900);
+        const t = P.describe(p, plays[i + 1], n => "P" + n, teams);
+        assert.ok(t && !/undefined|null|NaN/.test(t), t);
+      });
+      for (const x of all) { used.add(x.result); assert.ok(x.yards >= -99 && x.yards <= 100 && x.time >= 0); }
+    }
+    for (const k of ["Touchdown", "Field goal", "Punt", "Interception", "Turnover on downs", "End of half", "End of game"]) assert.ok(used.has(k), k);
+  }
+});
+
+test("replay box scores add up", () => {
+  for (const [d, r] of games) for (const s of r.sims) {
+    const box = [...P.boxOf(P.decode(s, r.codes))], total = k => add(box.map(([, b]) => b[k] || 0));
+    assert.equal(total("PASSY"), total("RECY")); assert.equal(total("CMP"), total("REC")); assert.equal(total("PASSTD"), total("RECTD"));
+    assert.ok(total("CMP") <= total("ATT") && total("TGT") <= total("ATT"));
+  }
+});
+
+test("every chart draws on a phone and a wide screen", () => {
+  const draw = (c, w) => { assert.match(c.svg ?? c, /^<svg /); assert.doesNotMatch(c.svg ?? c, /NaN|undefined|Infinity/, "bad number at width " + w); };
+  for (const w of [290, 340, 560, 1100]) {
+    for (const [d, r] of games) {
+      for (const x of [d.margin, d.total]) draw(P.histogram(w, x, { title: "t", line: x.line.value }), w);
+      for (const p of d.players) for (const [k, x] of Object.entries(p.stats)) { draw(P.histogram(w, x, { title: "t", line: x.line?.value }), w); if (d.factors.players[p.id][k]) draw(P.waterfall(w, d.factors, d.factors.players[p.id][k], { title: "t" }), w); }
+      draw(P.heatmap(w, d.joint, "H", "A", d.meta.sims, [21, 20]), w);
+      draw(P.waterfall(w, d.factors, d.factors.margin, { title: "t", zero: true }), w);
+      const plays = P.decode(r.sims[0], r.codes), all = P.drives(plays), of = i => all.find(x => x.plays.some(p => p.i === i));
+      plays.forEach((p, i) => { draw(P.field(w, plays, of(i), i, [d.meta.home, d.meta.away]), w); draw(P.winLine(w, plays, i, [d.meta.home, d.meta.away]), w); });
+    }
+    for (const s of record.stats) draw(P.calibration(w, s.calibration), w);
+    draw(P.weeksChart(w, record.weeks), w); draw(P.weeksChart(w, record.weeks.slice(0, 1)), w);
+  }
+});
+
+test("the last step of each factor chart is the projection shown elsewhere", () => {
+  for (const [d] of games) { near(add(d.factors.margin), d.margin.mean, .05); for (const p of d.players) for (const [k, x] of Object.entries(p.stats)) if (d.factors.players[p.id][k]) near(add(d.factors.players[p.id][k]), x.mean, .05); }
+});
+
+test("names from the data cannot inject markup", () => {
+  const bad = '<img src=x onerror=1>"', c = P.waterfall(300, { labels: [bad, "b"], notes: [bad, bad] }, [1, 2], { title: bad });
+  assert.ok(!c.svg.includes("<img"));
+});
+
+test("links open the right view", () => {
+  assert.deepEqual(P.readHash("#sim/record"), { top: "record" });
+  assert.equal(P.readHash("#sim").game, null);
+  assert.equal(P.readHash("#sim/2026_17_A_B/replay").tab, "replay");
+  assert.deepEqual({ ...P.readHash("#sim/2026_17_A_B/player/00-0012345/RECY") }, { top: "games", game: "2026_17_A_B", tab: "box", player: "00-0012345", stat: "RECY" });
+  assert.equal(P.readHash("#sim/x/%E0%A4%A/").tab, "game");
+});
+
+test("clock text", () => { assert.equal(P.clockText(1, 1800), "15:00"); assert.equal(P.clockText(2, 65), "1:05"); assert.equal(P.clockText(3, 901), "0:01"); });

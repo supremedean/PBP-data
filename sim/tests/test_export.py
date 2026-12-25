@@ -1,0 +1,161 @@
+"""The site's files: players add up to teams, the packed replay unpacks to the same game, and output is repeatable."""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from sim.engine import game as gm
+from sim.export import game, replay, sample, stats
+from sim.models.league import League
+
+SIMS = 2000
+
+
+@pytest.fixture(scope="module")
+def cast():
+    g = sample.GAMES[0]
+    log, snaps, usual = sample.cast(gm.Game(League(), SIMS, 3).play(), SIMS, 3, g["out"])
+    return stats.ordered(log), snaps, sample.people(g, usual)
+
+
+@pytest.fixture(scope="module")
+def files(cast):
+    log, snaps, who = cast
+    meta = {"game": "x", "as_of": sample.AS_OF, "seed": 3, "market": {"home_by": 3.0, "total": 46.5}}
+    run = lambda: (game.build(log, SIMS, who, meta, sample.lines(log, SIMS, who, snaps), snaps, sample=True), replay.build(log, SIMS, who, meta, sample=True))
+    return run(), run()
+
+
+def test_players_add_up_to_their_team_in_every_sim(cast):
+    log, snaps, who = cast
+    p, t = stats.player_stats(log, SIMS, len(who), snaps), stats.team_stats(log, SIMS)
+    side = np.array([w["team"] == "away" for w in who]).astype(int)
+    for s in (0, 1):
+        for mine, theirs in (("PASSY", "PASSY"), ("RECY", "PASSY"), ("CMP", "CMP"), ("REC", "CMP"), ("ATT", "ATT"), ("RUSH", "RUSH"), ("RUSHY", "RUSHY")):
+            assert np.array_equal(p[mine][side == s].sum(0), t[theirs][s]), mine
+        assert np.array_equal(p["PASSTD"][side == s].sum(0), p["RECTD"][side == s].sum(0))
+    assert min(v.min() for k, v in p.items() if not k.endswith("Y")) >= 0
+    assert np.all(p["TGT"] >= p["REC"]) and np.all(p["LONGREC"] <= np.maximum(p["RECY"], 99))
+
+
+def test_points_by_quarter_match_the_final_score(cast):
+    log = cast[0]
+    last = np.r_[log["sim"][1:] != log["sim"][:-1], True]
+    score = stats.period_points(log, SIMS).sum(1)
+    assert np.array_equal(score[0], log["home"][last]) and np.array_equal(score[1], log["away"][last])
+
+
+def test_kicker_points_explain_the_kicks(cast):
+    log, snaps, who = cast
+    p = stats.player_stats(log, SIMS, len(who), snaps)
+    tries = np.bincount(log["sim"][(log["scored"] > 0) & (log["scored"] < 3)], (log["try_points"] == 1)[(log["scored"] > 0) & (log["scored"] < 3)], SIMS)
+    made = np.bincount(log["sim"][log["scored"] == gm.THREE], minlength=SIMS)
+    assert np.array_equal(p["KPTS"].sum(0), 3 * made + tries)
+
+
+def test_first_touchdown_chances_cover_every_game(cast):
+    log, _, who = cast
+    each, other, none = stats.first_touchdown(log, SIMS, len(who))
+    assert each.sum() + other + none == pytest.approx(1) and other > 0 and none > 0
+
+
+def test_every_distribution_holds_every_sim(files):
+    main = files[0][0]
+
+    def walk(x):
+        if isinstance(x, dict):
+            if "from" in x and "n" in x:
+                yield x
+        for v in x.values() if isinstance(x, dict) else x if isinstance(x, list) else ():
+            yield from walk(v)
+    found = list(walk(main))
+    assert len(found) > 150
+    for d in found:
+        assert 0 < sum(d["n"]) <= SIMS and d["n"][0] and d["n"][-1] and d["q"] == sorted(d["q"])
+        assert np.dot(np.arange(len(d["n"])) + d["from"], d["n"]) / sum(d["n"]) == pytest.approx(d["mean"], abs=.006)
+        if "line" in d:
+            over = sum(n for i, n in enumerate(d["n"]) if d["from"] + i > d["line"]["value"]) / sum(d["n"])
+            assert over == pytest.approx(d["line"]["over"], abs=1e-4)
+    for p in main["players"]:
+        assert all(sum(d["n"]) == pytest.approx(p["p_play"] * SIMS, abs=1.1) for d in p["stats"].values())
+    assert sum(map(sum, main["joint"]["n"])) == SIMS
+    assert sum(main["win"][k] for k in ("home", "away", "tie")) == pytest.approx(1, abs=1e-3)
+
+
+def unpack(text):
+    return np.array([replay.ALPHABET.index(c) for c in text])
+
+
+def test_replay_unpacks_to_the_same_plays(cast, files):
+    log, _, who = cast
+    data = files[0][1]
+    assert len(data["sims"]) == 200 and {"typical", "upset", "shootout", "blowout"} <= set(data["featured"])
+    finals = np.stack([np.bincount(log["sim"], stats.points(log)[0] * (stats.points(log)[1] == s), SIMS) for s in (0, 1)], 1)
+    for one in data["sims"][:40]:
+        codes = np.array(data["codes"])[unpack(one["k"])]
+        got = {"home": 0, "away": 0}
+        fake = dict(zip(("off", "kind", "result", "scored", "try_points"), codes.T))
+        points, side = stats.points(fake)
+        for s, w in enumerate(got):
+            got[w] = points[side == s].sum()
+        assert (got["home"], got["away"]) == (one["home"], one["away"])
+        # The same plays exist in the full log: one sim matches score, length, yards and clock.
+        near = [s for s in np.flatnonzero((finals == [one["home"], one["away"]]).all(1)) if (log["sim"] == s).sum() == len(codes) == sum(one["periods"])]
+        assert any(np.array_equal(log["yards"][log["sim"] == s] + 50, unpack(one["g"])) and np.array_equal((log["clock"] - log["end_clock"])[log["sim"] == s], unpack(one["c"])) for s in near)
+
+
+def test_stored_games_cover_the_range(cast, files):
+    log = cast[0]
+    score = stats.period_points(log, SIMS).sum(1)
+    for f in (lambda h, a: h - a, lambda h, a: h + a):
+        every, kept = f(*score), np.array([f(x["home"], x["away"]) for x in files[0][1]["sims"]])
+        assert np.abs(np.quantile(every, [.1, .25, .5, .75, .9]) - np.quantile(kept, [.1, .25, .5, .75, .9])).max() <= 3
+
+
+def test_win_probability_matches_how_the_sims_ended():
+    """Checked on the sims it was fitted to, so this catches a bad shape, not overfitting."""
+    log = stats.ordered(gm.Game(League(), 6000, 21).play())
+    score = stats.period_points(log, 6000).sum(1)
+    home = np.where(score[0] == score[1], .5, score[0] > score[1])
+    w = replay.win_probability(log, home)
+    truth = home[log["sim"]]
+    for a in np.arange(0, 1, .1):
+        m = (w >= a) & (w < a + .1)
+        assert abs(w[m].mean() - truth[m].mean()) < .02
+    late = (log["qtr"] == 4) & (log["clock"] < 300)
+    for a in np.arange(0, 1, .2):
+        m = late & (w >= a) & (w < a + .2)
+        assert abs(w[m].mean() - truth[m].mean()) < .04
+
+
+def test_same_seed_gives_identical_files(files):
+    text = [json.dumps(f, separators=(",", ":"), ensure_ascii=False) for pair in files for f in pair]
+    assert text[0] == text[2] and text[1] == text[3]
+    assert all(len(t.encode()) < game.LIMIT for t in text)
+
+
+def test_oversized_file_is_refused(tmp_path):
+    with pytest.raises(ValueError):
+        game.write(tmp_path / "x.json", {"a": "x" * game.LIMIT})
+    assert not (tmp_path / "x.json").exists()
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+def test_page_counts_the_same_box_score(cast, files, tmp_path):
+    """The page rebuilds box scores from the packed plays. They must match the exporter's own count."""
+    log, snaps, who = cast
+    data = files[0][1]
+    score = stats.period_points(log, SIMS).sum(1)
+    picked, _ = replay.choose(*score)
+    page = Path(game.__file__).parents[2] / "sim-page.js"
+    (tmp_path / "r.json").write_text(json.dumps(data), encoding="utf-8")
+    code = f"const P=require({json.dumps(str(page))}),r=require({json.dumps(str(tmp_path / 'r.json'))});console.log(JSON.stringify(r.sims.map(s=>[...P.boxOf(P.decode(s,r.codes))])))"
+    boxes = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout)
+    ours = stats.player_stats(log, SIMS, len(who))
+    for s, box in zip(picked, boxes):
+        box = {w: b for w, b in box}
+        for k in ("PASSY", "CMP", "ATT", "PASSTD", "INT", "RUSHY", "RUSH", "LONGRUSH", "RUSHTD", "RECY", "REC", "TGT", "LONGREC", "RECTD", "TD", "FGM"):
+            assert [box.get(i, {}).get(k, 0) for i in range(len(who))] == ours[k][:, s].tolist(), k
