@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..calibrate import trust as belief
 from ..engine.cast import CODES
 from ..features import context
 from ..ingest.ids import normalize, team as nflverse_team
@@ -115,7 +116,9 @@ def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "si
             "out": [{"name": n, "team": w, "pos": q, "status": s} for w in ("home", "away") for n, q, s in out_list(view, game_id, abbr[w])]}
     lines, missed = book_lines(espn, players, abbr, p.at)
     steps = [(*STEPS.get(s["name"], (s["name"][0].upper() + s["name"][1:], "")), *s["score"], by_player(s["players"], slots, len(players))) for s in p.steps]
-    main = game.build(log, sims, players, meta, lines, snaps, steps=steps)
+    settings = belief.load()
+    # The correction was fitted on finished games, so a run dated before the last of them must not use it.
+    main = game.build(log, sims, players, meta, lines, snaps, steps=steps, trust=settings if utc(settings["last_kickoff"]) < p.at else None)
     folder = f"{g['season']}-wk{g['week']:02d}"
     row = sample.index_row(main, folder)
     sizes = game.write(out / row["file"], main), game.write(out / row["replay"], replay.build(log, sims, players, meta))

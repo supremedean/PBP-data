@@ -769,6 +769,7 @@ Built 2026-12-25 on made-up sample games, while Phases 4 and 5 were in progress.
 
 - Each distribution keeps the exact count for every whole number, so the page can work out any line someone types.
 - A player's numbers only count sims in which he plays, because a bet on someone who sits is void.
+- Player stats with a book line go through the final correction in `sim/calibrate/trust.py`, which moves the counts themselves, so the chart, ranges, P(over) and other lines agree. The page says so, shows the simulator's own chance next to it, and gives the correction its own step on the Why panel. Corrected stats no longer add up to the team exactly. A run dated before the last game the correction was fitted on goes without it, so it can't look ahead.
 - No book price is shown. The page gives fair odds and says why.
 - Home is always blue and away always orange. Two teams' real colors are often too alike to tell apart; those stay on the badges.
 

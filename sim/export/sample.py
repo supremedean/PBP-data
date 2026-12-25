@@ -145,7 +145,7 @@ def one(league, g, sims=SIMS):
     meta = {"game": g["game"], "espn": None, "season": 2026, "week": 17, "kickoff": g["kickoff"], "as_of": AS_OF, "seed": g["seed"], "versions": {"engine": "sample", "league": "2026-12-25"}, "neutral": False, "venue": g["venue"], "roof": g["roof"],
             "home": team(g["home"]), "away": team(g["away"]), "market": {"home_by": g["market"][0], "home_by_open": g["market"][0] - .5, "total": g["market"][1], "total_open": g["market"][1] + 1, "at": "2026-12-25T03:05:09Z", "book": "Sample book"},
             "weather": g["sky"], "out": [{"name": p["name"], "team": p["team"], "pos": p["pos"], "status": p["status"]} for p in who if p["status"]]}
-    main = game.build(log, sims, who, meta, lines(log, sims, who, snaps), snaps, runs, sample=True)
+    main = game.build(log, sims, who, meta, lines(log, sims, who, snaps), snaps, runs, sample=True, trust={"lift": -.05, "trust": .25})
     return main, replay.build(log, sims, who, meta, sample=True)
 
 

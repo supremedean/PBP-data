@@ -9,6 +9,7 @@
 .smGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.smGrid .smCard{margin:0}.smGrid .wide{grid-column:1/-1}
 .smLead{font-size:14px;line-height:1.5;margin:0 0 10px}.smNote{font-size:13px;line-height:1.5;color:var(--pp-text-muted);margin:10px 0}.smFoot{font-size:12px;line-height:1.5;color:var(--pp-text-muted);margin:12px 0 0}.smEnd{margin-top:20px}
 .smAlert,.smSample{font-size:14px;line-height:1.5;padding:10px 13px;border-radius:10px;background:var(--pp-surface-alt);margin:0 0 14px}.smSample{border:1.5px dashed var(--pp-text-muted)}
+.smTiles+.smAlert{margin-top:12px}
 .smTabs,.smChips{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto;scrollbar-width:none}
 .sim :is(.smTabs,.smChips,.smSeg) button{flex:none;min-height:44px;padding:0 15px;border-radius:11px;border:1px solid var(--pp-border);background:var(--pp-surface);color:var(--pp-text-muted);font-size:14px;font-weight:700}
 .sim .smTabs button[aria-current]{background:var(--action);border-color:var(--action);color:var(--on)}
