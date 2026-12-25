@@ -37,7 +37,7 @@ def grade(scores, store):
         home, away = np.array(r["home"]), np.array(r["away"])
         row = {"win": float((home > away).mean() + (home == away).mean() / 2)}
         for name, x, real, line in (("margin", home - away, r["home_score"] - r["away_score"], r["spread_line"]), ("total", home + away, r["home_score"] + r["away_score"], r["total_line"])):
-            low, p = ds.from_sims(x)
+            low, p = ds.from_sims(np.rint(x).astype(int))
             row |= {name: float(x.mean()), f"{name}_median": float(np.median(x)), f"{name}_sd": float(x.std()), f"{name}_real": real, f"{name}_below": ds.at_most(low, p, real - 1), f"{name}_through": ds.at_most(low, p, real),
                     f"{name}_crps": ds.crps(low, p, real), f"{name}_over": None if line is None else ds.over(low, p, line)}
         out.append(row)

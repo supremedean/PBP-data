@@ -96,8 +96,8 @@ def by_player(means, slots, count):
     return out
 
 
-def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "sim"):
-    p = project(store, game_id, at, sims, seed)
+def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "sim", models=None):
+    p = project(store, game_id, at, sims, seed, models=models)
     g, view, (players, slots, kickers) = p.info, store.view(p.at), people(p.cast)
     log = stats.attach(p.log, slots, kickers)
     snaps = np.zeros((len(players), sims), int)
