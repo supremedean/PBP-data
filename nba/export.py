@@ -8,10 +8,12 @@ from pathlib import Path
 import numpy as np
 
 from sim.calibrate.distribution import Recalibration, from_sims, logit, over, sigmoid
-from sim.export.game import SCHEMA, correlations, dist, r
+from sim.export.game import SCHEMA, dist, r
 
 from . import replay
+from .backtest import actual
 from .engine import B
+from .features import STATS
 from .project import PROPS, simulate
 
 PLAYER = {"MIN": (), **{k: PROPS[k] for k in ("PTS", "REB", "AST", "3PM", "PRA", "P+R", "P+A", "R+A", "STL", "BLK")}, "TOV": ("TOV",)}
@@ -19,7 +21,6 @@ TEAM = ("REB", "AST", "3PM", "3PA", "FGM", "FGA", "FTM", "FTA", "TOV", "STL", "B
 STEP, START, BANDS = 5, 80, 15  # the score map runs from 80 to 154
 LEAST_MINUTES = 6
 SHORT = 1500  # sims for each step of the explanation
-PAIRS = dict.fromkeys("GFC", ["PTS", "REB", "AST", "3PM"])
 VIG = 1.07  # DraftKings' usual cut on a "20 or more points" price, which is offered on one side only
 STEPS = (("Usual role", "Recent minutes and production, against an average opponent at an average pace"),
          ("Today's lineup", "Who is out, who starts if it has been announced, and rest"),
@@ -117,6 +118,12 @@ def reasons(f, change, gone):
     return out
 
 
+def season(f):
+    """His games this season and his average in them, for the stats that have props. None before his first game."""
+    n, total = f["games"], dict(zip(STATS, f["tally"]))
+    return {"games": n, **{s: r(actual(total, s) / n, 2) for s in PROPS}} if n else None
+
+
 def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=None):
     """(game file, index entry, replay file, record of every prop for grading). x is (game, sides, context), as nba.features.walk yields it."""
     game, sides, _ = x
@@ -129,7 +136,7 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
     feats = {f["player"]: f for _, _, fs in sides for f in fs}
     usual = {t: ", ".join(o["name"] for o in outs[w] if o.get("usual", 0) >= 10) for w, (t, _, _) in zip(("home", "away"), sides)}
 
-    players, stats, played, priced, kept, record, moves = [], {s: [] for s in PLAYER}, [], {}, [], {}, {}
+    players, record, moves = [], {}, {}
     for _, j, k, row in who:
         pid, box = row["player"], sim.box[:, j, k]
         on = box[:, B["SEC"]] > 0
@@ -139,32 +146,28 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
         f, name = feats[pid], str(pid)
         shift = [b[2][pid]["MIN"] for b in before[:2]] if all(pid in b[2] for b in before[:2]) else None
         entry = {"id": name, "name": row["name"], "team": ("home", "away")[j], "pos": "GFC"[f["group"]], "status": facts[pid].get("status"), "p_play": r(on.mean()),
-                 "minutes": {"projected": r(box[on, B["SEC"]].mean() / 60, 1), "recent": r(f["slow"], 1)}, "reasons": reasons(f, None if shift is None else shift[1] - shift[0], usual[sides[j][0]]), "stats": {}}
+                 "minutes": {"projected": r(box[on, B["SEC"]].mean() / 60, 1), "recent": r(f["slow"], 1)}, "season": season(f), "reasons": reasons(f, None if shift is None else shift[1] - shift[0], usual[sides[j][0]]), "stats": {}}
         for s in PLAYER:
             v, (line, book, alts), raw = values(box, s), found.get(s, (None, None, [])), None
-            plain = v[on].mean()
+            mine = v[on]
+            plain = mine.mean()
             if line:
                 v = v.copy()
                 v[on], raw = toward(v[on], line["value"], book, pull)
                 if raw is None:
                     line, alts = None, []
-            if line:
-                priced[name, s] = line
-            elif v[on].mean() < .02:
-                stats[s].append(v)
+            if not line and v[on].mean() < .02:
                 continue
-            entry["stats"][s] = d = dist(v[on], line, [a for a, _ in alts], raw)
+            entry["stats"][s] = d = dist(v[on], line, [a for a, _ in alts], raw, mine)
             for a, (_, price) in zip(d.get("alts", []), alts):
                 a.append(price)
             if line:
                 d["line"]["book_over"] = r(book, 4)
                 record[f"{pid}|{s}"] = [line["value"], *line["price"], r(raw, 4), r(d["line"]["over"] / max(1e-9, 1 - d["line"]["push"]), 4)]
-            stats[s].append(v)
             path = [b[2].get(pid, {}).get(s) for b in before]
             if None not in path and s != "MIN":
                 moves.setdefault(name, {})[s] = [r(path[0], 2)] + [r(b - a, 2) for a, b in zip(path, path[1:])] + ([r(v[on].mean() - plain, 2)] if line else [])
-        players.append(entry); played.append(on)
-    stats = {s: np.array(v) for s, v in stats.items()}
+        players.append(entry)
     side = lambda v: {"home": dist(v[:, 0]), "away": dist(v[:, 1])}
     quarters = sim.quarters.astype(int)
     band = np.clip((score - START) // STEP, 0, BANDS - 1)
@@ -185,8 +188,7 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
         "periods": {k: side(quarters[:, q].sum(1)) for k, q in {"Q1": [0], "Q2": [1], "Q3": [2], "Q4": [3], "H1": [0, 1], "H2": [2, 3]}.items()},
         "team": {w: {s: dist(sim.box[:, j, :, B[s]].sum(1).astype(int)) for s in TEAM} for j, w in enumerate(("home", "away"))},
         "players": players,
-        "factors": {"labels": [s[0] for s in STEPS] + [LAST[0]], "notes": [s[1] for s in STEPS] + [LAST[1]], "margin": change(0), "total": change(1), "from": 0, "players": moves},
-        "correlations": correlations(players, stats, priced, margin, total, np.array(played), PAIRS)}
+        "factors": {"labels": [s[0] for s in STEPS] + [LAST[0]], "notes": [s[1] for s in STEPS] + [LAST[1]], "margin": change(0), "total": change(1), "from": 0, "players": moves}}
     row = {"game": key, "league": "nba", "espn": meta["espn"], "season": game["season"], "kickoff": meta["kickoff"], "as_of": at, "sims": sims, "home": meta["home"], "away": meta["away"], "sample": False,
            "file": f"games/{key}.json", "replay": f"games/{key}.replay.json", "win": main["win"], "home_by": r(margin.mean(), 1), "total": r(total.mean(), 1), "score": [r(v, 1) for v in score.mean(0)], "lineups": named}
     return main, row, replay.build(sim, who, meta), {"as_of": at, "lineups": named, "home_by": home_by, "total": game["total"], "win": main["win"]["home"], "props": record}

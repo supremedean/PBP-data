@@ -178,3 +178,36 @@ test("odds next to the simulator: no-vig chance, edge and value", () => {
   const said = P.oddsHtml(made(), all, { book: "DraftKings" }, { games: 1200, from: 2021, to: 2026, markets: { spread: { n: 9, got: -.081 }, total: { n: 0 }, win: { n: 5, got: .02, range: [-.1, .14] } } });
   assert.match(said, /data-sim-game="g"/); assert.match(said, /<b>Under 44.5<\/b> \(\+100\) would pay/); assert.match(said, /returned −8.1¢ on spreads and \+2.0¢ on picking winners\. A gain that small could be luck/);
 });
+
+test("best plays: above average, leaders and gaps follow their rules", () => {
+  const files = games.map(g => g[0]), up = P.above(files), all = files.flatMap(d => d.players), own = x => x.line ? x.line.own.mean : x.mean;
+  assert.ok(up.length > 2);
+  assert.equal(new Set(up.map(r => r.p.id)).size, up.length);
+  up.forEach((r, i) => { assert.ok(r.up >= .1 && r.p.season.games >= 3 && r.p.p_play >= .5 && (!i || r.up <= up[i - 1].up)); near(r.up, own(r.p.stats[r.stat]) / r.p.season[r.stat] - 1, 1e-9); });
+  assert.ok(P.above(files, "REC").every(r => r.stat === "REC"));
+  const top = P.leaders(files, "RECY");
+  assert.equal(top[0].value, Math.max(...all.filter(p => p.p_play >= .5).map(p => p.stats.RECY ? own(p.stats.RECY) : 0)));
+  const td = P.leaders(files, "TD");
+  assert.ok(td[0].value <= 1 && td.every((r, i) => !i || r.value <= td[i - 1].value));
+  const gaps = P.gaps(files);
+  assert.ok(gaps.length > 5 && new Set(gaps.map(r => r.p.id)).size === gaps.length);
+  for (const r of gaps) { const l = r.p.stats[r.stat].line; near(r.sim - r.book, r.gap, 1e-9); assert.equal(r.over, l.raw > .5); assert.equal(r.book, .5); }
+});
+
+test("best plays skip players without enough games, a price or a likely role", () => {
+  const x = { mean: 80, q: [40, 60, 80, 100, 120], from: 79, n: [1, 0, 1], line: { value: 79.5, over: .5, push: 0, raw: .7 } }, make = o => ({ meta: { league: "nfl" }, players: [{ id: "a", p_play: 1, season: { games: 5, RECY: 50 }, stats: { RECY: x }, ...o }] });
+  assert.equal(P.above([make({})]).length, 1);
+  assert.equal(P.above([make({ season: { games: 2, RECY: 50 } })]).length, 0);
+  assert.equal(P.above([make({ season: null })]).length, 0);
+  assert.equal(P.above([make({ season: { games: 5, RECY: 4 } })]).length, 0);
+  assert.equal(P.above([make({ p_play: .1 })]).length + P.leaders([make({ p_play: .1 })], "RECY").length + P.gaps([make({ p_play: .1 })]).length, 0);
+  const nba = { ...make({}), meta: { league: "nba" } };
+  assert.equal(P.gaps([nba]).length, 0);
+  nba.players[0].stats = { PTS: { ...x, line: { ...x.line, raw: .4, book_over: .55, price: [-130, 105] } } };
+  const [g] = P.gaps([nba]); assert.equal(g.over, false); near(g.sim, .6, 1e-9); near(g.book, .45, 1e-9); assert.equal(g.price, 105);
+});
+
+test("best plays links", () => {
+  assert.deepEqual(P.readHash("#sim/plays"), { league: "nfl", top: "plays" });
+  assert.deepEqual(P.readHash("#sim/nba/plays"), { league: "nba", top: "plays" });
+});
