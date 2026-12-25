@@ -15,9 +15,9 @@ import polars as pl
 from ..engine import game as gm
 from ..engine.game import Game
 from ..ingest.store import Store
-from ..models.league import SEASONS, League, fit
-from ..models.strength import Strength, anchor, scored
-from ..models.teams import matchup, team_effects
+from ..models.league import SEASONS
+from ..models.strength import anchor
+from ..project import Models
 
 
 def season_margin(results, schedule, season, at):
@@ -72,14 +72,12 @@ def week(job):
     at = games["kickoff"].min() - timedelta(seconds=1)
     view = store.view(at)
     plays = view.read("plays").filter(pl.col("season") > season - SEASONS)
-    league = League(fit(plays, at))
-    effects = team_effects(plays, league, at, season)
-    strength = Strength(scored(view.read("plays"))).rate(at, season)
+    models = Models(view, season)
+    league = models.league
     simple, edge = season_margin(view.read("results"), store.table("schedule"), season, at)
     games = games.to_dicts()
     pairs = [(g["home_team"], g["away_team"], g["location"] == "Neutral") for g in games]
-    targets = [strength.expect(*p) for p in pairs]
-    shifts, quality = anchor(league, [matchup(effects, *p) for p in pairs], targets, seed=season * 100 + number)
+    shifts, targets = models.shifts(pairs, seed=season * 100 + number)
     every = Game(league, sims * len(games), season * 1000 + number, shifts={k: np.repeat(np.stack([s[k] for s in shifts], 1), sims, 1) for k in shifts[0]})
     stats = simulated_stats(every.play(), sims, len(games))
     # The same games with overall strength but no team style, to see whether style earns its place.
@@ -93,7 +91,7 @@ def week(job):
         score = every.score[:, j * sims:(j + 1) * sims]
         m, t = score[0] - score[1], score.sum(0)
         rows.append({"game_id": g["game_id"], "season": season, "week": number, "margin": m.mean(), "total": t.mean(), "win": (m > 0).mean() + 0.5 * (m == 0).mean(), "margin_sd": m.std(), "total_sd": t.std(),
-                     "target_margin": targets[j][0] - targets[j][1], "target_total": sum(targets[j]), "quality_home": quality[j][0], "quality_away": quality[j][1],
+                     "target_margin": targets[j][0] - targets[j][1], "target_total": sum(targets[j]),
                      "simple_margin": (simple[h][0] - simple[a][0]) + (0 if neutral else edge), "simple_total": (simple[h][1] + simple[a][1]) / 2,
                      **{f"{side}_{s}_{who}": float(v) for i, (side, team) in enumerate((("home", h), ("away", a))) for s in STATS
                         for who, v in (("sim", stats[s][j, i]), ("plain", plain[s][j, i]), ("usual", usual[team][s]), ("real", actual.get((g["game_id"], team), {}).get(s, np.nan)))}})

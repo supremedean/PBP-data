@@ -321,7 +321,7 @@ Day-ahead forecasts exist for every non-dome game played in 2024 to 2026 (650 ga
 
 ## Phase 2: game engine with league-average teams
 
-Finished 2026-12-25. **Status:** waiting for Dean's review.
+Finished 2026-12-25. **Status:** approved by Dean on 2026-12-25.
 
 The engine plays full games snap by snap between two average teams, and all ten league averages land inside the tolerances set in the plan. 10,000 games take about 1.1 seconds. There are no real teams or players in it yet; those are Phases 3 and 4.
 
@@ -392,3 +392,83 @@ Near the goal line a touchdown hides how far the play would have gone. Yardage t
 - Not modeled: untimed downs after a penalty, returned two-point tries, and coach's challenges.
 - No sub-model has been tested against a simpler baseline yet. That is the bar each one has to clear in Phase 3.
 - The spread of results is narrower than in real games (margins vary by 13.0 points against 14.1), as expected when both teams are average.
+
+## Phase 3: team strength, play calling, pace and play outcomes
+
+Finished 2026-12-25. Real teams now play in the engine. Over the three seasons not used for tuning, its game predictions beat season averages and trail the closing line, which is expected before injuries, quarterbacks, weather and the market are added.
+
+### Predicting games
+
+Walk forward by week: each week is fitted only on what was public before its first kickoff. Settings were chosen on 2021 to 2023.
+
+| Average miss (RMSE) | Margin, 2021-23 | Margin, 2024-26 | Total, 2021-23 | Total, 2024-26 |
+|---|---|---|---|---|
+| Simulator | 10.18 (13.17) | 10.08 (12.93) | 10.88 (13.56) | 10.55 (13.42) |
+| Season average | 10.57 (13.50) | 10.32 (13.12) | 10.88 (13.65) | 10.58 (13.46) |
+| Closing line | 9.81 (12.76) | 9.57 (12.29) | 10.47 (13.21) | 10.16 (12.99) |
+
+- On margin the simulator beat the season average in all six seasons. The lead over 2024 to 2026 is modest (z = 1.5), so luck is not ruled out for those seasons alone.
+- On totals it is barely better than the season average. Do not read anything into its totals yet.
+- The gap to the closing line on margin is 0.51 points. The final target is 0.3, and the market blend in Phase 5 is what should close it.
+- The spread of simulated results is about right: 78% of 2024 to 2026 margins fell inside the 80% range (estimated from each game's simulated standard deviation).
+
+### Predicting team box scores, 2024 to 2026
+
+This matters most for props, because player volume comes out of team volume.
+
+| Per team per game | Real | Simulated | Miss (RMSE) | Without team style | Season average |
+|---|---|---|---|---|---|
+| Plays | 60.9 | 60.7 | 8.22 | 8.28 | 8.49 |
+| Pass attempts | 32.3 | 32.0 | 7.62 | 7.87 | 7.87 |
+| Completions | 20.9 | 21.0 | 5.40 | 5.61 | 5.57 |
+| Passing yards | 230.7 | 231.2 | 69.0 | 69.8 | 71.0 |
+| Carries | 27.0 | 27.2 | 7.09 | 7.22 | 7.35 |
+| Rushing yards | 116.9 | 119.3 | 47.2 | 48.5 | 48.8 |
+| Sacks taken | 2.40 | 2.42 | 1.75 | 1.75 | 1.75 |
+
+"Without team style" gives both teams the right overall strength but average tendencies. Style helps everywhere except sacks, where nothing beats the average.
+
+### How it works
+
+- **Team effects.** Each league model predicts every play. What is left over is split between offense, defense and home field by a ridge regression, with older games counting less. There are 11 of these, from pass rate to pace.
+- **Overall strength.** Those effects are pulled so hard toward average that teams came out too close together (margins spread 3.2 points against the line's 5.6). So teams are also rated on points scored and allowed. The engine then moves all quality-related effects together until its average score matches that rating.
+- **Phase 5 will reuse that last step** to steer the simulator toward a blend of our rating and the market.
+
+### Every model against a simple rival
+
+League models, average over 2022 to 2026, each season predicted from earlier ones. All 12 won in all five seasons.
+
+| Model | Simple rival | Improvement |
+|---|---|---|
+| Run or pass | Rate by down and distance | 8.4% |
+| Fourth-down go | One rate | 48.6% |
+| Sack | One rate | 1.3% |
+| Scramble | One rate | 0.2% |
+| Throwaway | One rate | 0.9% |
+| Interception | One rate | 6.1% |
+| Completion | One rate | 8.3% |
+| Field goal | One rate | 13.3% |
+| Run yards | One table | 0.6% |
+| Yards after catch | One table | 8.6% |
+| Throw depth | One table | 2.4% |
+| Seconds between snaps | One table | 24.8% |
+
+Team effects beat both the league average and the team's own season rate for all 11 models, in 2024 to 2025 and again in 2026. The evidence is strong for most. It is weak for three: interceptions, fourth-down go rate and penalties (z between 0.9 and 2.9 across the two periods).
+
+### Differences from the plan
+
+- **Team strength uses points, not EPA.** I tested points, EPA, trimmed EPA and success rate. All four were within 0.1 on 2021 to 2023, and points was the simplest.
+- **Pace uses the game clock,** not the wall-clock times in `logs/nfl.json`. The game clock is what decides how many plays fit, and it covers seven seasons instead of one.
+- **FTN and Next Gen features are not used yet.** They come in with the matchup work in Phase 5, and stay only if they help.
+- **Coaches** are not modeled apart from their team. A coaching change is only picked up as new games are played.
+
+### Commands
+
+```
+python -m sim.project 2026_16_BUF_DEN                 # one game from what is public now
+python -m sim.backtest.games --seasons 2025 --sims 1000   # about 2.5 minutes a season
+python -m sim.backtest.models                         # league models against simple rivals
+python -m sim.backtest.tune                           # how the settings were chosen
+```
+
+100 tests pass. New ones check that the team pipeline, from raw plays to final scores, gives identical results when every later game is replaced with nonsense.
