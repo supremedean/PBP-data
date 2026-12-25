@@ -6885,8 +6885,10 @@ document.getElementById("btnBackScores").addEventListener("click", () => {
   render();
   window.scrollTo({ top: 0, behavior: "auto" });
 });
+// A league button does nothing only when that league's scores or one of its games is already on screen. Every other page, the Simulator included, must respond.
+const onLeagueGames = lg => state.league === lg && (state.view === "scoreboard" || state.view === "explorer");
 document.getElementById("leagueBtnNba").addEventListener("click", () => {
-  if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.view !== "firsttd" && state.league === "nba") return;
+  if (onLeagueGames("nba")) return;
   state.view = "scoreboard";
   state.league = "nba";
   state.scoreboardDate = getCurrentNbaDay();
@@ -6901,7 +6903,7 @@ document.getElementById("leagueBtnNba").addEventListener("click", () => {
 });
 const _nhlTabBtn = document.getElementById("leagueBtnNhl");
 if (_nhlTabBtn) _nhlTabBtn.addEventListener("click", () => {
-  if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.view !== "firsttd" && state.league === "nhl") return;
+  if (onLeagueGames("nhl")) return;
   state.view = "scoreboard";
   state.league = "nhl";
   state.nhlDate = getCurrentNhlDay();
@@ -6915,7 +6917,7 @@ if (_nhlTabBtn) _nhlTabBtn.addEventListener("click", () => {
   resetFilters();
 });
 document.getElementById("leagueBtnNfl").addEventListener("click", () => {
-  if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.view !== "firsttd" && state.league === "nfl") return;
+  if (onLeagueGames("nfl")) return;
   state.view = "scoreboard";
   state.league = "nfl";
   state.nflWeek = getCurrentNflWeek();
@@ -7474,7 +7476,7 @@ function renderCfbScoreboard(container, preloadedIds) {
 const _leagueBtnCfb = document.getElementById("leagueBtnCfb");
 if (_leagueBtnCfb) {
   _leagueBtnCfb.addEventListener("click", () => {
-    if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.view !== "firsttd" && state.league === "cfb") return;
+    if (onLeagueGames("cfb")) return;
     state.league = "cfb";state.cfbWeek=nearestGroup(EMBEDDED_DATA.cfbWeeks)||"Bowls";state.cfbConf="All";
     state.view = "scoreboard";
     replaceAppHistory();
@@ -7609,7 +7611,7 @@ function renderCbbScoreboard(container, preloadedIds) {
 const _leagueBtnCbb = document.getElementById("leagueBtnCbb");
 if (_leagueBtnCbb) {
   _leagueBtnCbb.addEventListener("click", () => {
-    if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.view !== "firsttd" && state.league === "cbb") return;
+    if (onLeagueGames("cbb")) return;
     state.league = "cbb";state.cbbConf="All";
     state.cbbDate = getCurrentCbbDay();
     state.view = "scoreboard";
@@ -8072,7 +8074,7 @@ if (_soccerSearchEl) {
 const _leagueBtnSoccer = document.getElementById("leagueBtnSoccer");
 if (_leagueBtnSoccer) {
   _leagueBtnSoccer.addEventListener("click", () => {
-    if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.view !== "firsttd" && state.league === "soccer") return;
+    if (onLeagueGames("soccer")) return;
     state.view = "scoreboard";
     state.league = "soccer";state.soccerDate=soccerDefault();state.soccerLeague="All";
     replaceAppHistory();
