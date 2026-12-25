@@ -1,0 +1,14 @@
+// The phone alert sender (phone/README.md). It sits here so that Cloudflare finds it when it reads this repo.
+// No secrets in this file: the setup code is a secret in Cloudflare, and the sender makes its own push keys there.
+{
+  "name": "pbp-alerts",
+  "main": "phone/sender/worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "SITE": "https://supremedean.github.io/PBP-data/" },
+  "durable_objects": { "bindings": [{ "name": "SENDER", "class_name": "AlertSender" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AlertSender"] }],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true }
+}

@@ -1,9 +1,10 @@
 // Big play alerts: a banner for each big play in the leagues a visitor picks, while the site is open.
-// What counts as big is decided by pickBigPlays in template.html, the same rules as "Today's big plays" on Home.
+// What counts as big is decided by bigPlays below, which "Today's big plays" on Home and the phone alerts (phone/sender) also use.
 var Alerts = (() => {
   const SPORTS = [["nfl", "NFL"], ["nba", "NBA"], ["nhl", "NHL"], ["cfb", "College football"], ["cbb", "College basketball"]];
   const SOCCER = [["eng.1", "Premier League"], ["uefa.champions", "Champions League"], ["esp.1", "La Liga"], ["ita.1", "Serie A"], ["ger.1", "Bundesliga"], ["fra.1", "Ligue 1"], ["usa.1", "MLS"], ["mex.1", "Liga MX"], ["fifa.world", "World Cup"]];
   const NAMES = Object.fromEntries([...SPORTS, ...SOCCER]), SHORT = { cfb: "CFB", cbb: "CBB" };
+  const PATHS = { nfl: "football/nfl", nba: "basketball/nba", nhl: "hockey/nhl", cfb: "football/college-football", cbb: "basketball/mens-college-basketball" };
   const EVERY = 20000, IDLE = 300000, RECENT = 6 * 60000, SHOW = 12000, KEEP = 30, PAGE = 40;
   const isSoccer = lg => lg.includes(".");
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -33,7 +34,66 @@ var Alerts = (() => {
     return { id: String(event.id), startUtc: event.date, statusName: event.status?.type?.name || "", statusText: event.status?.type?.shortDetail || "", away: side("away"), home: side("home") };
   }
   const period = (lg, q, clk) => (lg === "cbb" ? q <= 2 ? "H" + q : "OT" : lg === "nhl" ? q <= 3 ? "P" + q : "OT" : q <= 4 ? "Q" + q : "OT") + (clk ? " " + clk : "");
-  if (typeof document === "undefined") return { fresh, wanted, soccerPlays, readGame, period };
+  // Which plays are big, for "Today's big plays" on Home, the banners here and the phone alerts.
+  function footballBigPlay(text,scoring){
+   // After a replay reversal only the final ruling counts.
+   const tx=String(text||"").split(/play was REVERSED\.?/i).at(-1).trim();
+   if(!tx||/\bNo Play\b|two-point|extra point|\bkneels\b/i.test(tx)&&!/touchdown|\bTD\b/i.test(tx))return null;
+   const yards=Number(tx.match(/\bfor (?:a )?(\d+)[ -]*(?:yards?|yds?)\b/i)?.[1]||tx.match(/\b(\d+)[ -]*(?:yards?|yds?) (?:pass|run|rush|interception|fumble|punt|kickoff)/i)?.[1]||0);
+   if(scoring&&/touchdown|\bTD\b/i.test(tx))return yards>=20?yards+"-YD TOUCHDOWN":"TOUCHDOWN";
+   if(scoring&&/\bsafety\b/i.test(tx))return "SAFETY";
+   const kick=Number(tx.match(/(\d+)[ -]*(?:yards?|yds?) (?:field goal|FG)/i)?.[1]||0);
+   if(kick)return scoring&&kick>=50?kick+"-YD FIELD GOAL":null;
+   if(/\bintercept(?:ed|ion)\b/i.test(tx))return "INTERCEPTION";
+   if(/fumbles?\b/i.test(tx)&&/recovered by (?!same)/i.test(tx)&&/RECOVERED by [A-Z]{2,3}-/.test(tx))return "FUMBLE LOST";
+   if(yards<20||/punts?\b|kicks?\b|kickoff|penalty|incomplete|sacked/i.test(tx))return null;
+   return yards+(/\bpass\b/i.test(tx)?"-YD CATCH":"-YD RUN");
+  }
+  const clock = clk => { const m = String(clk ?? "").match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/); return m ? (+m[1] || 0) * 60 + +m[2] : NaN; };
+  // [place in the list, tag] of each big play. `as` and `hs` are the score after the play, `sc` whether it scored.
+  function bigPlays(lg, plays) {
+    const out = [];
+    let away = 0, home = 0;
+    plays.forEach((p, i) => {
+      let tag = null;
+      const left = clock(p.clk);
+      if (lg === "nfl" || lg === "cfb") tag = footballBigPlay(p.tx, p.sc);
+      else if (lg === "nhl") { if (p.sc && p.q <= 4) tag = p.q === 4 ? "OVERTIME GOAL" : "GOAL"; }
+      else if (p.sc) {
+        const before = Math.sign(away - home), after = Math.sign(p.as - p.hs), lastPeriod = lg === "cbb" ? p.q >= 2 : p.q >= 4;
+        const feet = Number(p.tx.match(/(\d+)-foot/)?.[1] || 0), shot = !/free throw/i.test(p.tx);
+        if (shot && left <= 1) tag = "BUZZER BEATER";
+        else if (lastPeriod && left <= 300 && before !== after) tag = after === 0 ? "TIES IT LATE" : "GO-AHEAD " + (shot ? "SHOT" : "FREE THROW");
+        else if (shot && feet >= 32) tag = feet + "-FOOT THREE";
+      }
+      if (p.sc) { away = p.as; home = p.hs; }
+      if (tag) out.push([i, tag]);
+    });
+    return out;
+  }
+  // The big plays since the last look at a game. The phone alerts read games the same way, so what this needs from the page is passed in.
+  async function readPlays(lg, seen, base, get, pick) {
+    const items = [];
+    base += `/plays?limit=${PAGE}&page=`;
+    let page = seen.page || 1, data = await get(base + page);
+    const last = data.pageCount || 1;
+    if (last > page) { if (seen.page) items.push(...data.items); for (page = seen.page ? page + 1 : last; page <= last; page++) items.push(...(data = await get(base + page)).items); }
+    else items.push(...data.items || []);
+    seen.page = last;
+    const teams = [seen.game.away, seen.game.home];
+    const plays = items.filter(p => p.text).map(p => ({ id: String(p.id), wc: p.wallclock || "", q: p.period?.number || 0, clk: p.clock?.displayValue || "", tx: p.text, short: p.shortText || "", as: Number(p.awayScore || 0), hs: Number(p.homeScore || 0), sc: p.scoringPlay ? 1 : 0, tm: teams.find(t => t.id === p.team?.$ref?.match(/teams\/(\d+)/)?.[1])?.abbr || "" }));
+    if (!plays.length) return [];
+    // The rules compare each score with the one before, so begin from the score at the first play of this page.
+    const start = last === 1 && !seen.before ? [] : [{ ...(seen.before || plays[0]), id: "start", sc: 1 }];
+    const big = pick(lg, seen.game, [...start, ...plays]).filter(p => p.id !== "start" && !(start.length && !seen.before && p.id === plays[0].id));
+    // The next look starts at the newest page, so remember the last play of the page before it.
+    const turn = (Math.ceil(items.length / PAGE) - 1) * PAGE;
+    if (turn > 0) seen.before = plays[turn - 1];
+    return big.map(p => ({ ...p, tx: (lg === "nfl" || lg === "cfb") && p.short || p.tx.replace(/ 's/g, "'s"), when: period(lg, p.q, p.clk) }));
+  }
+  const boardPath = lg => `${isSoccer(lg) ? "soccer/" + lg : PATHS[lg]}/scoreboard${lg === "cfb" ? "?groups=80&limit=500" : lg === "cbb" ? "?groups=50&limit=500" : ""}`;
+  const rules = { NAMES, SHORT, PATHS, isSoccer, fresh, wanted, soccerPlays, readGame, period, footballBigPlay, bigPlays, readPlays, boardPath };
+  if (typeof document === "undefined") return rules;
 
   const settings = { leagues: [], sound: false, away: false };
   try { const saved = JSON.parse(localStorage.getItem("pbp-alerts") || "{}"); settings.leagues = (Array.isArray(saved.leagues) ? saved.leagues : []).filter(k => Object.hasOwn(NAMES, k)); settings.sound = saved.sound === true; settings.away = saved.away === true; } catch {}
@@ -52,24 +112,6 @@ var Alerts = (() => {
     if (!res.ok) throw Error("ESPN " + res.status);
     return res.json();
   }
-  async function readPlays(lg, seen) {
-    const base = coreFeed(lg, seen.game.id) + `/plays?limit=${PAGE}&page=`, items = [];
-    let page = seen.page || 1, data = await get(base + page);
-    const last = data.pageCount || 1;
-    if (last > page) { if (seen.page) items.push(...data.items); for (page = seen.page ? page + 1 : last; page <= last; page++) items.push(...(data = await get(base + page)).items); }
-    else items.push(...data.items || []);
-    seen.page = last;
-    const teams = [seen.game.away, seen.game.home];
-    const plays = items.filter(p => p.text).map(p => ({ id: String(p.id), wc: p.wallclock || "", q: p.period?.number || 0, clk: p.clock?.displayValue || "", tx: p.text, short: p.shortText || "", as: Number(p.awayScore || 0), hs: Number(p.homeScore || 0), sc: p.scoringPlay ? 1 : 0, tm: teams.find(t => t.id === p.team?.$ref?.match(/teams\/(\d+)/)?.[1])?.abbr || "" }));
-    if (!plays.length) return [];
-    // The rules compare each score with the one before, so begin from the score at the first play of this page.
-    const start = last === 1 && !seen.before ? [] : [{ ...(seen.before || plays[0]), id: "start", sc: 1 }];
-    const big = pickBigPlays(lg, seen.game, [...start, ...plays]).filter(p => p.id !== "start" && !(start.length && !seen.before && p.id === plays[0].id));
-    // The next look starts at the newest page, so remember the last play of the page before it.
-    const turn = (Math.ceil(items.length / PAGE) - 1) * PAGE;
-    if (turn > 0) seen.before = plays[turn - 1];
-    return big.map(p => ({ ...p, tx: (lg === "nfl" || lg === "cfb") && p.short || p.tx.replace(/ 's/g, "'s"), when: period(lg, p.q, p.clk) }));
-  }
   function add(lg, seen, plays, first) {
     const now = Date.now(), news = [];
     for (const p of plays) {
@@ -78,7 +120,7 @@ var Alerts = (() => {
       const item = { ...p, lg, game: seen.game, at: Date.parse(p.wc) || now };
       if (first && !p.wc) continue;
       list.push(item);
-      if (fresh(p.wc, first, opened.get(lg) || now, now)) news.push(item);
+      if (fresh(p.wc, first, opened.get(lg) || now, now) && !sentToPhone(lg)) news.push(item);
     }
     list = list.sort((a, b) => b.at - a.at).slice(0, KEEP);
     news.slice(-3).forEach(announce);
@@ -93,15 +135,14 @@ var Alerts = (() => {
     if (first) seen = { ids: new Set(), page: 0, at: 0 };
     seen.game = readGame(event);
     if (isSoccer(lg)) add(lg, seen, soccerPlays(seen.game, event.competitions[0].details), first);
-    else if (first || live === "post" || mark !== seen.mark || Date.now() - seen.at > 60000) { const plays = await readPlays(lg, seen); if (settings.leagues.includes(lg)) add(lg, seen, plays, first); seen.mark = mark; seen.at = Date.now(); }
+    else if (first || live === "post" || mark !== seen.mark || Date.now() - seen.at > 60000) { const plays = await readPlays(lg, seen, coreFeed(lg, seen.game.id), get, pickBigPlays); if (settings.leagues.includes(lg)) add(lg, seen, plays, first); seen.mark = mark; seen.at = Date.now(); }
     if (live === "post") seen.done = true;
     games.set(key, seen);
   }
   async function checkLeague(lg) {
     const board = boards.get(lg) || { next: 0 };
     if (Date.now() < board.next) return;
-    const path = isSoccer(lg) ? "soccer/" + lg : pfSports[lg][1];
-    const data = await get(`https://site.api.espn.com/apis/site/v2/sports/${path}/scoreboard${lg === "cfb" ? "?groups=80&limit=500" : lg === "cbb" ? "?groups=50&limit=500" : ""}`);
+    const data = await get("https://site.api.espn.com/apis/site/v2/sports/" + boardPath(lg));
     const events = (data.events || []).filter(e => e.competitions?.[0]?.competitors?.length === 2 && wanted(lg, e)), queue = [...events];
     const now = Date.now(), on = events.some(e => e.status?.type?.state === "in"), starts = events.filter(e => e.status?.type?.state === "pre").map(e => Date.parse(e.date)).filter(t => t > now);
     let bad = 0;
@@ -119,6 +160,9 @@ var Alerts = (() => {
     clearTimeout(timer); timer = setTimeout(check, EVERY);
   }
 
+  // On a phone signed up for alerts (phone.html), a play sent as a notification doesn't get a banner too.
+  const phone = () => { try { return JSON.parse(localStorage.getItem("pbp-phone")); } catch { return null; } };
+  const sentToPhone = lg => { const s = phone()?.settings; return Boolean(s?.big && s.leagues?.includes(lg)); };
   const label = lg => SHORT[lg] || NAMES[lg], score = p => `${p.game.away.abbr} ${p.as}, ${p.game.home.abbr} ${p.hs}`;
   const card = p => `<span class="alTop"><b>${esc(p.tag)}</b><span>${esc(label(p.lg))} · ${esc(p.when)}</span></span><span class="alText">${esc(p.tx)}</span><span class="alScore">${esc(score(p))}</span>`;
   function announce(p) {
@@ -164,7 +208,7 @@ var Alerts = (() => {
 <div class="alPick" role="group" aria-label="Leagues">${SPORTS.map(chip).join("")}</div>
 <h3>Soccer</h3><div class="alPick" role="group" aria-label="Soccer leagues">${SOCCER.map(chip).join("")}</div>
 <h3>How</h3><div class="alPick" role="group" aria-label="How alerts reach you">${chip(["sound", "Sound"]).replace(/aria-pressed="\w+"/, `aria-pressed="${settings.sound}"`)}${canNotify ? chip(["away", "Also when I'm in another tab"]).replace(/aria-pressed="\w+"/, `aria-pressed="${notifies()}"`) : ""}</div>
-<p class="alNote">Alerts work while this site is open${canNotify ? "" : " on your screen"}. College alerts cover ranked teams, and every bowl.</p>
+${phone() ? `<p class="alNote"><a href="phone.html#settings">Phone alerts</a> also reach you when the site is closed.</p>` : ""}<p class="alNote">${phone() ? "The ones here" : "Alerts"} work while this site is open${canNotify ? "" : " on your screen"}. College alerts cover ranked teams, and every bowl.</p>
 ${shown.length ? `<h3>Latest</h3><div class="alList">${shown.map((p, i) => `<button type="button" class="alOpen" data-al="play${i}">${card(p)}</button>`).join("")}</div>` : ""}`;
     panel.scrollTop = top; if (at) panel.querySelector(`[data-al="${at}"]`)?.focus({ preventScroll: true });
     panel.shown = shown;
@@ -197,6 +241,6 @@ ${shown.length ? `<h3>Latest</h3><div class="alList">${shown.map((p, i) => `<but
   document.addEventListener("pointerup", ready);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { boards.forEach(b => { b.next = 0; }); check(); } });
   drawBell(); check();
-  return { check, settings };
+  return { check, settings, ...rules };
 })();
 if (typeof module !== "undefined") module.exports = Alerts;
