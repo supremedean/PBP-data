@@ -472,3 +472,43 @@ python -m sim.backtest.tune                           # how the settings were ch
 ```
 
 100 tests pass. New ones check that the team pipeline, from raw plays to final scores, gives identical results when every later game is replaced with nonsense.
+
+## Phase 5, part: scheme matchups
+
+Done 2026-12-25. **Nothing ships.** Matching offensive styles against defensive styles did not improve predictions, so the engine and its parameters are unchanged. The test code stays, so this can be re-run as seasons are added.
+
+### What was tried
+
+Every test starts from the shipped team effects, which already know how good each offense and defense is at each step of a play. The question is whether a pairing of styles adds anything on top.
+
+| Test | Tried | Result |
+|---|---|---|
+| Planned ideas, such as deep passing against two-high safeties, or slow throwers against the blitz | 50 | None passed. The strongest reached z = 2.1 on 2021 to 2023. With 50 tries, luck alone reaches 3.4 one time in 20. |
+| Every pairing of 18 offensive and 18 defensive styles, on 8 outcomes | 2,592 | 4.8% looked significant. With offenses paired to the wrong defenses it was 4.9%. |
+| The same pairings, early seasons against late ones | 2,592 | Correlation 0.016, so what looked good early did not carry over. |
+| Rematches: does a surprise in the first meeting of a season come back in the second? | 524 pairs | No. None of the 8 outcomes showed a positive correlation beyond chance (0.03 at most, against 0.04 expected from luck alone). Scrambles and yards after catch came out negative, which is the opposite of a matchup effect. |
+| Defense by target position (RB, TE, WR) and by short or deep throws | 23 | None was convincing early and also held up late. Defenses seemed to shift targets toward or away from RBs and WRs in 2021 to 2023 (z = 2.4 and 2.7), but using that made 2024 to 2026 slightly worse. The one late standout was an offense's own tight-end yards after catch (z = 2.5). It was weak early (z = 0.8), one in 23 can do that by luck, and per-player rates cover it. |
+
+The two strongest planned ideas, deep passing against the blitz and slow throwers against the blitz, both made predictions worse in 2024 to 2026.
+
+### Could the test have missed something?
+
+- **Effects big enough to matter: unlikely.** The largest effect still plausible for a planned idea is about 0.8 points of completion rate, 0.7 points of pass rate or 0.3 points of sack rate, when both teams are clearly unusual (one standard deviation) in the style.
+- **Checked by planting fake effects.** An effect of 0.05 on the logit scale, about 1.2 points of completion rate, scored z = 4 to 6 for run or pass, throw depth, completions, yards after catch and run yards. The test is weaker for sacks, scrambles and interceptions (z = 2 to 3), because they are rarer.
+- **Not covered:** one player against another, such as a cornerback following a receiver. No free source has current data for that.
+
+### How it works
+
+- **Styles, offense and defense side of each:** shotgun, blitz, pressure, time to throw, play action, motion, screens, box count, man coverage and two-high coverage, plus the eight team effects. Each is adjusted for opponent and uses only what was public before the week.
+- **Data limits:** FTN charting (play action, motion, screens, box) starts in 2022. Blitz and pressure come from PFR, which goes back further. Coverage charting comes out once a year, so only earlier seasons' coverage is used. Its exact release date was not checked, so the test assumes March 1.
+- **Choosing and checking:** ideas were written down first, chosen on 2021 to 2023, then frozen and scored once on 2024 to 2026.
+
+### Commands
+
+```
+python -m sim.backtest.tune      # writes the team leftovers both tests start from
+python -m sim.backtest.scheme    # style against style, about 15 seconds. --all lists every idea
+python -m sim.backtest.funnel    # defense by position and depth, about 20 seconds
+```
+
+Charting data: FTN Data via nflverse, CC-BY-SA 4.0.
