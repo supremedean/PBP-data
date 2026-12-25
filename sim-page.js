@@ -714,11 +714,27 @@ const SimPage = (() => {
     const lead = !priced ? "No prices are listed yet, so there is no edge to show." : good.length ? `If the simulator is right, ${good.map(b => `<b>${esc(name(b))}</b> (${price(b.price)})`).join(" and ")} would pay.` : bets.some(b => b.stale) ? "The line has moved since this simulation ran, so wait for the next run before reading an edge into it." : "No edge here. None of these prices would pay by more than luck, even if the simulator is right.";
     const past = [["spread", "spreads"], ["total", "totals"], ["win", "picking winners"]].map(([k, t]) => [tested?.markets?.[k], t]).filter(([x]) => x?.n), back = past.map(([x, t]) => `${signed(x.got * 100)}¢ on ${t}`);
     const row = b => `<tr><th scope="row">${esc(name(b))}</th><td>${b.price == null ? "—" : price(b.price)}</td><td>${one(b.book)}</td><td>${one(b.sim)}</td><td><b>${points(b.edge)}</b>${b.value == null ? "" : `<small>${money(b.value)}</small>`}</td></tr>`;
+    // NBA favorites cover about 53% of the time in the simulator and 49.6% in 4,397 real games (2023-24 to December 2026), so a gap there is the simulator's own lean and is not shown as an edge.
+    if (m.league === "nba") return `<h2>Simulator next to the odds</h2><p class="smOddsLead">These are two views of the same game, not picks. In the simulator, favorites cover the spread about 53% of the time. In real games it's about 50%, so we don't show an edge for the NBA.</p>${shifts.length ? `<p class="smOddsBox">Since this simulation ran, ${esc(shifts.join(" and "))}.</p>` : ""}
+    <table class="smOdds"><thead><tr><th scope="col">Bet</th><th scope="col">Price</th><th scope="col">Book</th><th scope="col">Sim</th></tr></thead>${["spread", "win", "total"].map(k => bets.filter(b => b.market === k)).filter(l => l.length).map(l => `<tbody>${l.map(b => `<tr><th scope="row">${esc(name(b))}</th><td>${b.price == null ? "—" : price(b.price)}</td><td>${one(b.book)}</td><td>${one(b.sim)}</td></tr>`).join("")}</tbody>`).join("")}</table>
+    <button type="button" class="smFull" data-sim-game="${esc(m.game)}">Open the full simulation</button>
+    <p class="pvNote"><b>Book</b> is the chance in the price with the book's cut removed. <b>Sim</b> is the share of simulated games where it wins. Simulated ${esc(when(m.as_of))} · ${esc(source.book || "Odds")} ${source.at ? `odds read ${esc(when(source.at))}` : "odds from the last site update"}</p>`;
     return `<h2>Simulator against the odds</h2><p class="smOddsLead">${lead}</p>${past.length ? `<p class="smOddsBox"><b>These edges aren't proven.</b> We tested them on ${tested.games.toLocaleString("en-US")} games from ${tested.from} to ${tested.to}. Per $1, the bets it expected to gain on returned ${back.length > 1 ? back.slice(0, -1).join(", ") + " and " + back.at(-1) : back[0]}.${past.some(([x]) => x.got > 0 && x.range?.[0] < 0) ? " A gain that small could be luck." : ""}</p>` : ""}${shifts.length ? `<p class="smOddsBox">Since this simulation ran, ${esc(shifts.join(" and "))}. An edge there${moved.spread ? ", or on who wins," : ""} may only be the line moving.</p>` : ""}
     <table class="smOdds"><thead><tr><th scope="col">Bet</th><th scope="col">Price</th><th scope="col">Book</th><th scope="col">Sim</th><th scope="col">Edge<small>Per $1</small></th></tr></thead>${["spread", "win", "total"].map(k => bets.filter(b => b.market === k)).filter(l => l.length).map(l => `<tbody>${l.map(row).join("")}</tbody>`).join("")}</table>
     <button type="button" class="smFull" data-sim-game="${esc(m.game)}">Open the full simulation</button>
     <p class="pvNote"><b>Book</b> is the chance in the price with the book's cut removed. <b>Edge</b> is Sim minus Book, in percentage points. <b>Per $1</b> is the average result of each $1 bet if the simulator is right. The simulator is aimed at the betting line, so most gaps are small.</p>
     <p class="pvNote">Simulated ${esc(when(m.as_of))} · ${esc(source.book || "Odds")} ${source.at ? `odds read ${esc(when(source.at))}` : "odds from the last site update"}</p>`;
+  }
+
+  // The simulated score and players, for the page of an NBA game that hasn't started.
+  const NIGHT = ["PTS", "REB", "AST", "3PM"];
+  function playersHtml(d) {
+    const m = d.meta, away = d.score.away.mean, home = d.score.home.mean, cell = s => s ? `<td><b>${s.mean.toFixed(1)}</b><small>${s.q[0]}–${s.q[4]}</small></td>` : "<td>—</td>";
+    const row = p => `<tr><th scope="row"><button type="button" class="pvPlayer" data-sim-game="${esc(m.game)}" data-sim-player="${esc(p.id)}">${esc(p.name)}</button>${p.p_play < .95 ? `<small>${pct(p.p_play)} to play</small>` : ""}</th><td>${Math.round(p.minutes.projected)}</td>${NIGHT.map(k => cell(p.stats[k])).join("")}</tr>`;
+    const team = side => `<div><h3>${esc(m[side].name)}</h3><table class="smNight"><thead><tr><th scope="col">Player</th><th scope="col">Min</th>${NIGHT.map(k => `<th scope="col">${k}</th>`).join("")}</tr></thead><tbody>${d.players.filter(p => p.team === side).sort((a, b) => b.minutes.projected * b.p_play - a.minutes.projected * a.p_play).slice(0, 9).map(row).join("")}</tbody></table></div>`;
+    return `<h2>Tonight in the simulator</h2><p class="smOddsLead">On average, <b>${esc(m.away.name)} ${Math.round(away)}, ${esc(m.home.name)} ${Math.round(home)}</b>. ${m.lineups ? "Both starting lineups are in, and this run uses them." : "Starting lineups aren't announced yet, so the numbers can still change."}</p>
+    <div class="pvGrid" style="margin:0">${["away", "home"].map(team).join("")}</div>
+    <p class="pvNote">The big number is the average over ${m.sims.toLocaleString("en-US")} simulated games, counting only the ones he plays. About 8 in 10 land in the small range. Tap a player for his chances against each line.</p>`;
   }
 
   // ---------- routing ----------
@@ -826,7 +842,7 @@ const SimPage = (() => {
     return draw();
   }
   const show = h => { st = { ...st, line: null, ...readHash(h) }; return draw({ top: true }); };
-  return { hoopPlays, hoopText, hoopBox, stretches, court, mount, show, hash, readHash, split, fair, above, leaders, gaps, edges, oddsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT };
+  return { hoopPlays, hoopText, hoopBox, stretches, court, mount, show, hash, readHash, split, fair, above, leaders, gaps, edges, oddsHtml, playersHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 
@@ -854,7 +870,7 @@ function openSim(restore = false, hash = "#sim") {
   render(); window.scrollTo(0, 0);
 }
 if (simRoot) {
-  document.addEventListener("click", e => { const b = e.target.closest?.("[data-sim-game]"); if (b) openSim(false, "#sim/" + encodeURIComponent(b.dataset.simGame)); });
+  document.addEventListener("click", e => { const b = e.target.closest?.("[data-sim-game]"); if (b) openSim(false, "#sim/" + encodeURIComponent(b.dataset.simGame) + (b.dataset.simPlayer ? "/player/" + encodeURIComponent(b.dataset.simPlayer) : "")); });
   document.getElementById("simButton").onclick = document.getElementById("homeSim").onclick = () => openSim();
   simFile("index.json").then(ix => {
     if (ix.sample || !ix.games?.length) return;
