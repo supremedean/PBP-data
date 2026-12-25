@@ -1,5 +1,5 @@
 /* Play by Play design layer. Loaded last, so it sets the look for every page.
-   Idea: the night on a clock. Yellow (--now) only ever means "right now".
+   Idea: the clock comes first. Yellow (--now) only ever means "right now".
    Green and red only mean hit and miss. Everything else is ink, or a team's color. */
 @font-face{font-family:Archivo;src:url(fonts/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
 :root{--pp-bg:#e6ecec;--pp-surface:#fbfcfb;--pp-surface-alt:#eef3f2;--pp-border:#cfdad9;--pp-text:#17262b;--pp-text-muted:#50646a;--pp-accent:#0b5a70;--pp-header:#1b3036;--pp-header-border:#2d464d;--action:#1b3036;--on:#fff;--soft:#dde8e8;--radius:6px;--shade:none;--rule:#b9c8c8;--board:#1b3036;--board-2:#263f46;--board-line:#3b555c;--board-text:#f2f6f5;--board-muted:#aec2c5;--now:#ffc72c}
@@ -32,7 +32,7 @@ header #btnGoHome:hover{color:#fff}
 #pfNames{border-radius:6px}
 #toast{background:var(--pp-text)!important;color:var(--pp-surface)!important;border:0!important;border-radius:6px!important;font-size:14px!important}
 
-/* The night on a clock */
+/* Today's schedule */
 #homeView{padding-top:0!important;gap:30px!important}
 #night{background:var(--board);color:var(--board-text);margin:0 calc(50% - 50vw);padding:26px max(20px,calc(50vw - 584px)) 22px}
 .afterDark #night{border-bottom:1px solid var(--board-line)}
@@ -44,25 +44,26 @@ header #btnGoHome:hover{color:#fff}
 #nightLeagues button:hover{color:#fff}
 #nightLeagues button[aria-pressed=true]{background:var(--board-2);color:#fff}
 #nightLeagues small{font-size:13px;font-weight:500;color:var(--board-muted)}
-.nightHours{position:relative;height:24px;font-size:13px;font-stretch:86%;color:var(--board-muted)}
-.nightHours span{position:absolute;padding-left:6px}
-.nightHours b{position:absolute;z-index:3;transform:translateX(-50%);background:var(--now);color:#17262b;padding:1px 7px;border-radius:4px;font-weight:750;line-height:20px}
-.nightLanes{position:relative;padding:3px 0}
-.nightLanes>i{position:absolute;top:-22px;bottom:0;width:1px;background:var(--board-line)}
-.nightLanes>i.now{top:0;width:2px;margin-left:-1px;background:var(--now);z-index:2;pointer-events:none}
-#night .lane{position:relative;display:block;width:100%;height:46px;color:var(--board-text);text-align:left}
-#night .lane:hover{background:#ffffff0d}
-.laneText{position:absolute;top:8px;display:flex;align-items:baseline;gap:9px;white-space:nowrap;padding:0 6px;z-index:1;font-stretch:80%;font-size:17px;line-height:22px}
-.laneText b{font-weight:560;color:var(--board-muted)}
-.laneText b.won,.lane.s0 .laneText b,.lane.s1 .laneText b{color:#fff;font-weight:700}
-.laneText small{font-size:14px;color:var(--board-muted)}
-.lane.s0 .laneText small{color:var(--now);font-weight:650}
-.laneBar{position:absolute;bottom:5px;height:8px;background:linear-gradient(var(--a) 50%,var(--h) 50%);box-shadow:0 0 0 1px #ffffff3d}
-.laneBar.open{-webkit-mask:linear-gradient(90deg,#000,#0000);mask:linear-gradient(90deg,#000,#0000)}
-.lane em{position:absolute;bottom:1px;width:3px;height:16px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px var(--board)}
+#nightClock h2{margin:20px 0 4px;font-size:16px!important;font-weight:650;font-stretch:100%;color:var(--board-muted)}
+#nightClock h2:first-child{margin-top:0}
+#night .slGame{display:grid;grid-template-columns:104px 58px minmax(0,1fr) auto;align-items:center;gap:0 18px;width:100%;min-height:66px;padding:8px 10px;margin:0 -10px;width:calc(100% + 20px);text-align:left;color:#fff;border-radius:0;border-top:1px solid var(--board-line)}
+#night .slGame:hover{background:var(--board-2)}
+.slTime{display:flex;align-items:baseline;gap:5px;white-space:nowrap}
+.slTime b{font-size:25px;font-weight:700;font-stretch:80%;line-height:1}.slTime small{font-size:14px;color:var(--board-muted)}
+.slLeague{font-size:14px;font-weight:600;color:var(--board-muted)}
+.slTeams{display:grid;grid-template-columns:1fr 1fr;gap:4px 26px;max-width:720px}
+.slTeam{display:flex;align-items:center;gap:10px;min-width:0;font-size:18px;font-weight:620}
+.slTeam i{flex:none;width:6px;height:24px;border-radius:2px;box-shadow:0 0 0 1px #ffffff59}
+.slName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slTeam small{font-size:14px;font-weight:450;color:var(--board-muted)}
+.slTeam strong{margin-left:auto;font-size:25px;line-height:1.1;font-weight:750;font-stretch:80%}
+.slTeam.lost{color:var(--board-muted);font-weight:500}.slTeam.lost strong{font-weight:550}
+.slInfo{display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:150px;font-size:15px;color:var(--board-muted)}
+.slLine{display:flex;gap:14px}.slInfo :is(b,span){white-space:nowrap}
+.slInfo b{font-weight:600;color:#fff}.slInfo b.live{background:var(--now);color:#17262b;border-radius:4px;padding:1px 8px;font-weight:750}
+@media(min-width:761px) and (max-width:1099px){#night .slTeams{grid-template-columns:minmax(0,1fr)}}
+.slGame.s2 .slTime b{font-size:18px;font-weight:550;color:var(--board-muted)}
 .nightMore{min-height:44px;margin-top:6px;font-weight:650;font-size:15px;color:#fff;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--board-muted)}
-.nightKey{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:13px;color:var(--board-muted)}
-.nightKey em{width:3px;height:14px;background:#fff}
 
 /* Props link */
 #homeResearch{border:0!important;border-radius:0!important;border-bottom:1px solid var(--rule)!important;background:none!important;box-shadow:none!important;padding:0 2px 18px!important;margin-bottom:-6px}
@@ -161,7 +162,10 @@ main .bg-teal-600,main .bg-emerald-600,main .bg-slate-900{background:var(--actio
  #night{padding:20px 14px 16px;margin:0 -12px}
  #homeView{gap:24px!important}
  #nightLeagues{margin:8px -14px 14px;padding:0 6px}
- .laneText{font-size:16px;gap:7px}
+ #night .slGame{grid-template-columns:62px minmax(0,1fr) auto;gap:0 12px;min-height:74px}
+ .slTime{flex-direction:column;gap:2px}.slTime b{font-size:22px}.slLeague{display:none}
+ .slTeams{grid-template-columns:minmax(0,1fr)}.slTeam{font-size:16px}.slTeam i{height:18px}.slTeam strong{font-size:22px}.slTeam small{font-size:13px}
+ .slInfo{min-width:0;font-size:13px}.slLine{flex-direction:column;gap:2px;align-items:flex-end}
  #homeBigPlays .bpGrid{gap:18px!important}
  #homeBigPlays .bpWrap{border-top:1px solid var(--rule)}#homeBigPlays .bpCard{border-top:0}
  :is(#homeView,#scoreboardContent) .grid.gap-4{margin:0 -12px}
@@ -187,10 +191,7 @@ main .bg-teal-600,main .bg-emerald-600,main .bg-slate-900{background:var(--actio
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* Dark club colors get lifted so they show on the board */
-.laneBar{background:linear-gradient(color-mix(in srgb,var(--a) 74%,#fff) 50%,color-mix(in srgb,var(--h) 74%,#fff) 50%)}
 .gbName,#phoneScore .gbName abbr{border-color:color-mix(in srgb,var(--club) 74%,#fff)!important;box-shadow:none!important}
-.laneText{background:var(--board);z-index:3;border-radius:3px}
-#night .lane:hover{background:none}#night .lane:hover .laneText b{text-decoration:underline;text-underline-offset:3px}
 #todayButton:before{display:none!important}
 #homeBigPlays .bpTag{display:inline-block;text-transform:lowercase}#homeBigPlays .bpTag:first-letter{text-transform:uppercase}
 main *{text-transform:none}

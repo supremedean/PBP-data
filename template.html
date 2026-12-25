@@ -8815,10 +8815,9 @@ function renderHomeTicker() {
   });
 }
 
-// ---------- HOME: THE NIGHT ON A CLOCK ----------
-// Each game sits at the real time it started. Ticks are big plays at the second they happened.
+// ---------- HOME: TODAY'S SCHEDULE ----------
+// Reads straight down: live games, then what's coming up, then what's finished.
 let nightItems=[],nightCounts=[],nightDate="",nightOpen=false;
-const nightHour=ms=>new Date(ms).toLocaleTimeString("en-US",{timeZone:"America/New_York",hour:"numeric"}).replace(/\s?([AP])M/i,(m,a)=>a.toLowerCase()+"m");
 const clubColor=c=>/^#[0-9a-f]{3,8}$/i.test(c||"")?c:"#8aa0a8";
 function drawNight(){
  const root=document.getElementById("nightClock"),now=Date.now();
@@ -8829,18 +8828,16 @@ function drawNight(){
  document.getElementById("homeDateSubtitle").textContent=!nightItems.length?"No games today":[live&&live+" live",later&&later+" still to start",done&&done+" finished"].filter(Boolean).join(", ");
  document.getElementById("nightLeagues").hidden=!nightCounts.length;
  document.getElementById("nightLeagues").innerHTML=[["all","All"],...Object.keys(HOME_LEAGUE_PRIORITY).sort((a,b)=>HOME_LEAGUE_PRIORITY[a]-HOME_LEAGUE_PRIORITY[b]).filter(k=>counts[k]||state.homeLeague===k).map(k=>[k,HOME_LEAGUE_LABEL[k]])].map(([k,n])=>`<button type="button" data-night-league="${k}" aria-pressed="${state.homeLeague===k}">${n}${k==="all"?"":` <small>${counts[k]||0}</small>`}</button>`).join("");
- const timed=nightItems.filter(({g})=>Date.parse(g.startUtc)&&!g.timeTbd&&!/POSTPONED|CANCEL|ABANDONED/.test(g.statusName||""));
- if(!timed.length){root.innerHTML="";return;}
- const LIMIT=8,pick=[...timed].sort((a,b)=>gameStage(a.g,a.lg)-gameStage(b.g,b.lg)||(gameStage(a.g,a.lg)===1?Date.parse(a.g.startUtc)-Date.parse(b.g.startUtc):0)).slice(0,nightOpen?999:LIMIT);
- const rows=pick.sort((a,b)=>Date.parse(a.g.startUtc)-Date.parse(b.g.startUtc)).map(({lg,g})=>{const hit=bigPlayGames.get(lg+g.id),start=Date.parse(g.startUtc),stage=gameStage(g,lg);return {lg,g,start,stage,end:stage===0?Math.max(now,start):stage===2?hit?.end||null:null,plays:hit?.plays||[]};});
- const H=3600000,from=Math.floor(Math.min(...rows.map(r=>r.start))/H)*H,to=Math.max(from+4*H,Math.ceil(Math.max(...rows.map(r=>r.end||r.start+2.5*H))/H)*H),x=ms=>Math.max(0,Math.min(100,(ms-from)/(to-from)*100)),step=[1,2,3,4,6].find(n=>(to-from)/H/n<=6)||6;
- const hours=[];for(let t=from;t<to;t+=step*H)hours.push(t);
- root.innerHTML=`<div class="nightHours" aria-hidden="true">${hours.filter(t=>!(now>=from&&now<=to)||x(t)-x(now)>(innerWidth<760?7:2.5)||x(now)-x(t)>(innerWidth<760?17:6)).map(t=>`<span style="left:${x(t)}%">${nightHour(t)}</span>`).join("")}${now>=from&&now<=to?`<b style="left:${x(now)}%">${formatWallClock(new Date(now).toISOString(),"auto").short.replace(/ [AP]M/i,"")}</b>`:""}</div>
- <div class="nightLanes">${hours.map(t=>`<i style="left:${x(t)}%"></i>`).join("")}${now>=from&&now<=to?`<i class="now" style="left:${x(now)}%"></i>`:""}${rows.map((r,i)=>{
-  const {g,lg}=r,a=x(r.start),b=r.end?x(r.end):Math.min(r.stage===2?x(now):100,a+x(from+2.5*H)),right=a>55,fc=formatWallClock(g.startUtc,"auto"),status=r.stage===0?dayStatus({...g,daySport:lg}).replace(/^Live\W*/,"")||"Live":r.stage===1?fc.short:"Final";
-  const won=s=>r.stage===2&&g[s].score>g[s==="away"?"home":"away"].score,side=s=>`<b class="${won(s)?"won":""}">${escapeHtml(g[s].abbr)}${r.stage===1?"":" "+escapeHtml(String(g[s].score))}</b>`;
-  return `<button type="button" class="lane s${r.stage}${right?" right":""}" data-night="${i}" aria-label="${escapeHtml(`${g.away.name} at ${g.home.name}, ${r.stage===1?"starts "+fc.short+" "+fc.tz:g.away.score+" to "+g.home.score+", "+status}`)}"><span class="laneText" style="${right?`right:${100-Math.max(b,a+12)}%`:`left:${a}%`}">${side("away")}${side("home")}<small>${escapeHtml(status)}</small></span><span class="laneBar${r.end?"":" open"}" style="left:${a}%;width:${Math.max(1.5,b-a)}%;--a:${clubColor(g.away.color)};--h:${clubColor(g.home.color)}"></span>${r.end?r.plays.filter(p=>p.ms>=r.start-6e5&&p.ms<=r.end+6e4).map(p=>`<em style="left:${x(p.ms)}%"></em>`).join(""):""}</button>`;}).join("")}</div>
- ${timed.length>LIMIT?`<button type="button" class="nightMore">${nightOpen?"Show fewer games":`Show all ${timed.length} games`}</button>`:""}${rows.some(r=>r.plays.length)?`<p class="nightKey"><em></em> Big plays, placed at the time they happened</p>`:""}`;
+ if(!nightItems.length){root.innerHTML="";return;}
+ const LIMIT=10,off=g=>/POSTPONED|CANCEL|ABANDONED/.test(g.statusName||""),at=g=>Date.parse(g.startUtc)||0;
+ const all=nightItems.map(({lg,g})=>({lg,g,stage:off(g)?2:gameStage(g,lg)})).sort((a,b)=>a.stage-b.stage||at(a.g)-at(b.g)),rows=nightOpen?all:all.slice(0,LIMIT),mixed=new Set(all.map(r=>r.stage)).size>1,soon=all.find(r=>r.stage===1&&!r.g.timeTbd&&at(r.g)>now);
+ const until=ms=>{const m=Math.round((ms-now)/60000);return m<1?"Starting now":m<60?`Starts in ${m}m`:m<720?`Starts in ${Math.floor(m/60)}h${m%60?` ${m%60}m`:""}`:"";};
+ const line=g=>{const o=g.odds||{};return [o.details,o.ou>0&&"Total "+o.ou].filter(Boolean);};
+ root.innerHTML=rows.map((r,i)=>{
+  const {g,lg,stage}=r,fc=formatWallClock(g.startUtc,"auto"),time=g.timeTbd||!at(g)?"TBD":fc.short,[hour,half]=time.split(" "),played=stage!==1&&!off(g),status=off(g)?g.statusText||"Postponed":stage===0?dayStatus({...g,daySport:lg}).replace(/^Live\W*/,"")||"Live":stage===2?(/OT|SO/.test(g.statusText||"")?g.statusText.replace(/^Final\W*/i,"Final, ").replace("(","").replace(")",""):"Final"):r===soon?until(at(g)):"";
+  const side=k=>{const t=g[k],o=g[k==="away"?"home":"away"],lost=stage===2&&played&&Number(t.score)<Number(o.score);return `<span class="slTeam${lost?" lost":""}"><i style="background:${clubColor(t.color)}"></i><span class="slName">${escapeHtml(t.name||t.abbr)}</span>${played?`<strong>${escapeHtml(String(t.score??""))}</strong>`:t.record?`<small>${escapeHtml(t.record)}</small>`:""}</span>`;};
+  const head=mixed&&(!i||rows[i-1].stage!==stage)?`<h2>${["Live now","Coming up","Finished"][stage]}</h2>`:"";
+  return `${head}<button type="button" class="slGame s${stage}" data-night="${i}" aria-label="${escapeHtml(`${g.away.name} at ${g.home.name}, ${stage===1?(time==="TBD"?"time not set":"starts "+fc.short+" "+fc.tz):played?g.away.score+" to "+g.home.score+", "+status:status}`)}"><span class="slTime"><b>${hour}</b>${half?`<small>${half}</small>`:""}</span><span class="slLeague">${escapeHtml(HOME_LEAGUE_LABEL[lg]||lg.toUpperCase())}</span><span class="slTeams">${side("away")}${side("home")}</span><span class="slInfo">${status?`<b class="${stage===0?"live":""}">${escapeHtml(status)}</b>`:""}${stage===1&&line(g).length?`<span class="slLine">${line(g).map(v=>`<span>${escapeHtml(v)}</span>`).join("")}</span>`:""}</span></button>`;}).join("")+(all.length>LIMIT?`<button type="button" class="nightMore">${nightOpen?"Show fewer games":`Show all ${all.length} games`}</button>`:"");
  root.onclick=e=>{
   if(e.target.closest(".nightMore")){nightOpen=!nightOpen;drawNight();return;}
   const r=rows[e.target.closest("[data-night]")?.dataset.night];if(!r)return;
