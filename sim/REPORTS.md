@@ -1024,3 +1024,78 @@ The board marks such players "season average" when other games are simulated.
 - `node --test sim/tests/props.test.mjs` runs in GitHub Actions: chances, pushes, steps, old files and name matching.
 - `sim/tests/props-phone.mjs` runs by hand with real simulations of week 16, at 320, 390 and 1200 pixels: board, player, typed line, track record, links, two broken games, and no simulations at all.
 - The first published run has a simulated player for all 572 saved DraftKings lines in week 16.
+
+## Follow-up: players coming off a short game
+
+Finished 2026-12-25. The brief asks that players whose last game was under 40% of their usual snaps are projected no worse than players with full games. **The target is still missed for snaps and carries, and the evidence says it can't be met as written.** Nothing in the projections changes: the fixes tried did not improve the prop chances.
+
+### Where the gap stands
+
+Measured on the full Phase 5 replay, against players with a normal last game and the same projected number:
+
+| | 2021 to 2023 | 2024 to 2026 |
+|---|---|---|
+| Snaps | 29% worse | 15% worse |
+| Carries | 4% worse | 24% worse (86 players, range 2% to 48%) |
+| Targets | 11% worse | 8% worse, within noise |
+| Receptions, receiving yards | 0% to 2% worse, within noise | 2% to 3% worse, within noise |
+
+### Why most of it is the situation, not the model
+
+- **All of it is about snaps.** On 2021 to 2023, runners after a short game got 0.292 carries per snap against 0.290 projected, and targets per snap were 0.097 against 0.097. The six-snap game no longer hurts a player's rates.
+- **Averages are close to right.** Across short-game players the snap share came in 0.8 points below the prediction. Running backs were 3 points below (163 cases), which was not corrected.
+- **Other players whose role is in doubt are missed by a similar amount, without any short game.** On snaps, with the same matching:
+
+| Group, none off a short game | 2021 to 2023 | 2024 to 2026 |
+|---|---|---|
+| Played far more than usual last game | 21% worse | 36% worse |
+| Listed as questionable | 12% worse | 18% worse |
+| Played clearly less, but not a short game | 10% worse | 8% worse |
+
+- **Even a model that has seen the answers falls short.** Fitted directly on the 2021 to 2023 short games it is graded on, with every extra input below, the snap model closes about 40% of the gap in RMSE. That is an upper limit, not something a real forecast could reach.
+
+### What was tried
+
+Inputs for the snap model were chosen on 2021 to 2023 with a quick snaps-only replay, then checked in full replays. Negative is better.
+
+| Change in snap miss (CRPS), snaps-only replay | Short game, 2021-23 | Short game, 2024-26 | Everyone else, 2021-23 | Everyone else, 2024-26 |
+|---|---|---|---|---|
+| Extra special teams work, or a short game in the season's last week | -1.5% | -0.3% (noise) | 0.0% | 0.0% |
+| Playing time that opened up at the position since the last game | -0.2% (noise) | +0.3% (noise) | -0.7% | -0.5% |
+
+- Being hurt in the last game (from the play descriptions), touching the ball only in the first half, a lopsided score and a teammate's return, each used only for short-game players, gave nothing reliable.
+- **The first row did not hold up** on 2024 to 2026, so it is out.
+- **The second row is real but is not used.** In the full replay it lowers the snap miss for all players by 0.3% to 0.5% (z of -5 and -9), and carries by 0.2%. It does nothing for short games, and nothing for the chances people bet on:
+
+| Brier score of P(over) | Props | Now | With the input | z |
+|---|---|---|---|---|
+| 2026 DraftKings lines | 15,184 | 0.2545 | 0.2546 | +0.5 |
+| Same, props `props-model.js` also covers | 5,265 | 0.2507 | 0.2515 | +2.1 |
+| Made-up lines, 2024 to 2026 | 30,554 | 0.2214 | 0.2214 | -0.2 |
+| Made-up lines, 2021 to 2023 | 32,768 | 0.2203 | 0.2202 | -0.9 |
+
+### A fairer target
+
+Short-game ranges should be honest rather than as narrow as everyone else's. The share of results inside the 80% range, for short-game players (goal: 77% to 83%):
+
+| | 2021 to 2023 | 2024 to 2026 |
+|---|---|---|
+| Snaps | 74% | 80% |
+| Carries | 75% | 78% |
+| Receptions | 81% | 82% |
+| Receiving yards | 81% | 81% |
+
+By that measure the last three seasons pass on all four. Snaps and carries were too narrow in the earlier ones.
+
+### Limits
+
+- Several inputs were compared on about 690 short games, so small gains there can be luck. 2024 to 2026 was looked at for three versions here, on top of earlier looks.
+- **Quarterbacks after a short game** were too high in 2024 to 2026 (201 passing yards against 145, 37 cases). The tuning seasons have only about 25 such cases and show no problem, so there was nothing to fit a fix on.
+
+### Fixed along the way
+
+`sim.backtest.players` graded games of a week still under way as zeros for everyone, once one game of that week was final. It now grades only games with snap counts. The tables above and in Phase 5 were not affected.
+
+```
+python -m sim.backtest.partial <players file>    # the test, now with the comparison groups
+```

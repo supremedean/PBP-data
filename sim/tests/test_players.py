@@ -5,6 +5,7 @@ import numpy as np
 import polars as pl
 import pytest
 
+from sim.backtest.partial import compare
 from sim.engine import cast as ca
 from sim.engine import game as gm
 from sim.ingest.store import ROOT, Store
@@ -158,3 +159,13 @@ def test_later_rows_never_change_the_players():
     a, b = look(store), look(poisoned(store, at))
     assert all(x.equals(y) for x, y in zip(a[0], b[0])) and a[1:] == b[1:]
     assert len(a[0][0]) >= 10 and a[0][0]["starts_at_qb"][0]
+
+
+def test_partial_game_test_compares_with_normal_games_only():
+    """Other groups are held against players with a normal game too, never against those off a short one."""
+    n = 400
+    d = pl.DataFrame({"group": ["WR"] * n, "sim_snaps": np.linspace(20, 60, n), "history": [9] * n, "share_usual": [0.6] * n, "last_partial": [i % 4 == 0 for i in range(n)], "report": ["questionable" if i % 4 == 1 else "none" for i in range(n)]})
+    d = d.with_columns(crps_snaps=pl.when("last_partial").then(3.0).when(pl.col("report") == "questionable").then(2.0).otherwise(1.0))
+    _, miss, normal, *_ = compare(d, "snaps", 10, rounds=20, who=pl.col("report") == "questionable")
+    assert (miss, normal) == (2.0, 1.0)
+    assert compare(d, "snaps", 10, rounds=20)[1] == 3.0
