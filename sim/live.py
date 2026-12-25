@@ -30,6 +30,9 @@ MARGIN = timedelta(minutes=12)      # time a pregame run needs to finish
 REACH = timedelta(hours=11)         # wait for pregame times this far ahead, so an 8 am run on a game day covers the night game
 NEAR = timedelta(hours=5)           # what one run can wait for by itself
 TRIES = 2
+SITE_JOB = "update-pbp.yml"         # the site's own update job, which GitHub should start every 4 hours
+SITE_OVERDUE = timedelta(hours=5)
+CHECK = timedelta(minutes=30)       # how often a waiting run looks at the site's job
 LEAST_PLAYERS = 6                   # a team with fewer projected players means its roster was missing
 EMPTY = {"schema": 1, "sample": False, "games": []}
 
@@ -279,11 +282,27 @@ def publish_games(rows):
 
 # ---- the loop
 
-def loop(minutes, work, state, clock=now, sleep=time.sleep):
-    """Does what is due, then waits for the next pregame time.
+def start_site_job(at, run=sh):
+    """Starts the site's update job if its newest run, in any state, is over 5 hours old. So it never starts one twice in a row."""
+    try:
+        newest = run("gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/workflows/{SITE_JOB}/runs?per_page=1",
+                     "--jq", ".workflow_runs[0].created_at", capture_output=True, timeout=60).stdout.strip()
+        if at - utc(newest) <= SITE_OVERDUE:
+            return False
+        run("gh", "workflow", "run", SITE_JOB, "--ref", "main", timeout=60)
+        print(f"started the site's update job, last run {newest}", flush=True)
+        return True
+    except Exception as e:   # the simulator must go on without it
+        print(f"could not check the site's update job: {e}", flush=True)
+        return False
+
+
+def loop(minutes, work, state, clock=now, sleep=time.sleep, idle=lambda at: None):
+    """Does what is due, then waits for the next pregame time, and does any daily or evening run that comes up on the way.
 
     work(jobs) returns the games that worked. state(now) returns the plan's games. GitHub ends a job after six hours, so
     when the next pregame time is too late for this run, it waits until a fresh run could reach it and returns True: start one.
+    idle(now) is called every half hour of waiting.
     """
     end, failed = clock() + timedelta(minutes=minutes), {}
     while True:
@@ -301,10 +320,15 @@ def loop(minutes, work, state, clock=now, sleep=time.sleep):
             return False
         here = ahead + MARGIN <= end
         until = ahead if here else min(ahead - NEAR, end)
-        if until > at:
-            print(f"waiting until {iso(until)}, next pregame run at {iso(ahead)}", flush=True)
-            sleep((until - at).total_seconds())
-        if not here:
+        # Other runs queue behind this one, so it must also do the planned runs that come before the pregame time.
+        planned = plan.next_planned(games, at)
+        stop = planned if planned < until and planned + MARGIN <= end else until
+        if stop > at:
+            print(f"waiting until {iso(stop)}, next pregame run at {iso(ahead)}", flush=True)
+        while (left := stop - clock()) > timedelta(0):
+            idle(clock())
+            sleep(min(left, CHECK).total_seconds())
+        if stop == until and not here:
             return True
 
 
@@ -356,7 +380,7 @@ def main():
             jobs = [j for j in jobs if names.get(j.espn) in a.games]
         ok = len(work(jobs)) == len(jobs) and bool(jobs)
         sys.exit(0 if ok else 1)
-    again = loop(a.minutes, work, state)
+    again = loop(a.minutes, work, state, idle=start_site_job if a.publish else lambda at: None)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"again={'true' if again else 'false'}\n")
