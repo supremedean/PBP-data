@@ -251,11 +251,13 @@ const SimPage = (() => {
 
   // ---------- page ----------
   let root, load, changed, resize, timer = null;
-  const files = new Map(), charts = new Map();
+  const files = new Map(), loaded = new Map(), charts = new Map();
   const fresh = () => ({ game: null, tab: "game", player: null, stat: null, mode: "median", side: "home", target: "margin", sim: 0, at: 0, speed: 1, line: null, record: "all", open: new Set(), top: "games" });
   let st = fresh();
   const TABS = [["game", "Game"], ["replay", "Replay"], ["box", "Box score"], ["why", "Why"]];
   async function get(path) {
+    // New runs replace these files, so a page left open asks again after five minutes.
+    if (Date.now() - (loaded.get(path) || 0) > 3e5) { files.delete(path); loaded.set(path, Date.now()); }
     if (!files.has(path)) files.set(path, Promise.resolve(load(path)).then(d => { if (!d || d.schema !== SCHEMA) throw new Error("This page doesn't understand that file yet."); return d; }).catch(e => { files.delete(path); throw e; }));
     return files.get(path);
   }
@@ -483,3 +485,28 @@ const SimPage = (() => {
   return { mount, show, hash, readHash, split, fair, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, winLine, field, clockText, stop, STAT };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
+
+// Joins the tab to the site. The buttons stay hidden until real simulated games have been saved.
+const simRoot = typeof document !== "undefined" && document.getElementById("simButton") ? document.getElementById("simView") : null;
+const simFile = path => fetch("data/sim/" + path, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status === 404 ? "Nothing has been saved yet." : "Check your connection."); return r.json(); });
+function drawSimHost() {
+  const on = state.view === "sim";
+  simRoot.classList.toggle("hidden", !on);
+  document.getElementById("simButton").setAttribute("aria-pressed", String(on));
+  if (!on) SimPage.stop();
+}
+function openSim(restore = false, hash = "#sim") {
+  state.view = "sim";
+  if (simRoot.classList.contains("sim")) SimPage.show(hash || "#sim");
+  else SimPage.mount(simRoot, { load: simFile, hash: hash || "#sim", onChange: () => pushAppHistory() });
+  if (restore) replaceAppHistory(); else pushAppHistory();
+  render(); window.scrollTo(0, 0);
+}
+if (simRoot) {
+  document.getElementById("simButton").onclick = document.getElementById("homeSim").onclick = () => openSim();
+  simFile("index.json").then(ix => {
+    if (ix.sample || !ix.games?.length) return;
+    document.body.classList.add("hasSim");
+    for (const b of document.querySelectorAll("#simButton,#homeSim,#phoneTabs [data-go=sim]")) b.hidden = false;
+  }).catch(() => {});
+}

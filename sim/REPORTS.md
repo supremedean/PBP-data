@@ -475,7 +475,7 @@ python -m sim.backtest.tune                           # how the settings were ch
 
 ## Phase 6: export and visuals (started early)
 
-Built 2026-12-25 on made-up sample games, while Phases 4 and 5 were in progress. **The tab is not on the site.** `template.html` and the update job are unchanged until Dean has reviewed Phase 5.
+Built 2026-12-25 on made-up sample games, while Phases 4 and 5 were in progress. The Simulator tab is hooked into `template.html` the way Player Props is. **Its buttons stay hidden until `data/sim/index.json` lists real games,** so merging the code alone changes nothing visitors see.
 
 ### What was built
 
@@ -503,7 +503,7 @@ Built 2026-12-25 on made-up sample games, while Phases 4 and 5 were in progress.
 - **Win probability** in the replay is fitted to the same game's sims. In every 10-point band it is within 2 points of what happened (within 4 in the last five minutes, by 20-point band). That test uses the sims it was fitted on.
 - **Repeatable.** The same seed gives identical files.
 - **Phone.** `sim/tests/phone.mjs` taps through every view at 320 and 390 pixels: nothing runs off the screen, no chart label is cut off, no button is under 43 pixels. It needs Playwright and is run by hand, not in GitHub Actions.
-- **On the site.** The page also loads without errors inside a scratch copy of the real site.
+- **On the site.** In a scratch copy of the real site with a real game (GB at CHI), the tab, links, back button and reload work at 320, 390, 820 and 1200 pixels, and the other tabs still open. Without saved games, no simulator button shows.
 
 ### Choices
 
@@ -516,4 +516,3 @@ Built 2026-12-25 on made-up sample games, while Phases 4 and 5 were in progress.
 
 - The Why panel explains the margin and total for real games, but not single players, until the staged runs keep player stats.
 - `record.json` comes from the backtest and does not exist yet.
-- Adding the tab to `template.html`, and running the export on a schedule.
