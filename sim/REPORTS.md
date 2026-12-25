@@ -535,11 +535,11 @@ The brief asks that players whose last game was cut short (under 40% of their us
 
 ### Left out or not working
 
-- **Offensive line and defensive starters who are out have no effect of their own yet.** The brief asks for them. For now they only show up through the team's recent results.
+- **Offensive line and defensive starters who are out** had no effect of their own in this test. Phase 5 added them.
 - **Defense against a position** was tested in the matchup work and made 2024 to 2026 slightly worse, so it is not used.
-- **Quarterbacks run a little too much** (about half a carry a game), and interceptions are about 10% too high. The cause is known and the fix is on its way for the Phase 5 replay.
+- **Quarterbacks run a little too much** (about half a carry a game), and interceptions are about 10% too high. Phase 5 fixed this.
 - Longest catch and longest run are simulated but not graded here.
-- **P(over) at a line near the player's average:** nine of ten buckets are within 3 points of what happened. The exception is the highest one, where 93% came in 83% of the time (223 cases). Split by stat, 47 of 69 buckets with 100 or more cases are within 3 points, so this is not good enough yet. The full test against real lines is part of Phase 5.
+- **P(over) at a line near the player's average:** nine of ten buckets are within 3 points of what happened. The exception is the highest one, where 93% came in 83% of the time (223 cases). Split by stat, 47 of 69 buckets with 100 or more cases are within 3 points, so this is not good enough yet. The test against real lines is in Phase 5.
 
 ### Commands
 
@@ -550,6 +550,147 @@ python -m sim.backtest.partial <players file>                # the partial-game 
 ```
 
 New tests check that player totals equal team totals in every sim, that no count is negative or impossible, that an inactive player gets nothing, and that later data never changes a projection.
+
+## Phase 5: weather, matchups, betting lines and the full backtest
+
+Finished 2026-12-25. This section is the full test of everything together. The parts below it explain each piece.
+
+**Status:** done. Four of the five acceptance targets that Phase 5 can measure are met, one of them only after the final calibration step. The partial-game target is missed for snaps and carries. Dean waived the review stop on 2026-12-25.
+
+### Acceptance targets, 2024 to 2026
+
+| Target | Result | Met |
+|---|---|---|
+| P(over) within 3 points in every bucket with 100 or more props | Raw: six of eight buckets are off by more than 3 points. After the calibration step: both are within 2 points | Only after calibration |
+| 80% ranges hold the result 77% to 83% of the time | All 13 player stats, 78.2% to 82.6%. Margins 83.0%, totals 82.3% | Yes |
+| Prop Brier score better than `props-model.js` | 0.2507 against 0.2645 on the same 5,265 props (z = 5.7) | Yes |
+| Margin miss within 0.3 points of the closing spread | 9.54 against 9.57 | Yes |
+| Partial-game test | Snaps 15% worse, carries 24% worse. The other four are within noise | No |
+
+The other two targets, run time on GitHub and the visuals on a phone, belong to Phases 6 and 7.
+
+### Players against real lines, 2026
+
+DraftKings' last listed lines, projections made an hour before kickoff, 1,000 sims a game.
+
+| | Props | Brier | Miss on the whole distribution (CRPS) |
+|---|---|---|---|
+| Simulator | 5,265 | 0.2507 | 9.28 |
+| `props-model.js` | 5,265 | 0.2645 | 9.79 |
+| Simulator, all stats it covers | 15,184 | 0.2545 | 9.44 |
+| The same, after calibration | 15,184 | 0.2489 | 9.21 |
+| Always saying 47.6%, the real share of overs | 15,184 | 0.2494 | |
+
+- **The simulator clearly beats the current model.** It is the better source for the Player Props tab.
+- **It has not been shown to beat the book.** Uncorrected, it scores worse than a coin flip at the book's own line. Corrected, it is about level with always giving the average share of overs.
+- **It does know something the line does not.** The best fit gives its disagreements with the book about a quarter of their stated size (0.25, 95% range 0.14 to 0.33). Zero would mean they are worthless.
+- **Against opening lines** it scores 0.2465 against 0.2610 for the current model. This flatters both, because the projections use news from after the line opened. For the same reason, lines moving toward the simulator more often than away (4,990 against 3,278) is not proof of closing line value. Only live runs can show that.
+
+### Calibration, before and after
+
+The brief asks for a final correction only if the raw chances are off. They are:
+
+| Raw chance of the over | Said | Happened | Props |
+|---|---|---|---|
+| 10-20% | 15.9% | 41.7% | 163 |
+| 20-30% | 26.3% | 43.6% | 764 |
+| 30-40% | 35.9% | 43.3% | 3,138 |
+| 40-50% | 45.1% | 47.6% | 5,851 |
+| 50-60% | 54.2% | 50.4% | 4,031 |
+| 60-70% | 63.7% | 52.5% | 1,050 |
+| 70-80% | 73.2% | 53.6% | 138 |
+
+| Corrected chance | Said | Happened | Props |
+|---|---|---|---|
+| 40-50% | 46.9% | 47.4% | 13,275 |
+| 50-60% | 50.7% | 48.8% | 1,836 |
+
+- The correction (`sim/calibrate/trust.py`) pulls each chance toward the book's line. It is refitted each week on finished weeks only, and the table above was made that way.
+- It moves the whole distribution, so the chart, ranges and alternate lines agree. Props without a line stay as simulated.
+- **The price:** most props end up close to 50%. That is the honest reading of the evidence so far. The page shows the simulator's own chance next to the corrected one.
+- The calibration target is easier to meet when nearly every chance sits in two buckets. Meeting it does not mean the simulator picks winners.
+- It was fitted on one season of lines, because the free sources have no others.
+
+### Players against their own averages
+
+Miss (RMSE) per player per game, with the share of results inside the 80% range. The rival is the per-game average, as in Phase 4.
+
+| | Simulator, 2021-23 | Average | Inside 80% | Simulator, 2024-26 | Average | Inside 80% |
+|---|---|---|---|---|---|---|
+| Snaps | 11.80 | 16.32 | 79.8% | 11.86 | 15.90 | 80.3% |
+| Pass attempts | 8.77 | 10.84 | 79.8% | 9.54 | 11.04 | 78.2% |
+| Completions | 6.16 | 7.41 | 78.2% | 6.50 | 7.43 | 78.2% |
+| Passing yards | 73.4 | 86.7 | 80.3% | 77.9 | 88.3 | 80.1% |
+| Passing touchdowns | 1.05 | 1.11 | 81.9% | 1.12 | 1.20 | 79.2% |
+| Interceptions | 0.90 | 0.94 | 81.3% | 0.83 | 0.86 | 82.6% |
+| Targets | 2.44 | 2.54 | 81.9% | 2.40 | 2.54 | 82.4% |
+| Receptions | 1.89 | 1.96 | 80.7% | 1.85 | 1.93 | 80.8% |
+| Receiving yards | 26.2 | 27.0 | 80.9% | 25.9 | 26.7 | 82.3% |
+| Receiving touchdowns | 0.45 | 0.47 | 80.0% | 0.46 | 0.48 | 79.3% |
+| Carries | 4.31 | 4.92 | 79.8% | 4.20 | 4.74 | 81.7% |
+| Rushing yards | 26.0 | 28.2 | 79.2% | 26.1 | 27.9 | 79.5% |
+| Rushing touchdowns | 0.49 | 0.51 | 80.0% | 0.52 | 0.55 | 78.3% |
+
+At made-up lines near each player's average, the two highest buckets on 2024 to 2026 are still too confident: 85% came in 81% of the time (436 cases) and 93% came in 85% of the time (240 cases). The same two are off on 2021 to 2023.
+
+### Games against closing lines
+
+| | 2021 to 2023 (815) | 2024 to 2026 (768) |
+|---|---|---|
+| Margin miss, simulator and line | 9.83 and 9.81 | 9.54 and 9.57 |
+| Total miss, simulator and line | 10.46 and 10.47 | 10.22 and 10.16 |
+| Margins inside the 80% range | 84.3% | 83.0% |
+| Totals inside the 80% range | 81.0% | 82.3% |
+| Win Brier, simulator and moneyline | 0.2163 and 0.2155 | 0.2096 and 0.2080 |
+| Record against the spread | 387-390-28 | 408-340-12 |
+| Record on totals | 425-376-7 | 354-400-3 |
+
+- **Matching the line comes from copying it.** The simulator is steered to the closing spread and total, so this is not a sign of skill.
+- **The 408-340 spread record is not an edge.** The seasons before it were even, and the picks rest on gaps to the line that average close to zero. A record this far from even turns up by luck about once in 80 tries, and this check has been run several times.
+- Margin ranges are slightly too wide on 2021 to 2023.
+- Games have beaten the total by 1.3 points on average since 2024, but not before. No correction is applied.
+
+### The partial-game test
+
+Miss compared with players who had a normal last game and the same projected number:
+
+| | 2021 to 2023 | 2024 to 2026 | 95% range, 2024 to 2026 |
+|---|---|---|---|
+| Snaps | 29% worse | 15% worse | 7% to 23% worse |
+| Targets | 11% worse | 8% worse | 2% better to 19% worse |
+| Receptions | 2% worse | 2% worse | 8% better to 12% worse |
+| Receiving yards | about the same | 3% worse | 9% better to 18% worse |
+| Carries | 4% worse | 24% worse | 2% to 48% worse |
+| Rushing yards | 7% worse | 16% worse | 6% better to 40% worse |
+
+For runners and receivers the averages after a short game are on target, and the simulator still beats the per-game average for them on RMSE. What is left is uncertainty about how much a returning player will be used. A separate piece of work is looking at it.
+
+**Quarterbacks after a short game are a weak spot.** In 37 cases on 2024 to 2026 they were projected for 201 passing yards and threw for 145, and the simulator did no better than the average on attempts and completions. On 2021 to 2023 (25 cases) it was on target, 217 against 213. That is too few to say why.
+
+### What each piece added
+
+- **Weather** is worth about 0.05 points a game per team when there is no line, and makes passing averages right in bad weather. With a line, it changes how the points are scored more than how many. See [conditions.md](reports/conditions.md).
+- **Scheme matchups** gave no lift and are not used.
+- **Missing starters.** Missing linemen lower run yards and missing defenders raise yards after the catch. Both effects are small.
+- **The closing line** brings the margin miss from about 10.1 to 9.6.
+- **Engine fixes** put scrambles and interceptions back on the real averages, and close about a third of the gap in late first-half field goals. See [engine_gaps.md](reports/engine_gaps.md).
+
+### Read these numbers with care
+
+- 2024 to 2026 has been looked at several times, and it helped decide which weather effects stayed. It is no longer a clean test. The 2026 props have been graded about three times. Live weeks will be the clean test.
+- Forecasts of wind, rain and snow made a day ahead exist only from 2024 on.
+- Closing lines in this test are one step fresher than what a run earlier in the day will have.
+- Still open: rushing yards about 7 a team too high in bad weather, first downs about 3% high, and third-quarter points 0.17 low.
+
+### Commands
+
+```
+python -m sim.backtest.players --seasons 2025 --sims 1000     # the full replay of a season
+python -m sim.backtest.lines <scores file>                    # games against closing lines
+python -m sim.backtest.props <projections file> --against old --trust-lines
+python -m sim.calibrate.trust <projections file>              # refit the calibration step
+python -m sim.project 2026_16_BUF_DEN --no-market             # one game without the betting line
+```
 
 ## Phase 5, part: scheme matchups
 
@@ -580,6 +721,17 @@ The two strongest planned ideas, deep passing against the blitz and slow thrower
 - **Styles, offense and defense side of each:** shotgun, blitz, pressure, time to throw, play action, motion, screens, box count, man coverage and two-high coverage, plus the eight team effects. Each is adjusted for opponent and uses only what was public before the week.
 - **Data limits:** FTN charting (play action, motion, screens, box) starts in 2022. Blitz and pressure come from PFR, which goes back further. Coverage charting comes out once a year, so only earlier seasons' coverage is used. Its exact release date was not checked, so the test assumes March 1.
 - **Choosing and checking:** ideas were written down first, chosen on 2021 to 2023, then frozen and scored once on 2024 to 2026.
+
+### Commands
+
+```
+python -m sim.backtest.tune      # writes the team leftovers both tests start from
+python -m sim.backtest.scheme    # style against style, about 15 seconds. --all lists every idea
+python -m sim.backtest.funnel    # defense by position and depth, about 20 seconds
+```
+
+Charting data: FTN Data via nflverse, CC-BY-SA 4.0.
+
 ## Phase 5, part: missing linemen and defenders
 
 Done 2026-12-25. **Two small effects ship,** as `sim/models/absent.py`. They are not switched on in the engine yet. Without regular linemen an offense gains less per run, and offenses gain more after the catch against a defense that is missing starters. Sacks, scrambles and completions showed nothing reliable.
@@ -638,7 +790,7 @@ python -m sim.backtest.absent    # a few seconds. --write saves the effects
 
 ## Phase 5, part: market anchoring and grading
 
-Finished 2026-12-25. This covers the market prior and the grading tools. Weather and matchups are separate, and the full Phase 5 backtest runs once everything is combined.
+Finished 2026-12-25. This covers the market prior and the grading tools. It was tested before weather and players were combined with it. The final numbers are in the Phase 5 section above.
 
 ### Games: aim at the closing line
 
@@ -697,9 +849,9 @@ Graded from the file written by the Phase 4 work, before any market anchoring, o
 - Seven of ten calibration buckets are within 3 points. The other three (10-20%, 70-80%, 80-90%) are off by 3 to 4.
 - Passing stats have ranges that are a little narrow (75% inside the 80% range).
 
-These are the seasons the settings were chosen on, so they flatter it. The test that counts is 2026 against real lines, next to `props-model.js`. It has not been run.
+These are the seasons the settings were chosen on, so they flatter it. The test that counts is 2026 against real lines, next to `props-model.js`. It is in the Phase 5 section above.
 
-### Two corrections, neither switched on
+### Two corrections, one switched on
 
 | Correction | What it does | Evidence so far |
 |---|---|---|
@@ -708,7 +860,7 @@ These are the seasons the settings were chosen on, so they flatter it. The test 
 
 Both change the whole distribution, so the chart, the ranges and every alternate line stay consistent. Both learn only from weeks already finished.
 
-The second one matters for the 3-point calibration target. At the book's own line, a model is calibrated only if its disagreements with the book are right as often as it says. The current model fails that in six of its seven buckets with 100 or more props, although its ranges are fine. If the simulator has the same problem, this correction fixes it, at the price of most props showing close to 50%.
+The second one matters for the 3-point calibration target. At the book's own line, a model is calibrated only if its disagreements with the book are right as often as it says. The current model fails that in six of its seven buckets with 100 or more props, although its ranges are fine. The simulator turned out to have the same problem, so this correction is now on (see the Phase 5 section above). The first one stays off.
 
 ### Limits
 
@@ -719,12 +871,6 @@ The second one matters for the 3-point calibration target. At the book's own lin
 ### Commands
 
 ```
-python -m sim.backtest.tune      # writes the team leftovers both tests start from
-python -m sim.backtest.scheme    # style against style, about 15 seconds. --all lists every idea
-python -m sim.backtest.funnel    # defense by position and depth, about 20 seconds
-```
-
-Charting data: FTN Data via nflverse, CC-BY-SA 4.0.
 python -m sim.calibrate.market                                  # share of our rating against the line
 python -m sim.backtest.market --seasons 2025                    # replay a season, about 5 minutes on 4 cores
 python -m sim.backtest.lines sim/cache/backtest/market/scores_market_*.parquet
@@ -763,7 +909,7 @@ Built 2026-12-25 on made-up sample games, while Phases 4 and 5 were in progress.
 - **Win probability** in the replay is fitted to the same game's sims. In every 10-point band it is within 2 points of what happened (within 4 in the last five minutes, by 20-point band). That test uses the sims it was fitted on.
 - **Repeatable.** The same seed gives identical files.
 - **Phone.** `sim/tests/phone.mjs` taps through every view at 320 and 390 pixels: nothing runs off the screen, no chart label is cut off, no button is under 43 pixels. It needs Playwright and is run by hand, not in GitHub Actions.
-- **On the site.** In a scratch copy of the real site with a real game (GB at CHI), the tab, links, back button and reload work at 320, 390, 820 and 1200 pixels, and the other tabs still open. Without saved games, no simulator button shows.
+- **On the site.** In a scratch copy of the real site with a real game (GB at CHI), the tab, links, back button and reload work at 320, 390, 820 and 1200 pixels, and the other tabs still open. Without saved games, no simulator button shows. Checked again after the site's redesign, in the new type and colors, light and dark.
 
 ### Choices
 
@@ -780,11 +926,11 @@ Built 2026-12-25 on made-up sample games, while Phases 4 and 5 were in progress.
 
 ## Phase 7, part: scheduled runs and weekly grading
 
-Finished 2026-12-25 and switched off until the full Phase 5 test and the visuals are in. Moving the Player Props tab to the simulator is the section after this one.
+Finished 2026-12-25 and switched on the same day, once the full Phase 5 test and the visuals were in. Moving the Player Props tab to the simulator is covered in its own section below.
 
 ### Turning it on
 
-Nothing publishes while `LIVE` is `False` in `sim/plan.py`. To stop it at once without a code change, set the repository variable `SIM_LIVE` to `false` (Settings > Secrets and variables > Actions > Variables).
+`LIVE = True` in `sim/plan.py` switches publishing on; `False` stops it. To stop it at once without a code change, set the repository variable `SIM_LIVE` to `false` (Settings > Secrets and variables > Actions > Variables).
 
 ### When games are simulated
 
@@ -802,11 +948,11 @@ A week of 16 games at 10,000 sims takes under two minutes on GitHub's runner, in
 
 GitHub's documentation says scheduled runs can be delayed or dropped, and one here started about six hours late. So nothing relies on a start being on time:
 
-- The workflow starts every hour, and each start works out which games have missed a planned time. Most starts find nothing and end within seconds.
-- A run that sees a pregame time in the next five hours waits for it, then hands over to a new run if more are coming that day.
-- Pregame runs therefore need one start at some point in the five hours before, not one at the exact minute. They can still be missed if GitHub drops every start in that window.
+- The workflow starts every hour, and also after the site's own update job. Each start works out which games have missed a planned time. Most find nothing and end within seconds.
+- A run that sees a pregame time in the next 11 hours waits for it, handing over to a new run before GitHub's six-hour limit. One start on the morning of a game day is enough, even for the night game.
+- A pregame run is missed only if GitHub drops every start in the 11 hours before it. That risk is real: the site's update job is due every 4 hours, and after 02:07 UTC on 2026-12-25 no scheduled start had come by 07:20.
 
-The waiting uses GitHub's free minutes for public repositories. On a Sunday it holds one machine for about 12 hours, mostly idle.
+The waiting uses GitHub's free minutes for public repositories. On a Sunday it holds one machine for about 16 hours, mostly idle.
 
 ### Safeguards
 
@@ -848,7 +994,7 @@ python -m sim.grade --folder some/folder  # grade files published there
 
 ## Phase 7, part: Player Props tab uses the simulator
 
-Built 2026-12-25. It changes only the NFL side of the tab, and nothing changes for visitors until `data/sim/index.json` lists real games.
+Built 2026-12-25. It changes only the NFL side of the tab.
 
 ### What changes
 
@@ -877,4 +1023,4 @@ The board marks such players "season average" when other games are simulated.
 
 - `node --test sim/tests/props.test.mjs` runs in GitHub Actions: chances, pushes, steps, old files and name matching.
 - `sim/tests/props-phone.mjs` runs by hand with real simulations of week 16, at 320, 390 and 1200 pixels: board, player, typed line, track record, links, two broken games, and no simulations at all.
-- Of 572 saved DraftKings lines that week, 5 had no simulated player, all for Daniel Jones of Atlanta.
+- The first published run has a simulated player for all 572 saved DraftKings lines in week 16.

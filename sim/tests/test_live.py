@@ -1,5 +1,6 @@
 """The run planner, the publishing rules, inputs for coming games, and grading what was published."""
 import json
+import subprocess
 from datetime import timedelta
 
 import numpy as np
@@ -101,25 +102,37 @@ def test_a_morning_start_waits_and_hands_over_until_the_night_game():
     games = {"early": SUNDAY, "late": utc("2026-12-27T21:25Z"), "night": utc("2026-12-28T01:20Z")}
     start, last, runs, starts = "2026-12-27T13:37Z", {}, [], 0
     while True:
-        again, new, clock, last = play(start, games, live.WAIT, begun=last)
+        again, new, clock, last = play(start, games, 320, begun=last)
         runs, start, starts = runs + new, clock() + minutes(2), starts + 1
         if not again:
             break
     assert [r for r in runs if r[2] == "pregame"] == [
         ("16:30", "early", "pregame"), ("17:30", "early", "pregame"), ("19:55", "late", "pregame"), ("20:55", "late", "pregame"), ("23:50", "night", "pregame"), ("00:50", "night", "pregame")]
-    assert starts <= 4
+    assert starts <= 5
+
+
+def test_one_morning_start_reaches_a_night_game():
+    kickoff, last, start, starts, runs = utc("2026-12-29T01:15Z"), {}, "2026-12-28T13:05Z", 0, []
+    while True:
+        again, new, clock, last = play(start, {"night": kickoff}, 320, begun=last)
+        # A run that hands over must have waited, or runs would keep starting each other.
+        assert not again or clock() > utc(start) + minutes(5)
+        runs, start, starts = runs + new, clock() + minutes(2), starts + 1
+        if not again:
+            break
+    assert [r[0] for r in runs if r[2] == "pregame"] == ["23:45", "00:45"] and starts <= 4
 
 
 def test_a_game_that_fails_is_tried_twice_then_left_alone():
-    again, runs, *_ = play("2026-12-26T13:37Z", {"bad": SUNDAY, "good": SUNDAY}, live.WAIT, works=lambda j: j.espn == "good")
+    again, runs, *_ = play("2026-12-26T13:37Z", {"bad": SUNDAY, "good": SUNDAY}, 320, works=lambda j: j.espn == "good")
     assert [r[1] for r in runs] == ["bad", "good", "bad"] and not again
 
 
 def test_a_quiet_start_does_nothing():
     games = [Game("1", SUNDAY, done=utc("2026-12-23T13:05Z"))]
-    assert not live.anything_due(live.WAIT, games, utc("2026-12-23T14:37Z"))
-    assert live.anything_due(live.WAIT, games, utc("2026-12-24T13:00Z"))
-    assert live.anything_due(live.WAIT, [Game("1", SUNDAY, done=utc("2026-12-27T13:05Z"))], utc("2026-12-27T13:37Z"))
+    assert not live.anything_due(games, utc("2026-12-23T14:37Z"))
+    assert live.anything_due(games, utc("2026-12-24T13:00Z"))
+    assert live.anything_due([Game("1", SUNDAY, done=utc("2026-12-27T13:05Z"))], utc("2026-12-27T13:37Z"))
 
 
 # ---- what gets published
@@ -184,6 +197,38 @@ def test_the_switch_stops_publishing(monkeypatch):
         live.only_in_actions()
     monkeypatch.setattr(plan, "LIVE", True)
     live.only_in_actions()
+
+
+# ---- pushing, on a small made-up repo
+
+def test_a_refused_push_is_redone_on_top_of_the_other_change(tmp_path, monkeypatch):
+    def git(where, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=where, check=True, capture_output=True, text=True).stdout
+    server, mine, other = (tmp_path / n for n in ("server", "mine", "other"))
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(server))
+    git(tmp_path, "clone", "-q", str(server), str(other))
+    git(other, "checkout", "-q", "-b", "main")
+    (other / "schedule.txt").write_text("old")
+    git(other, "add", "."), git(other, "commit", "-qm", "start"), git(other, "push", "-q", "origin", "main")
+    git(tmp_path, "clone", "-q", str(server), str(mine))
+    git(mine, "config", "user.name", "t"), git(mine, "config", "user.email", "t@example.com")
+    monkeypatch.setattr(live, "ROOT", mine)
+    monkeypatch.setattr(live.time, "sleep", lambda s: None)
+    calls = []
+
+    def change():
+        calls.append(1)
+        (mine / "data/sim").mkdir(parents=True, exist_ok=True)
+        (mine / "data/sim/index.json").write_text("{}")
+        (mine / "schedule.txt").write_text("a download that must not be committed")
+        if len(calls) == 1:   # the site's update job pushes in between
+            (other / "schedule.txt").write_text("new")
+            git(other, "commit", "-qam", "update"), git(other, "push", "-q", "origin", "main")
+    assert live.publish("Update simulations", change) and len(calls) == 2
+    git(other, "pull", "-q", "origin", "main")
+    assert (other / "schedule.txt").read_text() == "new" and (other / "data/sim/index.json").exists()
+    assert git(other, "log", "--format=%s").split("\n")[:2] == ["Update simulations", "update"]
+    assert not live.publish("Nothing new", lambda: None)
 
 
 # ---- inputs for coming games

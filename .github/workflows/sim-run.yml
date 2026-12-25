@@ -5,10 +5,16 @@ name: Simulate NFL games
 
 on:
   schedule:
-    # Every hour. Each start looks at what is due and usually finds nothing, so late or skipped starts do no harm.
+    # Every hour. Each start looks at what is due and usually finds nothing, and one that finds a pregame time
+    # in the next 11 hours waits for it, so late or skipped starts do little harm.
     - cron: '37 * * * *'
     # Grading, after Monday night's snap counts are out. It does nothing until a further week is complete.
     - cron: '11 14 * * *'
+  # One more chance to start, right after the site has new lines and injury reports.
+  workflow_run:
+    workflows: [Update PBP Data]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       publish:
@@ -56,7 +62,7 @@ jobs:
           retention-days: 5
 
   live:
-    if: vars.SIM_LIVE != 'false' && ((github.event_name == 'schedule' && github.event.schedule != '11 14 * * *') || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    if: vars.SIM_LIVE != 'false' && ((github.event_name == 'schedule' && github.event.schedule != '11 14 * * *') || github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && inputs.publish))
     runs-on: ubuntu-latest
     # A run may wait for the pregame times ahead. GitHub ends any job at 360 minutes.
     timeout-minutes: 350

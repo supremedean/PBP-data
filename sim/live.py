@@ -4,8 +4,8 @@
     python -m sim.live --games 2026_17_BUF_NE   these games now, due or not (or --all for the coming week)
     python -m sim.live --minutes 320 --publish  stay for the pregame runs in the next 320 minutes, and push each result
 
-GitHub often starts scheduled runs hours late, so a run that finds a pregame time ahead waits for it instead of relying on
-another start. Only --publish touches git.
+GitHub often starts scheduled runs hours late, so a run that finds a pregame time in the next 11 hours waits for it instead of
+relying on another start. Only --publish touches git.
 """
 import argparse
 import json
@@ -27,7 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA, OUT = ROOT / "data" / "sim", ROOT / "sim" / "cache" / "out"
 KEEP = timedelta(days=4)            # how long a finished game stays in the list with its replay
 MARGIN = timedelta(minutes=12)      # time a pregame run needs to finish
-WAIT = 320                          # minutes the scheduled run may stay
+REACH = timedelta(hours=11)         # wait for pregame times this far ahead, so an 8 am run on a game day covers the night game
+NEAR = timedelta(hours=5)           # what one run can wait for by itself
 TRIES = 2
 LEAST_PLAYERS = 6                   # a team with fewer projected players means its roster was missing
 EMPTY = {"schema": 1, "sample": False, "games": []}
@@ -279,10 +280,10 @@ def publish_games(rows):
 # ---- the loop
 
 def loop(minutes, work, state, clock=now, sleep=time.sleep):
-    """Does what is due, then waits for the next pregame time if this run can still finish it.
+    """Does what is due, then waits for the next pregame time.
 
-    work(jobs) returns the games that worked. state(now) returns the plan's games. Returns True when a pregame time was too
-    far away for this run but close enough that a new run should be started for it.
+    work(jobs) returns the games that worked. state(now) returns the plan's games. GitHub ends a job after six hours, so
+    when the next pregame time is too late for this run, it waits until a fresh run could reach it and returns True: start one.
     """
     end, failed = clock() + timedelta(minutes=minutes), {}
     while True:
@@ -296,16 +297,21 @@ def loop(minutes, work, state, clock=now, sleep=time.sleep):
             continue
         at = clock()
         ahead = plan.next_pregame(games, at)
-        if ahead is None or ahead + MARGIN > end:
-            return bool(minutes and ahead and ahead - at < timedelta(hours=5))
-        print(f"waiting until {iso(ahead)} for the next pregame run", flush=True)
-        sleep(max(1, (ahead - at).total_seconds()))
+        if not minutes or ahead is None or ahead - at > REACH:
+            return False
+        here = ahead + MARGIN <= end
+        until = ahead if here else min(ahead - NEAR, end)
+        if until > at:
+            print(f"waiting until {iso(until)}, next pregame run at {iso(ahead)}", flush=True)
+            sleep((until - at).total_seconds())
+        if not here:
+            return True
 
 
-def anything_due(minutes, games, at):
-    """Whether a run starting now has something to simulate or a pregame time it can wait for."""
+def anything_due(games, at):
+    """Whether a run starting now has something to simulate or a pregame time to wait for."""
     ahead = plan.next_pregame(games, at)
-    return bool(plan.due(games, at)) or bool(ahead and ahead + MARGIN <= at + timedelta(minutes=minutes))
+    return bool(plan.due(games, at)) or bool(ahead and ahead - at <= REACH)
 
 
 def main():
@@ -319,7 +325,7 @@ def main():
     a = ap.parse_args()
     if a.anything_due:
         at = now()
-        return print(f"work={'true' if plan.LIVE and anything_due(WAIT, plan.games(at, read_index(DATA)), at) else 'false'}")
+        return print(f"work={'true' if plan.LIVE and anything_due(plan.games(at, read_index(DATA)), at) else 'false'}")
     if a.publish:
         only_in_actions()
     folder = DATA if a.publish else OUT
