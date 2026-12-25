@@ -951,6 +951,8 @@ GitHub's documentation says scheduled runs can be delayed or dropped, and one he
 - The workflow starts every hour, and also after the site's own update job. Each start works out which games have missed a planned time. Most find nothing and end within seconds.
 - A run that sees a pregame time in the next 11 hours waits for it, handing over to a new run before GitHub's six-hour limit. One start on the morning of a game day is enough, even for the night game.
 - A pregame run is missed only if GitHub drops every start in the 11 hours before it. That risk is real: the site's update job is due every 4 hours, and after 02:07 UTC on 2026-12-25 no scheduled start had come by 07:20.
+- A waiting run also does the daily and evening runs that come up while it waits. The first version did not, and the 8:00 am run on 2026-12-25 was missed that way.
+- While it waits, it looks at the site's update job every half hour and starts it if its newest run is over 5 hours old. GitHub left a gap of 16 hours between scheduled starts on 2026-12-24 and 25. The job's own schedule is unchanged.
 
 The waiting uses GitHub's free minutes for public repositories. On a Sunday it holds one machine for about 16 hours, mostly idle.
 

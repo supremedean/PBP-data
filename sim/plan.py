@@ -84,6 +84,11 @@ def due(games, now):
     return out
 
 
+def next_planned(games, now, kinds=("daily", "injuries", "pregame")):
+    """The next planned time of these kinds, or None."""
+    return min((t for g in games for t, kind in slots(g) if kind in kinds and t > now), default=None)
+
+
 def next_pregame(games, now):
     """The next time a pregame run is planned, or None."""
-    return min((t for g in games for t, kind in slots(g) if kind == "pregame" and t > now), default=None)
+    return next_planned(games, now, ("pregame",))

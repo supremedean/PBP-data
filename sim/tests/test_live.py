@@ -128,6 +128,32 @@ def test_a_game_that_fails_is_tried_twice_then_left_alone():
     assert [r[1] for r in runs] == ["bad", "good", "bad"] and not again
 
 
+def test_a_waiting_run_also_does_the_daily_run_on_the_way():
+    done = {"night": utc("2026-12-25T07:52Z"), "sunday": utc("2026-12-25T07:52Z")}
+    again, runs, *_ = play("2026-12-25T11:30Z", {"night": utc("2026-12-25T18:00Z"), "sunday": SUNDAY}, 320, begun=done)
+    assert [r for r in runs if r[2] == "daily"] == [("13:00", "night", "daily"), ("13:00", "sunday", "daily")]
+    assert ("16:30", "night", "pregame") in runs
+
+
+def test_the_sites_update_job_is_started_once_when_overdue(monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "someone/site")
+    created, started = [utc("2026-12-25T02:00Z")], []
+
+    def run(*command, **k):
+        if command[1] == "workflow":
+            started.append(command)
+            created.append(at)
+        return type("Done", (), {"stdout": iso(created[-1]) + "\n"})
+
+    for at in (utc("2026-12-25T07:00Z"), utc("2026-12-25T07:01Z"), utc("2026-12-25T07:31Z"), utc("2026-12-25T12:01Z")):
+        live.start_site_job(at, run)
+    assert started == [("gh", "workflow", "run", "update-pbp.yml", "--ref", "main")]
+
+    def broken(*command, **k):
+        raise OSError("no network")
+    assert live.start_site_job(utc("2026-12-26T12:00Z"), broken) is False
+
+
 def test_a_quiet_start_does_nothing():
     games = [Game("1", SUNDAY, done=utc("2026-12-23T13:05Z"))]
     assert not live.anything_due(games, utc("2026-12-23T14:37Z"))
