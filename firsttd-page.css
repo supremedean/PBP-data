@@ -1,6 +1,7 @@
 /* First TD tab. Shares .ppTabs, .ppFilters, .ppCard, .ppBig and the grids with props-page.css. */
-#firsttdView{--ft-a:#257de0;--ft-b:#f47230;--ft-c:#00b894;--ft-n:#9aa7b8;width:100%;max-width:1180px;margin:auto;padding:20px 22px 50px;flex:1;min-width:0;color:var(--pp-text);font-variant-numeric:tabular-nums}
-.afterDark #firsttdView{--ft-a:#338ced;--ft-b:#e76624;--ft-c:#00a888;--ft-n:#6b7a7c}
+#firsttdView,.ftSection{--ft-a:#257de0;--ft-b:#f47230;--ft-c:#00b894;--ft-n:#9aa7b8}
+#firsttdView{width:100%;max-width:1180px;margin:auto;padding:20px 22px 50px;flex:1;min-width:0;color:var(--pp-text);font-variant-numeric:tabular-nums}
+.afterDark :is(#firsttdView,.ftSection){--ft-a:#338ced;--ft-b:#e76624;--ft-c:#00a888;--ft-n:#6b7a7c}
 #firsttdView h1{font-size:30px;font-weight:800;letter-spacing:-.04em;margin:0 0 12px;line-height:1.15}
 #firsttdView h2{font-size:18px;font-weight:750;margin:0 0 10px}#firsttdView h3{font-size:14px;font-weight:700;margin:18px 0 6px}
 #firsttdView .ppCard>p{font-size:14px;line-height:1.55;margin:0 0 10px}
@@ -92,3 +93,10 @@
 #firsttdButton:hover{color:#fff!important}#firsttdButton[aria-pressed=true]{color:#fff!important;box-shadow:inset 0 -3px 0 #fff!important}
 .onFirstTd #leagueTabsBar button.bg-indigo-600{color:var(--board-muted)!important;box-shadow:none!important}
 .ftSeg,.ftSeg button,#firsttdView :is(select,input),.ftWarn{border-radius:var(--radius)}#firsttdView :is(h1,h2,h3){font-stretch:84%}
+/* The section shown on a simulated game and on the page of an upcoming game. The host page styles the box, headings and tables. */
+.ftSub{font-size:13px;line-height:1.5;color:var(--pp-text-muted);margin:0 0 10px}.ftSub b{color:var(--pp-text)}
+.ftTwo{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;margin:16px 0}.ftTwo>div{min-width:0}
+.ftSection .ftTwo table{table-layout:fixed}.ftSection .ftTwo :is(th,td):first-child{width:46%}:is(.sim,#previewView) .ftTwo tbody :is(th,td){padding-top:3px;padding-bottom:3px}.ftSection .ftTwo small{display:block;margin:-6px 0 4px;font-size:12px;font-weight:500}
+.ftSection .ftOpen{min-height:44px;max-width:100%;font-size:14px;font-weight:650;line-height:1.25;text-align:left;color:var(--pp-accent);cursor:pointer}
+@media(hover:hover){.ftSection .ftOpen:hover{text-decoration:underline}}
+@media(max-width:760px){.ftTwo{grid-template-columns:minmax(0,1fr)}.ftSection .ftTwo :is(th,td):first-child{width:40%}:is(.sim,#previewView) .ftTwo :is(th,td){padding-left:3px;padding-right:3px}}

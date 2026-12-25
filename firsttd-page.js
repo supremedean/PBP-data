@@ -1,6 +1,6 @@
 // First TD tab. Uses the site's helpers from index.html. The numbers come from data/firsttd, written by firsttd/export.py.
 const firsttdRoot = document.getElementById("firsttdView"), firsttdButton = document.getElementById("firsttdButton");
-const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash } = (() => {
+const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, firstTdFor, firstTdSection, firstTdPlayer } = (() => {
   const root = firsttdRoot, esc = v => escapeHtml(String(v ?? ""));
   const MARKETS = { game_first: "First TD", team_first: "Team's first TD", anytime: "Anytime TD" }, TABS = [["board", "Board"], ["games", "Games"], ["history", "History"], ["record", "Track record"]];
   const ft = { tab: "board", game: null, player: null, market: "game_first", book: "", at: "all", pos: "all", q: "", limit: 30, filters: false, team: "", bucket: "game_first", span: "past", dir: "", index: null, files: new Map(), record: null, state: "idle", missing: 0, ladder: false, folds: new Map() };
@@ -321,5 +321,42 @@ const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash } =
     else if (d.preview) { const g = pfSchedule("nfl").find(g => String(g.id) === d.preview); if (g) teamOpenGame("nfl", g); }
     else if ("playerPage" in d) { const f = ft.files.get(ft.game), p = f.players.find(p => p.id === ft.player); pfStart({ lg: "nfl", team: sideName(f, p.team), name: p.name }); }
   });
-  return { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash };
+  // -- The section other pages show --------------------------------------------------------------------------------
+  // The simulator and the page of an upcoming game show the same numbers as this tab, so a player never has two.
+  const CLUB = { LAR: "LA", WSH: "WAS" }, kept = new Map();
+  function keep(file) {
+    const old = kept.get(file);
+    if (old && Date.now() - old.at < 5 * 6e4) return old.got;
+    const got = get(file).catch(() => { kept.delete(file); return null; });
+    kept.set(file, { at: Date.now(), got });
+    return got;
+  }
+  // Finds a game by ESPN's id and club names. Gives null when there are no numbers for it.
+  async function firstTdFor(espn, away, home) {
+    const index = await keep("index.json"), tail = `_${CLUB[away] || away}_${CLUB[home] || home}`;
+    for (const w of [...index?.weeks || []].reverse()) for (const id of w.games.filter(id => id.endsWith(tail))) {
+      const f = await keep(`${w.dir}/${id}.json`);
+      if (f && String(f.meta.espn) === String(espn)) return f;
+    }
+    return null;
+  }
+  // A player's chance and fair price in games he plays, the way the simulator words its own numbers.
+  function firstTdPlayer(f, id) {
+    const p = f?.players.find(p => p.id === id);
+    return p && finite(p.game_first) && p.p_active !== 0 ? { chance: pct(p.game_first / plays(p)), fair: price(p.fair?.game_first) } : null;
+  }
+  const opener = (f, p) => `data-first-td="${esc(f.meta.game_id + (p ? "|" + p.id : ""))}"`;
+  function firstTdSection(f) {
+    const list = side => f.players.filter(p => p.team === side && p.p_active !== 0 && finite(p.game_first)).sort((a, b) => b.game_first - a.game_first).slice(0, 6);
+    return `<h2>First touchdown</h2><p class="ftSub">Who scores first</p>${stack(f)}
+    <div class="ftTwo">${["away", "home"].map(s => `<div><h3>${esc(f.meta[s].name || f.meta[s].abbr)}</h3><table><thead><tr><th scope="col">Player</th><th scope="col">First TD</th><th scope="col">Fair</th><th scope="col">Anytime</th></tr></thead><tbody>${list(s).map(p => `<tr><th scope="row"><button type="button" class="ftOpen" ${opener(f, p)}>${esc(p.name)}</button>${unsure(p) ? `<small>${whole(p.p_active)} to play</small>` : ""}</th><td><b>${pct(p.game_first)}</b></td><td>${price(p.fair?.game_first)}</td><td>${whole(p.anytime)}</td></tr>`).join("")}</tbody></table></div>`).join("")}</div>
+    ${alerts(f)}<p class="ftSub"><b>First TD</b> and <b>Anytime</b> are our overall chances. <b>Fair</b> is the first touchdown price with no profit for anyone, if the player plays. Even the likeliest first scorer usually isn't it.</p>
+    <button type="button" class="ftOpen ftAll" ${opener(f)}>All players and details</button>${asOf(f, true)}`;
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest?.("[data-first-td]"); if (!b) return;
+    const [game, player] = b.dataset.firstTd.split("|");
+    openFirstTd(false, player ? { tab: "player", game, player } : { tab: "game", game });
+  });
+  return { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, firstTdFor, firstTdSection, firstTdPlayer };
 })();
