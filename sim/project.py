@@ -30,8 +30,9 @@ class Models:
     """Everything fitted at one moment, shared by all games projected then."""
 
     def __init__(self, view, season):
-        plays = view.read("plays").filter(pl.col("season") >= season - SEASONS)
-        self.league = League(fit(plays, view.at))
+        every = view.read("plays")
+        self.league = League(fit(every, view.at))  # picks its own seasons; overtime needs more of them
+        plays = every.filter(pl.col("season") >= season - SEASONS)
         self.effects = team_effects(plays.filter(pl.col("season") > season - SEASONS), self.league, view.at, season)
         self.plays, self.season = plays.filter(pl.col("season") > season - SEASONS), season
         self.strength = Strength(scored(view.read("plays"))).rate(view.at, season)
