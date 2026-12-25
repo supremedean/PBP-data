@@ -1,0 +1,4 @@
+{
+ "run_yards": {"side": "off", "count": "fresh", "groups": ["OL"], "effect": -0.0349, "center": 0.515},
+ "after_catch": {"side": "def", "count": "net", "groups": ["DL", "LB", "DB"], "effect": 0.0316, "center": 0.251}
+}

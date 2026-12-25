@@ -580,6 +580,62 @@ The two strongest planned ideas, deep passing against the blitz and slow thrower
 - **Styles, offense and defense side of each:** shotgun, blitz, pressure, time to throw, play action, motion, screens, box count, man coverage and two-high coverage, plus the eight team effects. Each is adjusted for opponent and uses only what was public before the week.
 - **Data limits:** FTN charting (play action, motion, screens, box) starts in 2022. Blitz and pressure come from PFR, which goes back further. Coverage charting comes out once a year, so only earlier seasons' coverage is used. Its exact release date was not checked, so the test assumes March 1.
 - **Choosing and checking:** ideas were written down first, chosen on 2021 to 2023, then frozen and scored once on 2024 to 2026.
+## Phase 5, part: missing linemen and defenders
+
+Done 2026-12-25. **Two small effects ship,** as `sim/models/absent.py`. They are not switched on in the engine yet. Without regular linemen an offense gains less per run, and offenses gain more after the catch against a defense that is missing starters. Sacks, scrambles and completions showed nothing reliable.
+
+### What ships
+
+| Effect | Per missing starter | z, 2021-23 | z, 2024-26 | Gain, 2021-23 | Gain, 2024-26 |
+|---|---|---|---|---|---|
+| Offensive line out: run yards | -0.035 | 2.2 | 3.0 | 0.9 | 4.6 |
+| Defenders out: opponent's yards after catch | +0.032 | 3.7 | 2.6 | 7.0 | 3.2 |
+
+- Effects are on the logit scale, fitted on 2021 to 2023 and frozen. Gain is in log-likelihood on seasons the fit had not seen. Above zero beats no effect.
+- **In yards,** one missing lineman costs about 2.6 rushing yards a game (2.5%). One missing defender gives up about 1.9 passing yards. That is with average teams and no betting line.
+- **How often it matters:** the line is missing at least one full starter by this count in about one game in seven.
+
+### What was tried
+
+18 ideas, each with three ways of counting who is missing, so 54 tests. Every test starts from the shipped team effects and holds a change of quarterback fixed. The rule, written down before the results: z above 1.64 in the expected direction on 2021 to 2023 and a gain on held-out seasons, then the same again on 2024 to 2026.
+
+| Asked for | Result |
+|---|---|
+| Line out: run yards | Ships |
+| Line out: sacks | 3 to 6% more by one count, but within luck, and the other two counts disagree |
+| Line out: scrambles | Slightly fewer, the opposite of what was expected |
+| Defenders out: yards after catch | Ships |
+| Defenders out: completions | Right direction, too small to confirm |
+| Defenders out: run yards | Passed early (z = 2.7), fell just short later (z = 1.6) |
+
+### How sure is this
+
+- **Luck across 54 tries:** with absences shuffled between teams, at least one effect shipped in 11% of runs. The yards-after-catch effect also beats the strictest bar, the best early z that luck reaches one time in 20 (2.9). The run-yards effect does not on 2021 to 2023 alone; its case rests on holding up later.
+- **Placebo:** an offense's own missing defenders do not change its run yards (z = 1.3), and the other team's missing linemen do not either (z = 0.4). For yards after catch, the two placebos came out at z = -1.7 and -1.2.
+- **Not just bad teams:** both effects stay when each team is compared only with itself in the same season (z = -2.7 and 4.2).
+- **One caution:** for run yards, next week's absences predict this week's result better than this week's do (z = -3.3 against -1.5 when both are used). Linemen hurt during the game would cause that, and the link fades for absences two and three weeks away. So the true effect of a known absence could be smaller than the table says.
+- **One choice was close.** For linemen, counting the injury report alone and counting everyone unavailable gained the same on 2021 to 2023 (0.9 each). I took the second, which had the higher z there. I had already seen that it also did better later.
+- **Weak spot:** sacks and scrambles are rare, so a real effect of 0.05 would score only z = 1 to 2 here. "Nothing reliable" does not mean "no effect" for those two.
+
+### What the betting line says
+
+The line already lowers an offense by 0.6 to 0.7 points per missing lineman compared with our own rating, and real scores agree (0.6 in 2021 to 2023, 1.4 in 2024 to 2026). For linemen there is no reliable edge left against the line itself. Offenses did score 0.5 to 0.9 points more than the line expected per missing defensive back (z = 1.3 and 1.9), which is a hint among 24 comparisons, not a finding. Once a game is aimed at the line, this effect mostly changes how the points are scored, with less from the run, and hardly changes how many.
+
+### How it works
+
+- **Starter:** played at least half his side's snaps in two or more games over the past year, and in his typical recent game.
+- **Missing:** inactive, on a reserve list, or listed out or doubtful. Players who were cut or traded do not count.
+- **Linemen** count by their share of the team's recent snaps, so someone out for two months counts for little: the team's rating already reflects playing without him.
+- **Defenders** count as the number missing now, less the team's own recent average. A defense getting starters back is credited.
+- **Timing:** shifts are zero until a team names who is out, or until the day before the game. Counted 20 hours before kickoff, the run-yards effect is as strong (z = 2.4 later), while yards after catch no longer beats no effect in 2024 to 2026. Runs after the inactive list matter most for that one.
+- **Not covered:** how good the missing player is. Every starter counts the same, because no free source rates linemen every week.
+- The full game replay has not been run with these effects. That happens in the combined Phase 5 backtest. Its 2021 to 2023 results will flatter them slightly, because they were fitted there.
+
+```
+python -m sim.backtest.tune      # writes the team leftovers the test starts from
+python -m sim.backtest.absent    # a few seconds. --write saves the effects
+```
+
 ## Phase 5, part: market anchoring and grading
 
 Finished 2026-12-25. This covers the market prior and the grading tools. Weather and matchups are separate, and the full Phase 5 backtest runs once everything is combined.
