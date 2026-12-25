@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 
-const P = createRequire(import.meta.url)("../../sim-page.js"), dir = new URL("../cache/sample/", import.meta.url);
+const need = createRequire(import.meta.url), P = need("../../sim-page.js"), E = need("../../sim-engine.js"), dir = new URL("../cache/sample/", import.meta.url);
 const read = p => JSON.parse(readFileSync(new URL(p, dir), "utf8"));
 const index = read("index.json"), games = index.games.map(g => [read(g.file), read(g.replay)]), record = read("record.json");
 const near = (a, b, d = 1e-3) => assert.ok(Math.abs(a - b) <= d, `${a} is not ${b}`);
@@ -63,6 +63,38 @@ test("replay box scores add up", () => {
     const box = [...P.boxOf(P.decode(s, r.codes))], total = k => add(box.map(([, b]) => b[k] || 0));
     assert.equal(total("PASSY"), total("RECY")); assert.equal(total("CMP"), total("REC")); assert.equal(total("PASSTD"), total("RECTD"));
     assert.ok(total("CMP") <= total("ATT") && total("TGT") <= total("ATT"));
+  }
+});
+
+test("a game played in the browser reads like a stored one", () => {
+  for (const [d] of games) for (const playoff of [false, true]) {
+    const g = E.prepare(read(d.setup.engine), { ...d.setup, playoff }), teams = [d.meta.home, d.meta.away], seen = new Set();
+    for (let seed = 0; seed < 300; seed++) {
+      const { score, plays } = g.play(seed), all = P.drives(plays), box = [...P.boxOf(plays)], total = k => add(box.map(([, b]) => b[k] || 0));
+      seen.add(score.join());
+      assert.deepEqual(plays.at(-1).score, score); assert.equal(add(all.map(x => x.points)), add(score)); assert.equal(add(all.map(x => x.plays.length)), plays.length);
+      if (playoff) assert.notEqual(score[0], score[1]);
+      assert.equal(total("PASSY"), total("RECY")); assert.equal(total("CMP"), total("REC"));
+      plays.forEach((p, i) => {
+        const next = plays[i + 1], t = P.describe(p, next, n => g.names[n][0], teams);
+        assert.ok(t && !/undefined|null|NaN/.test(t), t);
+        assert.ok(p.clock >= p.end && p.end >= 0 && p.used === p.clock - p.end && p.win > 0 && p.win < 1);
+        if (p.down) assert.ok(p.y >= 1 && p.y <= 99 && p.togo >= 1 && p.togo <= p.y && p.down <= 4);
+        if (next && (next.quarter === p.quarter || p.quarter % 2 && p.quarter < 4)) assert.equal(next.clock, p.end);
+      });
+      if (seed < 5) plays.forEach((p, i) => { assert.doesNotMatch(P.field(340, plays, all.find(x => x.plays.includes(p)), i, teams) + P.winLine(340, plays, i, teams).svg, /NaN|undefined/); });
+    }
+    assert.ok(seen.size > 200, "runs differ");
+    assert.deepEqual(g.play(7), g.play(7));
+  }
+});
+
+test("your runs land on the published chances", () => {
+  // The sample's own players are drawn a little differently, so this only catches the wrong team, line or sign.
+  for (const [d] of games) {
+    const g = E.prepare(read(d.setup.engine), d.setup), x = Array.from({ length: 2000 }, (_, i) => g.play(i).score), m = P.distOf(x.map(([h, a]) => h - a));
+    near(P.split(m, 0).over, d.win.home, .07); near(m.mean, d.margin.mean, 2); near(add(x.flat()) / 2000, d.total.mean, 3);
+    assert.equal(add(m.n), 2000);
   }
 });
 

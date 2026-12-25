@@ -28,6 +28,7 @@ def build(data):
 {(ROOT / "sim-page.css").read_text(encoding="utf-8")}</style></head>
 <body><main id="simView"></main>
 <script>const FILES={text};</script>
+<script>{(ROOT / "sim-engine.js").read_text(encoding="utf-8")}</script>
 <script>{(ROOT / "sim-page.js").read_text(encoding="utf-8")}</script>
 <script>
 const night = matchMedia("(prefers-color-scheme:dark)"), theme = () => document.documentElement.classList.toggle("afterDark", document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : night.matches);

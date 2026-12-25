@@ -46,6 +46,7 @@
 .sim .band{fill:var(--soft)}.sim .err{stroke:var(--pp-text-muted);stroke-width:1.5}.sim svg .dot{fill:var(--home);stroke:var(--pp-surface);stroke-width:2}
 .sim polyline.line{fill:none;stroke:var(--home);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.sim polyline.old{stroke:var(--away)}.sim .cross{stroke:transparent}.sim .lit .cross{stroke:var(--pp-text-muted)}
 #smTip{position:fixed;left:0;top:0;z-index:90;display:grid;gap:1px;max-width:240px;padding:8px 11px;border-radius:var(--radius);background:var(--pp-text);color:var(--pp-surface);font-size:12px;line-height:1.4;pointer-events:none}#smTip[hidden]{display:none}#smTip b{font-size:15px}
+.smRun{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px;font-size:14px;color:var(--pp-text-muted)}.sim .smRun .smBack{margin:0}.sim .smGo{min-height:44px;padding:0 20px;border-radius:var(--radius);background:var(--action);color:var(--on);font-size:15px;font-weight:700}.sim .smRun button:disabled{opacity:.6;cursor:default}
 /* Replay */
 .smScore{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}.smScore>span{display:flex;align-items:center;gap:10px}.smScore>span:last-child{flex-direction:row-reverse}.smScore strong{font-size:34px;font-weight:800;line-height:1.2}.smScore .mid{flex-direction:column;gap:0;font-size:16px}.smScore .mid small{font-size:13px;color:var(--pp-text-muted)}
 .smNow{min-height:42px;margin:10px 0 8px;font-size:14px;line-height:1.5;text-align:center}
@@ -88,7 +89,7 @@
 @media(max-width:760px){
  .sim{padding:12px 10px 26px}.sim h1{font-size:25px}.smHead h1{font-size:20px}.smCard{padding:14px;margin-bottom:11px}.smGrid{gap:11px}
  .smTiles{grid-template-columns:1fr 1fr;gap:8px}.smGames{grid-template-columns:1fr}.smTwo{grid-template-columns:1fr;gap:14px}
- .smTabs:not(.main){display:grid;grid-template-columns:repeat(4,1fr)}.sim .smTabs:not(.main) button{padding:0 2px}
+ .smTabs:not(.main){display:grid;grid-auto-flow:column;grid-auto-columns:auto;gap:5px}.sim .smTabs:not(.main) button{padding:0 2px;font-size:13px}
  .smSeg button{flex:1!important;padding:0 6px!important}.sim table{font-size:13px}.sim :is(th,td){padding:9px 3px}
 }
 /* The buttons that lead here, matched to Player Props in site.css */

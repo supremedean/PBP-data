@@ -103,6 +103,9 @@ class Projection:
     steps: list
     weather: dict
     line: dict | None
+    league: League
+    usage: Usage
+    shifts: dict     # what the final simulation used, before each sim's own form
 
     def distributions(self):
         g = self.info
@@ -137,7 +140,7 @@ def project(store, game_id, at=None, sims=10_000, seed=0, step_sims=2000, use_ma
             steps.append(step("the betting line", {k: v.mean(1) for k, v in s.shifts.items()}, few))
     game = Game(models.league, sims, seed, playoff, s.shifts, s.cast)
     log = game.play()
-    return Projection(g, at, game, log, s.cast, box_score(game, log), steps, s.weather[0].used, s.lines[0])
+    return Projection(g, at, game, log, s.cast, box_score(game, log), steps, s.weather[0].used, s.lines[0], models.league, s.lineups[0], s.shifts)
 
 
 if __name__ == "__main__":

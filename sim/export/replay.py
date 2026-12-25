@@ -14,11 +14,8 @@ def pack(values):
     return "".join(ALPHABET[v] for v in np.asarray(values).tolist())
 
 
-def win_probability(log, home_result):
-    """Home win probability before every play, learned from how this game's own sims ended.
-
-    One small logistic model per slice of time left, on the lead, who has the ball and where. home_result is 1, 0.5 or 0 per sim.
-    """
+def win_inputs(log):
+    """Which slice of time each play falls in, and what the win probability depends on."""
     lead_before = np.r_[0, (log["home"] - log["away"])[:-1]]
     lead_before[np.r_[True, log["sim"][1:] != log["sim"][:-1]]] = 0
     left = np.where(log["qtr"] <= 2, log["clock"] + 1800, log["clock"])
@@ -27,12 +24,22 @@ def win_probability(log, home_result):
     field = np.where(log["down"] == 0, 0.0, (65 - log["yl"]) / 35.0)
     sign, size = np.sign(lead_before), np.abs(lead_before)
     # Each input flips sign when the teams swap, so only the constant can favor the home side.
-    x = np.stack([np.ones(len(ball)), lead_before / 7, sign * np.minimum(size, 3) / 3, sign * (size > 3), sign * (size > 8), sign * (size > 16), ball, ball * field,
-                  ball * (size <= 3), ball * field * (size <= 3), ball * (np.abs(lead_before + ball * 5) <= 3)], 1)
-    y, out = home_result[log["sim"]], np.empty(len(ball))
+    return slice_, np.stack([np.ones(len(ball)), lead_before / 7, sign * np.minimum(size, 3) / 3, sign * (size > 3), sign * (size > 8), sign * (size > 16), ball, ball * field,
+                             ball * (size <= 3), ball * field * (size <= 3), ball * (np.abs(lead_before + ball * 5) <= 3)], 1)
+
+
+def fit_win_probability(log, home_result):
+    """Home win probability before every play, learned from how this game's own sims ended, and the weights behind it.
+
+    One small logistic model per slice of time left, on the lead, who has the ball and where. home_result is 1, 0.5 or 0 per sim.
+    A slice no play falls in has None for weights.
+    """
+    slice_, x = win_inputs(log)
+    y, out, betas = home_result[log["sim"]], np.empty(len(x)), []
     for s in range(len(EDGES) + 1):
         m = slice_ == s
         if not m.any():
+            betas.append(None)
             continue
         a, b, beta = x[m], y[m], np.zeros(x.shape[1])
         for _ in range(12):
@@ -40,7 +47,16 @@ def win_probability(log, home_result):
             step = np.linalg.solve((a * (p * (1 - p))[:, None]).T @ a + 0.5 * np.eye(len(beta)), a.T @ (b - p) - 0.5 * beta)
             beta += np.clip(step, -3, 3)
         out[m] = 1 / (1 + np.exp(-np.clip(a @ beta, -30, 30)))
-    return out
+        betas.append(beta)
+    return out, betas
+
+
+def win_probability(log, home_result):
+    return fit_win_probability(log, home_result)[0]
+
+
+def home_result(score):
+    return np.where(score[0] == score[1], 0.5, score[0] > score[1])
 
 
 def choose(home, away, stored=STORED):
@@ -69,10 +85,11 @@ def choose(home, away, stored=STORED):
     return picked, {k: picked.index(v) for k, v in named.items()}
 
 
-def build(log, sims, players, meta, sample=False, stored=STORED):
+def build(log, sims, players, meta, sample=False, stored=STORED, home=None):
+    """home is the win probability before every play of the ordered log, if it has been worked out already."""
     log = st.ordered(log)
     score = st.period_points(log, sims).sum(1)
-    home = win_probability(log, np.where(score[0] == score[1], 0.5, score[0] > score[1]))
+    home = win_probability(log, home_result(score)) if home is None else home
     picked, named = choose(score[0], score[1], stored)
     start = np.searchsorted(log["sim"], picked)
     end = np.searchsorted(log["sim"], picked, "right")
