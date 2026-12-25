@@ -23,6 +23,7 @@ Free static hosting (\$0/month) + twice-daily automated schedule refreshes + bui
 - `props-page.js`, `props-page.css`: the Player Props tab. `props-model.js` makes its projections and reads the DraftKings lines on ESPN.
 - `update_props.mjs`: writes `data/props.json` (upcoming lines), `data/injuries.json` and `data/lines/<month>.json` (last listed lines for finished games).
 - `test-props.mjs`: replays the season to grade the projections and writes `data/model-report.json`, shown under Track record.
+- `sim/`: the NFL simulator, in progress. See `sim/REPORTS.md`. `data/sim/` holds its dated copies of lines and injury reports.
 
 ## The vault
 The prop tracker is turned off but still in `template.html`. Set `PROP_TRACKER` to `true` and rebuild to bring it back.

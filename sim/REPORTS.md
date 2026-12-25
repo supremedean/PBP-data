@@ -4,7 +4,7 @@
 
 Checked 2026-12-25 (UTC), with 224 of 272 regular-season games finished. No simulator code exists yet, and no existing file was changed.
 
-**Status:** waiting for Dean's review. nflverse, ESPN and Open-Meteo were tested directly, except Open-Meteo's Single Runs API, which was only checked in its documentation.
+**Status:** approved by Dean on 2026-12-25. nflverse, ESPN and Open-Meteo were tested directly, except Open-Meteo's Single Runs API, which was only checked in its documentation.
 
 ### 1. What changes the plan
 
@@ -245,8 +245,8 @@ Points ±0.7, plays ±1.0, dropback rate ±1.0 point, sack rate ±0.4 point, com
 ### 9. Decisions for Dean
 
 1. **Player prop prices.** Decided 2026-12-25: stay free and grade against the lines only. No free source checked has NFL prop prices, so the page shows fair odds without a book price beside them.
-2. **The 11 wrong timestamps** in SF at LAR. Recommended: fix them in a separate change, using the nflverse times.
-3. **Playoffs.** Recommended: extend the schedule fetch to the postseason. This changes an existing script and what the NFL tab shows.
+2. **The 11 wrong timestamps** in SF at LAR. Approved 2026-12-25 and fixed.
+3. **Playoffs.** Approved 2026-12-25 and added.
 
 ### 10. Sources
 
@@ -260,3 +260,61 @@ Points ±0.7, plays ±1.0, dropback rate ±1.0 point, sack rate ±0.4 point, com
 - 2026 rule changes: https://www.nfl.com/news/nfl-announces-new-playing-rules-bylaws-resolutions-for-2026 and https://www.buccaneers.com/news/kickoffs-tweaked-again-in-nfl-short-list-2026-rules-changes
 - Overtime: https://www.nbcsports.com/nfl/profootballtalk/news/2025-nfl-overtime-rules-how-does-it-work-rule-changes-for-2025-season-explained and https://www.nbcsports.com/nfl/profootballtalk/rumor-mill/news/2026-nfl-playoffs-and-super-bowl-overtime-rules-explained
 - GitHub Actions: https://docs.github.com/en/actions/reference/limits (6 hour job limit, 10 GB cache) and the `schedule` section of https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows (runs can be delayed or dropped)
+
+## Phase 1: data store and features
+
+Finished 2026-12-25. Everything a projection can see now goes through one gate that hides later data.
+
+### What was built
+
+| Part | Where | What it does |
+|---|---|---|
+| Loaders | `sim/ingest/nflverse.py`, `weather.py` | Download and cache sources outside git |
+| Store | `sim/ingest/store.py`, `build.py` | 13 tables, 2020 to 2026. Every row has a UTC `as_of`; a table without one is refused |
+| Player IDs | `sim/ingest/ids.py` | ESPN, PFR and box score names to one ID |
+| Stadiums | `sim/ingest/stadiums.csv` | 41 venues with coordinates, altitude, roof, surface and time zone |
+| Features | `sim/features/` | Team strength and style, snap-weighted usage, venue, travel, weather, market, injuries |
+| Snapshots | `sim/snapshot.py` | Dated copies of prop lines and injury reports, on every site update |
+
+```
+python -m sim.ingest.build                    # about 45 seconds once downloads are cached
+python -m sim.features.build 2026_16_BUF_DEN  # everything known about one game
+python -m pytest sim/tests
+```
+
+### Test results
+
+58 tests pass, using the real 2020 to 2026 data.
+
+- **Leakage.** For 8 games from 2021 to 2026, every later number and label in the store was replaced with nonsense. The features came out identical. Changing earlier plays, snaps, stats, injuries, lines or weather does change them, so the test can fail. A planted future row is also ignored.
+- **Time zones.** Kickoffs in London, Munich, Madrid, Melbourne, Mexico City and Arizona, and on the day US clocks change. All 2026 kickoffs with a set time match ESPN.
+- **IDs.** Every 2026 box score name now resolves, up from 99.4%.
+- **Short games.** In a made-up case, a player who leaves after 6 of about 65 snaps keeps their target rate within 3%. Averaging whole games would have cut it by 17%.
+
+### Changes from the plan
+
+- **Injury reports count as public at 8 pm Eastern,** not 4 pm. Against 2020 to 2024 filing times, 4 pm on that day would have caught only 88% of Sunday-game reports as filed; 8 pm covers 98 to 99% across all games.
+- **Open or closed roofs** are used only from 90 minutes before kickoff. Before that, the store uses how often that roof has been open.
+- **Playoff matchups** become visible five days before the game, so a May view of the schedule cannot reveal who made the playoffs.
+
+### Weather coverage
+
+Day-ahead forecasts exist for every non-dome game played in 2024 to 2026 (650 games). They missed near-observed values by 1.2 °C, 2.8 km/h of wind, 5.2 km/h of gusts and 0.5 mm of rain on average. Pre-game weather is empty for 2020 to 2023; the blurred version for 2022 and 2023 is due in Phase 5.
+
+### Saved lines and injuries
+
+- `data/sim/lines/` holds ESPN's opening and last lines for all 224 finished games of 2026, and every line change seen before kickoff from now on. About 70 KB a week.
+- `data/sim/injuries/` adds a row only when a status or practice report changes. This is the day-by-day practice history that nflverse overwrites.
+
+### Known limits
+
+- Decay rates and shrinkage are starting values. Phases 3 and 4 fit them.
+- Preseason win totals are not included, because no free source has been found yet.
+- Open-Meteo's free limit can refuse some calls on a first full download. Upcoming games go first, and a missing forecast is marked as missing.
+- Whether snap-weighted usage beats the current model is a Phase 4 test and has not been measured.
+
+### Site changes in the same pull request
+
+- **Timestamps:** 11 play times corrected in SF at LAR, week 1. Nothing else in the log changed.
+- **Playoffs:** rounds are stored as weeks 19 to 22 and get their own buttons on the NFL tab. A game appears once ESPN names both teams. Checked on phone and desktop sizes using last season's wild card games.
+- **Update job:** one added step saves the snapshots. If it fails, the rest of the job continues.

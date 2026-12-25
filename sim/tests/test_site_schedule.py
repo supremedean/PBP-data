@@ -1,8 +1,8 @@
-"""Playoff handling in the schedule update. Run with: python -m pytest tests"""
+"""Playoff handling in the schedule update. Run with: python -m pytest sim/tests"""
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 import fetch_and_build as fb
 
 
