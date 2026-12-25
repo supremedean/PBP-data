@@ -2,7 +2,7 @@ name: Simulator tests
 
 on:
   pull_request:
-    paths: ['sim/**', 'sim-page.*', 'sim-engine.js', 'live-page.js', 'props-*', 'fetch_and_build.py', '.github/workflows/sim-tests.yml']
+    paths: ['sim/**', 'sim-page.*', 'sim-engine.js', 'live-page.js', 'alerts.js', 'props-*', 'fetch_and_build.py', '.github/workflows/sim-tests.yml']
   workflow_dispatch:
 
 permissions:
@@ -36,4 +36,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m sim.export.sample && node --test sim/tests/page.test.mjs sim/tests/live.test.mjs sim/tests/props.test.mjs
+      - run: python -m sim.export.sample && node --test sim/tests/page.test.mjs sim/tests/live.test.mjs sim/tests/alerts.test.mjs sim/tests/props.test.mjs
