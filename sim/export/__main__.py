@@ -3,7 +3,9 @@
     python -m sim.export 2026_17_BUF_NE [--at 2026-12-26T12:00Z] [--sims 10000] [--out folder]
 """
 import argparse
+import hashlib
 import json
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +19,22 @@ from . import game, replay, sample, stats
 
 ROOT = Path(__file__).resolve().parents[2]
 NOTES = {"two average teams": "Two league-average teams on a neutral field", "team strength and style": "How good each team is and how it likes to play", "today's players": "Who is expected to play, and how much"}
+
+
+def versions(root, params=ROOT / "sim" / "params"):
+    """What this run was made from: when the store was built, the newest file behind each table, and fingerprints.
+
+    `inputs` covers every source file's date and `params` every saved parameter file, so any change shows up in one of them.
+    """
+    short = lambda *parts: hashlib.sha256(b"".join(parts)).hexdigest()[:12]
+    built, newest = json.loads((root / "meta.json").read_text(encoding="utf-8")), {}
+    for file, date in built["sources"].items():
+        if date:
+            table = file.removesuffix(".parquet").rstrip("0123456789").rstrip("_")
+            newest[table] = max(newest.get(table, ""), iso(parsedate_to_datetime(date)))
+    files = sorted(p for p in params.iterdir() if p.is_file())
+    return {"format": game.SCHEMA, "store": iso(utc(built["built"])), "sources": newest, "inputs": short(json.dumps(built["sources"], sort_keys=True).encode()),
+            "params": short(*(x for p in files for x in (p.name.encode(), p.read_bytes())))}
 
 
 def site_game(espn, path=ROOT / "data" / "schedule.js"):
@@ -69,7 +87,7 @@ def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "si
     site, place, line = site_game(espn), context.venue(view, g), context.market(view, game_id)
     side = lambda w: {k: site[w][k] for k in ("abbr", "name", "color")} if site else {"abbr": abbr[w], "name": abbr[w], "color": "#53667e"}
     sky = context.forecast(view, g, place)
-    meta = {"game": game_id, "espn": espn, "season": g["season"], "week": g["week"], "kickoff": iso(g["kickoff"]), "as_of": iso(p.at), "seed": seed, "versions": {"format": game.SCHEMA}, "neutral": g["location"] == "Neutral",
+    meta = {"game": game_id, "espn": espn, "season": g["season"], "week": g["week"], "kickoff": iso(g["kickoff"]), "as_of": iso(p.at), "seed": seed, "versions": versions(store.root), "neutral": g["location"] == "Neutral",
             "venue": place.get("stadium"), "roof": place.get("roof"), "home": side("home"), "away": side("away"),
             "market": {"home_by": line["home_by"], "total": line["total"], "at": iso(line["as_of"]), "book": "nflverse line"} if line.get("total") is not None and line.get("home_by") is not None else None,
             "weather": {**{k: sky[k] for k in ("temp_c", "wind_kmh", "gust_kmh", "precip_mm", "snow_cm")}, "at": iso(sky["as_of"])} if sky.get("as_of") and sky.get("temp_c") is not None else None,
