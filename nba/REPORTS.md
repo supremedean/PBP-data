@@ -1,0 +1,97 @@
+# NBA simulator report
+
+Written 2026-12-25. The simulator plays an NBA game possession by possession, 10,000 times in about 5 seconds, and gives every player a full distribution for points, rebounds, assists, threes, steals, blocks and the usual combinations. Nothing here is on the site yet.
+
+## Result
+
+Tested on this season (2026-10-20 to 2026-12-23), which no setting was fitted on. The test was run twice, see "Read these numbers with care".
+
+**Props against DraftKings' last listed line and price.** 26,966 props from 280 games, the same ones for everyone. Brier score, lower is better; always saying 50% scores 0.250.
+
+| Prop | Props | Simulator | Current site model | DraftKings |
+|---|---|---|---|---|
+| Points | 3,665 | 0.2533 | 0.2603 | 0.2490 |
+| Points + rebounds | 3,576 | 0.2545 | 0.2584 | 0.2494 |
+| Rebounds | 3,470 | 0.2515 | 0.2545 | 0.2470 |
+| Points + rebounds + assists | 3,091 | 0.2549 | 0.2595 | 0.2496 |
+| Points + assists | 3,028 | 0.2555 | 0.2616 | 0.2495 |
+| Threes | 2,964 | 0.2469 | 0.2506 | 0.2428 |
+| Rebounds + assists | 2,946 | 0.2531 | 0.2544 | 0.2484 |
+| Assists | 2,744 | 0.2543 | 0.2561 | 0.2460 |
+| Steals | 1,030 | 0.2329 | 0.2372 | 0.2328 |
+| Blocks | 452 | 0.2349 | 0.2378 | 0.2346 |
+| **All** | **26,966** | **0.2519** | **0.2560** | **0.2470** |
+
+- It beats `props-model.js` on all ten props. Counting each game as one unit, the lead is 3.8 standard errors.
+- It does not beat DraftKings, by 5.6 standard errors. Betting every disagreement would have lost 5.0% per bet, and 3.3% when the gap was over 10 points. **There is no betting edge here.**
+- Its raw chances at the book's line are too confident: props it called 27% went over 42% of the time. Learned day by day, only about 10% of its disagreement with the book is worth believing. Blended that way it scores 0.2471, level with the book and calibrated within about 1 point in every bucket of 100 or more.
+
+**Ranges.** For players simulated at 12 or more minutes (8,432 player games per prop), the 80% range held 79% to 82% of results and the 50% range 50% to 52%, on all ten props.
+
+**Games.** Scores are aimed at the closing line, so they match it and add nothing to it: the margin missed by 10.97 points against 10.91 for the line, the total by 14.20 against 14.17.
+
+## Data
+
+| Source | What | Checked |
+|---|---|---|
+| [SportsDataverse](https://github.com/sportsdataverse/hoopR-nba-data) release files | Play-by-play with substitutions, box scores, schedules | 2022-23 to now, about 1,320 games a season, 453 this season through 12-23. CC BY 4.0: credit "Data: SportsDataverse (sportsdataverse.org), CC BY 4.0" |
+| ESPN core API | Closing spread and total | 4,413 of 4,415 finished games since 2023-24. Only one game of 2022-23, so that season is used for player history alone |
+| `data/lines` | DraftKings player lines **with prices** | 280 games since 2026-11-12. ESPN serves none for the two older games tried |
+| stats.nba.com, cdn.nba.com | Not used | Blocked from this environment, and the sources above cover what is needed |
+
+NBA props have prices, which NFL props do not, so the book itself can be graded here. Five games of 2025-26 whose box scores do not add up to a full game are skipped. No free archive of dated NBA injury reports was found; see the next section for what the backtest assumes.
+
+For 2026-27 the league announced officiating emphasis (push-offs, illegal screens, off-ball contact) and no change to clock, foul or overtime rules ([Bleacher Report](https://bleacherreport.com/articles/25513499-explaining-nba-rule-changes-2026-27-season-including-nba-cup-bracket-format)). Fouls are up from 20.0 to 21.3 a team. Each player's own foul and free throw rates follow that, but the simulator is still 0.9 fouls low.
+
+## How it works
+
+1. **`features.py`** walks through games in tip order. A game is known only 3.5 hours after its tip, so nothing from the same night leaks in. Tests cover this.
+2. **Minutes.** A regression on recent minutes, season minutes, starts and which teammates are out, with a separate chance of not playing at all. It missed by 4.59 minutes for regulars on 2025-26 against 4.78 for the site's formula (first version; fitted on the two seasons before).
+3. **Rates.** What a player does per minute, fading by half over 30 games; shooting percentages fade over 80. The amounts were chosen on earlier seasons.
+4. **`engine.py`** plays the game. Five men a side are on court, following real substitution patterns in two-minute steps. Each possession takes time, then ends in a turnover, a shot or free throws, with fouls, the bonus, rebounds, assists, steals, blocks, overtime and late fouling. Every event goes to a man on court, so player numbers always add up to the team's.
+5. **`project.py`** runs short trials to aim the score at the closing line and to check that each player gets his own share.
+
+What the data changed:
+
+| Finding | Effect |
+|---|---|
+| Leads shrink. A team ahead gives back 9 to 13% of its lead in the next quarter | Without this the margin spread was 16.3 points against a real 14.0 |
+| Starters sit in blowouts: a starter's fourth-quarter minutes fall by 6% early in the quarter to 87% at the end once the lead passes 20 | Built in from three seasons of substitutions |
+| Recent play says more than season averages for shots and passes, less for shooting percentages | Points error (CRPS) down 1.3% on 2025-26 |
+| Sharing each possession among five men short-changed stars by 2.6 points | Corrected in the trial runs. PRA error down 2.6% on 2025-26 |
+| Opponents' habits (turnovers forced, fouls, threes, rebounds) | Kept, but the gain is tiny: 0.3% at best |
+
+## Read these numbers with care
+
+- **The test season was used twice.** The first run scored 0.2545 against 0.2560 and was not clearly better. It showed assists were weak, which led to the star correction above. That correction was built and judged only on 2025-26, then the test was run again. Games from 2026-12-24 on are the clean test.
+- **Who was out is taken from the box score.** Players listed as injured, resting or suspended are treated as known before tip; benched players are not. Late scratches the public did not know about would make this slightly flattering. The current model gets the same help and a little more, because it is also told about benched regulars.
+- **Season settings** (league averages, minutes model) are fitted on 2023-24 to 2025-26, so the 2025-26 figures flatter the model a little.
+- Prices are DraftKings' last listed ones. They look like closing prices, but ESPN does not say when they were set.
+
+## Known gaps
+
+- Stars are still about 1 point low and heavy minutes about 2.7 minutes high (the few players simulated at 36 or more).
+- Overtime comes up in 3.5% of games against about 4.7% in regulation ties. The endgame is too simple.
+- Totals spread 18.9 points against a real 17.8.
+- **Starting lineups are not used.** On 2025-26, knowing the starters cut the minutes error from 4.68 to 4.48. Teams name them about 30 minutes before tip, so this is the most promising next step, if the feed has them in time.
+- First basket, double-doubles and quarter props are not exported.
+- Games without a betting line are simulated from player rates alone and have not been tested.
+
+## Commands
+
+```
+pip install -r sim/requirements.txt
+python -m nba.ingest --seasons 2023 2027      # about 3 minutes the first time, seconds after
+python -m nba.features && python -m nba.shape && python -m nba.fit
+python -m nba.backtest 2026 --every 7 --sims 200          # tuning season, half a minute
+python -m nba.backtest 2027 --sims 1000 --out nba/cache/test_2027.parquet
+python -m nba.grade nba/cache/test_2027.parquet           # against DraftKings and the current model
+python -m pytest nba/tests
+```
+
+## Plan
+
+1. Starting lineups and late news, then live projections for tonight's games, saved with their as-of time.
+2. Scheduled runs before each tip and daily grading, in a workflow of their own so the NFL runs are not affected.
+3. NBA games in the Simulator tab: score chart, player distributions, replay and box score. This changes the site, so it waits for Dean's word.
+4. Pull chances toward the book's price before showing them, as the NFL side does.

@@ -39,6 +39,23 @@ Weeks were replayed in order. Settings come from 2017 to 2020.
 
 **The 1.5 point calibration target is missed in one group.** Players given over 15% to score first were predicted at 17.6% and scored 19.3% of the time, in 519 player-games. The likely range, 16.1% to 22.9%, includes the prediction. The largest gaps for team first and anytime are 1.2 points.
 
+## Against the simulator
+
+The snap-by-snap simulator also counts who scores. On 2026-12-25 both were replayed on the same 1,359 regular season games from 2021 to 2025, each with only what was public before kickoff. The simulator played each game 5,000 times.
+
+| Measure | Model | Simulator | Simulator minus model, 95% range |
+|---|---|---|---|
+| First scorer, log loss (lower is better) | 2.9402 | 2.9490 | +0.0088 (-0.0093 to +0.0288) |
+| Anytime, Brier per player | 0.1125 | 0.1127 | +0.0002 (-0.0002 to +0.0005) |
+| First scorer in the top 3 names | 35.1% | 35.6% | +0.5 points (-1.2 to +2.3) |
+
+- **They are level.** Every range crosses zero. That also holds on 2024 and 2025, which the simulator's settings were not chosen on, except for one: the first scorer Brier, where the simulator is ahead by 0.0030 (0.0003 to 0.0058). One such result among this many can be luck.
+- **Both are well calibrated.** For the simulator the largest gap in a bucket of 300 or more is 1.1 points for first touchdown (over 15%: 17.4% predicted, 18.5% happened) and 1.2 points for anytime.
+- **Averaging the two looks slightly better than the model alone:** first scorer log loss is lower by 0.0102 (0.0020 to 0.0181) and anytime Brier by 0.0003 (0.0001 to 0.0004). On 2024 and 2025 alone, the first scorer gain is 0.0110 and its range just crosses zero (-0.0007 to +0.0227). The seasons tested are the ones the model was developed on, so the average needs a fresh test before it ships.
+- **Limits.** The replay ran without weather forecasts, because the free weather service's daily limit was used up. Both models lean on the closing line. Neither was compared with prices here, because these seasons have none. 2026 was not touched.
+
+Run it with `python -m firsttd.players_backtest`, `python -m firsttd.team --backtest --seasons 2018-2025`, `python -m firsttd.sim_backtest --simulate` (about 40 minutes on 4 cores) and `python -m firsttd.sim_backtest`.
+
 ## Prices
 
 - `python -m firsttd.oddspapi RAW_DIR --ids FILE` turns saved OddsPapi replies into price files. It never contacts OddsPapi and needs no key. A player it cannot match is kept as unknown and reported. The price files are not in the repository.
