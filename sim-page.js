@@ -517,6 +517,44 @@ const SimPage = (() => {
     ${all && g ? `<section class="smCard"><h2>Games</h2><table><thead><tr><th scope="col">Average miss, ${g.n} games</th><th scope="col">Simulator</th><th scope="col">Closing line</th></tr></thead><tbody>${row("Margin, points", num(g.margin.sim), num(g.margin.line))}${row("Total, points", num(g.total.sim), num(g.total.line))}${row("Winner, Brier score", b3(g.win_brier.sim), b3(g.win_brier.line))}</tbody></table><p class="smNote">Against the spread ${rec(g.ats)}, over/under ${rec(g.ou)}. You need about 52.4% to break even at −110.</p>${foot}</section>` : ""}</div>`;
   }
 
+  // ---------- against the book ----------
+  // The simulator next to today's odds, for the page of a game that hasn't started.
+  const price = v => (v < 0 ? "−" : "+") + Math.abs(v), implied = v => v < 0 ? -v / (100 - v) : 100 / (v + 100), pays = v => v < 0 ? 100 / -v : v / 100, isPrice = v => Number.isFinite(v) && Math.abs(v) >= 100;
+  // o: spread (the home team's, such as -3.5), total, and American prices awaySpread, homeSpread, awayWin, homeWin, over, under. Any may be missing.
+  // book is the book's chance with its cut removed, and sim the simulator's. Both leave out pushes, which return the bet. value is the average result of betting 1.
+  // beats is true when the price would pay by more than the luck in the number of sims, on the same line the run was aimed at. A moneyline moves with the spread. stale is the same after the line moved.
+  function edges(d, o) {
+    const m = d.meta, n = m.sims, out = [], moved = { spread: o.spread != null && m.market?.home_by != null && m.market.home_by !== -o.spread, total: o.total != null && m.market?.total != null && m.market.total !== o.total };
+    const pair = (market, list) => {
+      const both = list.every(b => isPrice(b.price)), cut = both ? implied(list[0].price) + implied(list[1].price) : null;
+      list.forEach((b, i) => {
+        const lose = list[1 - i].p, live = b.p + lose, sim = live ? b.p / live : null, priced = isPrice(b.price), book = both ? implied(b.price) / cut : null, value = priced ? b.p * pays(b.price) - lose : null;
+        const luck = priced ? 2 * (1 + pays(b.price)) * Math.sqrt(sim * (1 - sim) / n) : null;
+        const gain = value != null && value > luck, old = moved[market === "win" ? "spread" : market];
+        out.push({ market, team: b.team, line: b.line, price: priced ? b.price : null, book, sim, edge: book == null || sim == null ? null : sim - book, value, beats: gain && !old, stale: gain && old });
+      });
+    };
+    if (o.spread != null) { const c = split(d.margin, -o.spread); pair("spread", [{ team: m.away.abbr, line: -o.spread, price: o.awaySpread, p: c.under }, { team: m.home.abbr, line: o.spread, price: o.homeSpread, p: c.over }]); }
+    pair("win", [{ team: m.away.abbr, price: o.awayWin, p: d.win.away }, { team: m.home.abbr, price: o.homeWin, p: d.win.home }]);
+    if (o.total != null) { const c = split(d.total, o.total); pair("total", [{ team: "Over", line: o.total, price: o.over, p: c.over }, { team: "Under", line: o.total, price: o.under, p: c.under }]); }
+    return { bets: out, moved };
+  }
+  // source: { book, at } says whose odds they are and when they were read (ISO), or no time if they came with the saved schedule.
+  // tested is edges.json, how bets picked this way did in past seasons, or null.
+  function oddsHtml(d, o, source, tested) {
+    const m = d.meta, { bets, moved } = edges(d, o), one = v => v == null ? "—" : (v * 100).toFixed(1) + "%", points = v => v == null ? "—" : signed(v * 100), money = v => Math.abs(v) < .005 ? "$0.00" : (v < 0 ? "−$" : "+$") + Math.abs(v).toFixed(2);
+    const line = v => v === 0 ? "pick" : (v > 0 ? "+" : "−") + Math.abs(v), name = b => b.market === "total" ? `${b.team} ${b.line}` : b.market === "win" ? `${b.team} to win` : `${b.team} ${line(b.line)}`;
+    const fav = by => by === 0 ? "pick" : `${by > 0 ? m.home.abbr : m.away.abbr} −${Math.abs(by)}`, priced = bets.some(b => b.value != null), good = bets.filter(b => b.beats), shifts = [moved.spread && `the spread went from ${fav(m.market.home_by)} to ${fav(-o.spread)}`, moved.total && `the total went from ${m.market.total} to ${o.total}`].filter(Boolean);
+    const lead = !priced ? "No prices are listed yet, so there is no edge to show." : good.length ? `If the simulator is right, ${good.map(b => `<b>${esc(name(b))}</b> (${price(b.price)})`).join(" and ")} would pay.` : bets.some(b => b.stale) ? "The line has moved since this simulation ran, so wait for the next run before reading an edge into it." : "No edge here. None of these prices would pay by more than luck, even if the simulator is right.";
+    const past = [["spread", "spreads"], ["total", "totals"], ["win", "picking winners"]].map(([k, t]) => [tested?.markets?.[k], t]).filter(([x]) => x?.n), back = past.map(([x, t]) => `${signed(x.got * 100)}¢ on ${t}`);
+    const row = b => `<tr><th scope="row">${esc(name(b))}</th><td>${b.price == null ? "—" : price(b.price)}</td><td>${one(b.book)}</td><td>${one(b.sim)}</td><td><b>${points(b.edge)}</b>${b.value == null ? "" : `<small>${money(b.value)}</small>`}</td></tr>`;
+    return `<h2>Simulator against the odds</h2><p class="smOddsLead">${lead}</p>${past.length ? `<p class="smOddsBox"><b>These edges aren't proven.</b> We tested them on ${tested.games.toLocaleString("en-US")} games from ${tested.from} to ${tested.to}. Per $1, the bets it expected to gain on returned ${back.length > 1 ? back.slice(0, -1).join(", ") + " and " + back.at(-1) : back[0]}.</p>` : ""}${shifts.length ? `<p class="smOddsBox">Since this simulation ran, ${esc(shifts.join(" and "))}. An edge there${moved.spread ? ", or on who wins," : ""} may only be the line moving.</p>` : ""}
+    <table class="smOdds"><thead><tr><th scope="col">Bet</th><th scope="col">Price</th><th scope="col">Book</th><th scope="col">Sim</th><th scope="col">Edge<small>Per $1</small></th></tr></thead>${["spread", "win", "total"].map(k => bets.filter(b => b.market === k)).filter(l => l.length).map(l => `<tbody>${l.map(row).join("")}</tbody>`).join("")}</table>
+    <button type="button" class="smFull" data-sim-game="${esc(m.game)}">Open the full simulation</button>
+    <p class="pvNote"><b>Book</b> is the chance in the price with the book's cut removed. <b>Edge</b> is Sim minus Book, in percentage points. <b>Per $1</b> is the average result of each $1 bet if the simulator is right. The simulator is aimed at the betting line, so most gaps are small.</p>
+    <p class="pvNote">Simulated ${esc(when(m.as_of))} · ${esc(source.book || "Odds")} ${source.at ? `odds read ${esc(when(source.at))}` : "odds from the last site update"}</p>`;
+  }
+
   // ---------- routing ----------
   // #sim, #sim/record, #sim/<game>/<tab> and #sim/<game>/player/<id>/<stat>
   function hash() { const e = encodeURIComponent; return st.top === "record" ? "#sim/record" : !st.game ? "#sim" : st.player ? `#sim/${e(st.game)}/player/${e(st.player)}${st.stat ? "/" + st.stat : ""}` : `#sim/${e(st.game)}/${st.tab}`; }
@@ -610,7 +648,7 @@ const SimPage = (() => {
     return draw();
   }
   const show = h => { st = { ...st, line: null, ...readHash(h) }; return draw({ top: true }); };
-  return { mount, show, hash, readHash, split, fair, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT };
+  return { mount, show, hash, readHash, split, fair, edges, oddsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 
@@ -631,6 +669,7 @@ function openSim(restore = false, hash = "#sim") {
   render(); window.scrollTo(0, 0);
 }
 if (simRoot) {
+  document.addEventListener("click", e => { const b = e.target.closest?.("[data-sim-game]"); if (b) openSim(false, "#sim/" + encodeURIComponent(b.dataset.simGame)); });
   document.getElementById("simButton").onclick = document.getElementById("homeSim").onclick = () => openSim();
   simFile("index.json").then(ix => {
     if (ix.sample || !ix.games?.length) return;

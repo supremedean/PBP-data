@@ -4800,6 +4800,11 @@ function propTrends(x){
  }
  return out.sort((a,b)=>b.hits-a.hits||a.name.localeCompare(b.name));
 }
+// The simulator's numbers next to this game's odds. The section itself is in sim-page.js.
+function simOdds(x){
+ const g=x.g,o=g.odds||{},home=fmtSpreadPair(g).home,num=v=>v==null?undefined:Number(v);
+ return SimPage.oddsHtml(x.sim,{spread:home==="PK"?0:home==="—"?null:Number(home),total:o.ou>0?Number(o.ou):null,awaySpread:num(o.awaySpOdds),homeSpread:num(o.homeSpOdds),awayWin:num(o.awayML),homeWin:num(o.homeML),over:num(o.overOdds),under:num(o.underOdds)},{book:String(o.prov||"").replace("Draft Kings","DraftKings"),at:x.oddsAt},x.simTest);
+}
 function drawPreview(){
  const x=preview;
  if(!x||state.view!=="preview")return;
@@ -4815,6 +4820,7 @@ function drawPreview(){
  <p>${e(fc.dateStr)} · ${g.timeTbd?"Time TBD":e(fc.short+" "+fc.tz)}${g.venue?" · "+e(g.venue):""}${g.note?" · "+e(g.note):""}</p>${started?`<button type="button" class="pvLive">Open live play-by-play</button>`:""}</div>
  <div class="pvGrid">
  ${chance?`<section class="pvWide"><h2>Win probability</h2><div class="pvChance"><span>${e(g.away.abbr)} ${pc(chance.away)}</span><span>${pc(chance.home)} ${e(g.home.abbr)}</span></div><div class="pvBar" aria-hidden="true"><i class="${chance.away>=chance.home?"lead":""}" style="flex:${chance.away}"></i><i class="${chance.home>chance.away?"lead":""}" style="flex:${chance.home}"></i></div><p class="pvNote">Before the game · ${chance.from}</p></section>`:""}
+ ${x.sim&&!started?`<section class="pvWide">${simOdds(x)}</section>`:""}
  ${x.firstTd?`<section class="pvWide ftSection">${firstTdSection(x.firstTd,x.sim)}</section>`:""}
  <section><h2>Game odds</h2>${o?`<table><thead><tr><th>${e(o.prov||"")}</th><th>Spread</th><th>Moneyline</th><th>Total</th></tr></thead><tbody>${teams.map((t,i)=>`<tr><th>${e(t.abbr)}</th><td>${i?sp.home:sp.away}</td><td>${fmtAmer(i?o.homeML:o.awayML)}</td><td>${o.ou==null?"—":(i?"U ":"O ")+Number(o.ou)}</td></tr>`).join("")}</tbody></table>`:`<p class="pvNote">${x.loading?"Checking for odds…":"No odds listed yet."}</p>`}</section>
  <section><h2>Team comparison</h2><table><thead><tr><th></th>${teams.map(t=>`<th>${e(t.abbr)}</th>`).join("")}</tr></thead><tbody>
@@ -4842,12 +4848,12 @@ async function previewGame(lg,g,restore=false){
  if(!restore)pushAppHistory();
  render();window.scrollTo(0,0);
  loadChance(lg,g).then(c=>{if(c&&preview===x){x.chance=c;drawPreview();}}).catch(()=>{});
- if(lg==="nfl")Promise.all([firstTdFor(g.id,g.away.abbr,g.home.abbr),simGame(g.id).catch(()=>null)]).then(([f,sim])=>{if(f&&preview===x){x.firstTd=f;x.sim=sim;drawPreview();}}).catch(()=>{});
+ if(lg==="nfl")Promise.all([firstTdFor(g.id,g.away.abbr,g.home.abbr).catch(()=>null),simGame(g.id).catch(()=>null),simFile("edges.json").catch(()=>null)]).then(([f,sim,test])=>{if((f||sim)&&preview===x){x.firstTd=f;x.sim=sim;x.simTest=test;drawPreview();}});
  if(Date.parse(g.startUtc)>Date.now())loadProps(lg,g).then(list=>{if(preview===x){x.props=list;if(!x.loading)drawPreview();}}).catch(()=>{});
  const get=async id=>{const res=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[lg][1]+"/summary?event="+encodeURIComponent(id),{signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error("Unavailable");return res.json();};
  try{
   const data=await get(g.id),odds=extractOddsFromEspnSummary(data,g.odds),report=extractInjuriesAndDnps(data).injuries||[];
-  if(odds)g.odds=odds;
+  if(odds){if(odds!==g.odds)x.oddsAt=new Date().toISOString();g.odds=odds;}
   x.injuries=report;
  }catch{x.failed=true;}
  await loadHistory();if(preview!==x)return;
