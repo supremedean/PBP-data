@@ -110,3 +110,10 @@ def test_lead_is_worth_less_than_it_looks(sim):
     lead = q[:, 0, 0] + q[:, 1, 0] - q[:, 0, 1] - q[:, 1, 1]
     third = q[:, 2, 0] - q[:, 2, 1]
     assert -.18 < np.polyfit(lead, third, 1)[0] < -.03
+
+
+def test_late_fouls_do_not_pile_up_margins():
+    # Trailing teams once fouled until they were down 9 and then stopped, which made 9 and 10 the most common finals.
+    s = Sim(league_teams(4), 4000, seed=21).run().score
+    m = np.bincount(np.minimum(abs(s[:, 0] - s[:, 1]), 30), minlength=31) / len(s)
+    assert m[9:11].sum() < 1.15 * m[6:8].sum()

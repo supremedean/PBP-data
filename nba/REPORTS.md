@@ -81,10 +81,30 @@ Teams name their starters about 30 minutes before tip. The simulator uses all te
 
 A small gain. Steals got worse on 2026-27 and blocks on 2025-26, both within noise. It still does not beat the book (4.7 standard errors), and this was the third run on the test season.
 
+## Favorites covered too often (fixed 2026-12-25)
+
+Simulated favorites covered the spread 51.8% of the time in 2026-27, although every game was aimed at its line on average. Real favorites covered 49.9% in the three tuning seasons. Two causes:
+
+- Teams behind late kept fouling until they were down 9, then stopped. Finals of 9 or 10 points came up in 14% of games against a real 9.4%. The chance of a deliberate foul now falls with the deficit (`grab_fade`).
+- Real fourth quarters pull leads back about twice as hard as earlier ones, up to a lead of about 10 (`comeback_late`, `late_cap`).
+
+Fitted by hand on 2023-24 to 2025-26, then run once on the 453 games of 2026-27 with a line:
+
+| 2026-27 | Before | After | Real |
+|---|---|---|---|
+| Favorites cover | 51.8% | 50.1% | 47.5% |
+| Finals of 9 or 10 points | 14.6% | 9.7% | 9.4% (tuning seasons) |
+| Spread of margins around the line | 14.2 | 13.8 | 14.0 |
+| Brier, covering the spread | 0.2497 | 0.2489 | |
+| Brier, winner | 0.2102 | 0.2106 | |
+| Brier, 26,966 props, lineups in | 0.2514 | 0.2511 | DraftKings 0.2470 |
+
+This was the fourth look at 2026-27. Finals of 4 to 6 points are now a little too common, 18% against 15%. No NBA edge has been tested against past prices, so the page still shows none.
+
 ## Known gaps
 
 - Stars are still about 1 point low and heavy minutes about 2.7 minutes high (the few players simulated at 36 or more).
-- Overtime comes up in 3.5% of games against about 4.7% in regulation ties. The endgame is too simple.
+- Overtime comes up in 3.8% of games against about 4.7% in regulation ties. The endgame is too simple.
 - Totals spread 18.9 points against a real 17.8.
 - First basket, double-doubles and quarter props are not exported.
 - Games without a betting line are simulated from player rates alone and have not been tested.
