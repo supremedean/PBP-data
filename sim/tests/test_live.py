@@ -375,9 +375,9 @@ def test_the_correction_is_refitted_on_uncorrected_chances(monkeypatch):
     hit = rng.random(6000) < truth
     live = pl.DataFrame({"game_id": [f"g{i}" for i in range(6000)], "gsis_id": "p", "stat": "RECY", "kickoff": SUNDAY, "value": np.where(hit, 60.0, 50.0), "last": 90.5})
     raw = live.select("game_id", "gsis_id", "stat", pl.lit(55.5).alias("line"), pl.Series("p_raw", said))
-    found = grade.refit(live, raw, None)
+    found = grade.refit(grade.finished_props(live, raw, None))
     assert found["trust"] == pytest.approx(0.25, abs=0.05) and found["props"] == 6000
-    assert grade.refit(live.head(100), raw, None) is None
+    assert grade.refit(grade.finished_props(live.head(100), raw, None)) is None
 
 
 def test_a_week_is_graded_once_from_the_published_files(store, tmp_path):
@@ -388,8 +388,8 @@ def test_a_week_is_graded_once_from_the_published_files(store, tmp_path):
     season, week = max(done)
     g = s.filter((pl.col("season") == season) & (pl.col("week") == week)).sort("game_id").row(0, named=True)
     main, row, *_ = export(store, g["game_id"], g["kickoff"] - minutes(30), 300, 1, tmp_path)
-    record, correction = grade.grade(store, tmp_path)
-    assert correction is None
+    record, settled = grade.grade(store, tmp_path)
+    assert grade.refit(settled) is None
     assert record["weeks"][0] | {"n": 0, "brier": 0} == {"season": season, "week": week, "live": True, "n": 0, "brier": 0}
     assert record["games"]["n"] == 1 and record["stats"][0]["n"] > 10
     (tmp_path / "record.json").write_text(json.dumps(record))

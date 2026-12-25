@@ -380,7 +380,7 @@ const SimPage = (() => {
   // ---------- page ----------
   let root, load, changed, resize, renew = null, firstTd = null, timer = null, hold = 0, clean = null;
   const files = new Map(), loaded = new Map(), charts = new Map();
-  const fresh = () => ({ league: "nfl", game: null, tab: "game", player: null, stat: null, mode: "median", side: "home", target: "margin", sim: 0, at: 0, speed: 1, line: null, record: "all", open: new Set(), top: "games", prop: "all", day: null });
+  const fresh = () => ({ league: "nfl", game: null, tab: "game", player: null, stat: null, mode: "median", side: "home", target: "margin", sim: 0, at: 0, speed: 1, line: null, record: "all", open: new Set(), top: "games", prop: "all", day: null, list: "day" });
   let st = fresh();
   const TABS = [["game", "Game"], ["yours", "Your run"], ["replay", "Replay"], ["box", "Box score"], ["why", "Why"]];
   async function get(name) {
@@ -390,6 +390,7 @@ const SimPage = (() => {
     if (!files.has(path)) files.set(path, Promise.resolve(load(name, league)).catch(e => { throw Object.assign(new Error(e.message), { missing: true }); }).then(d => { if (!d || d.schema !== SCHEMA) throw new Error("This page doesn't understand that file yet."); return d; }).catch(e => { files.delete(path); throw e; }));
     return files.get(path);
   }
+  const picksFile = name => `../picks/${st.league}/${name}`;   // saved picks sit next to the simulations, in data/picks
   const stamp = m => `<p class="smFoot">As of ${esc(when(m.as_of))} · ${m.sims.toLocaleString()} sims</p>`;
   // A titled box whose chart is drawn once its width is known.
   function chart(id, title, make, foot, o = {}) {
@@ -630,6 +631,22 @@ const SimPage = (() => {
     const sure = n > 1 && l.all.range[0] > 0 ? "So far that is more than luck would explain." : n > 1 && l.all.range[1] < 0 ? "So far they are losing by more than luck would explain." : "That is too few to rule out luck.";
     return `<section class="smCard"><h2>Bets the simulator liked</h2><p class="smLead">${n ? `${n.toLocaleString("en-US")} bets from ${b.games} game${b.games === 1 ? "" : "s"}, saved before the tip. ${sure}` : "We save these before each tip and grade them the next morning. None have been graded yet."}</p><table><thead><tr><th scope="col">Bet</th><th scope="col">Live</th><th scope="col">Past test</th></tr></thead><tbody>${rows.map(([k, t]) => `<tr><th scope="row">${t}</th>${cell(l[k])}${cell(b.past?.[k])}</tr>`).join("")}</tbody></table><p class="smNote">Won and lost, with the average result of each $1 bet below. ${b.past ? `The past test covers ${b.past.games.toLocaleString("en-US")} games from ${b.past.from}-${String(b.past.from + 1).slice(2)} on. ` : ""}A clear favorite is a team the book gives at least a 60% chance. These are not picks.</p>${foot}</section>`;
   }
+  // How the picks saved before each game did. Files come from picks/grade.py.
+  const LISTS = [["day", "Daily top 10", "The ten biggest edges of each day, as Best plays showed them.", 1100], ["game", "Each game", "Up to ten of the biggest edges in each game, one per player.", 1000], ["props", "All props", "Every prop with a line, on the side the simulator leaned to.", 1600], ["games", "Game picks", "A spread, a total and a winner for every game.", 1000]];
+  const KIND = { spread: "Spreads", total: "Totals", winner: "Winners" };
+  function savedHtml(x) {
+    if (!x?.groups || !Object.keys(x.groups).length) return `<section class="smCard wide"><h2>Our saved picks</h2><p class="smLead">We save every pick before its game starts and grade it the next morning. None have been graded yet.</p></section>`;
+    const [key, name, what, enough] = LISTS.find(l => l[0] === st.list && x.groups[l[0]]) || LISTS.find(l => x.groups[l[0]]), g = x.groups[key], t = g.all, n = v => v.toLocaleString("en-US"), rec = v => `${v[0]}–${v[1]}${v[2] ? `–${v[2]}` : ""}`, cents = v => `${signed(v * 100)}¢`;
+    const span = (r, f) => r ? `${f(r[0])} to ${f(r[1])}` : "too few games", tile = (l, v, note) => `<div><small>${l}</small><strong>${v}</strong><small>${note}</small></div>`;
+    const cell = v => `<td>${rec(v.record)}<small>${v.rate == null ? "" : pct(v.rate)}</small></td><td>${v.range ? span(v.range, pct) : "—"}</td><td>${v.money ? `${cents(v.money.got)}<small>${v.money.n === v.n ? "" : `on ${n(v.money.n)}`}</small>` : "—"}</td>`, row = (l, v) => `<tr><th scope="row">${esc(l)}<small>${n(v.n)} ${v.n === 1 ? "pick" : "picks"}</small></th>${cell(v)}</tr>`;
+    const luck = t.n < enough ? `${n(t.n)} picks can't show whether this beats the book. That takes about ${n(enough)}, even for a large edge of 5 points.` : t.money?.range ? t.money.range[0] > 0 ? "It has made money by more than luck would explain." : t.money.range[1] < 0 ? "It has lost money by more than luck would explain." : "The return is still within what luck can explain." : "There are enough picks to read the win rate, but without prices we can't say if it would have paid.";
+    const b = t.book, versus = b ? `On ${n(b.n)} priced picks, our chances scored ${b.ours.toFixed(3)} and the book's ${b.theirs.toFixed(3)}. Lower is better${b.range && (b.range[0] > 0 || b.range[1] < 0) ? "." : ", and the difference could be luck."}` : t.brier == null ? "" : `Our chances scored ${t.brier.toFixed(3)}. A coin flip scores 0.250, and lower is better. The book's chances can't be scored without prices.`;
+    const f = x.first_td, scorer = key === "games" && f ? ` First touchdowns: over ${n(f.games)} ${f.games === 1 ? "game" : "games"}, ${n(f.won)} came from players we listed, and we expected ${f.expected.toFixed(1)}.` : "";
+    return `<section class="smCard wide"><h2>Our saved picks</h2><p class="smLead">Saved before each game and graded after. Live picks only, no replays. ${esc(what)}</p><div class="smChips" role="group" aria-label="List">${LISTS.filter(l => x.groups[l[0]]).map(l => `<button type="button" data-list="${l[0]}" aria-pressed="${l[0] === key}">${l[1]}</button>`).join("")}</div><p class="smAlert">${luck}</p>
+    <div class="smTiles">${tile("Record", rec(t.record), `${n(t.games)} ${t.games === 1 ? "game" : "games"}${t.void ? `, ${n(t.void)} void` : ""}`)}${tile("Won", t.rate == null ? "—" : pct(t.rate), `we expected ${t.expected == null ? "—" : pct(t.expected)}`)}${tile("Per $1", t.money ? cents(t.money.got) : "—", t.money ? `on ${n(t.money.n)} with a price` : "no prices")}${tile("Lines moved our way", t.moves ? pct(t.moves.toward / t.moves.n) : "—", t.moves ? `${pct(t.moves.away / t.moves.n)} moved against us` : "not measured yet")}</div>
+    <table class="smSaved"><thead><tr><th scope="col">${esc(name)}</th><th scope="col">Won–lost</th><th scope="col">Luck range</th><th scope="col">Per $1</th></tr></thead><tbody>${row("All", t)}${Object.entries(g.sides).sort().map(([k, v]) => row(k === "over" ? "Overs" : "Unders", v)).join("")}${Object.entries(g.stats).sort((a, b) => b[1].n - a[1].n).map(([k, v]) => row(KIND[k] || STAT[k] || k, v)).join("")}</tbody></table>
+    <p class="smNote"><b>Luck range</b> is where the true win rate could be, given how many games we have. It needs five games. <b>Per $1</b> is the average result of a $1 bet and is blank when we had no price${st.league === "nfl" ? ". No free source has NFL prop prices" : ""}. ${versus}${scorer}</p><p class="smFoot">${x.from ? `Games from ${esc(day(dayKey(x.from)))} to ${esc(day(dayKey(x.to)))} · ` : ""}updated ${esc(when(x.updated))}</p></section>`;
+  }
   function recordHtml(x) {
     const s = x.stats.find(v => v.stat === st.record) || x.stats[0], g = x.games, all = s.stat === "all", name = v => v === "all" ? "All props" : STAT[v] || v, b = s.brier, b3 = v => v == null ? "—" : v.toFixed(3), foot = `<p class="smFoot">Games from ${esc(day(x.from))} to ${esc(day(x.to))} · updated ${esc(when(x.updated))}</p>`;
     const worst = Math.max(0, ...s.calibration.filter(c => c[2] >= 100).map(c => Math.abs(c[0] - c[1]))), few = !s.calibration.some(c => c[2] >= 100), row = (t, a, c) => `<tr><th scope="row">${t}</th><td>${a ?? "—"}</td><td>${c ?? "—"}</td></tr>`, wins = b.sim != null && b.old != null && b.sim < b.old;
@@ -664,6 +681,7 @@ const SimPage = (() => {
   // Most of one stat. Touchdowns are ranked by the chance of scoring at all.
   const leaders = (files, stat) => files.flatMap(d => d.players.filter(p => likely(p) && p.stats[stat]).map(p => ({ d, p, stat, x: p.stats[stat], value: stat === "TD" ? atLeastOne(p.stats[stat]) : ownOf(p.stats[stat]).mean }))).sort((a, b) => b.value - a.value);
   // Where the simulator on its own is furthest from the book, one prop per player. The NFL has no free prices, so its lines count as even.
+  // The page shows the list picks/save.py saved by this same rule. This copy is what the tests compare that file with.
   function gaps(files) {
     const out = [];
     for (const d of files) for (const p of d.players.filter(likely)) {
@@ -684,21 +702,23 @@ const SimPage = (() => {
   function leadersCard(files, foot) {
     return `<section class="smCard wide"><h2>Projected leaders</h2><p class="smLead">The highest averages across the day's games. Anyone can have a bigger day, so the range shows where 80% of sims land. These are the simulator's own numbers, before it leans on the book.</p><div class="smLeaders">${LEADERS[leagueOf(files[0].meta)].map(s => { const td = s === "TD"; return `<table class="smPlays"><thead><tr><th scope="col">${td ? "Touchdowns" : label(s)}</th><th scope="col">${td ? "Scores" : "Average"}</th><th scope="col">${td ? "Average" : "Range"}</th></tr></thead><tbody>${leaders(files, s).slice(0, 5).map(r => `<tr>${who(r, esc(`${r.p.team === "home" ? "vs" : "at"} ${r.d.meta[r.p.team === "home" ? "away" : "home"].abbr}`))}<td><b>${td ? pct(r.value) : num(r.value)}</b></td><td>${td ? r.x.mean.toFixed(2) : `${ownOf(r.x).q[0]}–${ownOf(r.x).q[4]}`}</td></tr>`).join("")}</tbody></table>`; }).join("")}</div>${foot}</section>`;
   }
-  function gapsCard(files, foot, tested) {
-    const nba = files.length && isNba(files[0].meta), list = gaps(files).slice(0, PICKS), t = tested?.edges, rate = v => v[1] == null ? "—" : pct(v[1]);
+  // The day's saved list, in the shape the tables draw. picks/save.py ranks it by the rule in gaps() and saves it before the games.
+  const savedPicks = saved => (saved?.rows || []).map(r => ({ ...r, d: { meta: { game: r.game, side: { abbr: r.team } } }, p: { id: r.player, name: r.name, p_play: r.p_play, team: "side" } }));
+  function gapsCard(files, saved, foot, tested) {
+    const nba = files.length && isNba(files[0].meta), list = savedPicks(saved), begun = r => Date.parse(r.kickoff) <= Date.now(), t = tested?.edges, rate = v => v[1] == null ? "—" : pct(v[1]);
     const past = !t ? "" : `In a replay of this season, the ${PICKS} biggest gaps each day won ${rate(t.all)} of ${t.all[0].toLocaleString("en-US")} bets (unders ${rate(t.under)}, overs ${rate(t.over)}). ${t.got != null ? `At DraftKings' prices that ${t.got < 0 ? "lost" : "made"} ${Math.abs(t.got * 100).toFixed(1)}¢ per $1${t.range[0] < 0 && t.range[1] > 0 ? ", which is within the range of luck" : ""}.` : `That only pays at ${odds(betAt(t.all[1], 1 - t.all[1]))} or better, and we can't see what the book charged.`}`;
     const each = list.map(r => gain(r.price, r.win, r.lose)), known = each.filter(v => v != null), pay = known.filter(v => v > 0).length, raw = files.some(d => !d.meta.trust);
-    return `<section class="smCard wide"><h2>Biggest edges</h2><p class="smLead">Where the simulator on its own is furthest from the book, one prop per player. Only games that haven't started.${known.length ? ` At the book's prices, ${pay || "none"} of these ${known.length} would gain on average if our ${raw ? "" : "corrected "}chance is right.` : ""}</p><p class="smAlert"><b>These edges aren't proven.</b> ${past || "Treat them as something to look into, not as picks."}</p>${list.length ? `<table class="smPlays"><thead><tr><th scope="col">Bet</th><th scope="col">Bet at<small>or better</small></th><th scope="col">Book</th><th scope="col">Per $1</th></tr></thead><tbody>${list.map((r, i) => `<tr>${who(r, `<b>${r.over ? "over" : "under"} ${r.line}</b> ${esc(small(r.stat))}${r.gap >= .35 ? " · check news" : ""}`)}<td><b>${odds(betAt(r.win, r.lose))}</b></td><td>${r.price == null ? "<small>No price</small>" : odds(r.price)}</td><td>${money(each[i])}</td></tr>`).join("")}</tbody></table>` : `<p class="smNote">No open props to compare right now.</p>`}<p class="smNote"><b>Bet at</b> is the worst price that breaks even, from ${raw ? "the simulator's chance. Some of these games weren't corrected toward the book" : "our corrected chance, which leans on the book because the simulator alone has been overconfident"}. The <b>order</b> comes from the simulator's own chance before that, so the top bet isn't always the best price. ${nba ? "<b>Book</b> is DraftKings' price." : "No free source has NFL prop prices, so <b>Book</b> is empty and the order treats every line as even. Compare “Bet at” with your own book."} <b>Per $1</b> is the average gain or loss on each $1 bet at the book's price${known.length < list.length ? ", blank when we don't have one" : ""}.${list.some(r => r.gap >= .35) ? " “Check news” marks a gap so big that the book probably knows something we don't." : ""}</p>${foot}</section>`;
+    return `<section class="smCard wide"><h2>Biggest edges</h2><p class="smLead">Where the simulator on its own is furthest from the book, one prop per player. We save this list with every simulation, and a pick locks when its game starts.${known.length ? ` At the book's prices, ${pay || "none"} of these ${known.length} would gain on average if our ${raw ? "" : "corrected "}chance is right.` : ""}</p><p class="smAlert"><b>These edges aren't proven.</b> ${past || "Treat them as something to look into, not as picks."}</p>${list.length ? `<table class="smPlays"><thead><tr><th scope="col">Bet</th><th scope="col">Bet at<small>or better</small></th><th scope="col">Book</th><th scope="col">Per $1</th></tr></thead><tbody>${list.map((r, i) => `<tr>${who(r, `<b>${r.over ? "over" : "under"} ${r.line}</b> ${esc(small(r.stat))}${begun(r) ? " · locked" : r.gap >= .35 ? " · check news" : ""}`)}<td><b>${odds(betAt(r.win, r.lose))}</b></td><td>${r.price == null ? "<small>No price</small>" : odds(r.price)}</td><td>${money(each[i])}</td></tr>`).join("")}</tbody></table>` : `<p class="smNote">No list has been saved for this day yet. It comes with the next simulation that has player lines.</p>`}<p class="smNote"><b>Bet at</b> is the worst price that breaks even, from ${raw ? "the simulator's chance. Some of these games weren't corrected toward the book" : "our corrected chance, which leans on the book because the simulator alone has been overconfident"}. The <b>order</b> comes from the simulator's own chance before that, so the top bet isn't always the best price. ${nba ? "<b>Book</b> is DraftKings' price." : "No free source has NFL prop prices, so <b>Book</b> is empty and the order treats every line as even. Compare “Bet at” with your own book."} <b>Per $1</b> is the average gain or loss on each $1 bet at the book's price${known.length < list.length ? ", blank when we don't have one" : ""}.${list.some(r => r.gap >= .35) ? " “Check news” marks a gap so big that the book probably knows something we don't." : ""}</p>${foot}</section>`;
   }
-  const dayKey = t => new Date(t).toLocaleDateString("en-CA"), dayName = k => k === dayKey(Date.now()) ? "Today" : new Date(k + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  const dayKey = t => new Date(t).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), dayName = k => k === dayKey(Date.now()) ? "Today" : new Date(k + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
   async function playsHtml(ix) {
     const days = [...new Set(ix.games.map(g => dayKey(g.kickoff)))].sort(), open = ix.games.filter(g => Date.parse(g.kickoff) > Date.now()).map(g => dayKey(g.kickoff)).sort()[0];
     if (!days.length) return `<p class="smNote">No simulated games to pick from right now.</p>`;
     const today = dayKey(Date.now()), pick = days.includes(st.day) ? st.day : days.includes(today) ? today : open || days.at(-1), rows = ix.games.filter(g => dayKey(g.kickoff) === pick);
-    const [tested, ...got] = await Promise.all([get("plays.json").catch(() => null), ...rows.map(g => get(g.file).catch(() => null))]), files = got.filter(Boolean), waiting = files.filter(d => Date.parse(d.meta.kickoff) > Date.now());
+    const [tested, saved, ...got] = await Promise.all([get("plays.json").catch(() => null), get(picksFile(`days/${pick}.json`)).catch(() => null), ...rows.map(g => get(g.file).catch(() => null))]), files = got.filter(Boolean);
     if (!files.length) throw Object.assign(new Error("Check your connection."), { missing: true });
     const times = files.map(d => d.meta.as_of).sort(), foot = `<p class="smFoot">${files.length} ${files.length === 1 ? "game" : "games"} · oldest run ${esc(when(times[0]))} · ${files[0].meta.sims.toLocaleString()} sims each</p>`;
-    return `<div class="smChips" role="group" aria-label="Day">${days.filter(k => k >= today || k === pick).map(k => `<button type="button" data-day="${k}" aria-pressed="${k === pick}">${esc(dayName(k))}</button>`).join("")}</div>${files.length < rows.length ? `<p class="smAlert">${rows.length - files.length} of ${rows.length} games couldn't be loaded, so these lists miss their players.</p>` : ""}<div class="smGrid">${aboveCard(files, foot, tested)}${leadersCard(files, foot)}${gapsCard(waiting, foot, tested)}</div>`;
+    return `<div class="smChips" role="group" aria-label="Day">${days.filter(k => k >= today || k === pick).map(k => `<button type="button" data-day="${k}" aria-pressed="${k === pick}">${esc(dayName(k))}</button>`).join("")}</div>${files.length < rows.length ? `<p class="smAlert">${rows.length - files.length} of ${rows.length} games couldn't be loaded, so these lists miss their players.</p>` : ""}<div class="smGrid">${aboveCard(files, foot, tested)}${leadersCard(files, foot)}${gapsCard(files, saved, foot, tested)}</div>`;
   }
 
   // ---------- against the book ----------
@@ -780,7 +800,7 @@ const SimPage = (() => {
     if (!root.firstChild) root.innerHTML = `<h1>Game simulator</h1><p class="smNote" role="status">Loading…</p>`;
     charts.clear();
     try {
-      if (st.top === "record") { const x = await get("record.json"); sample = x.sample; body = recordHtml(x); }
+      if (st.top === "record") { const [x, saved] = await Promise.all([get("record.json"), get(picksFile("record.json")).catch(() => null)]); sample = x.sample; body = savedHtml(saved) + recordHtml(x); }
       else if (st.top === "plays") { const ix = await get("index.json"); sample = ix.sample; body = await playsHtml(ix); }
       else {
         const ix = await get("index.json"), row = ix.games.find(g => g.game === st.game); sample = ix.sample;
@@ -818,6 +838,7 @@ const SimPage = (() => {
     else if (d.run) get("index.json").then(ix => get(ix.games.find(g => g.game === st.game).file)).then(x => runOwn(x, +d.run)).catch(() => draw());
     else if (d.mode) go({ mode: d.mode }, false);
     else if (d.prop) go({ prop: d.prop }, false);
+    else if (d.list) go({ list: d.list }, false);
     else if (d.day) go({ day: d.day }, false);
     else if (d.player) go({ ...(d.in ? { game: d.in, top: "games", tab: "box" } : {}), player: d.player, stat: d.stat || null, line: null });
     else if ("back" in d) go({ player: null, tab: "box", line: null });
@@ -864,7 +885,7 @@ const SimPage = (() => {
   }
   const show = h => { st = { ...st, line: null, ...readHash(h) }; return draw({ top: true }); };
   const KINDS = { RUN, PASS, SACK, PUNT, FIELD_GOAL, KICKOFF, PENALTY, COMPLETE, INCOMPLETE, INTERCEPTED, FUMBLE_LOST, GOOD, TOUCHDOWN, DEFENSIVE_TOUCHDOWN, THREE, SAFETY };
-  return { KINDS, hoopPlays, hoopText, hoopBox, stretches, court, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, above, leaders, gaps, edges, oddsHtml, playersHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT };
+  return { KINDS, hoopPlays, hoopText, hoopBox, stretches, court, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, above, leaders, gaps, savedPicks, gapsCard, savedHtml, edges, oddsHtml, playersHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 

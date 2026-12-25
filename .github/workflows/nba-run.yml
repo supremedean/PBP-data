@@ -114,3 +114,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           python -m nba.record --publish
+      - if: ${{ !cancelled() }}
+        name: Grade the saved picks
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          python -m picks.grade nba --publish
+          python -m picks.refit nba --publish

@@ -1,11 +1,15 @@
 # Saved picks
 
-Every prediction with a bet behind it, saved before the game starts and graded after. `picks/save.py` writes the picks on each scheduled run.
+Every prediction with a bet behind it, saved before the game starts and graded after. `picks/save.py` writes the picks on each scheduled run, `picks/grade.py` adds results every morning, and `picks/refit.py` decides whether a new correction is better.
 
 | File in `data/picks/<nfl or nba>/` | Contents |
 |---|---|
 | `<season>-wk<week>/<game>.json` | One game's picks, one per line |
 | `days/<date>.json` | The day's ten biggest edges, by Eastern date. The Best plays page shows this file |
+| `results/<season>-wk<week>.csv` | One row per graded pick with everything about it. This is the table to open in a spreadsheet |
+| `locks.jsonl` | A fingerprint of each game's picks when they were graded. Grading stops if a file no longer matches |
+| `record.json` | Totals for the Track record page, from live picks only |
+| `versions.jsonl` | Every version of the correction, and every comparison between two of them |
 
 ## Rules
 
@@ -34,3 +38,32 @@ Every prediction with a bet behind it, saved before the game starts and graded a
 | `first` | `[when, line, chance of over, home or yes, its price, the other side's price, the side we picked then]`. A spread's line is the home team's |
 
 `model` in the header names the code commit, the fingerprint of the fitted settings and the correction used, which is enough to rebuild that version.
+
+## Results
+
+`result` is won, lost, push or void. A player who didn't play is void. `returned` is what a $1 bet won or lost, blank without a price. `close` is the last line seen before kickoff (NFL), or the line of the last run (NBA).
+`moved` is 1 when the line went the way we leaned when we first published the bet, -1 when it went the other way. `projection` holds the first touchdown model's chance on `first_td` rows.
+Rows are only added. When a league corrects a stat, a new row with the same `game` and `id` follows, marked `correction`, and the last one counts. The NFL is checked again for 8 days and the NBA for 3.
+
+Every range treats a game as one piece of evidence, because bets on the same game win and lose together.
+
+## Weekly refit
+
+After each finished week a new correction is fitted and then waits. It is compared with the one in use only on games that finished later, and takes over when it is better by more than luck (2.5 standard errors, because it is looked at up to four times). After four weeks it is dropped and a new one starts.
+To go back, copy the old numbers from `versions.jsonl` into `sim/params/trust.json` or `nba/params/trust.json`. Each pick's `model` names the code commit, so older code can be brought back with git. Only the correction is refitted; the rest of the model changes by hand.
+
+## How many picks are enough
+
+Measured on this season's 15,184 replayed NFL props, where bets on one game move together. To tell an edge from luck four times out of five:
+
+| List | Edge of 3 points | 5 points | 8 points |
+|---|---|---|---|
+| Daily top 10 | 3,000 | 1,100 | 420 |
+| Each game's top props | 2,900 | 1,000 | 400 |
+| All props | 4,500 | 1,600 | 630 |
+
+An edge is the win rate above what the price needs. Beating the usual -110 needs 52.4%.
+
+## Size
+
+About 30 KB a game for the NFL and 45 KB for the NBA, measured on the first games: 9 MB and 60 MB of files a season.

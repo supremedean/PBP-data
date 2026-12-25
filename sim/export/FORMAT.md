@@ -18,6 +18,8 @@ A reader refuses a `schema` it does not know. New optional fields do not change 
 fingerprints of all source file dates and of the saved parameters. Two runs with the same versions, `as_of`, seed and code should match.
 `"sample": true` marks made-up data, and the page puts a banner over it.
 
+Saved picks and their results are in `data/picks/`, described in `picks/README.md`.
+
 ## What the engine hands over
 
 `sim.export.game.build(...)` takes the engine's play log (`Game.play()`) plus:
