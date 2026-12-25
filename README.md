@@ -24,7 +24,7 @@ Free static hosting (\$0/month) + twice-daily automated schedule refreshes + bui
 - `props-page.js`, `props-page.css`: the Player Props tab, turned off for now (see The vault). NFL projections come from the simulator's files in `data/sim/`. `props-model.js` makes the NBA projections and those for NFL games without a simulation from the last 36 hours, and reads the DraftKings lines on ESPN.
 - `update_props.mjs`: writes `data/props.json` (upcoming lines), `data/injuries.json` and `data/lines/<month>.json` (last listed lines for finished games).
 - `test-props.mjs`: replays the season to grade the projections and writes `data/model-report.json`, shown under Track record.
-- `sim/`: the NFL simulator, in progress. See `sim/REPORTS.md`. `data/sim/` holds its dated copies of lines and injury reports.
+- `sim/`: the NFL simulator, in progress. See `sim/REPORTS.md`. Each upcoming game's page compares it with the odds. `data/sim/` holds its dated copies of lines and injury reports.
 - `firsttd/`: the first touchdown model behind First TD in the Simulator tab. See [`firsttd/REPORTS.md`](firsttd/REPORTS.md) for how it works and how well it does. `data/firsttd/` holds its projections, the checked first touchdown of every game since 2016 and the track record. `firsttd-page.js` and `firsttd-page.css` draw that page, and the First touchdown section on each simulated game and each upcoming NFL game's page. `.github/workflows/firsttd.yml` updates the data daily, after injury reports and before kickoffs.
 
 ## The vault
