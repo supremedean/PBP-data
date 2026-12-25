@@ -15,7 +15,7 @@ for (const [name, width] of [["small", 320], ["phone", 390], ["desktop", 1280]])
   await open(5);
   const odds = page.locator("section:has(> .smOdds)"), night = page.locator("section:has(.smNight)");
   await page.waitForFunction(() => /odds read/.test(previewView.textContent));
-  assert.equal(await odds.locator("tbody tr").count(), 6); assert.match(await odds.innerText(), /Warning: bets like these have lost money/); assert.match(await odds.innerText(), /Edge/);
+  assert.equal(await odds.locator("tbody tr").count(), 6); assert.match(await odds.innerText(), /Warning: bets like these have lost money/); assert.match(await odds.innerText(), /Bet at/);
   assert.equal(await night.locator("tbody tr").count(), 18); assert.match(await night.innerText(), /lineups aren't announced yet/);
   assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, [...document.querySelectorAll(":is(.smOdds,.smNight) :is(th,td)")].filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent)]), [true, []], name);
   if (shots) for (const [k, box] of [["odds", odds], ["players", night]]) await box.screenshot({ path: `${shots}/${k}-${name}.png` });

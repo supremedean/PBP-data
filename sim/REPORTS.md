@@ -1186,3 +1186,12 @@ Built 2026-12-25 at Dean's request. The Simulator tab has a Best plays page for 
 - The first list finds players set for more than usual, but the line already knows.
 - The NFL gap result is above the 52.4% that −110 needs. It is not proof: 2026 had been looked at before, most winners were unders, and unders often cost more than −110.
 - The page states these results next to the lists and calls no bet a pick.
+
+## American odds in the betting tables
+
+Built 2026-12-25. Betting tables show a price instead of a chance, for the NFL and the NBA.
+
+- **Bet at** is the worst American odds that break even. `betAt(win, lose)` in `sim-page.js` is the only conversion; `firsttd-page.js` uses it too. It rounds toward the better price (55% is −122, 45% is +123), and what is left over from `win + lose` is a push.
+- **Which chance it uses.** Player props use the corrected chance when the run has one (`meta.trust`) and the prop has a line. Spreads, totals, winners and first touchdowns have no corrected chance, so they use the simulator's own, and the page says so.
+- **Best plays keeps its order.** The list is still ranked by the simulator's own gap to the book, because that is the rule `sim/backtest/plays.py` tested. Its prices come from the corrected chance, so a bet high on the list can lose money at the book's price.
+- **Per $1** replaces the edge in percentage points. It is blank without a book price.
