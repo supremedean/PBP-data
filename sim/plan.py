@@ -15,7 +15,7 @@ from pathlib import Path
 from .timeutil import EASTERN, UTC, utc
 
 ROOT = Path(__file__).resolve().parents[1]
-LIVE = False   # True lets the scheduled workflow simulate, grade and publish. The repository variable SIM_LIVE=false stops it at once
+LIVE = True    # True lets the scheduled workflow simulate, grade and publish. The repository variable SIM_LIVE=false stops it at once
 AHEAD = timedelta(days=7)
 DAILY, INJURIES, REPORT_DAYS = time(8, 0), time(20, 30), (2, 3, 4)
 PREGAME, RETRY = (90, 30), (80, 70, 60, 50, 40)   # minutes before kickoff
