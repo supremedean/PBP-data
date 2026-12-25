@@ -108,8 +108,9 @@ try {
   }
 
   const { page, errors, context } = await open({ width: 1280, height: 900 }, false, "Europe/London"), text = s => page.locator(s).first().innerText();
-  await page.goto(base); await page.click("#firsttdButton"); await page.waitForSelector(".ftRow [data-player]");
-  check("header button opens the tab", page.url().endsWith("#firsttd") && await page.getAttribute("#firsttdButton", "aria-pressed") === "true");
+  await page.goto(base); await page.click("#simButton"); await page.click("[data-first-home]"); await page.waitForSelector(".ftRow [data-player]");
+  check("the simulator's First TD button opens it", page.url().endsWith("#firsttd") && await page.getAttribute("#simButton", "aria-pressed") === "true");
+  check("Player Props and First TD have no tabs of their own", await page.locator(":is(#researchButton,#firsttdButton,#homeResearch):visible").count() === 0);
   const edges = (await page.locator(".ftRow:not(.ftHead) .ftEdge b").allInnerTexts()).map(v => Number(v.replace("−", "-")));
   check("board is sorted by edge", edges.length > 5 && edges.every((v, i) => !i || v <= edges[i - 1]), edges.join());
   await page.click('[data-market="anytime"]'); await page.selectOption('[data-ft="pos"]', "TE");
@@ -141,9 +142,11 @@ try {
   check("a first touchdown opens its play", await page.evaluate(() => document.getElementById("play-row-p2").style.outline !== "" && document.getElementById("firsttdView").classList.contains("hidden")));
   await page.goBack(); await page.waitForSelector("#firsttdView:not(.hidden) .ftHist"); check("back from the play returns", page.url().includes("#firsttd/game/"));
 
-  await page.click("#researchButton"); check("Player Props still opens", await page.locator("#researchView:not(.hidden) h1").count() === 1 && await page.locator("#firsttdView.hidden").count() === 1 && page.url().includes("#props"));
-  await page.waitForFunction(() => document.querySelector("#researchView .ppTabs")); await page.click('#researchView [data-tab="injuries"]'); check("its own tabs still work", page.url().endsWith("#props/injuries"));
-  await page.goBack(); await page.goBack(); check("back from Props returns here", await page.locator("#firsttdView:not(.hidden)").count() === 1 && await page.locator("#researchView.hidden").count() === 1);
+  await page.goto(base + "?n#firsttd"); await page.waitForSelector(".ftBoard");
+  await page.click('[data-sim="#sim/record"]'); check("the simulator's track record opens", await page.locator("#simView:not(.hidden) h1").count() === 1 && await page.locator("#firsttdView.hidden").count() === 1 && page.url().endsWith("#sim/record"));
+  await page.goBack(); check("back from it returns here", await page.locator("#firsttdView:not(.hidden)").count() === 1 && await page.locator("#simView.hidden").count() === 1);
+  await page.click('[data-sim="#sim"]'); await page.waitForSelector("#simView [data-game]"); check("Games goes back to the simulator", page.url().endsWith("#sim")); await page.goBack();
+  { const old = await context.newPage(); await old.goto(base + "#props/injuries"); check("an old Player Props link lands on the home page", await old.locator("#homeView:visible").count() === 1 && await old.locator("#researchView.hidden").count() === 1 && !old.url().includes("#props")); await old.close(); }
   await page.click("#leagueBtnNfl"); check("the NFL tab still opens", await page.locator("#scoreboardView:not(.hidden)").count() === 1 && await page.locator("#firsttdView.hidden").count() === 1, page.url());
   await page.click("#btnGoHome"); check("Home still opens", await page.locator("#homeView:not(.hidden)").count() === 1);
 
@@ -177,7 +180,7 @@ try {
     const model = (await v.page.locator(".ftRow:not(.ftHead)>span:nth-child(2)").allInnerTexts()).map(parseFloat);
     check(`${label}, no prices: ranked by our chance and says why`, model.every((x, i) => !i || x <= model[i - 1]) && /No free source/.test(await v.page.locator("#firsttdView").innerText()) && await v.page.locator(".ftHead", { hasText: "No-vig" }).count() === 0);
     check(`${label}, no prices: a price can be typed`, await v.page.locator(".ftPrice").first().isVisible() && await wide(v.page) <= 0);
-    if (label === "phone") { const f = v.page.locator(".ftPrice").first(); await f.fill("+1000"); await f.press("Enter"); await v.page.waitForTimeout(80); await v.page.click('#phoneTabs [data-go="props"]'); check("phone tabs switch away", await v.page.locator("#researchView:not(.hidden)").count() === 1); await v.page.click('#phoneTabs [data-go="firsttd"]'); check("phone tab opens it", await v.page.locator('#phoneTabs [data-go="firsttd"][aria-current=page]').count() === 1); }
+    if (label === "phone") { const f = v.page.locator(".ftPrice").first(); await f.fill("+1000"); await f.press("Enter"); await v.page.waitForTimeout(80); await v.page.click('#phoneTabs [data-go="home"]'); check("phone tabs switch away", await v.page.locator("#homeView:not(.hidden)").count() === 1); await v.page.click('#phoneTabs [data-go="sim"]'); await v.page.click("[data-first-home]"); check("it opens from the phone's Sim tab", await v.page.locator('#phoneTabs [data-go="sim"][aria-current=page]').count() === 1 && await v.page.locator(".ftBoard").count() === 1); check("the hidden tabs leave no gap", await v.page.locator("#phoneTabs button:visible").count() === 9); }
     if (shots) await v.page.screenshot({ path: path.join(shots, `${label}-no-prices.png`) });
     await v.context.close();
   }
