@@ -1196,3 +1196,41 @@ Built 2026-12-25. Betting tables show a price instead of a chance, for the NFL a
 - **Best plays keeps its order.** The list is still ranked by the simulator's own gap to the book, because that is the rule `sim/backtest/plays.py` tested. Its prices come from the corrected chance, so a bet high on the list can lose money at the book's price.
 - **NFL game pages show no edge** on spreads, totals or moneylines, at Dean's choice the same day: only the simulated score and the book's lines and prices. NBA game pages still show Bet at and Per $1.
 - **Per $1** replaces the edge in percentage points. It is blank without a book price.
+
+## Injury steps 1 to 4
+
+Built and tested 2026-12-25. Dean approved the first four injury steps of the improvement plan: each ships only if it passes its test. **Step 1 ships. Steps 2 to 4 did not pass, so the projections for players whose teammate is out, or who are coming back, are unchanged.**
+
+The pass mark, set before testing, for the players each step is about: the miss drops by at least 1% and more than two standard errors, it also drops on 2024 to 2026, 77% to 83% of results land inside the 80% range, and the chances at a line get no worse. Choices were made on 2021 to 2023, leaving one season out at a time. "Miss" is the gap between the whole simulated range and what happened (CRPS). Negative is better.
+
+**Step 1, fresh news: live (PR 48).** Until a club's final report, a player who missed practice had no status, and the model read that as almost certain to play. On December 25 the site gave Bijan Robinson 98% and Drake London over 99% while ESPN had both out. Runs now use ESPN's feed when it is newer, and both are under 1%. ESPN's past news was never saved, so this can't be tested on old seasons. The test is whether every evening run in the next two weeks holds that day's report.
+
+**Step 2, absence record.** Built from the weekly rosters: games missed, injured reserve or not, and which game back it is. It finds returns from injured reserve that the model's "missed the last game" flag skips. Correcting that flag alone changed the snap miss by 0.0% for everyone and -0.3% for players who had missed two or more games, so it was not added.
+
+**Step 3, return curve: failed.** On the snap model alone, 2021 to 2023:
+
+| Change | First game back (709) | Missed 2 or more (348) | From injured reserve (227) |
+|---|---|---|---|
+| Expected snaps by games missed and injured reserve | +1.1% | +2.0% | +3.1% |
+| The same, plus how far his last game was from usual | +0.1% | +0.1% | +0.6% |
+| Wider ranges only | +0.8% | +1.0% | +1.2% |
+
+None helps. The real fault is that snap ranges are too narrow in the first game back: 73% of results land inside the 80% range. Widening them brings that to 80%, but costs as much accuracy as it gains.
+
+**Step 4, who gains: failed.** Two parts were tested.
+
+1. *What usually happens.* The snap model learned who gains when a regular is newly missing, with wider ranges for those teammates. On its own it cut their snap miss by 1.4% (z -2.3) on 2021 to 2023 and 0.5% (z -0.9) on 2024 to 2026, where the ranges came out too wide (85%). In full simulations of 2021 to 2023 the gain was gone:
+
+| Full replay, 2021 to 2023 | Teammates of a newly missing regular | Everyone |
+|---|---|---|
+| Snaps | 0.0% | -0.2% |
+| Targets, catches, carries and yards together | +0.2% (z 0.8) | -0.15% (z -2.9) |
+| Chances at made-up lines (Brier score) | 0.2194 to 0.2201, no real change | 0.2206 to 0.2203 (z -2.5) |
+
+   The simulator always puts a full set of players on the field, so a missing player's snaps already go to his teammates, and the average is already right. The replay of 2024 to 2026 was stopped, because the step had already failed.
+
+2. *The team's own games without him.* How teammates did in earlier games without the same player looked useful at first (3.9% less squared miss on carries). It adds nothing (between -0.6% and +0.3%) once the player's own recent games are counted.
+
+**One lead.** While a regular is out, running backs keep running above or below the projection from one week to the next. Correcting for their recent misses cut the squared miss on carries by 5.0% on 2021 to 2023 (z -3.4) and 1.9% on 2024 to 2026 (z -2.0). With nobody out it does almost nothing. It came out of about 40 comparisons, so part of it may be luck. The simple version, trusting recent carries per snap more, gained under 1%, so nothing ships from it yet. It is not tested on prop chances.
+
+Files to repeat this are in `/mnt/project-files/sim-backtest/injuries-step4/`.
