@@ -41,11 +41,11 @@ function bookFor(lg, game, team, name, stat) {
 }
 const median = v => { const s = [...v].sort((a, b) => a - b); return Math.floor(s[s.length >> 1]) + .5; };
 // Everything the tab knows about one player, stat and upcoming game.
-function propRow(lg, g, home, name, stat) {
+function propRow(lg, g, home, name, stat, typed = false) {
   const ix = modelIndex(lg), t = home ? g.home : g.away, o = home ? g.away : g.home, log = ix.log(name, t.abbr);
   if (log.length < 5) return null;
   const hurt = hurtList(lg, t.abbr), info = spreadOf(g), book = bookFor(lg, String(g.id), t.abbr, name, stat), values = log.map(e => M.value(e.line, stat)).reverse();
-  const id = [g.id, t.abbr, name, stat].join("|"), own = book && book.line !== null ? book.line : null, line = pp.custom.get(id) ?? own ?? median(values);
+  const id = [g.id, t.abbr, name, stat].join("|"), own = book && book.line !== null ? book.line : null, line = (typed ? pp.custom.get(id) : null) ?? own ?? median(values);
   const p = ix.project({ name, team: t.abbr, opp: o.abbr, home, at: Date.parse(g.startUtc), stat, out: hurt.filter(isOut).map(i => i.name), implied: info ? (info.total + (home ? 1 : -1) * info.homeBy) / 2 : null });
   const model = p ? M.over(lg, stat, p.mean, line) : null, market = own !== null && line === own ? M.fair(book.over, book.under) : null, rate = n => { const v = values.slice(0, n); return v.filter(x => x > line).length / v.length; };
   return { id, lg, g, home, team: t.abbr, opp: o.abbr, name, stat, log, values, line, own, book, p, model, market, gap: model === null ? null : model - (market ?? .5), l5: rate(5), l10: rate(10), l20: rate(20), all: rate(999), avg: values.reduce((a, b) => a + b, 0) / values.length, status: hurt.find(i => pfNormalize(i.name) === pfNormalize(name)) };
@@ -111,7 +111,7 @@ function detailHtml() {
   const d = pp.detail, g = pfSchedule(d.lg).find(g => String(g.id) === d.game);
   const back = `<button type="button" class="ppBack" data-back>← All props</button>`;
   if (!g) return back + `<p class="ppNote">That game isn't in the schedule anymore.</p>`;
-  const home = g.home.abbr === d.team, r = propRow(d.lg, g, home, d.name, d.stat), { lg } = d;
+  const home = g.home.abbr === d.team, r = propRow(d.lg, g, home, d.name, d.stat, true), { lg } = d;
   if (!r) return back + `<p class="ppNote">There aren't enough saved games for ${esc(d.name)} yet.</p>`;
   const ix = modelIndex(lg), started = startedGame(g), club = home ? g.home : g.away, periods = [["all", "Full game"], ["h1", "1st half"], ["h2", "2nd half"], [1, "Q1"], [2, "Q2"], [3, "Q3"], [4, "Q4"]];
   const full = pp.span === "all", span = full ? "all" : /^\d$/.test(pp.span) ? Number(pp.span) : pp.span;
