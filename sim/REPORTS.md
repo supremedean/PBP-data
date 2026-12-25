@@ -926,11 +926,11 @@ Built 2026-12-25 on made-up sample games, while Phases 4 and 5 were in progress.
 
 ## Phase 7, part: scheduled runs and weekly grading
 
-Finished 2026-12-25 and switched off until the full Phase 5 test and the visuals are in. It leaves out moving the Player Props tab to the simulator.
+Finished 2026-12-25 and switched on the same day, once the full Phase 5 test and the visuals were in. It leaves out moving the Player Props tab to the simulator.
 
 ### Turning it on
 
-Nothing publishes while `LIVE` is `False` in `sim/plan.py`. To stop it at once without a code change, set the repository variable `SIM_LIVE` to `false` (Settings > Secrets and variables > Actions > Variables).
+`LIVE = True` in `sim/plan.py` switches publishing on; `False` stops it. To stop it at once without a code change, set the repository variable `SIM_LIVE` to `false` (Settings > Secrets and variables > Actions > Variables).
 
 ### When games are simulated
 
