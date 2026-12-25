@@ -8,6 +8,7 @@ A game's picks are rewritten by each run until it kicks off, and never after. St
 """
 import argparse
 import json
+import math
 import traceback
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -110,7 +111,7 @@ def prop_rows(main, first):
             out.append({"id": f"prop|{p['id']}|{stat}", "kind": "prop", "player": p["id"], "name": p["name"], "team": main["meta"][p["team"]]["abbr"], "stat": stat, "side": "over" if over else "under", "line": line["value"],
                         "price": a if over else b, "other": b if over else a, "sim": r(sim if over else 1 - sim), "win": r(line["over"] if over else under), "lose": r(under if over else line["over"]),
                         "book": None if book is None else r(book if over else 1 - book), "mean": x["mean"], "own": (line.get("own") or {}).get("mean"), "p_play": p["p_play"], "open": line.get("open"), "rank": None, "model": None,
-                        "first": first.get(f"prop|{p['id']}|{stat}") or [main["meta"]["as_of"], line["value"], r(shown), a, b],
+                        "first": first.get(f"prop|{p['id']}|{stat}") or [main["meta"]["as_of"], line["value"], r(shown), a, b, "over" if over else "under"],
                         "_gap": gap, "_list": p["p_play"] >= PLAYS and (book is not None and b is not None if nba else stat in LISTED)})
     # Up to ten for the game, one per player, by the size of the disagreement.
     best = {}
@@ -145,7 +146,7 @@ def game_rows(main, odds, first):
         side = sides[0 if yes else 1]
         out.append({**dict.fromkeys(COLUMNS), "id": kind, "kind": kind, "team": m[side]["abbr"] if side in ("home", "away") else None, "side": side, "line": -line if kind == "spread" and not yes else line,
                     "price": a if yes else b, "other": b if yes else a, "sim": r(sim if yes else 1 - sim), "win": r(pa if yes else pb), "lose": r(pb if yes else pa), "book": None if book is None else r(book if yes else 1 - book), "mean": mean,
-                    "first": first.get(kind) or [m["as_of"], line, r(sim), a, b]})
+                    "first": first.get(kind) or [m["as_of"], line, r(sim), a, b, side]})
     return out
 
 
@@ -159,7 +160,7 @@ def first_td_rows(main, model, first):
         prices = [b["game_first"]["price"] for b in (t.get("books") or {}).values() if is_price((b.get("game_first") or {}).get("price"))]
         price = max(prices, key=payout, default=None)
         out.append({**dict.fromkeys(COLUMNS), "id": key, "kind": "first_td", "player": p["id"], "name": p["name"], "team": main["meta"][p["team"]]["abbr"], "stat": "FIRSTTD", "side": "yes", "price": price,
-                    "sim": r(p["first_td"]), "win": r(p["first_td"]), "lose": r(1 - p["first_td"]), "p_play": p["p_play"], "model": t.get("game_first"), "first": first.get(key) or [main["meta"]["as_of"], None, r(p["first_td"]), price, None]})
+                    "sim": r(p["first_td"]), "win": r(p["first_td"]), "lose": r(1 - p["first_td"]), "p_play": p["p_play"], "model": t.get("game_first"), "first": first.get(key) or [main["meta"]["as_of"], None, r(p["first_td"]), price, None, "yes"]})
     return out
 
 
@@ -180,7 +181,7 @@ def rows_of(saved):
 
 
 def seen_before(league, site, main, saved):
-    """{row id: [when, line, our chance of the over, price, other price]} from the first time each was published."""
+    """{row id: [when, line, our chance of the over, price, other price, the side we leaned to]} from the first time each was published."""
     if saved:
         return {x["id"]: x["first"] for x in rows_of(saved)}
     m = main["meta"]
@@ -188,7 +189,9 @@ def seen_before(league, site, main, saved):
         old = (load(site / "past" / f"{m['espn']}.json") or {}).get("first", {})
     else:
         old = (load(site / f"{m['season']}-wk{m['week']:02d}" / "first.json") or {}).get(m["game"], {})
-    return {f"prop|{k}": [*v, None, None] for k, v in old.items()}
+    # The correction leans a little to the under, so the simulator's own lean flips at its `lift`, not at even.
+    even = 1 / (1 + math.exp(-((m.get("trust") or {}).get("lift") or 0)))
+    return {f"prop|{k}": [*v, None, None, "over" if v[2] > even else "under"] for k, v in old.items()}
 
 
 def place(league, main):

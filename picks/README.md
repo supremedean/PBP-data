@@ -31,6 +31,6 @@ Every prediction with a bet behind it, saved before the game starts and graded a
 | `open` | The book's opening line |
 | `rank` | Place in the game's top ten |
 | `model` | First touchdown only: the chance from the first touchdown model |
-| `first` | `[when, line, chance of the first side, its price, the other side's price]`. The first side is over, home or yes, and a spread's line is the home team's |
+| `first` | `[when, line, chance of over, home or yes, its price, the other side's price, the side we picked then]`. A spread's line is the home team's |
 
 `model` in the header names the code commit, the fingerprint of the fitted settings and the correction used, which is enough to rebuild that version.

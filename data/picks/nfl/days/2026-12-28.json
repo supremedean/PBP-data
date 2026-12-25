@@ -1,4 +1,4 @@
-{"schema":1,"league":"nfl","day":"2026-12-28","saved":"2026-12-25T22:16:56Z","rows":[
+{"schema":1,"league":"nfl","day":"2026-12-28","saved":"2026-12-25T22:17:26Z","rows":[
 {"rank":1,"id":"prop|00-0039139|RUSHY","game":"2026_16_NYG_DET","kickoff":"2026-12-29T01:15:00Z","as_of":"2026-12-25T15:28:12Z","player":"00-0039139","name":"Jahmyr Gibbs","team":"DET","stat":"RUSHY","over":false,"line":109.5,"price":null,"sim":0.8033,"book":0.5,"gap":0.3033,"win":0.598,"lose":0.402,"p_play":0.976},
 {"rank":2,"id":"prop|00-0033106|PASSTD","game":"2026_16_NYG_DET","kickoff":"2026-12-29T01:15:00Z","as_of":"2026-12-25T15:28:12Z","player":"00-0033106","name":"Jared Goff","team":"DET","stat":"PASSTD","over":false,"line":2.5,"price":null,"sim":0.7054,"book":0.5,"gap":0.2054,"win":0.5662,"lose":0.4338,"p_play":0.986},
 {"rank":3,"id":"prop|00-0036963|REC","game":"2026_16_NYG_DET","kickoff":"2026-12-29T01:15:00Z","as_of":"2026-12-25T15:28:12Z","player":"00-0036963","name":"Amon-Ra St. Brown","team":"DET","stat":"REC","over":false,"line":6.5,"price":null,"sim":0.6715,"book":0.5,"gap":0.1715,"win":0.5566,"lose":0.4434,"p_play":0.981},

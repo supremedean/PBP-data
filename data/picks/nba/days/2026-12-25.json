@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","day":"2026-12-25","saved":"2026-12-25T22:16:56Z","rows":[
+{"schema":1,"league":"nba","day":"2026-12-25","saved":"2026-12-25T22:17:26Z","rows":[
 {"rank":1,"id":"prop|3936299|AST","game":"nba-401909101","kickoff":"2026-12-26T03:30:00Z","as_of":"2026-12-25T17:30:32Z","player":"3936299","name":"Jamal Murray","team":"DEN","stat":"AST","over":false,"line":6.5,"price":102,"sim":0.6349,"book":0.4629,"gap":0.172,"win":0.4804,"lose":0.5196,"p_play":1},
 {"rank":2,"id":"prop|6589|AST","game":"nba-401909101","kickoff":"2026-12-26T03:30:00Z","as_of":"2026-12-25T17:30:32Z","player":"6589","name":"Draymond Green","team":"GS","stat":"AST","over":false,"line":6.5,"price":-112,"sim":0.6535,"book":0.4939,"gap":0.1596,"win":0.5104,"lose":0.4896,"p_play":0.845},
 {"rank":3,"id":"prop|3032976|P+A","game":"nba-401909100","kickoff":"2026-12-26T01:00:00Z","as_of":"2026-12-25T22:00:08Z","player":"3032976","name":"Rudy Gobert","team":"MIN","stat":"P+A","over":true,"line":12.5,"price":-131,"sim":0.6549,"book":0.5314,"gap":0.1235,"win":0.5442,"lose":0.4558,"p_play":1},
