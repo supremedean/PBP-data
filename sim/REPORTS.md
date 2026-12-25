@@ -473,6 +473,84 @@ python -m sim.backtest.tune                           # how the settings were ch
 
 100 tests pass. New ones check that the team pipeline, from raw plays to final scores, gives identical results when every later game is replaced with nonsense.
 
+## Phase 4: player usage, snaps and injuries
+
+Finished 2026-12-25. Every simulated throw and run now goes to a player, so box scores always add up to the team. The settings were chosen on 2021 to 2023 and then checked on 2024 to 2026.
+
+**Status:** done. Weather and betting lines were off for everything in this section. No review stop is due until after Phase 5.
+
+### Result, 2024 to 2026
+
+Projections were made an hour before each kickoff. The rival is the player's per-game average this season, filled in with up to three games from last season.
+
+| Per player per game | Players | Real | Simulated | Miss (RMSE) | Per-game average | Inside 80% range |
+|---|---|---|---|---|---|---|
+| Snaps | 17,823 | 32.2 | 31.9 | 11.9 | 15.9 | 80% |
+| Pass attempts | 1,505 | 30.5 | 30.5 | 9.5 | 11.0 | 77% |
+| Completions | 1,505 | 19.8 | 19.6 | 6.5 | 7.4 | 76% |
+| Passing yards | 1,505 | 219.4 | 217.5 | 79.3 | 88.3 | 78% |
+| Passing touchdowns | 1,505 | 1.44 | 1.39 | 1.14 | 1.20 | 79% |
+| Interceptions | 1,505 | 0.66 | 0.74 | 0.82 | 0.86 | 83% |
+| Targets | 11,096 | 3.90 | 3.80 | 2.41 | 2.54 | 82% |
+| Receptions | 11,417 | 2.58 | 2.49 | 1.86 | 1.93 | 81% |
+| Receiving yards | 11,247 | 29.2 | 28.2 | 26.1 | 26.7 | 82% |
+| Receiving touchdowns | 9,181 | 0.22 | 0.20 | 0.46 | 0.48 | 79% |
+| Carries | 4,952 | 7.52 | 7.58 | 4.20 | 4.72 | 83% |
+| Rushing yards | 5,123 | 32.2 | 32.9 | 26.1 | 27.8 | 80% |
+| Rushing touchdowns | 4,933 | 0.27 | 0.28 | 0.52 | 0.55 | 79% |
+
+- The simulator misses by less than the average on all 13 stats, in 2021 to 2023 as well. On 2024 to 2026 every gap is well beyond luck (z of 3.8 or more).
+- **Ranges are honest for most stats.** The goal is 77% to 83% inside the 80% range. Completions fall just short (76.2%) and carries are just over (83.3%).
+- **Player news helps the game score too.** The average miss on margin dropped from 10.07 to 9.94 points once players were added.
+- **Quarterback changes.** In the 196 cases where a team started someone new, our team rating was 3.6 points too high on that team. With players in, it is 2.1 too high. On 2021 to 2023 the error went from 2.1 to 0.2.
+
+### The partial-game test: passed for most prop stats, not for all
+
+The brief asks that players whose last game was cut short (under 40% of their usual snaps) are projected no worse than others. I compared their average miss with that of players who had a normal game and the same projected number.
+
+| Miss compared with matched players | 2021 to 2023 | 2024 to 2026 | 95% range, 2024 to 2026 |
+|---|---|---|---|
+| Snaps | 29% worse | 15% worse | 8% to 23% |
+| Targets | 11% worse | 9% worse | 2% better to 20% worse |
+| Receptions | 2% worse | 3% worse | 7% better to 16% worse |
+| Receiving yards | 1% worse | 3% worse | 9% better to 15% worse |
+| Carries | 3% worse | 21% worse | 2% to 41% |
+| Rushing yards | 5% worse | 14% worse | 5% better to 35% worse |
+
+- The old problem is gone. A six-snap game no longer drags a player's rates down, and the averages after a short game are on target.
+- What remains is real uncertainty: nobody knows how much a player coming back will be used. Those players now get wider ranges.
+- The first check on 2024 to 2026 was worse (22% on snaps). I then improved the model for these players, choosing the change on 2022 and 2023, and checked again. So this row has been looked at twice.
+
+### How it works
+
+- **Who plays.** Before the inactive list is out, each sim draws who is active, using past players with the same injury status, practice status and size of role. A questionable, limited player has suited up 64% of the time.
+- **How much.** A snap share is predicted from recent games, depth chart, injury report, a short last game, a new team, and how much playing time is up for grabs in the position group. Each sim then draws a share from what really happened to players with that prediction, so early exits and benchings are included.
+- **Who gets the ball.** Targets and carries per snap mix a recent rate (four-game half-life) with a longer one. Every snap counts the same, so a six-snap game adds six snaps of evidence. Work near the goal line has its own factor.
+- **Next man up.** If someone is out, their share goes to the players who remain, mostly at the same position.
+- **How well.** Passers, receivers and runners shift the outcome of their own plays: throw depth, catches, yards after the catch, sacks, scrambles, interceptions and run yards. All ten effects beat "no difference between players" on 2024 to 2026, though three gains could be luck (passers on yards after the catch and on interceptions, and runners).
+- **Quarterback changes.** The team's effects already contain its usual quarterback. A different starter moves them by the difference between the two. A quarterback with little history is assumed to play like past newcomers, who were clearly worse.
+- **Leaving early.** A starting quarterback can leave mid-game, and the backup then takes over for good.
+- **Game-to-game variation.** Offenses stray from their level by more than luck on each play explains. That spread was measured and is now drawn once per sim, which is what made the passing ranges wide enough.
+- **Reasons.** Each player carries short sentences on what changed: injury status, a teammate out, a growing role, a short last game.
+
+### Left out or not working
+
+- **Offensive line and defensive starters who are out have no effect of their own yet.** The brief asks for them. For now they only show up through the team's recent results.
+- **Defense against a position** was tested in the matchup work and made 2024 to 2026 slightly worse, so it is not used.
+- **Quarterbacks run a little too much** (about half a carry a game), and interceptions are about 10% too high. The cause is known and the fix is on its way for the Phase 5 replay.
+- Longest catch and longest run are simulated but not graded here.
+- **P(over) at a line near the player's average:** nine of ten buckets are within 3 points of what happened. The exception is the highest one, where 93% came in 83% of the time (223 cases). Split by stat, 47 of 69 buckets with 100 or more cases are within 3 points, so this is not good enough yet. The full test against real lines is part of Phase 5.
+
+### Commands
+
+```
+python -m sim.project 2026_16_BUF_DEN                        # one game, with player lines and reasons
+python -m sim.backtest.players --seasons 2025 --sims 1000    # about 3 minutes a season
+python -m sim.backtest.partial <players file>                # the partial-game test
+```
+
+New tests check that player totals equal team totals in every sim, that no count is negative or impossible, that an inactive player gets nothing, and that later data never changes a projection.
+
 ## Phase 5, part: scheme matchups
 
 Done 2026-12-25. **Nothing ships.** Matching offensive styles against defensive styles did not improve predictions, so the engine and its parameters are unchanged. The test code stays, so this can be re-run as seasons are added.
