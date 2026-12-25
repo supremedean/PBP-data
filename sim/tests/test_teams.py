@@ -97,7 +97,7 @@ def test_slower_pace_means_fewer_plays(league):
 
 
 def test_zero_shifts_change_nothing(league):
-    a, b = gm.Game(league, 300, 9).play(), gm.Game(league, 300, 9, shifts={k: np.zeros(2) for k in ("passes", "sack", "run_yards", "pace", "go")}).play()
+    a, b = gm.Game(league, 300, 9).play(), gm.Game(league, 300, 9, shifts={k: np.zeros(2) for k in ("passes", "sack", "run_yards", "pace", "go")}, wobble=False).play()
     assert np.mean(a["kind"][:20000] == b["kind"][:20000]) > 0.999
 
 

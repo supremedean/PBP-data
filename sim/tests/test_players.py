@@ -1,0 +1,158 @@
+"""Checks on the players: totals that add up, sensible hand-overs, and nothing learned from the future."""
+from datetime import datetime, timedelta
+
+import numpy as np
+import polars as pl
+import pytest
+
+from sim.engine import cast as ca
+from sim.engine import game as gm
+from sim.ingest.store import ROOT, Store
+from sim.models import usage as us
+from sim.models.league import League
+from sim.timeutil import UTC, pregame
+
+SIMS = 400
+
+
+class Squad:
+    """Two made-up teams, so these checks need no downloaded data."""
+
+    def __init__(self, qb_active=(1.0, 1.0), leaves=False, **change):
+        self.table = {g: np.tile((np.arange(us.SHARE_BINS)[:, None] + 0.5) / us.SHARE_BINS * 1000, (1, 1000)).astype(int) for g in us.SKILL}
+        self.table["QB"] = np.full((1, 1000), 500 if leaves else 1000)
+        self.qb_active, self.change = qb_active, change
+
+    def team(self, game_id, team):
+        base = {"p_active": 1.0, "targets_per_snap": 0.1, "carries_per_snap": 0.02, "close_targets_factor": 1.0, "close_carries_factor": 1.0}
+        rows = [{**base, "gsis_id": f"{team}-QB{i}", "group": "QB", "snap_share": 0.97, "carries_per_snap": 0.06, "p_active": p} for i, p in enumerate(self.qb_active)]
+        rows += [{**base, "gsis_id": f"{team}-{g}{i}", "group": g, "snap_share": s, "carries_per_snap": 0.3 if g == "RB" else 0.01} for g, i, s in (("RB", 1, 0.6), ("RB", 2, 0.4), ("WR", 1, 0.9), ("WR", 2, 0.8), ("WR", 3, 0.6), ("TE", 1, 0.7), ("TE", 2, 0.4))]
+        rows = [{**r, **self.change.get(r["gsis_id"].split("-")[1], {})} for r in rows]
+        return pl.DataFrame(rows), len(self.qb_active)
+
+    def kicker(self, game_id, team):
+        return None
+
+
+@pytest.fixture(scope="module")
+def league():
+    return League()
+
+
+def play(league, squad, effects=None, sims=SIMS, seed=3):
+    c = ca.Cast(squad, effects or {}, {}, [("g", "H", "A")], sims, seed)
+    g = gm.Game(league, sims, seed, shifts={"sack": np.zeros(2)}, cast=c)
+    log = g.play()
+    return c, g, log, ca.box_score(g, log)
+
+
+def slot(c, name, side=0):
+    return next(i for i, r in enumerate(c.players[0][side]) if r["gsis_id"].endswith(name))
+
+
+@pytest.mark.parametrize("squad", [Squad(), Squad(leaves=True), Squad(qb_active=(0.5, 1.0)), Squad(RB1={"p_active": 0.5}, WR1={"p_active": 0.0})])
+def test_player_totals_equal_team_totals(league, squad):
+    c, g, log, box = play(league, squad)
+    k, off, sim, y = log["kind"], log["off"].astype(int), log["sim"].astype(int), log["yards"].astype(int)
+    team = lambda m, w=None: np.bincount(off[m] * SIMS + sim[m], None if w is None else w[m], minlength=2 * SIMS).reshape(2, SIMS)
+    throw, caught, run = k == gm.PASS, (k == gm.PASS) & np.isin(log["result"], [gm.COMPLETE, gm.FUMBLE_LOST]), np.isin(k, [gm.RUN, gm.SCRAMBLE, gm.KNEEL])
+    for stat, want in (("pass_att", team(throw | (k == gm.SPIKE))), ("targets", team(throw & (log["result"] != gm.THROWAWAY))), ("receptions", team(caught)), ("completions", team(caught)), ("rec_yards", team(caught, y)), ("pass_yards", team(caught, y)), ("carries", team(run)), ("rush_yards", team(run, y)),
+                       ("rec_td", team(caught & (log["scored"] == gm.TOUCHDOWN))), ("rush_td", team(run & (log["scored"] == gm.TOUCHDOWN)))):
+        assert (box[stat].sum(1) == want).all(), stat
+    assert (box["pass_td"].sum(1) == box["rec_td"].sum(1)).all()
+
+
+def test_counts_are_possible(league):
+    c, g, log, box = play(league, Squad(leaves=True, RB1={"p_active": 0.6}))
+    for stat in ca.BOX:
+        assert stat in ("rec_yards", "rush_yards", "pass_yards") or (box[stat] >= 0).all(), stat
+    assert (box["receptions"] <= box["targets"]).all() and (box["completions"] <= box["pass_att"]).all() and (box["rec_td"] <= box["receptions"]).all()
+    assert (box["long_rec"] <= np.maximum(box["rec_yards"] + 200, 0)).all()
+    idle = c.share[:, :, :] == 0
+    qbs = c.passers[0, 0]
+    assert box["targets"][:, qbs:][idle[:, qbs:]].sum() == 0 and box["carries"][:, qbs:][idle[:, qbs:]].sum() == 0
+
+
+def test_an_inactive_players_work_goes_to_team_mates(league):
+    c, _, _, full = play(league, Squad(), sims=1500)
+    d, _, _, out = play(league, Squad(RB1={"p_active": 0.0}), sims=1500)
+    assert out["snaps"][0, slot(d, "RB1")].max() == 0 and out["carries"][0, slot(d, "RB1")].max() == 0
+    assert out["carries"][0, slot(d, "RB2")].mean() > 1.5 * full["carries"][0, slot(c, "RB2")].mean()
+
+
+def test_the_backup_takes_over_when_the_starter_leaves(league):
+    c, _, log, box = play(league, Squad(leaves=True))
+    first, second = box["pass_att"][0, 0], box["pass_att"][0, 1]
+    assert first.mean() > 8 and second.mean() > 8
+    d, _, _, hurt = play(league, Squad(qb_active=(0.0, 1.0)))
+    assert hurt["pass_att"][0, 0].max() == 0 and hurt["pass_att"][0, 1].min() > 0
+    on = log["passer"] >= 0
+    for s in range(20):
+        used = log["passer"][on & (log["sim"] == s) & (log["off"] == 0)]
+        assert (np.diff(used) >= 0).all()  # no going back to a starter who left
+
+
+def test_a_worse_quarterback_costs_points(league):
+    bad = {("qb", "complete", "H-QB0"): -0.4, ("qb", "intercept", "H-QB0"): 0.4, ("qb", "sack", "H-QB0"): 0.4}
+    bad.update({("qb", n, None): 0.0 for n in ("complete", "intercept", "sack", "scramble", "air", "after_catch")})
+    _, normal, _, _ = play(league, Squad(), {("qb", n, None): 0.0 for n in ("complete", "intercept", "sack", "scramble", "air", "after_catch")}, sims=2500)
+    _, worse, _, _ = play(league, Squad(), bad, sims=2500)
+    assert worse.score[0].mean() < normal.score[0].mean() - 2 and abs(worse.score[1].mean() - normal.score[1].mean()) < 2
+
+
+def test_same_seed_same_box_score(league):
+    a, b = play(league, Squad(leaves=True))[3], play(league, Squad(leaves=True))[3]
+    assert all((a[k] == b[k]).all() for k in ca.BOX)
+
+
+def test_distributions_match_the_sims(league):
+    c, _, _, box = play(league, Squad(WR1={"p_active": 0.7}))
+    d = ca.distributions(c, box, [("g", "H", "A")], datetime(2026, 1, 1, tzinfo=UTC))
+    r = d.filter((pl.col("gsis_id") == "H-WR1") & (pl.col("stat") == "RECY")).row(0, named=True)
+    on = box["snaps"][0, slot(c, "WR1")] > 0
+    assert abs(sum(r["probs"]) - 1) < 1e-5 and abs(r["p_play"] - on.mean()) < 1e-9
+    assert abs(np.dot(r["probs"], r["low"] + np.arange(len(r["probs"]))) - box["rec_yards"][0, slot(c, "WR1")][on].mean()) < 1e-3
+
+
+def history(shares, days=7):
+    start = datetime(2024, 9, 1, tzinfo=UTC)
+    n = len(shares)
+    d = pl.DataFrame({"gsis_id": ["p"] * n, "game_id": [f"g{i}" for i in range(n)], "kickoff": [start + timedelta(days=days * i) for i in range(n)], "team": ["H"] * n, "season": [2024] * n, "offense_pct": shares})
+    return us.history(d.with_columns(offense_snaps=pl.col("offense_pct") * 65, targets=pl.col("offense_pct") * 6.5, carries=pl.lit(0.0), close_targets=pl.lit(0.0), close_carries=pl.lit(0.0)), 3, 7)
+
+
+def test_a_short_game_is_weighed_by_its_snaps():
+    """Six of 65 snaps is six snaps of evidence: the per-snap rate must not move and the game must be marked as partial."""
+    d = history([0.8] * 8 + [6 / 65, None])
+    last = d.tail(1).row(0, named=True)
+    assert last["last_partial"] and abs(last["m_targets"] / last["m_offense_snaps"] - 0.1) < 1e-9 and last["share_usual"] == 0.8
+    assert not history([0.8] * 9 + [None]).tail(1)["last_partial"][0]
+
+
+def test_history_never_sees_its_own_game():
+    a, b = history([0.8] * 6 + [0.7, None]), history([0.8] * 6 + [0.1, None])
+    seen = ["share_usual", "share_recent", "share_last", "m_targets", "m_offense_snaps", "last_partial"]
+    assert a[6].select(seen).equals(b[6].select(seen)) and not a[7].select(seen).equals(b[7].select(seen))
+
+
+@pytest.mark.skipif(not (ROOT / "schedule.parquet").exists(), reason="no local store")
+def test_later_rows_never_change_the_players():
+    from sim.models.league import SEASONS, fit
+    from sim.models.players import player_effects
+    from sim.models.teams import team_effects
+    from sim.tests.test_data import poisoned
+    store, game = Store(), "2024_15_BUF_DET"
+    at = pregame(store.table("schedule").filter(pl.col("game_id") == game)["kickoff"][0])
+
+    def look(s):
+        view = s.view(at)
+        u = us.Usage(view, 2024, first_season=2022)
+        plays = view.read("plays").filter(pl.col("season") >= 2024 - SEASONS + 2)
+        league = League(fit(plays, at))
+        fx = player_effects(plays, league, team_effects(plays, league, at, 2024), at, dict(u.everyone.iter_rows()))
+        teams = [u.team(game, t)[0].drop("offense_snaps", "offense_pct", *us.COUNTS, "status") for t in ("DET", "BUF")]
+        return teams, {k: v.tolist() for k, v in u.table.items()}, fx
+
+    a, b = look(store), look(poisoned(store, at))
+    assert all(x.equals(y) for x, y in zip(a[0], b[0])) and a[1:] == b[1:]
+    assert len(a[0][0]) >= 10 and a[0][0]["starts_at_qb"][0]
