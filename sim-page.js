@@ -249,8 +249,25 @@ const SimPage = (() => {
     return svg(w, h, `Field. ${teams[drive.side].abbr} drive, ${seen.length} plays so far.`, out);
   }
 
+  const clubColor = t => /^#[0-9a-f]{6}$/i.test(t.color || "") ? t.color : "#53667e";
+  // White or near-black, whichever reads better on a club's color.
+  const inkOn = hex => { const [r, g, b] = [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2); return .2126 * r + .7152 * g + .0722 * b > .22 ? "#17262b" : "#fff"; };
+  // Drawn over the field when a play puts points on the board: the ball goes in, then a banner says who scored.
+  function cheer(w, plays, drive, i, teams, name) {
+    const p = plays[i];
+    if (!p.points) return "";
+    const h = clamp(w * .36, 150, 270), zone = w / 12, team = teams[p.to], club = clubColor(team), field = p.scored === THREE, safety = p.scored === SAFETY, back = p.scored === DEFENSIVE_TOUCHDOWN || isKick(p), rows = drive.plays.filter(q => q.i <= i && !isKick(q) && q.kind !== PENALTY).length;
+    // The away side drives right. A safety happens in that same end zone, because the other team is backed up there.
+    const right = p.to === 1, x = right ? w - zone / 2 : zone / 2, spot = p.side === 1 ? 100 - p.y : p.y, from = zone + spot / 100 * (w - 2 * zone), y0 = back || safety ? h / 2 : 16 + Math.max(0, rows - 1) * Math.min(18, (h - 46) / Math.max(1, rows)), y1 = field ? h / 2 - 22 : h / 2, lift = field ? h * .3 : p.kind === PASS && !back ? h * .16 : 0;
+    const title = field ? "Field goal" : safety ? "Safety" : "Touchdown", who = field ? `${p.y + 18} yards` : safety ? "" : back ? "on a return" : p.who >= 0 ? name(p.who) : "";
+    const bits = field || safety ? "" : Array.from({ length: 28 }, (_, k) => { const a = k * 2.4, far = 45 + k * 37 % 90; return `<rect class="bit b${k % 3}" x="${(x - 3).toFixed(1)}" y="${h / 2 - 3}" width="6" height="${5 + k % 4 * 2}" rx="1" style="--x:${(Math.cos(a) * far * (right ? 1 : -1) - (right ? far * .8 : -far * .8)).toFixed(0)}px;--y:${(Math.sin(a) * h * .42).toFixed(0)}px;--r:${k * 97 % 540}deg"/>`; }).join("");
+    const posts = field ? `<path class="posts" d="M${x.toFixed(1)} ${h / 2 + 34}v-22M${(x - 13).toFixed(1)} ${h / 2 - 24}v36h26v-36"/>` : "";
+    const ball = safety ? "" : `<g class="fly" style="--x:${(from - x).toFixed(1)}px;--y:${(y0 - y1).toFixed(1)}px"><g class="arc" style="--up:${(-lift).toFixed(1)}px"><g transform="translate(${x.toFixed(1)} ${y1.toFixed(1)})"><ellipse class="ball" rx="9" ry="5.5"/><path class="lace" d="M-4 0h8M-2 -2v4M0 -2v4M2 -2v4"/></g></g></g>`;
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="--club:${club}"><rect class="glow" x="${right ? w - zone : 0}" width="${zone}" height="${h}" rx="8"/>${posts}${bits}${ball}</svg><div class="smBanner" style="--club:${club};--ink:${inkOn(club)}"><b>${title}</b><span>${esc([team.abbr + " +" + p.points, who].filter(Boolean).join(" · "))}</span></div>`;
+  }
+
   // ---------- page ----------
-  let root, load, changed, resize, timer = null;
+  let root, load, changed, resize, timer = null, hold = 0, clean = null;
   const files = new Map(), loaded = new Map(), charts = new Map();
   const fresh = () => ({ game: null, tab: "game", player: null, stat: null, mode: "median", side: "home", target: "margin", sim: 0, at: 0, speed: 1, line: null, record: "all", open: new Set(), top: "games" });
   let st = fresh();
@@ -279,7 +296,7 @@ const SimPage = (() => {
   }
   const key = (...items) => `<div class="smKey">${items.map(([c, t]) => `<span><i class="${c}"></i>${esc(t)}</span>`).join("")}</div>`;
   const byText = (v, home, away) => Math.abs(v) < .05 ? "Even" : `${v > 0 ? home : away} by ${Math.abs(v) % 1 ? Math.abs(v).toFixed(1) : Math.abs(v)}`;
-  const badge = t => `<i class="smBadge" style="background:${/^#[0-9a-f]{3,8}$/i.test(t.color || "") ? t.color : "#53667e"}">${esc(t.abbr)}</i>`;
+  const badge = t => `<i class="smBadge" style="background:${clubColor(t)}">${esc(t.abbr)}</i>`;
   const sampleBar = on => on ? `<p class="smSample" role="note"><b>Sample data.</b> These teams, players and lines are made up, so you can judge the page. Don't bet on them.</p>` : "";
 
   function gamesHtml(ix) {
@@ -349,23 +366,29 @@ const SimPage = (() => {
     rp = { id, file, plays, drives: all, of, person: n => r.names[n] && { team: r.names[n][1] }, name: n => r.names[n]?.[0] || "Reserve", teams: [d.meta.home, d.meta.away] };
     st.at = clamp(st.at, 0, plays.length - 1);
   }
-  const stop = () => { clearInterval(timer); timer = null; };
+  const stop = () => { clearTimeout(timer); timer = null; };
   function replayHtml(d, r, file) {
     openSim(d, r, st.sim, file);
     const kind = FEATURED.find(([k]) => r.featured[k] === st.sim)?.[0], s = r.sims[st.sim];
     return `<div class="smChips" role="group" aria-label="Choose a simulated game">${FEATURED.filter(([k]) => r.featured[k] != null).map(([k, t]) => `<button type="button" data-feature="${k}" aria-pressed="${k === kind}">${t}</button>`).join("")}<button type="button" data-random aria-pressed="${!kind}">Random</button></div>
-    <section class="smCard smReplay"><div data-live="score"></div><div data-live="field"></div>
+    <section class="smCard smReplay"><div data-live="score"></div><div class="smField"><div data-live="field"></div><div class="smCheer" data-live="cheer" aria-hidden="true"></div></div>
     <div class="smControls"><button type="button" data-go="drive-1" aria-label="Previous drive">⏮&#xFE0E;</button><button type="button" data-go="-1" aria-label="Previous play">‹</button><button type="button" class="main" data-play></button><button type="button" data-go="1" aria-label="Next play">›</button><button type="button" data-go="drive1" aria-label="Next drive">⏭&#xFE0E;</button></div>
     <div class="smSeek"><input type="range" data-seek min="0" max="${rp.plays.length - 1}" value="${st.at}" aria-label="Play"><select data-speed aria-label="Speed">${[1, 2, 4].map(v => `<option value="${v}" ${v === st.speed ? "selected" : ""}>${v}×</option>`).join("")}</select></div>
     <h2>${esc(d.meta.home.abbr)} chance of winning</h2><div data-live="win"></div><p class="smFoot">${kind ? "" : "Random sim. "}Sim ${st.sim + 1} of ${r.sims.length} stored. ${esc(`As of ${when(r.as_of)} · ${r.of.toLocaleString()} sims`)}. One possible game, not a prediction.</p>${r.as_of < d.meta.as_of ? `<p class="smAlert">These replays come from an earlier run than the other tabs (${esc(when(d.meta.as_of))}), so they may miss late news.</p>` : ""}</section>
     <div class="smGrid"><section class="smCard"><h2>Plays</h2><ol class="smFeed" data-live="feed"></ol></section><section class="smCard"><h2>Drives</h2><p class="smNote">Tap a drive to jump to it. Final score: ${esc(d.meta.away.abbr)} ${s.away}, ${esc(d.meta.home.abbr)} ${s.home}.</p><div class="smDrives" data-live="drives"></div></section><section class="smCard wide"><h2>Box score so far</h2><div class="smTwo" data-live="box"></div></section></div>`;
   }
   const downText = n => `${["", "1st", "2nd", "3rd", "4th"][n.down]} & ${n.togo >= n.y ? "goal" : n.togo}`;
-  function drawReplay() {
+  function drawReplay(moved = false) {
     if (!rp || !root.querySelector("[data-live=field]")) return;
     const { plays, teams, name } = rp, i = st.at, p = plays[i], next = plays[i + 1], drive = rp.of.get(i), live = k => root.querySelector(`[data-live=${k}]`), wide = live("field").clientWidth || 340, end = !next, ball = next ? next.side : p.side;
-    live("score").innerHTML = `<div class="smScore">${[1, 0].map(s => `<span class="${s === ball && !end ? "ball" : ""}">${badge(teams[s])}<strong>${p.score[s]}</strong></span>`).join(`<span class="mid"><b>${end ? "Final" : quarterText(next.quarter) + " " + clockText(next.quarter, next.clock)}</b><small>${end ? (p.quarter > 4 ? "after overtime" : "") : next.down ? esc(downText(next)) : "Kickoff next"}</small></span>`)}</div><p class="smNow">${esc(describe(p, next, name, teams))}</p>`;
+    live("score").innerHTML = `<div class="smScore">${[1, 0].map(s => `<span class="${s === ball && !end ? "ball" : ""}">${badge(teams[s])}<strong${moved && p.points && s === p.to ? ' class="up"' : ""}>${p.score[s]}</strong></span>`).join(`<span class="mid"><b>${end ? "Final" : quarterText(next.quarter) + " " + clockText(next.quarter, next.clock)}</b><small>${end ? (p.quarter > 4 ? "after overtime" : "") : next.down ? esc(downText(next)) : "Kickoff next"}</small></span>`)}</div><p class="smNow">${esc(describe(p, next, name, teams))}</p>`;
     live("field").innerHTML = field(wide, plays, drive, i, teams);
+    clearTimeout(clean);
+    hold = moved && p.points ? { 1: 2600, 2: 1700, 4: 1000 }[st.speed] : 0;
+    const party = live("cheer");
+    party.style.setProperty("--t", hold + "ms");
+    party.innerHTML = hold ? cheer(wide, plays, drive, i, teams, name) : "";
+    if (hold) clean = setTimeout(() => { party.innerHTML = ""; }, hold);
     live("win").innerHTML = winLine(wide, plays, i, teams).svg;
     live("feed").innerHTML = plays.slice(0, i + 1).reverse().slice(0, 60).map(q => `<li class="${q.points ? "score" : ""}"><small>${quarterText(q.quarter)} ${clockText(q.quarter, q.clock)} · ${esc(teams[q.side].abbr)}${q.down ? " " + esc(downText(q)) : ""}</small>${esc(describe(q, plays[q.i + 1], name, teams))}${q.points ? ` <b>${esc(teams[1].abbr)} ${q.score[1]}, ${esc(teams[0].abbr)} ${q.score[0]}</b>` : ""}</li>`).join("");
     live("drives").innerHTML = rp.drives.map(x => `<button type="button" data-drive="${x.plays[0].i}" ${x === drive ? 'aria-current="true"' : ""}>${badge(teams[x.side])}<span><b>${esc(x.result)}</b><small>${x.count} ${x.count === 1 ? "play" : "plays"}, ${num(x.yards, 0)} yards, ${Math.floor(x.time / 60)}:${String(x.time % 60).padStart(2, "0")}</small></span><span class="end">${x.points ? `${x.score[1]}–${x.score[0]}` : ""}</span></button>`).join("");
@@ -375,8 +398,9 @@ const SimPage = (() => {
     play.textContent = timer ? "Pause" : end ? "Replay" : "Play"; seek.value = i; seek.setAttribute("aria-valuetext", `${quarterText(p.quarter)} ${clockText(p.quarter, p.clock)}`);
     if (end && timer) { stop(); play.textContent = "Replay"; }
   }
-  function goTo(i) { st.at = clamp(i, 0, rp.plays.length - 1); drawReplay(); }
-  function run() { stop(); timer = setInterval(() => { if (!root.isConnected || !root.querySelector("[data-play]")) return stop(); goTo(st.at + 1); }, 1300 / st.speed); }
+  // Only stepping to the next play sets off a score. Jumping past one, or dragging, does not.
+  function goTo(i, step = i === st.at + 1) { const before = st.at; st.at = clamp(i, 0, rp.plays.length - 1); drawReplay(step && st.at !== before); }
+  function run() { stop(); hold = 0; const tick = () => { timer = setTimeout(() => { if (!root.isConnected || !root.querySelector("[data-play]")) return stop(); goTo(st.at + 1); if (timer) tick(); }, Math.max(1300 / st.speed, hold)); }; tick(); }
 
   // Says up front which weeks were graded from projections published before kickoff.
   function weeksNote(weeks) {
@@ -459,12 +483,12 @@ const SimPage = (() => {
     else if ("retry" in d) draw();
     else if (d.feature || "random" in d) get(rp.file).then(r => { stop(); let i = d.feature ? r.featured[d.feature] : st.sim; while (!d.feature && (i === st.sim || Object.values(r.featured).includes(i))) i = Math.floor(Math.random() * r.sims.length); go({ sim: i, at: 0 }, false); });
     else if ("play" in d) { if (timer) { stop(); drawReplay(); } else { if (st.at >= rp.plays.length - 1) st.at = 0; run(); drawReplay(); } }
-    else if (d.go) { const m = d.go.match(/^drive(-?1)$/), k = rp.drives.indexOf(rp.of.get(st.at)); goTo(!m ? st.at + +d.go : rp.drives[k + +m[1]]?.plays[0].i ?? (+m[1] > 0 ? rp.plays.length - 1 : 0)); }
-    else if (d.drive) goTo(+d.drive);
+    else if (d.go) { const m = d.go.match(/^drive(-?1)$/), k = rp.drives.indexOf(rp.of.get(st.at)); m ? goTo(rp.drives[k + +m[1]]?.plays[0].i ?? (+m[1] > 0 ? rp.plays.length - 1 : 0), false) : goTo(st.at + +d.go); }
+    else if (d.drive) goTo(+d.drive, false);
   }
   function onInput(e) {
     const t = e.target, d = t.dataset;
-    if ("seek" in d) goTo(+t.value);
+    if ("seek" in d) goTo(+t.value, false);
     else if (e.type !== "change") return;
     else if ("target" in d) go({ target: t.value }, false);
     else if ("record" in d) go({ record: t.value }, false);
@@ -494,7 +518,7 @@ const SimPage = (() => {
     return draw();
   }
   const show = h => { st = { ...st, line: null, ...readHash(h) }; return draw({ top: true }); };
-  return { mount, show, hash, readHash, split, fair, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, clockText, stop, STAT };
+  return { mount, show, hash, readHash, split, fair, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, clockText, stop, STAT };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 

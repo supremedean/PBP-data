@@ -897,7 +897,7 @@ Built 2026-12-25 on made-up sample games, while Phases 4 and 5 were in progress.
 | Visual | What it shows |
 |---|---|
 | Game | Chance of winning, margin against the spread, total against the line, score map, quarters, team totals, which players move together |
-| Replay | Typical game, upset, shootout, blowout or random: field, drives, play feed, clock, win probability as it goes, box score so far |
+| Replay | Typical game, upset, shootout, blowout or random: field, drives, play feed, clock, win probability as it goes, box score so far. The next play to score sets off an animation, still for anyone who has motion turned off |
 | Box score | Median, average or 25th to 75th percentile. Every player opens his chart |
 | Player | Distribution with the line, any typed line, fair odds, other lines, projected snaps and reasons, how each input moved it |
 | Why | Waterfall for the margin, the total or a player stat |

@@ -33,6 +33,13 @@ for (const width of [320, 390]) {
   await tap("[data-tab=replay]"); await page.waitForSelector("[data-live=field] svg"); await fits("replay");
   for (const f of ["upset", "shootout", "blowout"]) { await tap(`[data-feature=${f}]`); await page.waitForSelector(`[data-feature=${f}][aria-pressed=true]`); }
   await page.selectOption("[data-speed]", "4"); await tap("[data-play]"); await page.waitForFunction(() => +document.querySelector("[data-seek]").value > 3); await tap("[data-play]"); assert.equal(await text("[data-play]"), "Play");
+  // Stepping onto a score plays its animation, and dragging to the same play does not.
+  const seek = n => page.locator("[data-seek]").evaluate((e, n) => { e.value = n; e.dispatchEvent(new Event("input", { bubbles: true })); }, n), last = +await page.locator("[data-seek]").getAttribute("max");
+  const banner = () => page.locator(".smBanner").count(); let scored = 0;
+  await seek(0);
+  for (let i = 1; i < last && !scored; i++) { await page.locator("[data-go='1']").evaluate(e => e.click()); if (await banner()) scored = i; }
+  assert.ok(scored, "no score animation"); await page.waitForTimeout(1000); await fits("score");
+  await seek(scored - 1); assert.equal(await banner(), 0); await seek(scored); assert.equal(await banner(), 0);
   await tap("[data-drive] >> nth=5"); await fits("replay mid-game");
   await page.locator("[data-seek]").evaluate(e => { e.value = e.max; e.dispatchEvent(new Event("input", { bubbles: true })); }); assert.match(await text("[data-live=score]"), /Final/); await fits("replay end");
   await tap("[data-random]"); await page.waitForSelector("[data-random][aria-pressed=true]");
