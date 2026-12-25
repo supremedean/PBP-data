@@ -1,0 +1,126 @@
+# Simulator output format, version 1
+
+Three kinds of file, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
+
+| File | Contents | Loaded |
+|---|---|---|
+| `data/sim/index.json` | One short row per game | When the tab opens |
+| `data/sim/<season>-wk<week>/<game_id>.json` | Distributions, factors, correlations | When a game opens |
+| `data/sim/<season>-wk<week>/<game_id>-replay.json` | 200 stored sims, every play | When the replay opens |
+| `data/sim/record.json` | Track record | When that page opens |
+
+`game_id` is the nflverse ID. `meta.espn` joins it to the site's schedule. Each file must stay under 300 KB.
+A reader refuses a `schema` it does not know. New optional fields do not change the number; renamed or removed ones do.
+`meta.versions` holds `format`, `store` (when the data store was built), `sources` (date of the newest file behind each table), and `inputs` and `params`,
+fingerprints of all source file dates and of the saved parameters. Two runs with the same versions, `as_of`, seed and code should match.
+`"sample": true` marks made-up data, and the page puts a banner over it.
+
+## What the engine hands over
+
+`sim.export.game.build(...)` takes the engine's play log (`Game.play()`) plus:
+
+- **Two player columns in the log**, slot numbers in the offense's own list, or -1: `passer` (passes, spikes and sacks) and `player`
+  (the intended receiver on passes, the ball carrier on runs, scrambles and kneels). Each side has one kicker, so kicks need no column.
+  `sim.export.stats.attach(log, slots, kickers)` turns slots into places in the players list. Every player stat is counted from these,
+  so box scores add up to the team by construction.
+- **`snaps`**, an array of players by sims: offensive snaps played. Optional.
+- **`players`**, a list of `{id, name, team: "home"|"away", pos, snap_share: {recent, projected}, reasons: [..], status}`. `id` is the `gsis_id`.
+- **`stages`**, for the Why panel: `[(label, note, log, sims), ...]`, cumulative runs with the same seed, starting from two average teams at a neutral site.
+  The last one is the projection itself. Fewer sims are fine for the earlier ones.
+  `steps`, `[(label, note, home points, away points), ...]`, is a shorter form that explains the margin and total but not single players.
+
+`python -m sim.export 2026_17_BUF_NE` does all of this for a real game from `sim.project` and writes both files.
+
+## Distributions
+
+Every distribution has the same shape:
+
+```
+{"mean": 61.2, "q": [18, 36, 57, 82, 109], "from": 0, "n": [412, 3, 0, 9, ...]}
+```
+
+- `q` holds the 10th, 25th, 50th, 75th and 90th percentiles.
+- `n[i]` is how many sims landed exactly on `from + i`. Counts add up to `meta.sims`, or for a player to the sims where they took a snap, since a bet on someone who doesn't play is void. The page works out any line, bin or percentile from them.
+- If a calibration layer ships, it changes these counts, so the chart and P(over) can never disagree. Counts may then be decimals.
+
+A distribution with a market line also has `line`:
+
+```
+"line": {"value": 58.5, "open": 55.5, "at": "2026-12-25T03:05:09Z", "book": "DraftKings", "over": 0.487, "push": 0, "price": null}
+"alts": [[49.5, 0.581, 0], ...]          // line, P(over), P(push)
+```
+
+`price` is `[over, under]` in American odds when a source has it. ESPN has none for the NFL, so it is null and the page shows fair odds alone.
+
+## Game file
+
+| Key | Contents |
+|---|---|
+| `schema`, `sample` | 1, and true for made-up data |
+| `meta` | `game`, `espn`, `season`, `week`, `kickoff`, `as_of`, `sims`, `seed`, `versions`, `neutral`, `venue`, `roof`, `home` and `away` (`abbr`, `name`, `color`), `market` (`home_by`, `total`, `at`, `book`), `weather`, `trust` (the correction toward the book, or null when it was not applied), `out` (`name`, `team`, `pos`, `status`), `unused` (inputs shown but not used in the projection), optional `inactives` (`at`, `home` and `away` lists of names) |
+| `win` | `home`, `away`, `tie`, adding to 1, and `overtime` |
+| `margin`, `total` | Distributions, home minus away for margin. `line.over` on margin means the home team covers |
+| `score` | `home` and `away` distributions |
+| `joint` | `{"step": 4, "n": [[..]]}`: rows are home score bands, columns away. The last band is open-ended |
+| `periods` | `{"Q1": {"home": dist, "away": dist}, ...}` for Q1 to Q4, H1 and H2 |
+| `first_td` | `other` (defense or return) and `none`; each player has a `first_td` |
+| `team` | `home` and `away`, each `{stat: dist}` |
+| `players` | Below |
+| `factors` | `margin`, `total` and `players[id][stat]`, each `[start, change, change, ...]` in the order of `labels`. Optional `from`: the step that player lists start at, because the first steps have no players in them |
+| `correlations` | `pairs`: `[id, stat, id, stat, r, pA, pB, both]` for two players. `game`: `[id, stat, r with total, r with home margin]` |
+
+`home_by` is points the home team is favored by, as in nflverse. `pA`, `pB` and `both` are chances of going over each player's line, or the median when there is no line.
+
+**Team stats:** `PLAYS ATT CMP PASSY RUSH RUSHY SACK TO FD`. `PASSY` is before sack yards, so it equals the receivers' total.
+
+**Player:** `{id, name, team, pos, snap_share, reasons, status, p_play, first_td, stats: {stat: dist}}`. `p_play` is the share of sims in which they play.
+
+**Player stats:** the site's keys, `PASSY CMP ATT PASSTD RUSHY RUSH RECY REC`, plus `INT RUSHTD RECTD TGT LONGREC LONGRUSH TD FGM KPTS SNAPS`.
+`TD` counts rushing and receiving touchdowns, so P(anytime) is 1 minus the share at zero. Scrambles and kneels count as carries, as the NFL counts them.
+When `meta.trust` is set, every player stat with a line has been corrected toward that line (`sim/calibrate/trust.py`): counts, range, average, `line.over` and `alts` alike.
+`line.raw` is the simulator's own P(over) before that, with pushes left out. Weekly grading refits the correction on it. Corrected stats no longer add up to the team exactly.
+A player's list in `factors` then ends with one more step for the correction, which the margin and total don't have.
+A stat a player almost never records (mean under 0.02) is left out.
+
+## Replay file
+
+`{"schema", "sample", "game", "as_of", "seed", "of": 10000, "players": [id, ..], "names": [[name, "home"|"away"], ..], "codes": [[side, kind, result, scored, try_points], ..], "featured": {"typical": 17, ...}, "sims": [..]}`
+
+`of` is how many sims the stored ones were picked from. The file may be older than the game file, because runs close to kickoff only rewrite the game file.
+So it carries its own names and times, and the page shows those. An index row with `"replay": null` has no replay yet.
+
+One sim is `{"home": 27, "away": 20, "periods": [41, 44, 38, 45], "pass": [[0, player], ..], k, c, y, g, d, a, w}`. The one-letter fields are strings with one character per play:
+
+| Field | Value |
+|---|---|
+| `k` | Index into `codes` |
+| `c` | Seconds the play took off the clock |
+| `y` | Yards to the end zone before the snap |
+| `g` | Yards gained, plus 50 |
+| `d` | 0 for kickoffs, else 4 x (yards to go - 1) + down |
+| `a` | 0 for nobody, else 1 + index of the target, runner or kicker (the passer on a sack) |
+| `w` | Home win probability before the snap, 0 to 90 for 0 to 100% |
+
+`periods` is how many plays each quarter or overtime has. `pass` lists each change of passer: from which play, and who (both teams in one list).
+Characters stand for numbers in the order of `ALPHABET` in `sim/export/replay.py`. Drives and box scores are rebuilt from the plays, so they cannot disagree with them.
+
+Win probability is fitted to the same game's own sims: how often teams in that spot went on to win.
+
+## Track record file
+
+```
+{"schema": 1, "sample": false, "updated": "...", "from": "2026-09-10", "to": "2026-12-22", "lines": "last"|"open",
+ "stats": [{"stat": "all", "n": 5252, "brier": {"sim": .., "old": .., "book": null}, "crps": {"sim": .., "old": ..},
+            "inside": {"50": 0.51, "80": 0.80},
+            "calibration": [[average chance, how often it hit, props], ..],
+            "clv": {"n": 4100, "toward": 1980, "away": 1650, "move": 0.12}}, ..],
+ "games": {"n": 224, "margin": {"sim": 9.8, "line": 9.6}, "total": {"sim": .., "line": ..}, "win_brier": {"sim": .., "line": ..},
+           "ats": [won, lost, push], "ou": [won, lost, push], "calibration": [[..], ..]},
+ "weeks": [{"season": 2026, "week": 15, "n": 310, "brier": {"sim": .., "old": ..}, "live": true}, ..]}
+```
+
+- `stats` has one entry for `all` and one per player stat. `calibration` is on P(over).
+- `brier.book` needs prices, so it stays null while we use free lines. The coin-flip score is always 0.25.
+- `clv`: of the props where the sim leaned one way at the opening line, how many lines later moved toward it or away from it. The rest did not move. `move` is the average move toward the sim, in units of the stat's typical spread.
+- `weeks[].live` is true for a week graded from projections published before kickoff, and false for a backtest.
+- Any missing number is null. The page says "not yet" and draws nothing for it.
