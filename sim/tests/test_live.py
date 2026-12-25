@@ -1,5 +1,6 @@
 """The run planner, the publishing rules, inputs for coming games, and grading what was published."""
 import json
+import subprocess
 from datetime import timedelta
 
 import numpy as np
@@ -196,6 +197,38 @@ def test_the_switch_stops_publishing(monkeypatch):
         live.only_in_actions()
     monkeypatch.setattr(plan, "LIVE", True)
     live.only_in_actions()
+
+
+# ---- pushing, on a small made-up repo
+
+def test_a_refused_push_is_redone_on_top_of_the_other_change(tmp_path, monkeypatch):
+    def git(where, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=where, check=True, capture_output=True, text=True).stdout
+    server, mine, other = (tmp_path / n for n in ("server", "mine", "other"))
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(server))
+    git(tmp_path, "clone", "-q", str(server), str(other))
+    git(other, "checkout", "-q", "-b", "main")
+    (other / "schedule.txt").write_text("old")
+    git(other, "add", "."), git(other, "commit", "-qm", "start"), git(other, "push", "-q", "origin", "main")
+    git(tmp_path, "clone", "-q", str(server), str(mine))
+    git(mine, "config", "user.name", "t"), git(mine, "config", "user.email", "t@example.com")
+    monkeypatch.setattr(live, "ROOT", mine)
+    monkeypatch.setattr(live.time, "sleep", lambda s: None)
+    calls = []
+
+    def change():
+        calls.append(1)
+        (mine / "data/sim").mkdir(parents=True, exist_ok=True)
+        (mine / "data/sim/index.json").write_text("{}")
+        (mine / "schedule.txt").write_text("a download that must not be committed")
+        if len(calls) == 1:   # the site's update job pushes in between
+            (other / "schedule.txt").write_text("new")
+            git(other, "commit", "-qam", "update"), git(other, "push", "-q", "origin", "main")
+    assert live.publish("Update simulations", change) and len(calls) == 2
+    git(other, "pull", "-q", "origin", "main")
+    assert (other / "schedule.txt").read_text() == "new" and (other / "data/sim/index.json").exists()
+    assert git(other, "log", "--format=%s").split("\n")[:2] == ["Update simulations", "update"]
+    assert not live.publish("Nothing new", lambda: None)
 
 
 # ---- inputs for coming games
