@@ -5487,9 +5487,10 @@ function drawLivePlay(game){
 }
 // Live player lines, from ESPN's feed of DraftKings' live odds.
 async function liveLines(lg,game,names){
- const items=[];
+ // ESPN keeps an answer for 15 minutes, too old for a live line. The minute asks for a new one, shared by everyone looking then.
+ const items=[],minute=Math.floor(Date.now()/60000);
  for(let page=1,pages=1;page<=pages&&page<=3;page++){
-  const res=await fetch(coreFeed(lg,game.id)+"/odds/200/propBets?limit=1000&page="+page,{cache:"no-store",signal:AbortSignal.timeout(12000)});
+  const res=await fetch(coreFeed(lg,game.id)+"/odds/200/propBets?limit=1000&page="+page+"&t="+minute,{cache:"no-store",signal:AbortSignal.timeout(12000)});
   if(res.status===404)return {lines:{},names:names||{}};
   if(!res.ok)throw Error("Unavailable");
   const data=await res.json();pages=data.pageCount||1;items.push(...data.items||[]);
