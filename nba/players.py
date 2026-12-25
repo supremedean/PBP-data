@@ -21,7 +21,8 @@ def params():
 def minute_inputs(f):
     fast, slow, mean, started = f["fast"], f["slow"], f["mean"], f["started"]
     a = slow * (48 - slow) / 576
-    return [1., fast, slow, mean, started, f["gone_same"] * a, f["gone_other"] * a, f["gone_same"], f["gone_other"], float(f["moved"]), min(f["away_days"], 30) * slow / 30, float(f["back_to_back"]) * slow / 30]
+    return [1., fast, slow, mean, started, f["gone_same"] * a, f["gone_other"] * a, f["gone_same"], f["gone_other"], float(f["moved"]), min(f["away_days"], 30) * slow / 30, float(f["back_to_back"]) * slow / 30,
+            max(slow - 30, 0), max(fast - 34, 0)]  # heavy minutes rarely get heavier
 
 
 def play_inputs(f):
@@ -60,8 +61,8 @@ def side(feats, p, prior=PRIOR, shots=SHOTS):
     keep = np.argsort(-m * play, kind="stable")[:LAST]
     m, play = m[keep], play[keep]
     for _ in range(4):  # 240 minutes a side; those in the middle of the range give and take the most
-        room = np.maximum(m, 1) * (46 - m)
-        m = np.clip(m + room / (room * play).sum() * (240 - (m * play).sum()), 1, 41)
+        room = np.maximum(m, 1) * (41 - m)
+        m = np.clip(m + room / (room * play).sum() * (240 - (m * play).sum()), 1, 39)
     sd = np.interp(m, p["spread_at"], p["spread"])
     st = np.array([np.clip(feats[k]["started"], .02, .98) for k in keep])
     return keep, m, play, sd, st, np.array([rates(feats[k], prior, shots) for k in keep])
