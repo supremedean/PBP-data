@@ -1,0 +1,33 @@
+// Taps through every NBA view of the Simulator tab on phone-sized screens. Needs Playwright and a served copy of the site.
+// Run: python -m nba.sample, copy nba/cache/sample to data/sim-nba of the copy, then node nba/tests/phone.mjs http://localhost:8123/index.html
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright"), url = process.argv[2], browser = await chromium.launch();
+await Promise.all([320, 390].map(async width => {
+  const page = await (await browser.newContext({ viewport: { width, height: 780 }, hasTouch: true, isMobile: true })).newPage(), errors = [], tap = s => page.locator(".sim " + s).first().tap();
+  page.on("pageerror", e => errors.push(e.message));
+  const fits = async name => assert.deepEqual(await page.evaluate(() => {
+    const out = [];
+    if (document.documentElement.scrollWidth > innerWidth) out.push("page scrolls sideways");
+    for (const s of document.querySelectorAll(".sim svg:not(.has)")) { const a = s.getBoundingClientRect(); for (const t of s.querySelectorAll("text")) { const b = t.getBoundingClientRect(); if (b.left < a.left - 1.5 || b.right > a.right + 1.5) out.push("cut off: " + t.textContent); } }
+    for (const b of document.querySelectorAll(".sim button,.sim select")) if (b.getBoundingClientRect().height < 43) out.push("small button: " + b.textContent);
+    if (/NaN|undefined|null/.test(document.querySelector(".sim").innerText)) out.push("broken text");
+    return out;
+  }), [], `${name} at ${width}px`);
+  await page.goto(url + "#sim"); await page.waitForSelector(".sim [data-league=nba]");
+  await tap("[data-league=nba]"); await page.waitForSelector(".sim [data-game^=nba-]"); await fits("games");
+  assert.equal(new URL(page.url()).hash, "#sim/nba");
+  await tap("[data-game^=nba-]"); await page.waitForSelector(".sim [data-chart=joint] svg"); await fits("game");
+  assert.equal(await page.locator(".sim [data-tab=replay],.sim [data-tab=yours]").count(), 0);
+  await tap("[data-tab=box]"); await page.waitForSelector(".sim [data-player]"); await fits("box"); await tap("[data-mode=range]"); await fits("ranges");
+  await tap("[data-player]"); await page.waitForSelector(".sim [data-chart=player] svg"); await fits("player");
+  for (const s of await page.locator(".sim [data-pick]").evaluateAll(l => l.map(b => b.dataset.pick))) { await tap(`[data-pick="${s}"]`); await page.waitForSelector(`.sim [data-pick="${s}"][aria-pressed=true]`); await fits("player " + s); }
+  await tap("[data-back]"); await tap("[data-tab=why]"); await page.waitForSelector(".sim [data-chart=why] svg"); await fits("why");
+  await tap("[data-top=games]"); await page.waitForSelector(".sim [data-league=nba][aria-pressed=true]"); await tap("[data-top=record]"); await page.waitForSelector(".sim [data-chart=calibration] svg"); await fits("track record");
+  await tap("[data-league=nfl]"); await page.waitForFunction(() => location.hash === "#sim/record"); await page.waitForSelector(".sim [data-chart=calibration] svg"); await fits("NFL record");
+  await tap("[data-top=games]"); await page.waitForSelector(".sim [data-game]:not([data-game^=nba-])");
+  await page.goBack(); await page.goBack(); await page.waitForFunction(() => location.hash === "#sim/nba/record"); await page.waitForSelector(".sim [data-league=nba][aria-pressed=true]");
+  assert.deepEqual(errors, []); console.log(`${width}px: every NBA view works`);
+}));
+await browser.close();

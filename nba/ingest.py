@@ -12,11 +12,12 @@ import re
 import statistics
 import time
 import urllib.error
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import polars as pl
+
+from .net import CURRENT, NBA_TEAMS, get
 
 RAW = Path(__file__).resolve().parent / "cache" / "raw"
 BASE = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/"
@@ -27,31 +28,14 @@ FILES = {
     "schedule": "espn_nba_schedules/nba_schedule_{}.parquet",
 }
 ODDS = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events/{0}/competitions/{0}/odds"
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; PBP-Sim/1.0)"}
-CURRENT = 2027
-NBA_TEAMS = range(1, 31)  # ESPN ids; anything else is an all-star or exhibition side
 GAME_TYPES = (2, 3, 5)  # regular season, playoffs, play-in
-
-
-def get(url, tries=4, timeout=90):
-    for i in range(tries):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=timeout) as r:
-                return r.read()
-        except urllib.error.HTTPError as err:
-            if err.code == 404 or i == tries - 1:
-                raise
-        except OSError:
-            if i == tries - 1:
-                raise
-        time.sleep(2 ** i)
 
 
 def path(name, season):
     return RAW / f"{name}_{season}.parquet"
 
 
-def download(seasons, max_age=3 * 3600):
+def download(seasons, max_age=3 * 3600, names=tuple(FILES)):
     RAW.mkdir(parents=True, exist_ok=True)
 
     def one(job):
@@ -65,7 +49,7 @@ def download(seasons, max_age=3 * 3600):
         os.replace(tmp, file)
 
     with ThreadPoolExecutor(4) as ex:
-        list(ex.map(one, [(n, s) for n in FILES for s in seasons]))
+        list(ex.map(one, [(n, s) for n in names for s in seasons]))
 
 
 def number(value):

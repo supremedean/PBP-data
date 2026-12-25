@@ -1,0 +1,175 @@
+"""What reaches the site: chances that match the price, sensible files, and runs at the right times."""
+import json
+from datetime import datetime, timedelta, timezone
+
+import numpy as np
+import pytest
+
+from nba import export, feed, live, record, sample
+
+AT = datetime(2027, 1, 9, 12, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture(scope="module")
+def files():
+    return sample.files(1500)
+
+
+def total(d):
+    return sum(d["n"])
+
+
+def test_files_are_complete(files):
+    for main, row, past in files:
+        assert not live.problems(main)
+        assert len(json.dumps(main)) < 300_000
+        assert main["win"]["home"] + main["win"]["away"] == pytest.approx(1, abs=2e-4)
+        assert sum(map(sum, main["joint"]["n"])) == main["meta"]["sims"]
+        for p in main["players"]:
+            sizes = {total(d) for d in p["stats"].values()}
+            assert len(sizes) == 1 and sizes.pop() == pytest.approx(p["p_play"] * main["meta"]["sims"], abs=1.5)
+        assert past["props"]
+
+
+def test_games_land_on_the_line(files):
+    for main, *_ in files:
+        m = main["meta"]["market"]
+        assert main["margin"]["mean"] == pytest.approx(m["home_by"], abs=1.5) and main["total"]["mean"] == pytest.approx(m["total"], abs=2)
+
+
+def test_steps_add_up_to_the_projection(files):
+    for main, *_ in files:
+        f = main["factors"]
+        assert sum(f["margin"]) == pytest.approx(main["margin"]["mean"], abs=.05) and sum(f["total"]) == pytest.approx(main["total"]["mean"], abs=.05)
+        stats = {p["id"]: p["stats"] for p in main["players"]}
+        for pid, moves in f["players"].items():
+            for s, v in moves.items():
+                assert sum(v) == pytest.approx(stats[pid][s]["mean"], abs=.05), (pid, s)
+
+
+def test_chances_sit_between_the_price_and_the_simulator(files):
+    seen = 0
+    for main, *_ in files:
+        for p in main["players"]:
+            for d in p["stats"].values():
+                x = d.get("line")
+                if x:
+                    shown, low, high = x["over"] / (1 - x["push"]), *sorted((x["raw"], x["book_over"]))
+                    assert low - .03 <= shown <= high + .03
+                    assert abs(shown - x["book_over"]) <= abs(shown - x["raw"]) + .06
+                    seen += 1
+    assert seen > 30
+
+
+def test_lineups_and_doubts_reach_the_file(files):
+    first, second = files[0][0], files[1][0]
+    assert first["meta"]["lineups"] and not second["meta"]["lineups"]
+    assert all("starter" in p["reasons"][0] or "starting five" in p["reasons"][0] for p in first["players"])
+    doubt = [p for p in second["players"] if p["status"]]
+    assert len(doubt) == 2 and all(p["p_play"] == pytest.approx(.6, abs=.06) for p in doubt)
+    assert [o["name"] for o in first["meta"]["out"]] == ["Player B6", "Player A6"]
+
+
+def test_book_chances():
+    line, book, alts = export.book_line({"line": 20.5, "open": 19.5, "over": -110, "under": -110, "alts": [[20, -150], [25, 200]]}, "now")
+    assert line["value"] == 20.5 and book == .5 and alts == [(19.5, -150), (24.5, 200)]
+    line, book, _ = export.book_line({"line": None, "over": None, "under": None, "alts": [[5, -400], [8, 110]]}, "now")
+    assert line["value"] == 7.5 and line["price"] == [110, None] and .42 < book < .48
+    assert export.book_line({"line": None, "alts": []}, "now")[0] is None
+
+
+# ---- when runs happen
+
+def game(i, tip, spread=-3.):
+    return {"game_id": i, "tip": tip, "spread": spread}
+
+
+def done(i, tip, as_of, lineups=False):
+    return {"games": [{"espn": str(i), "game": f"nba-{i}", "kickoff": live.iso(tip), "as_of": live.iso(as_of), "lineups": lineups}]}
+
+
+NONE = {"games": []}
+
+
+def test_a_game_waits_for_its_line():
+    g = game(1, AT + timedelta(hours=9))
+    assert [j.kind for j in live.due([g], NONE, AT, None)] == ["planned"]
+    assert live.due([game(1, g["tip"], None)], NONE, AT, None) == []
+    assert live.due([g], done(1, g["tip"], AT - timedelta(minutes=10)), AT, None) == []
+    assert live.due([g], done(1, g["tip"], AT - timedelta(hours=6)), AT, None)  # the 10-hour run came since
+
+
+def test_lineups_start_the_last_run_once():
+    tip = AT + timedelta(minutes=25)
+    g, old = game(1, tip), done(1, tip, AT - timedelta(hours=1))
+    assert [j.kind for j in live.due([g], old, AT, lambda g: True)] == ["lineups"]
+    assert live.due([g], old, AT, lambda g: False) == []
+    assert [j.kind for j in live.due([g], old, tip - timedelta(minutes=10), lambda g: False)] == ["late"]
+    assert live.due([g], done(1, tip, AT, True), AT, lambda g: True) == []
+    assert live.due([g], old, tip - timedelta(minutes=3), lambda g: True) == []
+
+
+def test_a_run_stays_for_lineups_and_then_ends():
+    clock, tip, index, kinds = [AT], AT + timedelta(hours=2), {"games": []}, []
+
+    def work(jobs):
+        kinds.extend(j.kind for j in jobs)
+        index["games"] = done(1, tip, clock[0], jobs[0].kind == "lineups")["games"]
+        return index["games"]
+
+    def sleep(s):
+        clock[0] += timedelta(seconds=s)
+
+    out = tip - timedelta(minutes=27)
+    assert live.loop(320, work, lambda at: ([game(1, tip)], index), lambda g: clock[0] >= out, lambda: clock[0], sleep) is False
+    assert kinds == ["planned", "lineups"] and out <= clock[0] < tip - timedelta(minutes=15)
+
+
+def test_a_failing_game_is_not_tried_forever():
+    tries = []
+    live.loop(0, lambda jobs: tries.append(1) or [], lambda at: ([game(1, AT + timedelta(hours=9))], NONE), lambda g: False, lambda: AT, lambda s: None)
+    assert len(tries) <= 2
+
+
+def test_nothing_is_published_after_the_tip(tmp_path, files):
+    main, row, past = files[0]
+    live.save(tmp_path / "raw", main, row, past)
+    live.take([row], tmp_path / "raw", tmp_path / "site", live.utc(row["kickoff"]) + timedelta(minutes=1))
+    assert live.read_index(tmp_path / "site")["games"] == []
+    live.take([row], tmp_path / "raw", tmp_path / "site", live.utc(row["kickoff"]) - timedelta(minutes=9))
+    assert (tmp_path / "site" / row["file"]).exists()
+    live.take([], tmp_path / "raw", tmp_path / "site", live.utc(row["kickoff"]) + timedelta(days=4))
+    assert live.read_index(tmp_path / "site")["games"] == [] and not (tmp_path / "site" / row["file"]).exists() and (tmp_path / "site" / "past" / "900.json").exists()
+
+
+# ---- who is available
+
+def test_injury_reports_decide_who_is_available(monkeypatch):
+    names = {i: (f"P{i}", "G") for i in range(1, 12)}
+    monkeypatch.setattr(feed, "squad", lambda t: names)
+    monkeypatch.setattr(feed, "sheet", lambda g, t: (set(range(1, 11)), set()))
+    hurt = {1: ("Out", "Left Knee", "2027-03-01"), 2: ("Day-To-Day", "Back", None), 3: ("Day-To-Day", "Back", None), 4: ("Out", "Foot", "2027-01-05")}
+    lines = {(p, "PTS"): {} for p in (2, 5, 6, 7, 8)}
+    rows, facts, out = feed.available({"game_id": 1, "tip": AT}, 9, hurt, lines)
+    assert {o["player"] for o in out} == {1, 11}
+    assert facts[2]["chance"] == feed.LISTED and facts[3]["chance"] == feed.UNLISTED and facts[4]["chance"] == feed.CHANCE["doubtful"] and facts[5]["chance"] == 1
+    assert facts[2]["status"] == "Day-To-Day (back)" and "first" not in facts[2]
+    monkeypatch.setattr(feed, "sheet", lambda g, t: (set(range(2, 11)), {2, 5, 6, 7, 8}))
+    _, facts, _ = feed.available({"game_id": 1, "tip": AT}, 9, hurt, lines)
+    assert facts[2] == {"chance": 1., "status": None, "first": 1.} and facts[9]["first"] == 0
+
+
+# ---- the track record
+
+def test_a_finished_game_is_graded_once(tmp_path, files):
+    main, row, past = files[0]
+    live.save(tmp_path / "raw", main, row, past)
+    live.take([row], tmp_path / "raw", tmp_path, live.utc(row["kickoff"]) - timedelta(minutes=9))
+    real = {int(p["id"]): {s: 6 for s in record.STATS} for p in main["players"][:3]}
+    old = {(900, p["name"], s, d["line"]["value"]): .5 for p in main["players"] for s, d in p["stats"].items() if d.get("line")}
+    got = record.grade_live(tmp_path, {}, {900: ((110, 100), real)}, old)["900"]
+    n = sum(1 for p in main["players"][:3] for s, d in p["stats"].items() if s in record.STATS and d.get("line") and d["line"]["price"][1] is not None)
+    assert got["props"]["all"]["n"] == n > 0 and got["props"]["all"]["old"] == pytest.approx(n / 4)
+    assert record.grade_live(tmp_path, {"900": got}, {900: ((110, 100), real)}, old) == {}
+    page = record.record(json.loads(record.BACKTEST.read_text()) + [got], "2027-01-10T00:00:00Z")
+    assert page["weeks"][-1]["live"] and not page["weeks"][0]["live"] and page["games"]["n"] == 300

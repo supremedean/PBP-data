@@ -1,0 +1,195 @@
+"""Turns one simulated NBA game into the file the Simulator tab reads.
+
+The layout is the NFL one in sim/export/FORMAT.md, with `meta.league` set to "nba". What differs is listed there under "NBA files".
+"""
+import json
+from pathlib import Path
+
+import numpy as np
+
+from sim.calibrate.distribution import Recalibration, from_sims, logit, over, sigmoid
+from sim.export.game import SCHEMA, correlations, dist, r
+
+from .engine import B
+from .project import PROPS, simulate
+
+PLAYER = {"MIN": (), **{k: PROPS[k] for k in ("PTS", "REB", "AST", "3PM", "PRA", "P+R", "P+A", "R+A", "STL", "BLK")}, "TOV": ("TOV",)}
+TEAM = ("REB", "AST", "3PM", "3PA", "FGM", "FGA", "FTM", "FTA", "TOV", "STL", "BLK")
+STEP, START, BANDS = 5, 80, 15  # the score map runs from 80 to 154
+LEAST_MINUTES = 6
+SHORT = 1500  # sims for each step of the explanation
+PAIRS = dict.fromkeys("GFC", ["PTS", "REB", "AST", "3PM"])
+VIG = 1.07  # DraftKings' usual cut on a "20 or more points" price, which is offered on one side only
+STEPS = (("Usual role", "Recent minutes and production, against an average opponent at an average pace"),
+         ("Today's lineup", "Who is out, who starts if it has been announced, and rest"),
+         ("Opponent and pace", "How fast both teams play, and what the opponent gives up"),
+         ("Betting line", "Moves the average score to the betting line, which also covers home court and anything we don't model"))
+LAST = ("DraftKings' price", "Pulls the chance toward the one in the book's price, because the simulator hasn't beaten the book")
+
+
+def implied(price):
+    return -price / (100 - price) if price < 0 else 100 / (100 + price)
+
+
+def book_line(x, at):
+    """(line for the page, the book's chance of the over with its cut removed, alternate lines) from one entry of props.json."""
+    # "20 or more" pays from 20 up, so it is the same bet as over 19.5.
+    alts = [(a - .5, price) for a, price in x.get("alts") or [] if a >= 1]
+    if x.get("line") is not None and x.get("over") and x.get("under"):
+        up, down = implied(x["over"]), implied(x["under"])
+        return {"value": x["line"], "open": x.get("open"), "at": at, "book": "DraftKings", "price": [x["over"], x["under"]]}, up / (up + down), alts
+    if not alts:
+        return None, None, []
+    value, price = min(alts, key=lambda a: abs(implied(a[1]) / VIG - .5))
+    return {"value": value, "open": None, "at": at, "book": "DraftKings", "price": [price, None]}, min(.97, implied(price) / VIG), alts
+
+
+def slide(low, probs, line, book, trust):
+    """(corrected probabilities, the simulator's own chance of the over). The over ends up most of the way from the simulator's chance
+    to the book's, and the rest of the distribution moves with it.
+
+    Unlike the NFL, NBA props have prices, so the pull is toward the chance in the price rather than toward even.
+    """
+    raw = over(low, probs, line)
+    if raw is None or not 1e-6 < raw < 1 - 1e-6:
+        return probs, raw
+    goal, a, b = sigmoid(logit(book) + trust * (logit(raw) - logit(book))), -30., 30.
+    for _ in range(40):
+        mid = (a + b) / 2
+        p = over(*Recalibration(mid).apply(low, probs), line)
+        a, b = (mid, b) if p is None or p > goal else (a, mid)
+    return Recalibration((a + b) / 2).apply(low, probs)[1], raw
+
+
+def toward(values, line, book, trust):
+    """`slide` for the sims' own values. Every sim keeps its rank, so links between players survive."""
+    low, probs = from_sims(values)
+    new, raw = slide(low, probs, line, book, trust)
+    if new is probs:
+        return values, raw
+    n = np.diff(np.rint(np.cumsum(new) * len(values)).astype(int), prepend=0)
+    out = np.empty_like(values)
+    out[np.argsort(values, kind="stable")] = np.repeat(low + np.arange(len(n)), n)
+    return out, raw
+
+
+def values(box, stat):
+    if stat == "MIN":
+        return np.rint(box[:, B["SEC"]] / 60).astype(int)
+    return box[:, [B[x] for x in PLAYER[stat]]].sum(1).astype(int)
+
+
+def variants(x, p):
+    """The game as it looks before each input is added: (game, settings, whether opponents count)."""
+    game, sides, context = x
+    blank = {**game, "spread": None, "total": None}
+    plain = [(t, rows, [{k: v for k, v in f.items() if k not in ("first",)} | {"gone_same": 0., "gone_other": 0., "back_to_back": False} for f in feats]) for t, rows, feats in sides]
+    still = {**p, "pace": 0., "opponent": dict.fromkeys(p["opponent"], 0.)}
+    return [((blank, plain, context), still), ((blank, sides, context), still), ((blank, sides, context), p)]
+
+
+def averages(sim, who):
+    """(margin, total, {player: {stat: average when he plays}})"""
+    out = {}
+    for _, j, k, row in who:
+        box = sim.box[:, j, k]
+        box = box[box[:, B["SEC"]] > 0]
+        if len(box) > 100:
+            out[row["player"]] = {s: float(values(box, s).mean()) for s in PLAYER}
+    m = sim.score.mean(0, dtype=float)
+    return m[0] - m[1], m.sum(), out
+
+
+def reasons(f, change, gone):
+    """Why a player's minutes differ today. `change` is what today's lineup did to his average, in minutes."""
+    out = []
+    if f.get("first") is not None:
+        out.append("Announced as a starter today" if f["first"] else "Not in today's announced starting five")
+    if change is not None and abs(change) >= 1:
+        because = f" with {gone} out" if gone and change > 0 else " because of who is available and rest"
+        n = round(abs(change))
+        out.append(f"About {n} {'more' if change > 0 else 'fewer'} minute{'' if n == 1 else 's'}{because}")
+    if f["back_to_back"]:
+        out.append("Second game in two days")
+    if f["moved"]:
+        out.append("New to this team, so his role is less certain")
+    return out
+
+
+def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=None):
+    """(game file, index entry, record of every prop for grading). x is (game, sides, context), as nba.features.walk yields it."""
+    game, sides, _ = x
+    sim, who = simulate([x], p, seed, sims, trials=(250, 250, 500, 5000))
+    score = sim.score.astype(int)
+    margin, total = score[:, 0] - score[:, 1], score.sum(1)
+    before = [averages(*simulate([y], q, seed, SHORT)) for y, q in variants(x, p)] + [averages(sim, who)]
+    named = all(any(f.get("first") for f in feats) for _, _, feats in sides)
+    pull = trust["lineups"] if named else trust["trust"]
+    feats = {f["player"]: f for _, _, fs in sides for f in fs}
+    usual = {t: ", ".join(o["name"] for o in outs[w] if o.get("usual", 0) >= 10) for w, (t, _, _) in zip(("home", "away"), sides)}
+
+    players, stats, played, priced, kept, record, moves = [], {s: [] for s in PLAYER}, [], {}, [], {}, {}
+    for _, j, k, row in who:
+        pid, box = row["player"], sim.box[:, j, k]
+        on = box[:, B["SEC"]] > 0
+        found = {s: book_line(lines[pid, s], props_at) for s in PLAYER if (pid, s) in lines}
+        if on.mean() < .02 or box[on, B["SEC"]].mean() / 60 < LEAST_MINUTES and not found:
+            continue
+        f, name = feats[pid], str(pid)
+        shift = [b[2][pid]["MIN"] for b in before[:2]] if all(pid in b[2] for b in before[:2]) else None
+        entry = {"id": name, "name": row["name"], "team": ("home", "away")[j], "pos": "GFC"[f["group"]], "status": facts[pid].get("status"), "p_play": r(on.mean()),
+                 "minutes": {"projected": r(box[on, B["SEC"]].mean() / 60, 1), "recent": r(f["slow"], 1)}, "reasons": reasons(f, None if shift is None else shift[1] - shift[0], usual[sides[j][0]]), "stats": {}}
+        for s in PLAYER:
+            v, (line, book, alts), raw = values(box, s), found.get(s, (None, None, [])), None
+            plain = v[on].mean()
+            if line:
+                v = v.copy()
+                v[on], raw = toward(v[on], line["value"], book, pull)
+                if raw is None:
+                    line, alts = None, []
+            if line:
+                priced[name, s] = line
+            elif v[on].mean() < .02:
+                stats[s].append(v)
+                continue
+            entry["stats"][s] = d = dist(v[on], line, [a for a, _ in alts], raw)
+            for a, (_, price) in zip(d.get("alts", []), alts):
+                a.append(price)
+            if line:
+                d["line"]["book_over"] = r(book, 4)
+                record[f"{pid}|{s}"] = [line["value"], *line["price"], r(raw, 4), r(d["line"]["over"] / max(1e-9, 1 - d["line"]["push"]), 4)]
+            stats[s].append(v)
+            path = [b[2].get(pid, {}).get(s) for b in before]
+            if None not in path and s != "MIN":
+                moves.setdefault(name, {})[s] = [r(path[0], 2)] + [r(b - a, 2) for a, b in zip(path, path[1:])] + ([r(v[on].mean() - plain, 2)] if line else [])
+        players.append(entry); played.append(on)
+    stats = {s: np.array(v) for s, v in stats.items()}
+    side = lambda v: {"home": dist(v[:, 0]), "away": dist(v[:, 1])}
+    quarters = sim.quarters.astype(int)
+    band = np.clip((score - START) // STEP, 0, BANDS - 1)
+    change = lambda i: [r(before[0][i], 2)] + [r(b[i] - a[i], 2) for a, b in zip(before, before[1:])]
+    home_by = -game["spread"]
+    line = lambda value: {"value": value, "at": at, "book": game["book"]}
+    key = f"nba-{game['game_id']}"
+    club = lambda t: {k: t[k] for k in ("abbr", "name", "color")}
+    meta = {"league": "nba", "game": key, "espn": str(game["game_id"]), "season": game["season"], "kickoff": game["tip"].strftime("%Y-%m-%dT%H:%M:%SZ"), "as_of": at, "sims": sims, "seed": seed,
+            "versions": versions or {}, "neutral": game["neutral"], "venue": game["venue"], "home": club(game["home"]), "away": club(game["away"]),
+            "market": {"home_by": home_by, "total": game["total"], "at": at, "book": game["book"]}, "trust": {"trust": pull}, "lineups": named,
+            "out": [{"team": w, "name": o["name"], "status": o["status"], "injury": o["injury"], "minutes": r(o.get("usual", 0), 0)} for w in ("away", "home") for o in outs[w]]}
+    main = {
+        "schema": SCHEMA, "sample": False, "meta": meta,
+        "win": {"home": r((margin > 0).mean(), 4), "away": r((margin < 0).mean(), 4), "tie": 0, "overtime": r((quarters[:, 4].sum(1) > 0).mean(), 4)},
+        "margin": dist(margin, line(home_by)), "total": dist(total, line(game["total"])), "score": side(score),
+        "joint": {"step": STEP, "from": START, "n": np.bincount(band[:, 0] * BANDS + band[:, 1], minlength=BANDS * BANDS).reshape(BANDS, BANDS).tolist()},
+        "periods": {k: side(quarters[:, q].sum(1)) for k, q in {"Q1": [0], "Q2": [1], "Q3": [2], "Q4": [3], "H1": [0, 1], "H2": [2, 3]}.items()},
+        "team": {w: {s: dist(sim.box[:, j, :, B[s]].sum(1).astype(int)) for s in TEAM} for j, w in enumerate(("home", "away"))},
+        "players": players,
+        "factors": {"labels": [s[0] for s in STEPS] + [LAST[0]], "notes": [s[1] for s in STEPS] + [LAST[1]], "margin": change(0), "total": change(1), "from": 0, "players": moves},
+        "correlations": correlations(players, stats, priced, margin, total, np.array(played), PAIRS)}
+    row = {"game": key, "league": "nba", "espn": meta["espn"], "season": game["season"], "kickoff": meta["kickoff"], "as_of": at, "sims": sims, "home": meta["home"], "away": meta["away"], "sample": False,
+           "file": f"games/{key}.json", "replay": None, "win": main["win"], "home_by": r(margin.mean(), 1), "total": r(total.mean(), 1), "score": [r(v, 1) for v in score.mean(0)], "lineups": named}
+    return main, row, {"as_of": at, "lineups": named, "home_by": home_by, "total": game["total"], "win": main["win"]["home"], "props": record}
+
+
+def load_trust():
+    return json.loads((Path(__file__).resolve().parent / "params" / "trust.json").read_text())

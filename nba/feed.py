@@ -1,0 +1,163 @@
+"""What ESPN and the site's own files say about coming games: tip times, lines, rosters, injuries and starting lineups.
+
+ESPN's roster for one game lists everyone on the team until shortly before it starts. Then it drops the inactives and marks the starters.
+"""
+import json
+import re
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from .net import CURRENT, NBA_TEAMS, get
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/"
+ROSTER = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events/{0}/competitions/{0}/competitors/{1}/roster?limit=50"
+EASTERN = ZoneInfo("America/New_York")
+# Chance that a player with this status plays. Free data has no history of these reports, so they are estimates, not fits.
+CHANCE = {"probable": .9, "questionable": .55, "day-to-day": .6, "doubtful": .2}
+LISTED, UNLISTED = .85, .35  # the same when DraftKings does, or does not, offer his props while offering his teammates'
+
+
+def ask(url):
+    return json.loads(get(url, timeout=30))
+
+
+def tip_of(event):
+    return datetime.strptime(event["date"], "%Y-%m-%dT%H:%MZ").replace(tzinfo=timezone.utc)
+
+
+def team_of(side):
+    t = side["team"]
+    return {"id": int(t["id"]), "abbr": t["abbreviation"], "name": t["displayName"], "color": "#" + (t.get("color") or "53667e").lower()}
+
+
+def events(first, last):
+    """Every regular season and playoff game from one Eastern date to another, from ESPN's scoreboard."""
+    out, day = [], first
+    while day <= last:
+        for e in ask(f"{SITE}scoreboard?dates={day:%Y%m%d}").get("events", []):
+            c = e["competitions"][0]
+            sides = {s["homeAway"]: s for s in c["competitors"]}
+            if e["season"]["type"] == 1 or any(int(s["team"]["id"]) not in NBA_TEAMS for s in sides.values()):
+                continue
+            o = next((x for x in c.get("odds") or [] if x and "live" not in x["provider"]["name"].lower()), {})
+            home, away = team_of(sides["home"]), team_of(sides["away"])
+            line = o.get("spread"), o.get("overUnder")
+            sane = None not in line and abs(line[0]) <= 30 and 170 <= line[1] <= 290
+            out.append({"game_id": int(e["id"]), "season": CURRENT, "tip": tip_of(e), "home_id": home["id"], "away_id": away["id"], "home": home, "away": away,
+                        "spread": float(line[0]) if sane else None, "total": float(line[1]) if sane else None, "book": (o.get("provider") or {}).get("name", "").replace("Draft Kings", "DraftKings"),
+                        "state": e["status"]["type"]["name"], "venue": (c.get("venue") or {}).get("fullName"), "neutral": bool(c.get("neutralSite"))})
+        day += timedelta(days=1)
+    return out
+
+
+def dates(at, back, ahead):
+    today = at.astimezone(EASTERN).date()
+    return today - timedelta(days=back), today + timedelta(days=ahead)
+
+
+def upcoming(at, ahead=1):
+    """Scheduled games from now to the end of `ahead` Eastern days later."""
+    return [g for g in events(*dates(at, 0, ahead)) if g["state"] == "STATUS_SCHEDULED" and g["tip"] > at]
+
+
+# ---- finished games that the release files do not have yet
+
+def box_rows(summary):
+    """{team id: rows like features.load makes} from ESPN's box score."""
+    out = {}
+    for side in summary.get("boxscore", {}).get("players", []):
+        s = side["statistics"][0]
+        rows = []
+        for a in s["athletes"]:
+            v = dict(zip(s["names"], a.get("stats") or []))
+            n = lambda k: int(v.get(k) or 0)
+            made = {k: [int(x) for x in v[k].split("-")] if v.get(k) else [0, 0] for k in ("FG", "3PT", "FT")}
+            rows.append({"player": int(a["athlete"]["id"]), "name": a["athlete"]["displayName"], "pos": (a["athlete"].get("position") or {}).get("abbreviation"), "minutes": float(n("MIN")),
+                         "starter": bool(a.get("starter")), "reason": a.get("reason"), "two_a": made["FG"][1] - made["3PT"][1], "two_m": made["FG"][0] - made["3PT"][0], "three_a": made["3PT"][1], "three_m": made["3PT"][0],
+                         "fta": made["FT"][1], "ftm": made["FT"][0], "orb": n("OREB"), "drb": n("DREB"), "ast": n("AST"), "stl": n("STL"), "blk": n("BLK"), "tov": n("TO"), "pf": n("PF")})
+        out[int(side["team"]["id"])] = rows
+    return out
+
+
+def finished(at, known, back=4):
+    """(game, sides) for recent finished games that are not in `known`."""
+    games = [g for g in events(*dates(at, back, 0)) if g["state"] == "STATUS_FINAL" and g["game_id"] not in known]
+    with ThreadPoolExecutor(6) as ex:
+        boxes = list(ex.map(lambda g: box_rows(ask(f"{SITE}summary?event={g['game_id']}")), games))
+    return [(g, [(t, b[t]) for t in (g["home_id"], g["away_id"])]) for g, b in zip(games, boxes)
+            if all(230 <= sum(r["minutes"] for r in b.get(t, [])) <= 330 for t in (g["home_id"], g["away_id"]))]
+
+
+# ---- who is available
+
+def injuries():
+    """{player id: (status, what, expected return date or None)}"""
+    out = {}
+    for t in ask(SITE + "injuries").get("injuries", []):
+        for i in t.get("injuries", []):
+            links = " ".join(x.get("href", "") for x in i["athlete"].get("links", []))
+            found = re.search(r"/id/(\d+)", links)
+            d = i.get("details") or {}
+            if found and i.get("status") not in (None, "", "Active"):
+                what = " ".join(x for x in (d.get("side"), d.get("type")) if x and x != "Not Specified")
+                out[int(found[1])] = (i["status"], what, d.get("returnDate"))
+    return out
+
+
+def squad(team):
+    """{player id: (name, position)} on the team today."""
+    return {int(a["id"]): (a["displayName"], (a.get("position") or {}).get("abbreviation")) for a in ask(f"{SITE}teams/{team}/roster").get("athletes", [])}
+
+
+def sheet(game, team):
+    """(ids on the game's roster, ids of the five starters or an empty set)."""
+    try:
+        entries = ask(ROSTER.format(game, team)).get("entries", [])
+    except OSError:
+        return set(), set()
+    first = {int(e["playerId"]) for e in entries if e.get("starter")}
+    return {int(e["playerId"]) for e in entries}, first if len(first) == 5 else set()
+
+
+def lineups_out(game):
+    return all(sheet(game["game_id"], t)[1] for t in (game["home_id"], game["away_id"]))
+
+
+def board(path=ROOT / "data" / "props.json"):
+    """DraftKings' player props, as the site's update job saved them: (when, {game: {(player id, stat): line}})."""
+    if not path.exists():
+        return None, {}
+    d = json.loads(path.read_text(encoding="utf-8"))
+    return d.get("updated"), {int(k): {(int(x["id"]), x["stat"]): x for x in g["lines"] if str(x.get("id", "")).isdigit()} for k, g in d["games"].items() if g["lg"] == "nba"}
+
+
+def available(game, team, hurt, lines):
+    """(rows for features.State.before, extra facts by player id, the ones who are out)."""
+    names, (ids, first) = squad(team), sheet(game["game_id"], team)
+    listed, tip = {p for p, _ in lines}, game["tip"].astimezone(EASTERN).date().isoformat()
+    rows, facts, out = [], {}, []
+    for p in sorted(names.keys() & ids if len(names.keys() & ids) >= 8 else names):
+        status, what, back = hurt.get(p, (None, "", None))
+        chance = 1.
+        if status and p not in first:
+            kind = status.lower()
+            if kind in CHANCE:
+                chance = CHANCE[kind]
+                if kind in ("day-to-day", "questionable") and len(listed & names.keys()) >= 5:
+                    chance = LISTED if p in listed else UNLISTED
+            elif back and back <= tip:  # listed as out, but due back by this game
+                chance = LISTED if p in listed else CHANCE["doubtful"]
+            else:
+                out.append({"player": p, "name": names[p][0], "status": status, "injury": what})
+                continue
+        rows.append({"player": p, "name": names[p][0], "pos": names[p][1]})
+        facts[p] = {"chance": chance, "status": f"{status} ({what.lower()})" if status and what and p not in first else status if p not in first else None}
+        if first:
+            facts[p]["first"] = float(p in first)
+    # Dropped from the game's roster without being on the injury list: resting, on assignment or a late scratch.
+    if len(names.keys() & ids) >= 8:
+        out += [{"player": p, "name": names[p][0], "status": hurt.get(p, ("Not on today's roster",))[0], "injury": hurt.get(p, ("", ""))[1]} for p in sorted(names.keys() - ids)]
+    return rows, facts, out

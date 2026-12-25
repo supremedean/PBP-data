@@ -150,3 +150,15 @@ Written by hand with `python -m sim.backtest.edges <score files> --out data/sim/
 ```
 
 `said` and `got` are the average result per $1, expected and real, and `range` is the 95% range of `got`. A market nobody would have bet has only `"n": 0`.
+
+## NBA files
+
+`data/sim-nba/` has the same layout, written by `nba/export.py`, and the page tells the two apart by `meta.league` (`"nba"`) and by game ids that start with `nba-`. What differs:
+
+- `kickoff` is the tip. `meta.lineups` (and `lineups` in the list) is true when the run used both announced starting fives. `meta.out[]` adds `injury` and `minutes`, his average over the team's last five games.
+- No weather, snaps, first touchdown, replay or `setup`. `replay` is null in the list.
+- Player stats are MIN, PTS, REB, AST, 3PM, PRA, P+R, P+A, R+A, STL, BLK and TOV. `players[].minutes` is `{projected, recent}`.
+- `line.price` is `[over, under]` in American odds, `line.book_over` the chance in that price without the book's cut, and `line.raw` the simulator's own chance. When only "20 or more" prices exist, the line is the one nearest even and the under price is null. `alts` are `[line, over, push, price of the over]`.
+- `joint.from` is where the first band starts. Lower scores are counted in it.
+- `past/<espn id>.json` keeps every prop's line, prices, raw chance and shown chance from the last run before the tip, plus `first`, the line and chance when we first published them. Game files are deleted after three days; these stay.
+- `graded.json` holds sums per graded game, and `record.json` is rebuilt from it and from `nba/params/backtest.json`. `crps` is null there.

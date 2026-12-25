@@ -63,7 +63,8 @@ def side(feats, p, prior=PRIOR, shots=SHOTS):
     named = sum(f.get("first") or 0 for f in feats) == 5  # otherwise no lineup is out yet
     m = np.array([lineup_inputs(f) for f in feats]) @ np.array(p["lineup"]) if named else np.array([minute_inputs(f) for f in feats]) @ np.array(p["minutes"])
     m = np.clip(m, 2, 40)
-    play = expit(np.array([play_inputs(f) for f in feats]) @ np.array(p["play"]))
+    fit = np.array([f.get("chance", 1.) for f in feats])  # below one for a player listed as doubtful or day to day
+    play = expit(np.array([play_inputs(f) for f in feats]) @ np.array(p["play"])) * fit
     if named:
         play = np.where([f["first"] for f in feats], 1., play)
     keep = np.argsort(-m * play, kind="stable")[:LAST]
