@@ -30,6 +30,8 @@ RULES = {
     "buzzer": .55,  # chance a team gets a shot off when the period runs out on it
     "tempo": 1.02,
     "comeback": .0045,  # shooting shift per point of lead: real leads shrink by about a tenth a quarter
+    "comeback_late": .012, "late_cap": 10,  # the same from the fourth quarter on, and the lead past which it stops growing
+    "grab": .8, "grab_fade": .12,  # chance a trailing team fouls on purpose at the end, and how much that falls per point behind past 3
 }
 
 
@@ -252,7 +254,7 @@ class Sim:
         t = np.where(milk, np.maximum(t, np.minimum(23, 12 + t * .5)), t)
         hold = (clock < 34) & ~(last & (lead < 0)) & (clock > 24)  # last shot of a quarter
         t = np.where(hold & (rng.random(n) < .3), clock - 24 + rng.random(n) * 6, t)
-        grab = last & (lead > 0) & (lead <= 8) & (clock < 14 + 5 * lead) & (clock < 40) & (rng.random(n) < .85)
+        grab = last & (lead > 0) & (lead <= 8) & (clock < 14 + 5 * lead) & (clock < 40) & (rng.random(n) < rules["grab"] - rules["grab_fade"] * np.maximum(lead - 3, 0))
         t = np.where(grab, np.minimum(1 + 4 * rng.random(n), clock * .9), t)
         out = t >= clock
         shot = ~out | (rng.random(n) < rules["buzzer"])
@@ -314,7 +316,8 @@ class Sim:
         j = np.flatnonzero(kind < 2)
         three = kind[j] == 1
         p = np.where(three, mine[j, R["fg3"]], mine[j, R["fg2"]])
-        p = p - rules["comeback"] * np.clip(lead[k][j], -30, 30) * p * (1 - p)
+        ahead, cap = lead[k][j], rules["late_cap"]
+        p = p - np.where(last[k][j], rules["comeback_late"] * np.clip(ahead, -cap, cap), rules["comeback"] * np.clip(ahead, -30, 30)) * p * (1 - p)
         good = rng.random(len(j)) < p
         row, o, d, five, them, who, mine, slot = row[j], o[j], d[j], five[j], them[j], who[j], mine[j], slot[j]
         self.add(row, o, who, FGA=1, **{"3PA": three})
