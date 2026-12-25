@@ -967,9 +967,9 @@ article[id^=soccer-match-]{scroll-margin-top:96px}
  #phoneSections button{height:40px;border-radius:9px;font:700 14px Archivo,system-ui;color:var(--pp-text-muted)}
  #phoneSections button[aria-selected=true]{background:var(--action);color:var(--on)}
  body[data-game-tab=plays] #explorerView :is(#propTracker,#gameSummary,#boxScoreSection,#injuryReportSection,#teamShortcuts),
- body[data-game-tab=box] #explorerView :is(#livePlay,#propTracker,#gameSummary,#nflBigPlaysSection,#gameFilters,#gameLog,#teamShortcuts),
- body[data-game-tab=props] #explorerView :is(#livePlay,#gameSummary,#boxScoreSection,#injuryReportSection,#nflBigPlaysSection,#gameFilters,#gameLog,#teamShortcuts),
- body[data-game-tab=info] #explorerView :is(#livePlay,#propTracker,#boxScoreSection,#injuryReportSection,#nflBigPlaysSection,#gameFilters,#gameLog){display:none}
+ body[data-game-tab=box] #explorerView :is(#livePlay,#liveProps,#propTracker,#gameSummary,#nflBigPlaysSection,#gameFilters,#gameLog,#teamShortcuts),
+ body[data-game-tab=props] #explorerView :is(#livePlay,#liveProps,#gameSummary,#boxScoreSection,#injuryReportSection,#nflBigPlaysSection,#gameFilters,#gameLog,#teamShortcuts),
+ body[data-game-tab=info] #explorerView :is(#livePlay,#liveProps,#propTracker,#boxScoreSection,#injuryReportSection,#nflBigPlaysSection,#gameFilters,#gameLog){display:none}
  #boxScoreBody{max-height:none}
  #btnToggleBox{display:none}
  #boxScoreSection p{display:none}
@@ -1216,6 +1216,7 @@ article[id^=soccer-match-]{scroll-margin-top:96px}
     </section>
 
     <section id="livePlay" class="sim liveCard" aria-label="Live play" hidden></section>
+    <section id="liveProps" class="sim liveCard" aria-label="Live player lines" hidden></section>
     <section id="propTracker" aria-label="Prop tracker">
       <h2>Prop tracker</h2>
       <form id="propForm"><label>Player<select id="propPlayer" required></select></label><label>Stat<select id="propStat"></select></label><label>Side<select id="propSide"><option value="over">Over</option><option value="under">Under</option></select></label><label>Line<input id="propLine" type="number" inputmode="decimal" min="0" max="999" step="0.5" required></label><button type="submit">Track</button></form>
@@ -5263,7 +5264,7 @@ async function ensureExtras(lg,id){
   saveExtras(lg,id,await res.json());
   if(state.view==="explorer"&&state.gameId===id&&state.league===lg){
    const game=getCurrentGame(),enriched=computeEnrichedPlays(game);
-   renderGameExtras(game,enriched);renderProps(game,enriched);drawLivePlay(game);
+   renderGameExtras(game,enriched);renderProps(game,enriched);drawLivePlay(game);drawLiveProps(game);
    playClips=clipsForGame(game,enriched);
    for(const pid of playClips.keys()){const slot=document.querySelector(`[data-share="${CSS.escape(pid)}"]`)?.parentElement;if(slot)slot.outerHTML=playActions({id:pid});}
   }
@@ -5483,6 +5484,31 @@ function drawLivePlay(game){
  if(!window.LiveCard)return;
  LiveCard.update(document.getElementById("livePlay"),{game,league:state.league,live:isLiveGame(game),win:gameExtras.get(state.league+game.id)?.win,
   time:p=>{const t=formatWallClock(p.wc);const part=state.league==="cbb"?p.q<3?p.q+"H":"OT":quarterLabel(p.q);return [part+(p.clk?" "+p.clk:""),p.wc&&t.display+" "+t.tz].filter(Boolean).join(" · ");}});
+}
+// Live player lines, from ESPN's feed of DraftKings' live odds.
+async function liveLines(lg,game,names){
+ const items=[];
+ for(let page=1,pages=1;page<=pages&&page<=3;page++){
+  const res=await fetch(coreFeed(lg,game.id)+"/odds/200/propBets?limit=1000&page="+page,{cache:"no-store",signal:AbortSignal.timeout(12000)});
+  if(res.status===404)return {lines:{},names:names||{}};
+  if(!res.ok)throw Error("Unavailable");
+  const data=await res.json();pages=data.pageCount||1;items.push(...data.items||[]);
+ }
+ const lines=PropModel.parseProps(lg,items);
+ if(!names){
+  names={};
+  await Promise.all([game.away,game.home].map(async t=>{
+   const res=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[lg][1]+"/teams/"+encodeURIComponent(t.id)+"/roster",{signal:AbortSignal.timeout(12000)});
+   if(!res.ok)throw Error("Unavailable");
+   for(const p of ((await res.json()).athletes||[]).flatMap(a=>a.items||[a]))if(p.id&&p.displayName)names[p.id]={name:p.displayName,team:t.abbr};
+  }));
+ }
+ return {lines,names};
+}
+function drawLiveProps(game){
+ const lg=state.league;
+ window.LiveProps?.update(document.getElementById("liveProps"),{id:game.id,league:lg,live:isLiveGame(game),box:gameExtras.get(lg+game.id)?.box,get:names=>liveLines(lg,game,names),
+  time:t=>{const c=formatWallClock(new Date(t).toISOString());return c.short+" "+c.tz;}});
 }
 function renderGameExtras(game,enriched){
  const chart=document.getElementById("winChart"),clips=document.getElementById("gameClips"),extra=gameExtras.get(state.league+game.id);
@@ -6428,7 +6454,7 @@ let phoneFilterKey="all|all||all";
 // Two columns on wide screens. On smaller ones the wrappers disappear and the old order holds.
 {const view=document.getElementById("explorerView"),main=document.createElement("div"),aside=document.createElement("div");main.className="gameMain";aside.className="gameSide";
  for(const id of ["gameSummary","propTracker","nflBigPlaysSection","boxScoreSection","injuryReportSection"]){const el=document.getElementById(id);if(el)aside.append(el);}
- for(const id of ["livePlay","gameFilters","gameLog"])main.append(document.getElementById(id));
+ for(const id of ["livePlay","liveProps","gameFilters","gameLog"])main.append(document.getElementById(id));
  view.append(aside,main);}
 document.getElementById("boxScoreBody").addEventListener("click",()=>{phoneFilterKey=[state.playerFilter,state.category,state.search,state.quarter].join("|");},true);
 function renderPhone(){
@@ -6614,7 +6640,7 @@ function render() {
   document.getElementById("teamShortcuts").innerHTML=[game.away,game.home].map(t=>teamLink(state.league,t.abbr)).join("");
   renderPeriodMilestones(game, enriched);
   renderGameExtras(game,enriched);
-  drawLivePlay(game);
+  drawLivePlay(game);drawLiveProps(game);
   renderProps(game,enriched);
   renderPlayerSelect(game, enriched);
   renderExplorerOdds(game);
