@@ -90,7 +90,7 @@ const SimEngine = (() => {
   // ---------- one game ----------
   class Game {
     constructor(t, setup, teams, rand) {
-      Object.assign(this, { t, teams, rand, playoff: setup.playoff, win: setup.win });
+      Object.assign(this, { t, teams, rand, playoff: setup.playoff, win: setup.win, pull: setup.pull });
       // Today's form: how far each offense strays from its expected level, and which version of the weather it gets.
       this.shifts = [{}, {}];
       for (const s of [0, 1]) {
@@ -129,7 +129,11 @@ const SimEngine = (() => {
     rate(name, code = 0) { return this.t.rates[name][code]; }
     chance(p) { return this.rand() < p; }
     any(list) { return list[Math.floor(this.rand() * list.length)]; }
-    shift(name, side) { return this.shifts[side][name] || 0; }
+    // Late in the game a leading offense plays below its level and a trailing one above it. Games saved before this was added have no pull.
+    shift(name, side) {
+      const pull = this.quarter >= 4 && this.pull?.shifts[name] || 0;
+      return (this.shifts[side][name] || 0) - (pull && pull * clamp(this.score[side] - this.score[1 - side], -this.pull.cap, this.pull.cap));
+    }
     passer(side) { const c = this.casts[side], q = this.quarter, played = q <= 2 ? 1800 - this.clock : q <= 4 ? 3600 - this.clock : 3600; return played < c.until ? c.first : c.second; }
     // Quarterbacks run only while they are in, and are not thrown to.
     pick(what, side, yl, passer = NOBODY) {

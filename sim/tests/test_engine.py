@@ -189,6 +189,16 @@ def test_the_other_team_receives_after_halftime(played):
     assert len(third) == g.n and np.all(log["off"][third] == 1 - log["off"][start])
 
 
+def test_the_pull_on_leads_is_late_even_and_capped(league):
+    g = gm.Game(league, 5, 1, shifts={"complete": np.array([0.1, 0.0])}, wobble=False)
+    g.score[0], g.qtr[:] = [10, 10, 40, 0, 0], [3, 4, 4, 4, 5]
+    i, step = np.arange(5), gm.PULL * gm.QUALITY["complete"]
+    assert gm.PULL > 0
+    np.testing.assert_allclose(g.shift("complete", np.zeros(5, int), i), 0.1 - step * np.array([0, 10, gm.PULL_CAP, 0, 0]))
+    np.testing.assert_allclose(g.shift("complete", np.ones(5, int), i), step * np.array([0, 10, gm.PULL_CAP, 0, 0]))
+    assert np.all(g.shift("punt", np.zeros(5, int), i) == 0)
+
+
 # -- reproducibility ---------------------------------------------------------------------------------------------
 
 def digest(league, sims=500, seed=42):
