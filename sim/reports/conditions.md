@@ -8,17 +8,17 @@ Every regular-season game from 2024 to 2026 with play data (768), simulated with
 
 | Per team per game | Real | Without | With | Miss (RMSE) without | With | z |
 |---|---|---|---|---|---|---|
-| Points, all games | 23.01 | 22.71 | 22.74 | 9.314 | 9.265 | +2.7 |
-| Points, 137 bad-weather games | 20.92 | 22.59 | 21.79 | 8.896 | 8.774 | +1.9 |
-| Passing yards, all games | 230.7 | 231.2 | 231.4 | 68.98 | 68.73 | +1.2 |
-| Passing yards, bad weather | 215.4 | 228.3 | 218.4 | 69.93 | 68.85 | +1.3 |
-| Completions, bad weather | 19.9 | 20.8 | 20.1 | 5.42 | 5.35 | +1.3 |
-| Rushing yards, bad weather | 115.2 | 120.5 | 122.7 | 43.93 | 44.41 | -2.3 |
+| Points, all games | 23.01 | 22.70 | 22.74 | 9.302 | 9.256 | +2.4 |
+| Points, 137 bad-weather games | 20.92 | 22.57 | 21.67 | 8.888 | 8.731 | +2.3 |
+| Passing yards, all games | 230.7 | 228.4 | 228.7 | 69.01 | 68.65 | +1.8 |
+| Passing yards, bad weather | 215.4 | 225.3 | 216.0 | 69.31 | 68.81 | +0.7 |
+| Completions, bad weather | 19.9 | 20.5 | 19.8 | 5.36 | 5.35 | +0.3 |
+| Rushing yards, bad weather | 115.2 | 122.6 | 124.8 | 44.32 | 44.65 | -1.7 |
 
 - Bad weather means games where the forecast lowers the expected total by 1.5 points or more.
-- The points gain is solid. The passing gains point the right way but could still be luck.
-- **Rushing yards get slightly worse in bad weather.** Teams run more, as fitted, but the yards did not follow in these seasons. No run-yardage effect of weather cleared the bar.
-- These runs did not include the four kicking effects, which the engine gained afterwards.
+- The points gain is unlikely to be luck. Passing averages in bad weather now match real games, but the smaller misses per game could still be luck.
+- **Rushing yards look slightly worse in bad weather,** though that could be luck. Teams run more, as fitted, but the yards did not follow in these seasons. No run-yardage effect of weather cleared the bar.
+- Injuries and players are not part of this comparison.
 - Expected game totals from ratings miss by 10.54 points. With conditions they miss by 10.46, and the closing line by 10.18.
 
 ## What was kept
@@ -45,7 +45,7 @@ Fitted on 2014 to 2023 against the weather noted at the stadium, on top of that 
 - **Weakest of what was kept:** the two rest effects. They only just cleared the bar, and the check gain for the bye is close to nothing.
 - The simple rival, one effect for outdoor games, does worse on held-out seasons for every step kept. On 2024 to 2026 it does better only for made field goals.
 - With the real weather in place of the forecast, the check gain for completions is 7.0 instead of 0.8. Much of what weather does is lost when it is only known a day ahead, mostly because rain is hard to call.
-- **Independent check:** the total was fitted from scores alone. Passing the play-by-play effects through the engine without the kicking ones gives -1.8 points per 10 mph of wind (scores say -3.0) and -3.1 for rain (scores say -4.4). Same direction, about two thirds of the size.
+- **Independent check:** the total was fitted from scores alone. Passing the play-by-play effects through the engine gives -2.2 points per 10 mph of wind (scores say -3.0) and -3.1 for rain or snow (scores say -4.4). Same direction, about 70% of the size.
 
 ## What did not hold up
 
