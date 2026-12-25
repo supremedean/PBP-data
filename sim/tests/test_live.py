@@ -10,7 +10,7 @@ import pytest
 from sim import grade, live, plan
 from sim.ingest import live as inputs
 from sim.ingest.store import Store
-from sim.plan import Game, due, slots
+from sim.plan import Game, Job, due, slots
 from sim.timeutil import iso, utc
 
 SUNDAY = utc("2026-12-27T18:00Z")   # 1 pm Eastern
@@ -152,6 +152,17 @@ def test_the_sites_update_job_is_started_once_when_overdue(monkeypatch):
     def broken(*command, **k):
         raise OSError("no network")
     assert live.start_site_job(utc("2026-12-26T12:00Z"), broken) is False
+
+
+def test_the_first_touchdown_model_runs_after_each_pregame_run():
+    started, job = [], lambda kind: Job("1", SUNDAY, SUNDAY, kind, 10_000, False)
+    run = lambda *command, **k: started.append(command)
+    assert live.start_first_td([job("daily"), job("pregame")], run) and not live.start_first_td([job("daily")], run)
+    assert started == [("gh", "workflow", "run", "firsttd.yml", "--ref", "main")]
+
+    def broken(*command, **k):
+        raise OSError("no network")
+    assert live.start_first_td([job("pregame")], broken) is False
 
 
 def test_a_quiet_start_does_nothing():

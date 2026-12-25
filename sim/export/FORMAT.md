@@ -10,6 +10,7 @@ Six kinds of file, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
 | `data/sim/<season>-wk<week>/engine.json` | The league tables for playing a game again | When a visitor runs a game |
 | `data/sim/record.json` | Track record | When that page opens |
 | `data/sim/edges.json` | How past bets with an expected gain did | When an upcoming game's page opens |
+| `data/sim/plays.json`, `data/sim-nba/plays.json` | How the Best plays tab's rules did this season. Made by hand with `python -m sim.backtest.plays` and `python -m nba.plays` | When that tab opens |
 
 `game_id` is the nflverse ID. `meta.espn` joins it to the site's schedule. Each file must stay under 300 KB.
 A reader refuses a `schema` it does not know. New optional fields do not change the number; renamed or removed ones do.
@@ -80,7 +81,7 @@ A distribution with a market line also has `line`:
 **Player stats:** the site's keys, `PASSY CMP ATT PASSTD RUSHY RUSH RECY REC`, plus `INT RUSHTD RECTD TGT LONGREC LONGRUSH TD FGM KPTS SNAPS`.
 `TD` counts rushing and receiving touchdowns, so P(anytime) is 1 minus the share at zero. Scrambles and kneels count as carries, as the NFL counts them.
 When `meta.trust` is set, every player stat with a line has been corrected toward that line (`sim/calibrate/trust.py`): counts, range, average, `line.over` and `alts` alike.
-`line.raw` is the simulator's own P(over) before that, with pushes left out. Weekly grading refits the correction on it. Corrected stats no longer add up to the team exactly.
+`line.raw` is the simulator's own P(over) before that, with pushes left out. Weekly grading refits the correction on it. `line.own` is `{mean, q}` before the correction, which the Best plays tab uses. Corrected stats no longer add up to the team exactly.
 A player's list in `factors` then ends with one more step for the correction, which the margin and total don't have.
 A stat a player almost never records (mean under 0.02) is left out.
 

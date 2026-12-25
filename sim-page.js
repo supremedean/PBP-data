@@ -739,7 +739,7 @@ const SimPage = (() => {
     const mine = ++turn;
     if (!["replay", "yours"].includes(st.tab) || st.player || st.top !== "games") stop();
     let head = "", body, sample = false;
-    const nav = `<div class="smTabs main" role="group" aria-label="Simulator"><button type="button" data-top="games" ${st.top === "games" ? 'aria-current="page"' : ""}>Games</button><button type="button" data-top="plays" ${st.top === "plays" ? 'aria-current="page"' : ""}>Best plays</button>${firstTd && st.league === "nfl" ? `<button type="button" data-first-home>First TD</button>` : ""}<button type="button" data-top="record" ${st.top === "record" ? 'aria-current="page"' : ""}>Track record</button></div><div class="smSeg smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.league === k}">${t}</button>`).join("")}</div>`;
+    const nav = `<div class="smTabs main" role="group" aria-label="Simulator"><button type="button" data-top="games" ${st.top === "games" ? 'aria-current="page"' : ""}>Games</button><button type="button" data-top="plays" ${st.top === "plays" ? 'aria-current="page"' : ""}>Best plays</button><button type="button" data-top="record" ${st.top === "record" ? 'aria-current="page"' : ""}>Track record</button></div><div class="smSeg smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.league === k}">${t}</button>`).join("")}</div>`;
     if (!root.firstChild) root.innerHTML = `<h1>Game simulator</h1><p class="smNote" role="status">Loading…</p>`;
     charts.clear();
     try {
@@ -774,8 +774,7 @@ const SimPage = (() => {
   function onClick(e) {
     const b = e.target.closest("button"); if (!b || !root.contains(b)) return;
     const d = b.dataset;
-    if ("firstHome" in d) firstTd.open();
-    else if (d.league) go({ league: d.league, game: null, player: null, tab: "game", record: "all", prop: "all", day: null });
+    if (d.league) go({ league: d.league, game: null, player: null, tab: "game", record: "all", prop: "all", day: null });
     else if (d.top) go({ top: d.top, game: null, player: null, tab: "game", at: 0, sim: 0 });
     else if (d.game) go({ game: d.game, tab: "game", player: null, at: 0, sim: 0, target: "margin" });
     else if (d.tab) { if (d.tab !== st.tab) stop(); go({ tab: d.tab, player: null }); }
@@ -815,7 +814,7 @@ const SimPage = (() => {
   }
   // load(path) returns the parsed file for a path inside data/sim. onChange(hash) lets the host update the address bar.
   // renew() (optional) gets the newest page when this one can't draw a file. It returns false if that was just tried.
-  // firstTd (optional) brings the First TD numbers: open() shows the First TD board, find(row of index.json), section(found, game file) and player(found, id).
+  // firstTd (optional) brings the First TD numbers: find(row of index.json), section(found, game file) and player(found, id).
   function mount(element, options) {
     root = element; load = options.load; changed = options.onChange; renew = options.renew || null; firstTd = options.firstTd || null; root.classList.add("sim");
     root.addEventListener("click", onClick); root.addEventListener("input", onInput); root.addEventListener("change", onInput);
@@ -844,13 +843,13 @@ const simFile = (path, league) => fetch(`data/sim${league === "nba" ? "-nba" : "
 function drawSimHost() {
   const on = state.view === "sim";
   simRoot.classList.toggle("hidden", !on);
-  document.getElementById("simButton").setAttribute("aria-pressed", String(on || state.view === "firsttd" && !FIRST_TD_TAB));
+  document.getElementById("simButton").setAttribute("aria-pressed", String(on));
   if (!on) SimPage.stop();
 }
 function openSim(restore = false, hash = "#sim") {
   state.view = "sim";
   if (simRoot.classList.contains("sim")) SimPage.show(hash || "#sim");
-  else SimPage.mount(simRoot, { load: simFile, renew: simRenew, hash: hash || "#sim", onChange: () => pushAppHistory(), firstTd: { open: () => openFirstTd(), find: g => firstTdFor(g.espn, g.away.abbr, g.home.abbr), section: firstTdSection, player: firstTdPlayer } });
+  else SimPage.mount(simRoot, { load: simFile, renew: simRenew, hash: hash || "#sim", onChange: () => pushAppHistory(), firstTd: { find: g => firstTdFor(g.espn, g.away.abbr, g.home.abbr), section: firstTdSection, player: firstTdPlayer } });
   if (restore) replaceAppHistory(); else pushAppHistory();
   render(); window.scrollTo(0, 0);
 }

@@ -49,7 +49,9 @@ for (const width of [320, 390]) {
   await tap("[data-drive] >> nth=5"); await fits("replay mid-game");
   await page.locator("[data-seek]").evaluate(e => { e.value = e.max; e.dispatchEvent(new Event("input", { bubbles: true })); }); assert.match(await text("[data-live=score]"), /Final/); await fits("replay end");
   await tap("[data-random]"); await page.waitForSelector("[data-random][aria-pressed=true]");
-  await tap("[data-top=games]"); await tap("[data-top=record]"); await page.waitForSelector("[data-chart=calibration] svg"); await fits("track record");
+  await tap("[data-top=games]"); await tap("[data-top=plays]"); await page.waitForSelector(".smLeaders"); await fits("best plays"); assert.equal(await page.locator(".smPlays").count(), 8);
+  await tap("[data-prop=REC]"); await page.waitForSelector("[data-prop=REC][aria-pressed=true]"); await fits("one prop"); await tap(".smLeaders [data-player]"); await page.waitForSelector("[data-chart=player] svg"); await page.goBack(); await page.waitForSelector(".smLeaders");
+  await tap("[data-top=record]"); await page.waitForSelector("[data-chart=calibration] svg"); await fits("track record");
   await page.selectOption("[data-record]", "RECY"); await fits("one stat");
   await page.goBack(); await page.goBack(); await page.waitForSelector("[data-tab]");
   assert.deepEqual(errors, []);

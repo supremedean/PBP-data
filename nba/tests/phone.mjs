@@ -30,7 +30,8 @@ await Promise.all([320, 390].map(async width => {
   await tap('[data-go="drive1"]'); await tap("[data-drive] >> nth=9"); await fits("replay mid-game");
   await page.locator("[data-seek]").evaluate(e => { e.value = e.max; e.dispatchEvent(new Event("input", { bubbles: true })); }); assert.match(await page.locator("[data-live=score]").innerText(), /Final/); await fits("replay end");
   await tap("[data-random]"); await page.waitForSelector(".sim [data-random][aria-pressed=true]");
-  await tap("[data-top=games]"); await page.waitForSelector(".sim [data-league=nba][aria-pressed=true]"); await tap("[data-top=record]"); await page.waitForSelector(".sim [data-chart=calibration] svg"); await fits("track record");
+  await tap("[data-top=games]"); await page.waitForSelector(".sim [data-league=nba][aria-pressed=true]"); await tap("[data-top=plays]"); await page.waitForSelector(".sim .smLeaders"); await fits("best plays"); await tap("[data-prop=PRA]"); await page.waitForSelector(".sim [data-prop=PRA][aria-pressed=true]"); await fits("one prop");
+  await tap("[data-top=record]"); await page.waitForSelector(".sim [data-chart=calibration] svg"); await fits("track record");
   await tap("[data-league=nfl]"); await page.waitForFunction(() => location.hash === "#sim/record"); await page.waitForSelector(".sim [data-chart=calibration] svg"); await fits("NFL record");
   await tap("[data-top=games]"); await page.waitForSelector(".sim [data-game]:not([data-game^=nba-])");
   await page.goBack(); await page.goBack(); await page.waitForFunction(() => location.hash === "#sim/nba/record"); await page.waitForSelector(".sim [data-league=nba][aria-pressed=true]");

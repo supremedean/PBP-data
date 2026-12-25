@@ -38,6 +38,9 @@ const GAMES = {
   "2026_16_BUF_DEN": game("2026_16_BUF_DEN", "401873142", "BUF", "DEN", { kick: now + 9 * HOUR, made: now - 40 * HOUR }),
   "2026_16_LA_SEA": game("2026_16_LA_SEA", "401873143", "LAR", "SEA", { kick: now - HOUR, made: now - 1.5 * HOUR, known: true, flags: ["The simulator and the drive model disagree on this game."] }),
 };
+// One player the simulator has too, so his name is a link.
+const SIMMED = JSON.parse(fs.readFileSync(path.join(site, "data/sim/2026-wk16/2026_16_BUF_DEN.json"), "utf8")).players.find(p => p.team === "away" && p.stats.TD).id;
+GAMES["2026_16_BUF_DEN"].players[4].id = SIMMED;
 const bucket = (name, n, predicted, actual) => ({ bucket: name, n, predicted, actual, low: Math.max(0, actual - .02), high: actual + .02 });
 const RECORD = { updated: iso(now - 30 * HOUR), backtest: { seasons: [2021, 2022, 2023, 2024, 2025], games: 1421, metrics: [{ name: "First TD by player, log loss", model: 2.6712, baseline: 2.7533, baseline_name: "season touchdown share", note: "" }, { name: "Anytime TD, Brier", model: .1411, baseline: .1476, baseline_name: "season average", note: "18,000 player-games" }],
   calibration: { game_first: [bucket("Under 3%", 21000, .012, .011), bucket("3 to 6%", 5200, .044, .046), bucket("6 to 10%", 2600, .077, .071), bucket("10 to 15%", 1100, .121, .13), bucket("Over 15%", 340, .181, .168)], team_first: [bucket("Under 3%", 15000, .013, .012)], anytime: [] }, market: null, notes: ["No past touchdown prices are free."] }, live: { games: 0 } };
@@ -63,13 +66,14 @@ const ESPN = { header: { competitions: [{ date: "2026-09-13T20:25Z", competitors
 
 // -- Server and browser --------------------------------------------------------------------------------------------------
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
+let tab = true; // the First TD tab is off on the site, so the page is served with it on except where the tests need the site as it is
 const server = http.createServer((req, res) => {
   const name = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(1) || "index.html", send = (body, type) => { res.writeHead(200, { "content-type": type, "cache-control": "no-store" }); res.end(body); };
   // One simulated game, so the simulator has something to show whatever week it is.
   if (name === "data/sim/index.json") return send(JSON.stringify({ schema: 1, sample: false, games: [{ game: "2026_16_BUF_DEN", espn: "401873142", kickoff: iso(now + 9 * HOUR), as_of: iso(now), sims: 10000, home: { abbr: "DEN", name: "Denver Broncos" }, away: { abbr: "BUF", name: "Buffalo Bills" }, file: "2026-wk16/2026_16_BUF_DEN.json", win: { home: .4, away: .6, tie: 0 }, home_by: -3, total: 52, score: [24, 27] }] }), TYPES[".json"]);
   if (name.startsWith("data/firsttd/")) { const d = fixture(name.slice(13)); if (d) return send(JSON.stringify(d), TYPES[".json"]); res.writeHead(404); return res.end(); }
   const template = path.join(site, "template.html");
-  if (name === "index.html" && fs.existsSync(template)) return send(fs.readFileSync(template, "utf8").replace("__PBP_HISTORY_MONTHS__", JSON.stringify(fs.readdirSync(path.join(site, "data/history")).filter(n => n.endsWith(".json")).map(n => n.slice(0, -5)).sort())), TYPES[".html"]);
+  if (name === "index.html" && fs.existsSync(template)) return send(fs.readFileSync(template, "utf8").replace("FIRST_TD_TAB=false", "FIRST_TD_TAB=" + tab).replace("__PBP_HISTORY_MONTHS__", JSON.stringify(fs.readdirSync(path.join(site, "data/history")).filter(n => n.endsWith(".json")).map(n => n.slice(0, -5)).sort())), TYPES[".html"]);
   const file = path.join(site, name);
   if (!file.startsWith(site) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end(); }
   send(fs.readFileSync(file), TYPES[path.extname(file)] || "application/octet-stream");
@@ -108,9 +112,8 @@ try {
   }
 
   const { page, errors, context } = await open({ width: 1280, height: 900 }, false, "Europe/London"), text = s => page.locator(s).first().innerText();
-  await page.goto(base); await page.click("#simButton"); await page.click("[data-first-home]"); await page.waitForSelector(".ftRow [data-player]");
-  check("the simulator's First TD button opens it", page.url().endsWith("#firsttd") && await page.getAttribute("#simButton", "aria-pressed") === "true");
-  check("Player Props and First TD have no tabs of their own", await page.locator(":is(#researchButton,#firsttdButton,#homeResearch):visible").count() === 0);
+  await page.goto(base); await page.click("#firsttdButton"); await page.waitForSelector(".ftRow [data-player]");
+  check("header button opens the tab", page.url().endsWith("#firsttd") && await page.getAttribute("#firsttdButton", "aria-pressed") === "true");
   const edges = (await page.locator(".ftRow:not(.ftHead) .ftEdge b").allInnerTexts()).map(v => Number(v.replace("−", "-")));
   check("board is sorted by edge", edges.length > 5 && edges.every((v, i) => !i || v <= edges[i - 1]), edges.join());
   await page.click('[data-market="anytime"]'); await page.selectOption('[data-ft="pos"]', "TE");
@@ -142,10 +145,6 @@ try {
   check("a first touchdown opens its play", await page.evaluate(() => document.getElementById("play-row-p2").style.outline !== "" && document.getElementById("firsttdView").classList.contains("hidden")));
   await page.goBack(); await page.waitForSelector("#firsttdView:not(.hidden) .ftHist"); check("back from the play returns", page.url().includes("#firsttd/game/"));
 
-  await page.goto(base + "?n#firsttd"); await page.waitForSelector(".ftBoard");
-  await page.click('[data-sim="#sim/record"]'); check("the simulator's track record opens", await page.locator("#simView:not(.hidden) h1").count() === 1 && await page.locator("#firsttdView.hidden").count() === 1 && page.url().endsWith("#sim/record"));
-  await page.goBack(); check("back from it returns here", await page.locator("#firsttdView:not(.hidden)").count() === 1 && await page.locator("#simView.hidden").count() === 1);
-  await page.click('[data-sim="#sim"]'); await page.waitForSelector("#simView [data-game]"); check("Games goes back to the simulator", page.url().endsWith("#sim")); await page.goBack();
   { const old = await context.newPage(); await old.goto(base + "#props/injuries"); check("an old Player Props link lands on the home page", await old.locator("#homeView:visible").count() === 1 && await old.locator("#researchView.hidden").count() === 1 && !old.url().includes("#props")); await old.close(); }
   await page.click("#leagueBtnNfl"); check("the NFL tab still opens", await page.locator("#scoreboardView:not(.hidden)").count() === 1 && await page.locator("#firsttdView.hidden").count() === 1, page.url());
   await page.click("#btnGoHome"); check("Home still opens", await page.locator("#homeView:not(.hidden)").count() === 1);
@@ -180,7 +179,7 @@ try {
     const model = (await v.page.locator(".ftRow:not(.ftHead)>span:nth-child(2)").allInnerTexts()).map(parseFloat);
     check(`${label}, no prices: ranked by our chance and says why`, model.every((x, i) => !i || x <= model[i - 1]) && /No free source/.test(await v.page.locator("#firsttdView").innerText()) && await v.page.locator(".ftHead", { hasText: "No-vig" }).count() === 0);
     check(`${label}, no prices: a price can be typed`, await v.page.locator(".ftPrice").first().isVisible() && await wide(v.page) <= 0);
-    if (label === "phone") { const f = v.page.locator(".ftPrice").first(); await f.fill("+1000"); await f.press("Enter"); await v.page.waitForTimeout(80); await v.page.click('#phoneTabs [data-go="home"]'); check("phone tabs switch away", await v.page.locator("#homeView:not(.hidden)").count() === 1); await v.page.click('#phoneTabs [data-go="sim"]'); await v.page.click("[data-first-home]"); check("it opens from the phone's Sim tab", await v.page.locator('#phoneTabs [data-go="sim"][aria-current=page]').count() === 1 && await v.page.locator(".ftBoard").count() === 1); check("the hidden tabs leave no gap", await v.page.locator("#phoneTabs button:visible").count() === 9); }
+    if (label === "phone") { const f = v.page.locator(".ftPrice").first(); await f.fill("+1000"); await f.press("Enter"); await v.page.waitForTimeout(80); await v.page.click('#phoneTabs [data-go="home"]'); check("phone tabs switch away", await v.page.locator("#homeView:not(.hidden)").count() === 1); await v.page.click('#phoneTabs [data-go="firsttd"]'); check("phone tab opens it", await v.page.locator('#phoneTabs [data-go="firsttd"][aria-current=page]').count() === 1); }
     if (shots) await v.page.screenshot({ path: path.join(shots, `${label}-no-prices.png`) });
     await v.context.close();
   }
@@ -204,6 +203,12 @@ try {
     await v.page.click('[data-span="now"]'); check(`${at}: the record shows 2026 on its own`, /39\.7%/.test(await all()) && await v.page.locator(".ftCal circle").count() === 1);
     check(`${at}: credits, fit and no errors`, /nflverse/.test(await all()) && await wide(v.page) <= 0 && !v.errors.length, v.errors.join()); await v.context.close();
   }
+  // The site as it is, with the tab off.
+  tab = false;
+  { const v = await open({ width: 390, height: 844 }, false, "America/New_York"), at = async hash => { await v.page.goto(base + "?o" + hash.length + hash); await v.page.waitForSelector("#simView:not(.hidden) h1"); return v.page.url(); };
+    await v.page.goto(base); await v.page.click('#phoneTabs [data-go="sim"]'); await v.page.waitForSelector("#simView [data-game]");
+    check("Player Props and First TD have no buttons anywhere", await v.page.locator(':is(#researchButton,#firsttdButton,#homeResearch,[data-go=props],[data-go=firsttd]):visible').count() === 0 && !/First TD/.test(await v.page.locator("#simView .smTabs").innerText()) && await v.page.locator("#phoneTabs button:visible").count() === 9);
+    check("old First TD links open the simulator", (await at("#firsttd/record")).endsWith("#sim") && (await at("#firsttd/game/2026_16_BUF_DEN")).endsWith("#sim/2026_16_BUF_DEN/game") && (await at("#firsttd/player/2026_16_BUF_DEN/" + SIMMED)).endsWith(`#sim/2026_16_BUF_DEN/player/${SIMMED}/TD`) && !v.errors.length, v.errors.join()); await v.context.close(); }
   // The section on a simulated game and on the page of a game that hasn't started.
   for (const [label, size, dark] of [["phone", { width: 390, height: 844 }, false], ["small phone, dark", { width: 320, height: 640 }, true], ["desktop", { width: 1280, height: 900 }, false]]) {
     const v = await open(size, dark, "America/New_York"), box = v.page.locator(".ftSection");
@@ -216,13 +221,13 @@ try {
       check(`${label}, ${at}: a player the simulator doesn't have shows a dash`, await box.locator("tbody td").count() === 48 && /Sim as of/.test(said) && (await box.locator("tbody tr").first().locator("td").nth(1).innerText()).trim().startsWith("—"));
       check(`${label}, ${at}: fits, says when it was made and has no broken values`, await wide(v.page) <= 0 && /as of/i.test(said) && /40 hours old/.test(said) && !/undefined|NaN|null/.test(said));
       if (shots) await box.screenshot({ path: path.join(shots, `${label.replace(/\W+/g, "-")}-section-${at.replace(" ", "-")}.png`) });
-      if (at === "simulator") { await box.locator("tbody button").first().click(); check(`${label}: a name opens that player`, v.page.url().includes("#firsttd/player/2026_16_BUF_DEN/00-BUF-1"), v.page.url()); await v.page.goBack(); await box.waitFor(); check(`${label}: back returns to the simulator`, v.page.url().includes("#sim/2026_16_BUF_DEN")); }
+      if (at === "simulator") { await box.locator("tbody button").click(); await v.page.waitForSelector("#smLine"); check(`${label}: a simulated player's name opens his page`, v.page.url().endsWith(`#sim/2026_16_BUF_DEN/player/${SIMMED}/TD`) && /first touchdown/i.test(await v.page.locator("#simView").innerText()), v.page.url()); await v.page.goBack(); await box.waitFor(); check(`${label}: back returns to the simulator`, v.page.url().includes("#sim/2026_16_BUF_DEN")); }
     }
     await upcoming("401873143", "LAR", "SEA"); await v.page.waitForFunction(() => /LAR Player/.test(document.querySelector(".ftSection")?.textContent)); check(`${label}: a club ESPN shortens differently is found`, true);
     await upcoming("401873142", "NYG", "DET"); await v.page.waitForTimeout(400); check(`${label}: a game without numbers has no section`, await box.count() === 0 && !v.errors.length, v.errors.join());
     await v.context.close();
   }
-  none.index = true;
+  none.index = tab = true;
   const v = await open({ width: 390, height: 844 }, false, "America/New_York"); await v.page.goto(base + "#firsttd"); await v.page.waitForSelector("#firsttdView .ppTabs");
   check("nothing published yet is explained", /No games have been published/.test(await v.page.locator("#firsttdView").innerText())); await v.page.click('[data-tab="record"]');
   check("no track record is explained", /hasn't been saved/.test(await v.page.locator("#firsttdView").innerText()) && !v.errors.length, v.errors.join());

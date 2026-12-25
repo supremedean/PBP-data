@@ -26,9 +26,9 @@ Free static hosting (\$0/month) + twice-daily automated schedule refreshes + bui
 - `test-props.mjs`: replays the season to grade the projections and writes `data/model-report.json`, shown under Track record.
 - `sim/`: the NFL simulator, in progress. See `sim/REPORTS.md`. Each upcoming game's page compares it with the odds. `data/sim/` holds its dated copies of lines and injury reports.
 - `nba/`: the NBA game simulator behind the NBA side of the Simulator tab. `nba/live.py` runs it on its own schedule and writes `data/sim-nba/`. See [`nba/REPORTS.md`](nba/REPORTS.md).
-- `firsttd/`: the first touchdown model behind First TD in the Simulator tab. See [`firsttd/REPORTS.md`](firsttd/REPORTS.md) for how it works and how well it does. `data/firsttd/` holds its projections, the checked first touchdown of every game since 2016 and the track record. `firsttd-page.js` and `firsttd-page.css` draw that page, and the First touchdown section on each simulated game and each upcoming NFL game's page. `.github/workflows/firsttd.yml` updates the data daily, after injury reports and before kickoffs.
+- `firsttd/`: the first touchdown model behind the first touchdown odds. See [`firsttd/REPORTS.md`](firsttd/REPORTS.md) for how it works and how well it does. `data/firsttd/` holds its projections, the checked first touchdown of every game since 2016 and the track record. `firsttd-page.js` and `firsttd-page.css` draw the First TD tab (off, see The vault) and the First touchdown section on each simulated game and each upcoming NFL game's page. `.github/workflows/firsttd.yml` updates the data daily, after injury reports and before kickoffs.
 
 ## The vault
-The Player Props tab is turned off but its code, data and grading still run. Set `PLAYER_PROPS` to `true` in `template.html` and rebuild to bring it back. `FIRST_TD_TAB` does the same for a separate First TD tab.
+The Player Props tab is turned off but its code, data and grading still run. Set `PLAYER_PROPS` to `true` in `template.html` and rebuild to bring it back. `FIRST_TD_TAB` does the same for the First TD tab.
 
 The prop tracker is turned off but still in `template.html`. Set `PROP_TRACKER` to `true` and rebuild to bring it back.
