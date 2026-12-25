@@ -695,6 +695,8 @@ Nothing publishes until the repository variable `SIM_LIVE` is set to `true` (Set
 
 The evening time follows the Phase 1 finding that 98 to 99% of final reports are in by 8 pm. If the inactive list is missing at 90 minutes, the run looks again every 10 minutes.
 
+A week of 16 games at 10,000 sims takes under two minutes on GitHub's runner, inputs included. The job limit is six hours.
+
 ### Late starts
 
 GitHub's documentation says scheduled runs can be delayed or dropped, and one here started about six hours late. So nothing relies on a start being on time:
