@@ -8785,43 +8785,16 @@ function bigPlayTargets(){
  return [...collectAllGamesForDate(today),...collectAllGamesForDate(yesterday).filter(({g})=>startedGame(g)&&live(g)&&Date.now()-Date.parse(g.startUtc)<6*3600000)]
   .filter(({lg,g})=>startedGame(g)&&(lg!=="cbb"||g.top25)&&(state.homeLeague==="all"||state.homeLeague===lg));
 }
-function footballBigPlay(text,scoring){
- // After a replay reversal only the final ruling counts.
- const tx=String(text||"").split(/play was REVERSED\.?/i).at(-1).trim();
- if(!tx||/\bNo Play\b|two-point|extra point|\bkneels\b/i.test(tx)&&!/touchdown|\bTD\b/i.test(tx))return null;
- const yards=Number(tx.match(/\bfor (?:a )?(\d+)[ -]*(?:yards?|yds?)\b/i)?.[1]||tx.match(/\b(\d+)[ -]*(?:yards?|yds?) (?:pass|run|rush|interception|fumble|punt|kickoff)/i)?.[1]||0);
- if(scoring&&/touchdown|\bTD\b/i.test(tx))return yards>=20?yards+"-YD TOUCHDOWN":"TOUCHDOWN";
- if(scoring&&/\bsafety\b/i.test(tx))return "SAFETY";
- const kick=Number(tx.match(/(\d+)[ -]*(?:yards?|yds?) (?:field goal|FG)/i)?.[1]||0);
- if(kick)return scoring&&kick>=50?kick+"-YD FIELD GOAL":null;
- if(/\bintercept(?:ed|ion)\b/i.test(tx))return "INTERCEPTION";
- if(/fumbles?\b/i.test(tx)&&/recovered by (?!same)/i.test(tx)&&/RECOVERED by [A-Z]{2,3}-/.test(tx))return "FUMBLE LOST";
- if(yards<20||/punts?\b|kicks?\b|kickoff|penalty|incomplete|sacked/i.test(tx))return null;
- return yards+(/\bpass\b/i.test(tx)?"-YD CATCH":"-YD RUN");
-}
+// The rules for what counts as big are in alerts.js, which the phone alerts share.
+const footballBigPlay=(text,scoring)=>Alerts.footballBigPlay(text,scoring);
 function pickBigPlays(lg,g,plays){
- const timeline=playTimeline(plays,lg==="nba"||lg==="cbb"),out=[];
- let away=0,home=0;
- plays.forEach((p,i)=>{
-  let tag=null;
-  const a=p.as,h=p.hs,left=clockSeconds(p.clk);
-  if(lg==="nfl"||lg==="cfb")tag=footballBigPlay(p.tx,p.sc);
-  else if(lg==="nhl"){if(p.sc&&p.q<=4)tag=p.q===4?"OVERTIME GOAL":"GOAL";}
-  else if(p.sc){
-   const before=Math.sign(away-home),after=Math.sign(a-h),lastPeriod=lg==="cbb"?p.q>=2:p.q>=4;
-   const feet=Number(p.tx.match(/(\d+)-foot/)?.[1]||0),shot=!/free throw/i.test(p.tx);
-   if(shot&&left<=1)tag="BUZZER BEATER";
-   else if(lastPeriod&&left<=300&&before!==after)tag=after===0?"TIES IT LATE":"GO-AHEAD "+(shot?"SHOT":"FREE THROW");
-   else if(shot&&feet>=32)tag=feet+"-FOOT THREE";
-  }
-  if(p.sc){away=a;home=h;}
-  if(!tag)return;
-  const t=timeline[i];
+ const timeline=playTimeline(plays,lg==="nba"||lg==="cbb");
+ return Alerts.bigPlays(lg,plays).map(([i,tag])=>{
+  const p=plays[i],t=timeline[i];
   const fc=t.reversedClock?timeWindow(t,"auto"):formatWallClock(p.wc,"auto");
   const sort=t.reversedClock?t.startMs:t.ms;
-  out.push({...p,lg,g,tag,time:fc.display==="—"?"Time unavailable":fc.display+" "+fc.tz,ms:Number.isFinite(sort)?sort:Date.parse(g.startUtc)});
+  return {...p,lg,g,tag,time:fc.display==="—"?"Time unavailable":fc.display+" "+fc.tz,ms:Number.isFinite(sort)?sort:Date.parse(g.startUtc)};
  });
- return out;
 }
 async function loadBigPlays(lg,g){
  const res=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[lg][1]+"/summary?event="+encodeURIComponent(g.id),{cache:"no-store",signal:AbortSignal.timeout(12000)});
@@ -9048,6 +9021,6 @@ window.addEventListener("DOMContentLoaded", () => {
 <script src="sim-page.js"></script>
 <script src="live-page.js"></script>
 <script src="tennis-page.js"></script>
-<script src="alerts.js"></script>
+<script src="alerts.js?v=2"></script>
 </body>
 </html>

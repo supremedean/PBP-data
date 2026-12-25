@@ -1,0 +1,16 @@
+{
+  "id": "phone.html",
+  "name": "Play by Play",
+  "short_name": "Play by Play",
+  "description": "Live plays, simulations and alerts",
+  "start_url": "phone.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1b3036",
+  "theme_color": "#1b3036",
+  "icons": [
+    { "src": "phone/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "phone/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "phone/icon-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
