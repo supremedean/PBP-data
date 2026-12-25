@@ -28,6 +28,7 @@ jobs:
           path: sim/cache/raw
           key: sim-raw-${{ steps.day.outputs.today }}
           restore-keys: sim-raw-
+      # One full season of weather is enough for the tests; more would hit the free request limit.
       - name: Build the point-in-time store
-        run: python -m sim.ingest.build
+        run: python -m sim.ingest.build --weather-from 2025
       - run: python -m pytest -q sim/tests

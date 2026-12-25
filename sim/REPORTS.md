@@ -318,3 +318,77 @@ Day-ahead forecasts exist for every non-dome game played in 2024 to 2026 (650 ga
 - **Timestamps:** 11 play times corrected in SF at LAR, week 1. Nothing else in the log changed.
 - **Playoffs:** rounds are stored as weeks 19 to 22 and get their own buttons on the NFL tab. A game appears once ESPN names both teams. Checked on phone and desktop sizes using last season's wild card games.
 - **Update job:** one added step saves the snapshots. If it fails, the rest of the job continues.
+
+## Phase 2: game engine with league-average teams
+
+Finished 2026-12-25. **Status:** waiting for Dean's review.
+
+The engine plays full games snap by snap between two average teams, and all ten league averages land inside the tolerances set in the plan. 10,000 games take about 1.1 seconds. There are no real teams or players in it yet; those are Phases 3 and 4.
+
+### League averages, per team per game
+
+| | Real 2024 to 2026 | Simulated | Gap | Allowed | Real 2026 | Simulated without 2026 data |
+|---|---|---|---|---|---|---|
+| Points | 23.01 | 22.73 | -0.28 | ±0.7 | 23.11 | 22.68 |
+| Plays | 60.90 | 60.69 | -0.21 | ±1.0 | 61.16 | 61.01 |
+| Dropback % | 60.14 | 60.14 | -0.00 | ±1.0 | 59.89 | 60.59 |
+| Sack % | 6.54 | 6.58 | +0.04 | ±0.4 | 6.58 | 6.59 |
+| Completion % | 64.83 | 65.03 | +0.20 | ±1.0 | 64.19 | 65.16 |
+| Yards per play | 5.47 | 5.52 | +0.05 | ±0.1 | 5.44 | 5.48 |
+| Interceptions | 0.72 | 0.72 | +0.00 | ±0.06 | 0.75 | 0.73 |
+| Fumbles lost | 0.43 | 0.41 | -0.01 | ±0.06 | 0.44 | 0.42 |
+| Touchdowns | 2.56 | 2.57 | +0.01 | ±0.1 | 2.56 | 2.56 |
+| Field goal % | 84.84 | 84.48 | -0.36 | ±1.5 | 84.96 | 84.74 |
+
+- The first comparison uses the same three seasons the models were fitted on. Points, plays, touchdowns and turnovers per game are not fitted directly; they come out of the play-by-play rules.
+- The last two columns fit only on plays public before September 2026 and compare with 2026. All ten pass, but completion rate sits right at its limit. It went just over in earlier runs (1.02 against 1.0), because passes were completed less often in 2026 than in the three seasons before.
+- I looked at the 2026 columns while building, so they are a fair check but not an untouched one.
+
+```
+python -m sim.models.league                  # fit, writes sim/params/league.npz (about 80 KB)
+python -m sim.engine.check                   # the table above
+python -m sim.engine.check --holdout 2026
+```
+
+### How a snap works
+
+| Step | Model |
+|---|---|
+| Penalty before or during the snap | Rate by down and situation, then a real penalty drawn at random |
+| Play choice | Logistic model on down, distance, field position, score and time; tables for fourth downs, kneels, spikes and late field goals |
+| Pass | Sack, scramble, throwaway, depth, interception, catch, then yards after the catch |
+| Run | Yards by field position and distance, with the real long tail |
+| Kicks | Field goals by distance; punts and kickoffs drawn from real ones, kickoffs from 2025 on only |
+| Clock | Drawn from real gaps between snaps in the same situation, with timeouts and the two-minute warning |
+
+Near the goal line a touchdown hides how far the play would have gone. Yardage tables correct for that, so a 5-yard touchdown run counts as "at least 5".
+
+### Rules checked
+
+- **Clock:** checked against Rule 4 of the 2026 rulebook, and gaps between snaps in real games agree. The clock starts on the snap after an out-of-bounds play only in the last two minutes of the first half and the last five of the second.
+- **Kickoffs:** touchback at the 35, onside kick at any time when behind. Confirmed on NFL Football Operations and in 2025 and 2026 play data.
+- **Overtime:** 10 minutes in the regular season, both teams may possess, ties allowed. Playoffs use 15-minute periods until someone wins.
+- **Still unread:** the full text of Rules 6 and 16. The rulebook PDF is cut off before the end when I open it. The engine relies on the sources above and those in section 6 for them.
+
+### Tests
+
+86 tests pass. New ones check that scores only change by legal amounts, the clock never runs backwards, downs and distance stay legal, and yards move the ball exactly. They also cover overtime, safeties, the two-minute warning, halftime and a fixed-seed golden run. One test found the engine kicking field goals when down four with a minute left (real teams: 0 of 111), which is fixed.
+
+### Known gaps
+
+| Per team per game | Real | Simulated |
+|---|---|---|
+| Field goals tried | 2.04 | 1.91 |
+| First downs by run or pass | 17.82 | 18.31 |
+| Timeouts used | 3.82 | 3.49 |
+| Kneels | 0.78 | 0.89 |
+| Points, 1st quarter | 4.45 | 4.67 |
+| Points, 2nd quarter | 6.99 | 6.81 |
+| Points, 4th quarter | 6.57 | 6.37 |
+
+- Most of the missing field goals are in the last 40 seconds of the first half. Real teams get slightly more snaps there than the engine does.
+- About 1.4% of simulated games end tied. Under the current overtime rules, 3 of 29 real overtime games did, against roughly 1 in 4 in the engine. That sample is too small to tune on, so it needs watching.
+- First-quarter scoring is a little high, and a first-quarter prop would inherit that. I have not found the cause yet.
+- Not modeled: untimed downs after a penalty, returned two-point tries, and coach's challenges.
+- No sub-model has been tested against a simpler baseline yet. That is the bar each one has to clear in Phase 3.
+- The spread of results is narrower than in real games (margins vary by 13.0 points against 14.1), as expected when both teams are average.

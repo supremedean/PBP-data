@@ -133,3 +133,26 @@ def test_every_game_can_be_built(store):
             for side in ("home", "away"):
                 assert f["teams"][side]["off_pass_epa"] is not None and f["venue"]["known_venue"]
                 assert sum(p["group"] == "QB" for p in f["players"][side]) >= 1, (g, side)
+
+
+def test_average_teams_play_like_the_league(store):
+    """The Phase 2 targets: ten league averages, each within its allowed gap."""
+    from sim.engine import check, game
+    from sim.models.league import SEASONS, League
+    plays = store.table("plays")
+    g = game.Game(League(), 6000, 1)
+    rows = check.compare(check.simulated(g, g.play()), check.real(plays.filter(pl.col("season") > plays["season"].max() - SEASONS)))
+    assert sum(ok is not None for *_, ok in rows) == 10
+    assert [r[:4] for r in rows if r[-1] is False] == []
+
+
+def test_league_fit_ignores_later_plays(store):
+    """Fitting as of September 2025 gives the same answer whether or not later seasons exist."""
+    from datetime import datetime
+    import numpy as np
+    from sim.models.league import fit
+    from sim.timeutil import UTC
+    at = datetime(2025, 9, 25, tzinfo=UTC)
+    a = fit(store.view(at).read("plays"), at)
+    b = fit(Store({"plays": store.table("plays").filter(pl.col("season") <= 2025)}).view(at).read("plays"), at)
+    assert all(np.array_equal(a[k], b[k]) for k in a)

@@ -30,7 +30,9 @@ LAG = {"plays": 12 * HOUR, "player_week": 12 * HOUR, "results": 12 * HOUR, "snap
 PLAYS = ["game_id", "play_id", "season", "week", "season_type", "home_team", "away_team", "posteam", "defteam", "qtr", "down", "ydstogo", "yardline_100",
          "game_seconds_remaining", "half_seconds_remaining", "score_differential", "play_type", "pass", "rush", "sack", "qb_scramble", "qb_kneel", "qb_spike",
          "shotgun", "no_huddle", "complete_pass", "interception", "fumble_lost", "touchdown", "yards_gained", "air_yards", "yards_after_catch", "epa", "success",
-         "wp", "xpass", "pass_oe", "cpoe", "two_point_attempt", "penalty", "passer_player_id", "rusher_player_id", "receiver_player_id", "drive", "time_of_day"]
+         "wp", "xpass", "pass_oe", "cpoe", "two_point_attempt", "penalty", "passer_player_id", "rusher_player_id", "receiver_player_id", "drive", "time_of_day",
+         "out_of_bounds", "penalty_team", "penalty_yards", "first_down_penalty", "home_timeouts_remaining", "away_timeouts_remaining", "td_team", "return_touchdown", "safety",
+         "field_goal_result", "extra_point_result", "two_point_conv_result", "kick_distance", "punt_blocked", "own_kickoff_recovery", "order_sequence", "home_score", "away_score"]
 FTN = ["is_motion", "is_play_action", "is_screen_pass", "is_no_huddle", "is_rpo", "is_qb_out_of_pocket", "n_defense_box", "n_blitzers", "n_pass_rushers"]
 
 
@@ -124,7 +126,7 @@ def snaps_table(raw, ids, kick):
     return stamp(df, pl.col("kickoff") + LAG["snaps"])
 
 
-def build(seasons, now, with_weather=True):
+def build(seasons, now, with_weather=True, weather_from=2022):
     raw_games = nflverse.read("games").filter(pl.col("season").is_in(list(seasons)))
     schedule, lines, results, gameday = games_tables(raw_games, now)
     kicks, kick = team_kickoffs(schedule), schedule.select("game_id", "kickoff")
@@ -155,7 +157,7 @@ def build(seasons, now, with_weather=True):
     for name, df in store.tables.items():
         store.put(name, df.with_columns(pl.min_horizontal("as_of", pl.lit(now).cast(AS_OF)).alias("as_of")))
     if with_weather:
-        store.put("weather", weather.build(schedule.select("game_id", "season", "stadium_id", "kickoff"), now))
+        store.put("weather", weather.build(schedule.select("game_id", "season", "stadium_id", "kickoff"), now, weather_from))
     else:
         store.put("weather", pl.DataFrame(schema=weather.SCHEMA))
     return store
@@ -165,11 +167,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seasons", default="2020-2026")
     ap.add_argument("--no-weather", action="store_true")
+    ap.add_argument("--weather-from", type=int, default=2022, help="first season to fetch weather for")
     a = ap.parse_args()
     lo, hi = (int(x) for x in a.seasons.split("-"))
     now = datetime.now(UTC).replace(microsecond=0)
     versions = nflverse.download(range(lo, hi + 1), hi)
-    store = build(range(lo, hi + 1), now, not a.no_weather)
+    store = build(range(lo, hi + 1), now, not a.no_weather, a.weather_from)
     store.save()
     (store.root / "meta.json").write_text(json.dumps({"built": now.isoformat(), "seasons": a.seasons, "sources": versions}, indent=1, sort_keys=True))
     for name, df in store.tables.items():
