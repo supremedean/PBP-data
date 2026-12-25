@@ -115,8 +115,8 @@ def test_stored_games_cover_the_range(cast, files):
         assert np.abs(np.quantile(every, [.1, .25, .5, .75, .9]) - np.quantile(kept, [.1, .25, .5, .75, .9])).max() <= 3
 
 
-def test_win_probability_is_calibrated_on_other_games():
-    """Fitted on this game's sims, it should still be right about new ones."""
+def test_win_probability_matches_how_the_sims_ended():
+    """Checked on the sims it was fitted to, so this catches a bad shape, not overfitting."""
     log = stats.ordered(gm.Game(League(), 6000, 21).play())
     score = stats.period_points(log, 6000).sum(1)
     home = np.where(score[0] == score[1], .5, score[0] > score[1])
