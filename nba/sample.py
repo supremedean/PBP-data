@@ -65,9 +65,9 @@ def files(sims=2000):
 if __name__ == "__main__":
     from .record import BACKTEST, record
     rows = []
-    for main, row, past in files():
-        save(OUT / "raw", main, row, past)
-        rows.append(row)
+    for result in files():
+        save(OUT / "raw", *result)
+        rows.append(result[1])
     take(rows, OUT / "raw", OUT, TIP - timedelta(minutes=50))
     (OUT / "record.json").write_text(json.dumps(record(json.loads(BACKTEST.read_text()), "2026-12-25T00:00:00Z")))
     print(OUT)

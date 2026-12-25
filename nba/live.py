@@ -103,9 +103,9 @@ def one(task):
     x, kw = task
     try:
         began = time.time()
-        main, row, record = export.build(x, **kw)
+        main, row, replay, record = export.build(x, **kw)
         bad = problems(main)
-        return x[0]["game_id"], None if bad else (main, row, record), "; ".join(bad) or f"{main['meta']['sims']:,} sims in {time.time() - began:.0f}s"
+        return x[0]["game_id"], None if bad else (main, row, replay, record), "; ".join(bad) or f"{main['meta']['sims']:,} sims in {time.time() - began:.0f}s"
     except Exception:
         return x[0]["game_id"], None, traceback.format_exc(limit=4)
 
@@ -149,15 +149,16 @@ def simulate(jobs, folder, sims=SIMS, workers=None):
         for (game, result, note), job in zip(pool.map(one, tasks), jobs):
             print(f"{job.game['away']['abbr']} at {job.game['home']['abbr']} ({job.kind}): {note}", flush=True)
             if result and now() < job.game["tip"]:
-                main, row, record = result
-                save(folder, main, row, record)
+                save(folder, *result)
+                row = result[1]
                 done.append(row)
     return done
 
 
-def save(folder, main, row, record):
+def save(folder, main, row, replay, record):
     from sim.export.game import write
     write(folder / row["file"], main)
+    write(folder / row["replay"], replay)
     write(folder / "past" / f"{row['espn']}.json", {**record, "game": row["game"], "tip": row["kickoff"], "home": row["home"]["abbr"], "away": row["away"]["abbr"]})
 
 
@@ -169,7 +170,7 @@ def take(rows, source, target, at):
     for row in rows:
         if utc(row["kickoff"]) <= at:
             continue
-        for name in (row["file"], f"past/{row['espn']}.json"):
+        for name in (row["file"], row["replay"], f"past/{row['espn']}.json"):
             new, old = json.loads((source / name).read_text(encoding="utf-8")), target / name
             if name.startswith("past"):
                 # The first line and chance we published stay, to see later whether lines moved our way.
@@ -179,7 +180,8 @@ def take(rows, source, target, at):
             old.write_text(json.dumps(new, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
         index["games"] = [g for g in index["games"] if g["game"] != row["game"]] + [row]
     for g in [g for g in index["games"] if utc(g["kickoff"]) < at - KEEP]:
-        (target / g["file"]).unlink(missing_ok=True)
+        for name in filter(None, (g["file"], g["replay"])):
+            (target / name).unlink(missing_ok=True)
         index["games"].remove(g)
     index["games"].sort(key=lambda g: (g["kickoff"], g["game"]))
     target.mkdir(parents=True, exist_ok=True)

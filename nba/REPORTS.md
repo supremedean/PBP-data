@@ -113,10 +113,11 @@ What goes in: SportsDataverse box scores (plus ESPN's for games they don't have 
 - One game's average has to land on its line, so live runs aim with 5,000 sims in the last round, not 250.
 - "Day-To-Day" players get an 85% chance of playing if DraftKings offers their props, 35% if it only offers their teammates', and 60% if it has no lines yet. These are guesses: no free source keeps old injury reports.
 
+Each run also stores 24 of its 10,000 games event by event for the page's replay, with a typical game, an upset, a shootout and a blowout named. The chance of winning in a replay comes from how all 10,000 games ended, given the lead and the time left. The file is about 40 KB.
+
 `python -m nba.record` grades finished games from the last file before the tip. `python -m nba.sample` makes two invented games for the page tests.
 
 ## Next
 
 1. Fit the day-to-day chances once a few weeks of `past/` files exist.
-2. A replay of one simulated game, as on the NFL side.
-3. First basket, double-doubles and quarter props.
+2. First basket, double-doubles and quarter props.

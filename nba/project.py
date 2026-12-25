@@ -54,14 +54,14 @@ def anchor(t, spread, total, seed, trials=(250, 250, 250), rules={}, noise=Noise
     return t
 
 
-def simulate(games, p, seed=1, sims=1000, noise=None, rules=None, anchored=True, **kw):
+def simulate(games, p, seed=1, sims=1000, noise=None, rules=None, anchored=True, log=False, **kw):
     """(finished Sim, players in order) for games from features.walk."""
     noise, rules = noise or Noise(**p.get("noise", {})), p.get("rules", {}) | (rules or {})
     t, who = players.teams(games, p)
     if anchored:
         lines = np.array([[g["spread"] if g["spread"] is not None else np.nan, g["total"] if g["total"] is not None else np.nan] for g, _, _ in games])
         t = anchor(t, lines[:, 0], lines[:, 1], seed + 1000, rules=rules, noise=noise, pace_share=p.get("pace_share", 0.), **kw)
-    return Sim(t, sims, seed, noise, rules).run(), who
+    return Sim(t, sims, seed, noise, rules, log).run(), who
 
 
 def distributions(sim, i, side, k):

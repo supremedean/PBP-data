@@ -20,7 +20,7 @@ def total(d):
 
 
 def test_files_are_complete(files):
-    for main, row, past in files:
+    for main, row, _, past in files:
         assert not live.problems(main)
         assert len(json.dumps(main)) < 300_000
         assert main["win"]["home"] + main["win"]["away"] == pytest.approx(1, abs=2e-4)
@@ -132,8 +132,8 @@ def test_a_failing_game_is_not_tried_forever():
 
 
 def test_nothing_is_published_after_the_tip(tmp_path, files):
-    main, row, past = files[0]
-    live.save(tmp_path / "raw", main, row, past)
+    main, row, replay, past = files[0]
+    live.save(tmp_path / "raw", main, row, replay, past)
     live.take([row], tmp_path / "raw", tmp_path / "site", live.utc(row["kickoff"]) + timedelta(minutes=1))
     assert live.read_index(tmp_path / "site")["games"] == []
     live.take([row], tmp_path / "raw", tmp_path / "site", live.utc(row["kickoff"]) - timedelta(minutes=9))
@@ -162,8 +162,8 @@ def test_injury_reports_decide_who_is_available(monkeypatch):
 # ---- the track record
 
 def test_a_finished_game_is_graded_once(tmp_path, files):
-    main, row, past = files[0]
-    live.save(tmp_path / "raw", main, row, past)
+    main, row, replay, past = files[0]
+    live.save(tmp_path / "raw", main, row, replay, past)
     live.take([row], tmp_path / "raw", tmp_path, live.utc(row["kickoff"]) - timedelta(minutes=9))
     real = {int(p["id"]): {s: 6 for s in record.STATS} for p in main["players"][:3]}
     old = {(900, p["name"], s, d["line"]["value"]): .5 for p in main["players"] for s, d in p["stats"].items() if d.get("line")}
@@ -173,3 +173,33 @@ def test_a_finished_game_is_graded_once(tmp_path, files):
     assert record.grade_live(tmp_path, {"900": got}, {900: ((110, 100), real)}, old) == {}
     page = record.record(json.loads(record.BACKTEST.read_text()) + [got], "2027-01-10T00:00:00Z")
     assert page["weeks"][-1]["live"] and not page["weeks"][0]["live"] and page["games"]["n"] == 300
+
+
+# ---- replays
+
+def test_replays_add_up_to_their_final_scores(files):
+    from sim.export.replay import ALPHABET
+    for _, row, x, _ in files:
+        assert len(json.dumps(x)) < 80_000 and set(x["featured"]) >= {"typical", "blowout"}
+        for s in x["sims"]:
+            events = [(*x["codes"][ALPHABET.index(k)], ALPHABET.index(a)) for k, a in zip(s["k"], s["a"])]
+            score = [0, 0]
+            for side, kind, n, who in events:
+                assert x["names"][who][1] == ("home", "away")[side]
+                score[side] += n if x["kinds"][kind] == "MAKE" else n % 10 if x["kinds"][kind] == "FT" else 0
+            assert score == [s["home"], s["away"]] and sum(s["periods"]) == len(events) == len(s["w"]) == len(s["c"])
+            assert (ALPHABET.index(s["w"][-1]) > 45) == (score[0] > score[1])
+        upset = x["sims"][x["featured"]["upset"]]
+        assert (upset["home"] > upset["away"]) != (row["win"]["home"] > row["win"]["away"])
+
+
+def test_win_chance_follows_the_lead_and_the_clock():
+    from nba import replay
+    from nba.engine import Sim
+    from nba.tests.test_engine import league_teams
+    sim = Sim(league_teams(1), 3000, 5, log=True).run()
+    curve = replay.win_curve(replay.events(sim), (sim.score[:, 0] > sim.score[:, 1]).astype(float), 3000)
+    at = lambda left, lead: float(replay.chances(curve, np.array([left]), np.array([lead]))[0])
+    assert at(2880., 0) == pytest.approx(.5, abs=.05)
+    assert at(1440., 10) < at(300., 10) < at(30., 10) and at(1440., 10) > .65 and at(30., 10) > .97
+    assert at(600., -5) < .5 < at(600., 5)
