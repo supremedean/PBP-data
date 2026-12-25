@@ -244,7 +244,7 @@ Points ±0.7, plays ±1.0, dropback rate ±1.0 point, sack rate ±0.4 point, com
 
 ### 9. Decisions for Dean
 
-1. **Player prop prices.** No free source checked has NFL prop prices. Recommended: stay free through Phase 5, grade against the lines, and show fair odds without a book price beside them. The alternative is The Odds API (paid), which adds prices and history back to May 2023.
+1. **Player prop prices.** Decided 2026-12-25: stay free and grade against the lines only. No free source checked has NFL prop prices, so the page shows fair odds without a book price beside them.
 2. **The 11 wrong timestamps** in SF at LAR. Recommended: fix them in a separate change, using the nflverse times.
 3. **Playoffs.** Recommended: extend the schedule fetch to the postseason. This changes an existing script and what the NFL tab shows.
 
