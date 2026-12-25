@@ -149,4 +149,44 @@ var LiveCard = (() => {
   if (typeof addEventListener === "function") addEventListener("resize", redraw);
   return { update, redraw, football, basketball, hockey, footballPlay, hoopPlay };
 })();
-if (typeof module !== "undefined") module.exports = LiveCard;
+
+// Live player lines on NBA and NFL game pages. ESPN passes on DraftKings' live odds; the NFL lines come without prices.
+var LiveProps = (() => {
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const SHOW = {
+    nba: [["PTS", "Points"], ["REB", "Rebounds"], ["AST", "Assists"], ["3PM", "Threes"], ["PRA", "Pts + reb + ast"]],
+    nfl: [["PASSY", "Passing yards"], ["RUSHY", "Rushing yards"], ["RECY", "Receiving yards"], ["REC", "Receptions"], ["CMP", "Completions"], ["PASSTD", "Passing TDs"]],
+  };
+  const FEW = 6, EVERY = 60000;
+  let now = null, chosen = {}, all = false;
+  const price = v => v == null ? "—" : (v < 0 ? "−" : "+") + Math.abs(v);
+  const soFar = (line, stat) => !line ? null : stat === "PRA" ? ["PTS", "REB", "AST"].every(k => k in line) ? line.PTS + line.REB + line.AST : null : line[stat] ?? null;
+  // One stat's rows, biggest line first. `names` is {id: {name, team}} and `box` is {team: {name: stats}}.
+  const rows = (lines, stat, names, box) => Object.values(lines).filter(l => l.stat === stat && l.line != null && names[l.id]).map(l => ({ ...l, ...names[l.id], has: soFar(box?.[names[l.id].team]?.[names[l.id].name], stat) })).sort((a, b) => b.line - a.line || a.name.localeCompare(b.name));
+  function html(x, league, box, time) {
+    const tabs = SHOW[league].filter(([k]) => rows(x.lines, k, x.names, box).length), stat = tabs.some(([k]) => k === chosen[league]) ? chosen[league] : tabs[0]?.[0];
+    if (!stat) return "";
+    const list = rows(x.lines, stat, x.names, box), priced = list.some(l => l.over != null), cut = all ? list : list.slice(0, FEW);
+    return `<div class="lcHead"><h2>Live player lines</h2></div><div class="lpTabs" role="group" aria-label="Stat">${tabs.map(([k, t]) => `<button type="button" data-lp="${k}" aria-pressed="${k === stat}">${t}</button>`).join("")}</div>
+    <table class="lpTable"><thead><tr><th scope="col">Player</th><th scope="col">So far</th><th scope="col">Line</th>${priced ? `<th scope="col">Over</th><th scope="col">Under</th>` : ""}</tr></thead><tbody>${cut.map(l => `<tr><th scope="row">${esc(l.name)}<small>${esc(l.team)}${l.open != null && l.open !== l.line ? ` · opened ${l.open}` : ""}</small></th><td>${l.has ?? "—"}</td><td><b>${l.line}</b></td>${priced ? `<td>${price(l.over)}</td><td>${price(l.under)}</td>` : ""}</tr>`).join("")}</tbody></table>
+    ${list.length > FEW ? `<button type="button" class="lpMore" data-lp-all aria-expanded="${all}">${all ? "Show fewer" : `Show all ${list.length}`}</button>` : ""}
+    <p class="lcKey">DraftKings through ESPN, checked ${esc(time(x.at))}. ${priced ? "" : "ESPN gives no NFL prices. "}These can run a few minutes behind the sportsbook, so check there before you bet.</p>`;
+  }
+  // `get` loads {lines, names} for the game. It is asked at most once a minute.
+  function update(host, { id, league, live, box, get, time }) {
+    const key = league + id;
+    if (!live || !SHOW[league]) { now = null; host.hidden = true; host.innerHTML = ""; return; }
+    if (now?.key !== key) { now = { key, asked: 0 }; all = false; host.hidden = true; host.innerHTML = ""; }
+    const x = now;
+    x.draw = () => { const out = x.lines && html(x, league, x.box, time); host.hidden = !out; if (out && host.dataset.mark !== out) { host.dataset.mark = out; host.innerHTML = out; } if (!out) delete host.dataset.mark; };
+    x.box = box || x.box;
+    host.onclick = e => { const b = e.target.closest("button"); if (!b) return; if ("lpAll" in b.dataset) all = !all; else if (b.dataset.lp) { chosen[league] = b.dataset.lp; all = false; } x.draw(); host.querySelector(b.dataset.lp ? `[data-lp="${b.dataset.lp}"]` : "[data-lp-all]")?.focus({ preventScroll: true }); };
+    x.draw();
+    if (Date.now() - x.asked < EVERY) return;
+    x.asked = Date.now();
+    // Odds come down during breaks. An empty answer clears the table instead of leaving old lines up.
+    get(x.names).then(({ lines, names }) => { if (now === x) { x.lines = lines; x.names = names; x.at = Date.now(); x.draw(); } }).catch(() => { if (now === x && x.at && Date.now() - x.at > 5 * EVERY) { x.lines = null; x.draw(); } });
+  }
+  return { update, rows, html };
+})();
+if (typeof module !== "undefined") module.exports = Object.assign({ LiveProps }, LiveCard);

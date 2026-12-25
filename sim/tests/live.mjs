@@ -8,11 +8,11 @@ import { promisify } from "node:util";
 
 const { chromium } = createRequire(import.meta.url)("playwright"), [url, out] = process.argv.slice(2), browser = await chromium.launch();
 const errors = [], curl = promisify(execFile);
-for (const width of [390, 320, 1280]) {
+for (const width of process.env.WIDTH ? [Number(process.env.WIDTH)] : [390, 320, 1280]) {
   const page = await browser.newPage({ viewport: { width, height: 844 }, deviceScaleFactor: 2 });
   page.on("pageerror", e => errors.push(width + ": " + e.message));
   // A test browser can't read ESPN from a local copy, so curl fetches its answers.
-  await page.route(/^https:\/\/site\.api\.espn\.com\//, async r => { try { const { stdout } = await curl("curl", ["-sf", "--max-time", "15", r.request().url()], { maxBuffer: 1e8 }); await r.fulfill({ body: stdout, contentType: "application/json", headers: { "access-control-allow-origin": "*" } }); } catch { await r.abort().catch(() => {}); } });
+  await page.route(/^https:\/\/(site\.api|sports\.core\.api)\.espn\.com\//, async r => { try { const { stdout } = await curl("curl", ["-sf", "--max-time", "15", r.request().url()], { maxBuffer: 1e8 }); await r.fulfill({ body: stdout, contentType: "application/json", headers: { "access-control-allow-origin": "*" } }); } catch { await r.abort().catch(() => {}); } });
   const where = () => page.evaluate(() => [state.view, state.league, location.hash]);
   await page.goto(url);
   assert.equal(await page.locator("#todayButton,#todayView,[data-go=today]").count(), 0);
@@ -56,6 +56,14 @@ for (const width of [390, 320, 1280]) {
     console.log(width, lg, id ? "live" : "made live", (await card.innerText()).replace(/\s+/g, " ").slice(0, 330));
     if (out) await card.screenshot({ path: `${out}/${lg}-${width}.png` });
     if (out && lg === "nfl") await page.screenshot({ path: `${out}/page-${width}.png` });
+    if (id && (lg === "nba" || lg === "nfl")) { // Live player lines come down during breaks, so an empty answer is fine.
+      const props = page.locator("#liveProps"), up = await props.waitFor({ timeout: 9000 }).then(() => true, () => false);
+      if (up) {
+        const wide = await props.boundingBox(); assert.ok(wide.x >= 0 && wide.x + wide.width <= width); await props.locator("[data-lp]").nth(1).click(); assert.equal(await props.locator("[data-lp]").nth(1).getAttribute("aria-pressed"), "true");
+        await props.locator("[data-lp]").first().click(); if (out) await props.screenshot({ path: `${out}/props-${lg}-${width}.png` });
+      }
+      console.log(width, lg, "player lines", up ? (await props.innerText()).replace(/\s+/g, " ").slice(0, 260) : "none right now");
+    }
     // New plays run through one by one and end on the last.
     if (lg === "nba" || lg === "nfl") {
       await page.evaluate(() => { const g = getCurrentGame(), all = g.plays, on = live => LiveCard.update(livePlay, { game: live, league: state.league, live: true, win: null, time: p => p.clk }); let cut = all.length - 1; while (LiveCard[isFootball() ? "football" : "basketball"]({ ...g, plays: all.slice(0, cut) }, [g.home, g.away]).items.length > LiveCard[isFootball() ? "football" : "basketball"](g, [g.home, g.away]).items.length - 3) cut--; on({ ...g, id: "test", plays: all.slice(0, cut) }); on({ ...g, id: "test" }); });

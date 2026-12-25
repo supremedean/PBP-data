@@ -47,3 +47,14 @@ test("shots sit where ESPN puts them", () => {
   assert.deepEqual(Live.hoopPlay(shot(), 0, teams).spot, [29.25, 25]); assert.deepEqual([m.moves(2), m.moves(3)], [true, false]);
   for (let i = 0; i < 4; i++) for (const college of [false, true]) assert.doesNotMatch(Live.basketball({ plays: [shot(), shot()] }, teams, college).draw(i % 2, 390, 900), /NaN|undefined/);
 });
+
+test("live player lines pair the over with the under and sit next to what he has", () => {
+  need("../../props-model.js");
+  const item = (id, type, line, price, open = line) => ({ type: { name: type }, athlete: { $ref: `http://x/athletes/${id}?a` }, current: { target: { value: line } }, open: { target: { value: open } }, odds: price && { american: { value: price } } });
+  const lines = PropModel.parseProps("nba", [item(1, "Total Points", 27.5, "-120", 25.5), item(1, "Total Points", 27.5, "-110"), item(2, "Total Points", 30.5, "+100"), item(2, "Total Points", 30.5, "-130"), item(1, "Total Points, Rebounds, and Assists", 42.5, "-110"), item(9, "Total Points", 12.5, "-110")]);
+  const names = { 1: { name: "Ann O'Neil", team: "BOS" }, 2: { name: "Bo", team: "MIA" } }, box = { BOS: { "Ann O'Neil": { PTS: 12, REB: 3, AST: 4 } } }, { rows, html } = Live.LiveProps;
+  assert.deepEqual(rows(lines, "PTS", names, box).map(r => [r.name, r.line, r.over, r.under, r.has]), [["Bo", 30.5, 100, -130, null], ["Ann O'Neil", 27.5, -120, -110, 12]]);
+  assert.equal(rows(lines, "PRA", names, box)[0].has, 19);
+  const out = html({ lines, names, at: 0 }, "nba", box, () => "2:55 PM EST"); assert.match(out, /opened 25\.5/); assert.match(out, /Ann O&#39;Neil/); assert.doesNotMatch(out, /undefined|NaN|no NFL prices/);
+  assert.equal(html({ lines: {}, names, at: 0 }, "nba", box, () => ""), "");
+});
