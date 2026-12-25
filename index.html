@@ -707,6 +707,7 @@ a.playPerson:hover{background:var(--soft)}
 </style>
 <style id="propStyles">
 .noTracker :is(#propTracker,#homeProps,#phoneSections [data-tab=props]){display:none!important}
+.noProps :is(#researchButton,#homeResearch,#phoneTabs [data-go=props]),.noFirstTd :is(#firsttdButton,#phoneTabs [data-go=firsttd]){display:none!important}
 .noTracker #phoneSections{grid-template-columns:repeat(3,1fr)!important}
 #propTracker{padding:16px 18px;border:1px solid var(--pp-border);border-radius:var(--radius);background:var(--pp-surface);color:var(--pp-text)}
 :is(#propTracker,#homeProps) h2{font:750 18px/1.3 Archivo,system-ui;letter-spacing:-.02em;margin:0 0 12px}
@@ -953,8 +954,8 @@ a.playPerson:hover{background:var(--soft)}
  #tableBody tr[id]:not(:active):hover{background:transparent}
  #headerMenuPanel{top:46px}
  #headerMenuPanel button{min-height:42px}
- #phoneTabs{position:fixed;z-index:35;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(10,1fr);background:var(--pp-header);border-top:1px solid var(--pp-header-border);padding:5px 4px calc(5px + env(safe-area-inset-bottom))}
- .hasSim #phoneTabs{grid-template-columns:repeat(11,1fr)}#phoneTabs button[hidden]{display:none!important}
+ #phoneTabs{position:fixed;z-index:35;left:0;right:0;bottom:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--pp-header);border-top:1px solid var(--pp-header-border);padding:5px 4px calc(5px + env(safe-area-inset-bottom))}
+ #phoneTabs button[hidden]{display:none!important}
  #phoneTabs button{min-width:0;height:50px;border-radius:11px;color:#c4cfe1;font:700 11px/1.2 Archivo,system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
  #phoneTabs svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
  #phoneTabs button[aria-current=page]{background:var(--action);color:var(--on)}
@@ -1151,7 +1152,7 @@ a.playPerson:hover{background:var(--soft)}
       <div id="nightClock"></div>
     </section>
     <button type="button" id="homeResearch"><span><strong>Player props</strong><small>DraftKings lines, hit rates and matchups for upcoming games</small></span><svg viewBox="0 0 12 20" width="9" height="15" aria-hidden="true"><path d="M2 2l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.500"/></svg></button>
-    <button type="button" id="homeSim" hidden><span><strong>NFL game simulator</strong><small>Each game played thousands of times: win chances, player ranges and replays</small></span><svg viewBox="0 0 12 20" width="9" height="15" aria-hidden="true"><path d="M2 2l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.500"/></svg></button>
+    <button type="button" id="homeSim" hidden><span><strong>NFL game simulator</strong><small>Each game played thousands of times: win chances, player ranges, first touchdowns and replays</small></span><svg viewBox="0 0 12 20" width="9" height="15" aria-hidden="true"><path d="M2 2l8 8-8 8" fill="none" stroke="currentColor" stroke-width="2.500"/></svg></button>
     <section id="homeProps" aria-label="Your tracked props" hidden></section>
     <section id="homeBigPlays" aria-label="Today's big plays"></section>
     <div id="homeTodaySection" class="flex flex-col gap-3"></div>
@@ -4800,6 +4801,11 @@ function propTrends(x){
  }
  return out.sort((a,b)=>b.hits-a.hits||a.name.localeCompare(b.name));
 }
+// The simulator's numbers next to this game's odds. The section itself is in sim-page.js.
+function simOdds(x){
+ const g=x.g,o=g.odds||{},home=fmtSpreadPair(g).home,num=v=>v==null?undefined:Number(v);
+ return SimPage.oddsHtml(x.sim,{spread:home==="PK"?0:home==="—"?null:Number(home),total:o.ou>0?Number(o.ou):null,awaySpread:num(o.awaySpOdds),homeSpread:num(o.homeSpOdds),awayWin:num(o.awayML),homeWin:num(o.homeML),over:num(o.overOdds),under:num(o.underOdds)},{book:String(o.prov||"").replace("Draft Kings","DraftKings"),at:x.oddsAt},x.simTest);
+}
 function drawPreview(){
  const x=preview;
  if(!x||state.view!=="preview")return;
@@ -4815,6 +4821,7 @@ function drawPreview(){
  <p>${e(fc.dateStr)} · ${g.timeTbd?"Time TBD":e(fc.short+" "+fc.tz)}${g.venue?" · "+e(g.venue):""}${g.note?" · "+e(g.note):""}</p>${started?`<button type="button" class="pvLive">Open live play-by-play</button>`:""}</div>
  <div class="pvGrid">
  ${chance?`<section class="pvWide"><h2>Win probability</h2><div class="pvChance"><span>${e(g.away.abbr)} ${pc(chance.away)}</span><span>${pc(chance.home)} ${e(g.home.abbr)}</span></div><div class="pvBar" aria-hidden="true"><i class="${chance.away>=chance.home?"lead":""}" style="flex:${chance.away}"></i><i class="${chance.home>chance.away?"lead":""}" style="flex:${chance.home}"></i></div><p class="pvNote">Before the game · ${chance.from}</p></section>`:""}
+ ${x.sim&&!started?`<section class="pvWide">${simOdds(x)}</section>`:""}
  ${x.firstTd?`<section class="pvWide ftSection">${firstTdSection(x.firstTd,x.sim)}</section>`:""}
  <section><h2>Game odds</h2>${o?`<table><thead><tr><th>${e(o.prov||"")}</th><th>Spread</th><th>Moneyline</th><th>Total</th></tr></thead><tbody>${teams.map((t,i)=>`<tr><th>${e(t.abbr)}</th><td>${i?sp.home:sp.away}</td><td>${fmtAmer(i?o.homeML:o.awayML)}</td><td>${o.ou==null?"—":(i?"U ":"O ")+Number(o.ou)}</td></tr>`).join("")}</tbody></table>`:`<p class="pvNote">${x.loading?"Checking for odds…":"No odds listed yet."}</p>`}</section>
  <section><h2>Team comparison</h2><table><thead><tr><th></th>${teams.map(t=>`<th>${e(t.abbr)}</th>`).join("")}</tr></thead><tbody>
@@ -4842,12 +4849,12 @@ async function previewGame(lg,g,restore=false){
  if(!restore)pushAppHistory();
  render();window.scrollTo(0,0);
  loadChance(lg,g).then(c=>{if(c&&preview===x){x.chance=c;drawPreview();}}).catch(()=>{});
- if(lg==="nfl")Promise.all([firstTdFor(g.id,g.away.abbr,g.home.abbr),simGame(g.id).catch(()=>null)]).then(([f,sim])=>{if(f&&preview===x){x.firstTd=f;x.sim=sim;drawPreview();}}).catch(()=>{});
+ if(lg==="nfl")Promise.all([firstTdFor(g.id,g.away.abbr,g.home.abbr).catch(()=>null),simGame(g.id).catch(()=>null),simFile("edges.json").catch(()=>null)]).then(([f,sim,test])=>{if((f||sim)&&preview===x){x.firstTd=f;x.sim=sim;x.simTest=test;drawPreview();}});
  if(Date.parse(g.startUtc)>Date.now())loadProps(lg,g).then(list=>{if(preview===x){x.props=list;if(!x.loading)drawPreview();}}).catch(()=>{});
  const get=async id=>{const res=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[lg][1]+"/summary?event="+encodeURIComponent(id),{signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error("Unavailable");return res.json();};
  try{
   const data=await get(g.id),odds=extractOddsFromEspnSummary(data,g.odds),report=extractInjuriesAndDnps(data).injuries||[];
-  if(odds)g.odds=odds;
+  if(odds){if(odds!==g.odds)x.oddsAt=new Date().toISOString();g.odds=odds;}
   x.injuries=report;
  }catch{x.failed=true;}
  await loadHistory();if(preview!==x)return;
@@ -5341,6 +5348,10 @@ document.getElementById("tableBody").addEventListener("click",async e=>{
 });
 // ---------- PROP TRACKER (in the vault) ----------
 // Turned off for now. Set to true to bring back the game page tracker and "Your props" on Home.
+// Set to true to bring back the Player Props tab, or a separate First TD tab. First TD always opens from the Simulator.
+const PLAYER_PROPS=false,FIRST_TD_TAB=false;
+if(!PLAYER_PROPS)document.body.classList.add("noProps");
+if(!FIRST_TD_TAB)document.body.classList.add("noFirstTd");
 const PROP_TRACKER=false;
 if(!PROP_TRACKER)document.body.classList.add("noTracker");
 let props=[];
@@ -6422,7 +6433,7 @@ let phoneFilterKey="all|all||all";
  view.append(aside,main);}
 document.getElementById("boxScoreBody").addEventListener("click",()=>{phoneFilterKey=[state.playerFilter,state.category,state.search,state.quarter].join("|");},true);
 function renderPhone(){
- const current=state.view==="home"||state.view==="today"?state.view:state.view==="research"?"props":state.view==="firsttd"?"firsttd":state.view==="sim"?"sim":state.league;
+ const current=state.view==="home"||state.view==="today"?state.view:state.view==="research"?"props":state.view==="firsttd"?(FIRST_TD_TAB?"firsttd":"sim"):state.view==="sim"?"sim":state.league;
  for(const b of phoneTabs.children)b.dataset.go===current?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current");
  if(state.view!=="explorer"){phoneGameId="";return;}
  const g=getCurrentGame();
@@ -6472,7 +6483,7 @@ function render() {
   previewRoot.classList.toggle("hidden",state.view!=="preview");
   researchRoot.classList.toggle("hidden",state.view!=="research");
   researchButton.setAttribute("aria-pressed",String(state.view==="research"));
-  // The First TD tab lives in firsttd-page.js.
+  // First TD, a section of the Simulator, lives in firsttd-page.js.
   firsttdRoot.classList.toggle("hidden",state.view!=="firsttd");
   firsttdButton.setAttribute("aria-pressed",String(state.view==="firsttd"));
   document.body.classList.toggle("onFirstTd",state.view==="firsttd");

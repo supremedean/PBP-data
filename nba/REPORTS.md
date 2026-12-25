@@ -24,7 +24,7 @@ Tested on this season (2026-10-20 to 2026-12-23), which no setting was fitted on
 
 - It beats `props-model.js` on all ten props. Counting each game as one unit, the lead is 3.8 standard errors.
 - It does not beat DraftKings, by 5.6 standard errors. Betting every disagreement would have lost 5.0% per bet, and 3.3% when the gap was over 10 points. **There is no betting edge here.**
-- Its raw chances at the book's line are too confident: props it called 27% went over 42% of the time. Learned day by day, only about 10% of its disagreement with the book is worth believing. Blended that way it scores 0.2471, level with the book and calibrated within 1 point in every bucket.
+- Its raw chances at the book's line are too confident: props it called 27% went over 42% of the time. Learned day by day, only about 10% of its disagreement with the book is worth believing. Blended that way it scores 0.2471, level with the book and calibrated within about 1 point in every bucket of 100 or more.
 
 **Ranges.** For players simulated at 12 or more minutes (8,432 player games per prop), the 80% range held 79% to 82% of results and the 50% range 50% to 52%, on all ten props.
 
@@ -39,14 +39,14 @@ Tested on this season (2026-10-20 to 2026-12-23), which no setting was fitted on
 | `data/lines` | DraftKings player lines **with prices** | 280 games since 2026-11-12. ESPN serves none for the two older games tried |
 | stats.nba.com, cdn.nba.com | Not used | Blocked from this environment, and the sources above cover what is needed |
 
-NBA props have prices, which NFL props do not, so the book itself can be graded here. Two games of 2025-26 and a few others whose box scores do not add up to a full game are skipped. No free archive of dated NBA injury reports was found; see the next section for what the backtest assumes.
+NBA props have prices, which NFL props do not, so the book itself can be graded here. Five games of 2025-26 whose box scores do not add up to a full game are skipped. No free archive of dated NBA injury reports was found; see the next section for what the backtest assumes.
 
 For 2026-27 the league announced officiating emphasis (push-offs, illegal screens, off-ball contact) and no change to clock, foul or overtime rules ([Bleacher Report](https://bleacherreport.com/articles/25513499-explaining-nba-rule-changes-2026-27-season-including-nba-cup-bracket-format)). Fouls are up from 20.0 to 21.3 a team. Each player's own foul and free throw rates follow that, but the simulator is still 0.9 fouls low.
 
 ## How it works
 
 1. **`features.py`** walks through games in tip order. A game is known only 3.5 hours after its tip, so nothing from the same night leaks in. Tests cover this.
-2. **Minutes.** A regression on recent minutes, season minutes, starts and which teammates are out, with a separate chance of not playing at all. It missed by 4.64 minutes for regulars on 2025-26 against 4.78 for the site's formula (first version; fitted on the two seasons before).
+2. **Minutes.** A regression on recent minutes, season minutes, starts and which teammates are out, with a separate chance of not playing at all. It missed by 4.59 minutes for regulars on 2025-26 against 4.78 for the site's formula (first version; fitted on the two seasons before).
 3. **Rates.** What a player does per minute, fading by half over 30 games; shooting percentages fade over 80. The amounts were chosen on earlier seasons.
 4. **`engine.py`** plays the game. Five men a side are on court, following real substitution patterns in two-minute steps. Each possession takes time, then ends in a turnover, a shot or free throws, with fouls, the bonus, rebounds, assists, steals, blocks, overtime and late fouling. Every event goes to a man on court, so player numbers always add up to the team's.
 5. **`project.py`** runs short trials to aim the score at the closing line and to check that each player gets his own share.
@@ -56,10 +56,10 @@ What the data changed:
 | Finding | Effect |
 |---|---|
 | Leads shrink. A team ahead gives back 9 to 13% of its lead in the next quarter | Without this the margin spread was 16.3 points against a real 14.0 |
-| Starters sit in blowouts: a starter's fourth-quarter minutes fall by 11 to 87% once the lead passes 20 | Built in from three seasons of substitutions |
+| Starters sit in blowouts: a starter's fourth-quarter minutes fall by 6% early in the quarter to 87% at the end once the lead passes 20 | Built in from three seasons of substitutions |
 | Recent play says more than season averages for shots and passes, less for shooting percentages | Points error (CRPS) down 1.3% on 2025-26 |
 | Sharing each possession among five men short-changed stars by 2.6 points | Corrected in the trial runs. PRA error down 2.6% on 2025-26 |
-| Opponents' habits (turnovers forced, fouls, threes, rebounds) | Kept, but the gain is tiny: 0.1 to 0.3% |
+| Opponents' habits (turnovers forced, fouls, threes, rebounds) | Kept, but the gain is tiny: 0.3% at best |
 
 ## Read these numbers with care
 

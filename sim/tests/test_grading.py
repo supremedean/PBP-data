@@ -6,7 +6,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from sim.backtest import lines, props, record, scoring
+from sim.backtest import edges, lines, props, record, scoring
 from sim.calibrate import distribution as ds
 from sim.calibrate.market import blend, fit_weight, fit_weights
 from sim.ingest.store import Store
@@ -227,6 +227,18 @@ def test_game_grades(games):
     assert lines.summary(lines.grade(scores, store))["total"]["record"] == [0, 0, 1]
     with pytest.raises(ValueError):
         lines.grade(scores.with_columns(pl.lit(KICK).cast(pl.Datetime("us", "UTC")).alias("as_of")), store)
+
+
+def test_edges_are_paid_at_the_price(games):
+    store, scores = games  # home by 10, 10, -10 and 0, final 27-20
+    prices = pl.DataFrame({"game_id": ["g"], "home_score": [27], "away_score": [20], "spread_line": [7.0], "total_line": [47.0], "home_spread_odds": [-110], "away_spread_odds": [-110], "home_moneyline": [-150], "away_moneyline": [130], "over_odds": [100], "under_odds": [None]})
+    bets, n = edges.replay(scores, prices, store)
+    assert n == 1 and bets["market"].to_list() == ["spread", "spread", "win", "win"]  # a total with one price is left out
+    assert bets["got"].to_list() == [0, 0, pytest.approx(2 / 3), -1] and bets["sim"].to_list() == [0.5, 0.5, pytest.approx(2 / 3), pytest.approx(1 / 3)]
+    assert bets["said"][2] == pytest.approx(0.5 * 2 / 3 - 0.25) and bets["book"][2] + bets["book"][3] == pytest.approx(1)  # a simulated tie returns the bet
+    assert edges.summary(bets)["record"] == [1, 1, 2]
+    with pytest.raises(ValueError):
+        edges.replay(scores.with_columns(pl.lit(KICK).cast(pl.Datetime("us", "UTC")).alias("as_of")), prices, store)
 
 
 def test_track_record_has_every_field_the_page_reads(graded, games):

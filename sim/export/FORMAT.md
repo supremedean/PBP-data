@@ -1,6 +1,6 @@
 # Simulator output format, version 1
 
-Five kinds of file, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
+Six kinds of file, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
 
 | File | Contents | Loaded |
 |---|---|---|
@@ -9,6 +9,7 @@ Five kinds of file, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
 | `data/sim/<season>-wk<week>/<game_id>-replay.json` | 200 stored sims, every play | When the replay opens |
 | `data/sim/<season>-wk<week>/engine.json` | The league tables for playing a game again | When a visitor runs a game |
 | `data/sim/record.json` | Track record | When that page opens |
+| `data/sim/edges.json` | How past bets with an expected gain did | When an upcoming game's page opens |
 
 `game_id` is the nflverse ID. `meta.espn` joins it to the site's schedule. Each file must stay under 300 KB.
 A reader refuses a `schema` it does not know. New optional fields do not change the number; renamed or removed ones do.
@@ -138,3 +139,14 @@ Player numbers from these games are the simulator's own, before the pull toward 
 - `clv`: of the props where the sim leaned one way at the opening line, how many lines later moved toward it or away from it. The rest did not move. `move` is the average move toward the sim, in units of the stat's typical spread.
 - `weeks[].live` is true for a week graded from projections published before kickoff, and false for a backtest.
 - Any missing number is null. The page says "not yet" and draws nothing for it.
+
+## Past edges file
+
+Written by hand with `python -m sim.backtest.edges <score files> --out data/sim/edges.json`; the scheduled runs don't touch it.
+
+```
+{"schema": 1, "from": 2021, "to": 2026, "games": 1583, "sims": 1000,
+ "markets": {"spread": {"n": .., "record": [won, lost, push], "sim": average chance, "book": .., "said": .., "got": .., "range": [low, high]}, "win": {..}, "total": {..}}}
+```
+
+`said` and `got` are the average result per $1, expected and real, and `range` is the 95% range of `got`. A market nobody would have bet has only `"n": 0`.

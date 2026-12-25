@@ -308,6 +308,7 @@ async function refreshLines() {
 setInterval(refreshLines, 60000);
 setInterval(() => { if (state.view === "research" && !document.hidden) loadSims(); }, 60000);
 function openResearch(restore = false, to = null) {
+  if (!PLAYER_PROPS) { state.view = "home"; if (restore) replaceAppHistory(); else pushAppHistory(); render(); return; } // the tab is off, so old links go home
   if (to) { pp.tab = to.tab || "board"; if (to.lg && to.lg !== pp.lg) { pp.lg = to.lg; pp.game = "all"; pp.stat = "all"; pp.rows = null; } pp.detail = to.detail || null; }
   else if (!restore) { pp.tab = "board"; pp.detail = null; }
   if (!pp.lg) pp.lg = ["nba", "nfl"].map(l => [l, propGames(l)[0]]).filter(v => v[1]).sort((a, b) => Date.parse(a[1].startUtc) - Date.parse(b[1].startUtc))[0]?.[0] || "nba";
