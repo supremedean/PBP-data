@@ -878,3 +878,48 @@ python -m sim.backtest.props --old --trust-lines                # the current mo
 python -m sim.backtest.props new.parquet --against old          # a new model on the same props
 python -m sim.backtest.record --props new.parquet --games ...   # the site's Track record file
 ```
+
+## Phase 6: export and visuals (started early)
+
+Built 2026-12-25 on made-up sample games, while Phases 4 and 5 were in progress. The Simulator tab is hooked into `template.html` the way Player Props is. **Its buttons stay hidden until `data/sim/index.json` lists real games,** so merging the code alone changes nothing visitors see.
+
+### What was built
+
+| Part | Where |
+|---|---|
+| File format | `sim/export/FORMAT.md` |
+| Exporter | `sim/export/game.py`, `stats.py`, `replay.py` |
+| Real games | `python -m sim.export 2026_17_BUF_NE` |
+| Sample games and preview page | `sim/export/sample.py`, `preview.py` |
+| Page | `sim-page.js`, `sim-page.css`, no framework and no dependence on the rest of the site |
+
+| Visual | What it shows |
+|---|---|
+| Game | Chance of winning, margin against the spread, total against the line, score map, quarters, team totals, which players move together |
+| Replay | Typical game, upset, shootout, blowout or random: field, drives, play feed, clock, win probability as it goes, box score so far |
+| Box score | Median, average or 25th to 75th percentile. Every player opens his chart |
+| Player | Distribution with the line, any typed line, fair odds, other lines, projected snaps and reasons, how each input moved it |
+| Why | Waterfall for the margin, the total or a player stat |
+| Track record | Calibration, Brier score against the current model, ranges, line movement, weeks, games against the closing line |
+
+### Checked
+
+- **File size.** About 80 KB for the game file and 245 KB for 200 full replays, before compression. The Phase 0 worry that 200 replays would not fit is settled by packing each play into seven characters.
+- **Box scores.** Players add up to their team in every sim. The page rebuilds each replay's box score from its plays, and a test compares all 200 with the exporter's own count.
+- **Win probability** in the replay is fitted to the same game's sims. In every 10-point band it is within 2 points of what happened (within 4 in the last five minutes, by 20-point band). That test uses the sims it was fitted on.
+- **Repeatable.** The same seed gives identical files.
+- **Phone.** `sim/tests/phone.mjs` taps through every view at 320 and 390 pixels: nothing runs off the screen, no chart label is cut off, no button is under 43 pixels. It needs Playwright and is run by hand, not in GitHub Actions.
+- **On the site.** In a scratch copy of the real site with a real game (GB at CHI), the tab, links, back button and reload work at 320, 390, 820 and 1200 pixels, and the other tabs still open. Without saved games, no simulator button shows. Checked again after the site's redesign, in the new type and colors, light and dark.
+
+### Choices
+
+- Each distribution keeps the exact count for every whole number, so the page can work out any line someone types.
+- A player's numbers only count sims in which he plays, because a bet on someone who sits is void.
+- Player stats with a book line go through the final correction in `sim/calibrate/trust.py`, which moves the counts themselves, so the chart, ranges, P(over) and other lines agree. The page says so, shows the simulator's own chance next to it, and gives the correction its own step on the Why panel. Corrected stats no longer add up to the team exactly. A run dated before the last game the correction was fitted on goes without it, so it can't look ahead.
+- No book price is shown. The page gives fair odds and says why.
+- Home is always blue and away always orange. Two teams' real colors are often too alike to tell apart; those stay on the badges.
+
+### Not done
+
+- For real games, the Why panel explains a single player only from "Today's players" on. Before that step the engine has no named players, so for them it shows what the betting line changed and no more. Those steps use 2,000 sims, not 10,000, so a small change can be noise, and players with under a 50% chance of playing get none.
+- `record.json` comes from the backtest and does not exist yet.

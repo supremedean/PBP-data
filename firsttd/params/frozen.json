@@ -1,0 +1,38 @@
+{
+ "at": "2026-12-25T07:39:36Z",
+ "season": 2026,
+ "win_condition": [
+  "Log loss beats A, B and C, each with a 95% range that excludes zero",
+  "Log loss is no worse than the no-vig closing market on the same games",
+  "Within 1.5 points in every calibration bucket with 300 or more player-games",
+  "Every game sums to 1 and every ordering check passes",
+  "Every label and leakage test passes"
+ ],
+ "files": {
+  "firsttd/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "firsttd/backtest.py": "7e3c4d25ea990c3231424888d5ce1c527d2c6356543fb5d019e35928cefbdc4d",
+  "firsttd/blend.py": "bab5f40ea5ce7f41eae6a2bdff6ffeede4c410be4ff8f004dd5f7810f4a9dec7",
+  "firsttd/espn.py": "52682d6267e42cc0f2bcec20d090e714ac427c80bd8820aef81f140c20f9da81",
+  "firsttd/export.py": "1788b141e70060d6df04a620dbbe59849fe037428fa659fd4ae82df12c3f674b",
+  "firsttd/fit.py": "d8de5daa5575475a3c0a6e7bcbb2f81723635de08d329142bea139341728e69e",
+  "firsttd/grade.py": "749174594b4e3d717a11aa90ccf5ee59e3654a8c4af414b83a12317fb6808da6",
+  "firsttd/holdout.py": "9fb3869c9674c42f25c054b5da3d03b15f6383c836c96fd9863ae166f1f7d12e",
+  "firsttd/joint.py": "c9f7ae165f2c7ee0fc960171f7e9ed5601934dad3a354fea3e61b44f0d9ba952",
+  "firsttd/labels.py": "c345130e94a9e2db2480f15ba3a367aefd9c0db0a8753f5fbbb3fb374bcc5cba",
+  "firsttd/market.py": "3689d0e2f41717df404e6363f7ece81c20348a94f7824880688c71e0c72dbf54",
+  "firsttd/odds.py": "bcc72e28ace700f20213a8ddc15d5c95c1e203a0da8d623653f84adc35809fd2",
+  "firsttd/oddspapi.py": "a895001b5314c73f5b78904311d144368c1c80d91b1096f49ed6eed58262b09c",
+  "firsttd/players_backtest.py": "ddce9c26833250f9f0aaf980959a0279992397ca23a6daab08aa747b088fe9e7",
+  "firsttd/schedule_check.py": "175508b235542f87fec7b73c59a141346cee488cc81d41f75e494b09fd72d7ed",
+  "firsttd/seasons.py": "b5a9721bfe889cd767a8621346d61901f4a8b5765805d2df81b0987a732b0b57",
+  "firsttd/simlink.py": "00702847c665529c33864b17f47d8bd4326095d14252557d78742f9ef48b4f3d",
+  "firsttd/store.py": "00c25b1d4eb22113ef6e7c20d1b05dd7894a7cb4010fd372859976753e631c18",
+  "firsttd/team.py": "3e8fd7297aac47fe274e591071a4b1975e8fdd2725edd83413ce7dbc46e6481e",
+  "firsttd/params/blend.json": "589f4af42adeb80fdd598fb7aae8e1cd1a7e1353e5c52dd8bbf1c38617be3139",
+  "firsttd/params/calibration.json": "42d9bf9d80700c1eb76a83daf301aad7c72e664fc96eeb7dd04f76b2af26bc77",
+  "firsttd/params/spots.json": "ceec551a630e53949eb20cfae9523e4d7852e931c0bd76fc08b63690c701606f",
+  "firsttd/settled.csv": "e32e49222e87e522018b20b99f098dd68b1008b96fdf791d4487e78691103458",
+  "sim/features/scoring.py": "a60fac99791e80e12bf153788d835910568ce3b8f9c17e978eb1b4022292c859",
+  "sim/params/scoring.json": "922089eb7ac46627dbdff16468241f07cda3c40d5dae94d0a9d9cad682f61116"
+ }
+}
