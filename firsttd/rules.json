@@ -1,0 +1,247 @@
+{
+ "about": "First touchdown settlement rules, as read on the checked date. verified means the book's own document says it. null means unknown: the code never fills it in.",
+ "books": {
+  "draftkings": {
+   "name": "DraftKings",
+   "source": "https://massgaming.com/wp-content/uploads/DraftKings-House-Rules-6.1.23.pdf",
+   "source_date": "2023-06-01",
+   "checked": "2026-12-25",
+   "overtime_counts": {
+    "value": true,
+    "verified": true
+   },
+   "dst_counts": {
+    "value": true,
+    "verified": true,
+    "note": "a 'Defense' selection exists; returned two-point tries do not count as a defensive or special teams touchdown"
+   },
+   "special_teams_in_dst": {
+    "value": null,
+    "verified": false,
+    "note": "the rules say a selection named 'Defense' does not include special teams. A Substack post says DraftKings groups both in one D/ST selection. Check the name on the bet"
+   },
+   "returner_credited_to_player": {
+    "value": null,
+    "verified": false,
+    "note": "the scorer is the player with the ball in the end zone, which points to yes, but returns are not mentioned"
+   },
+   "void_if": {
+    "value": "no snap",
+    "verified": true,
+    "note": "also void if listed inactive or did not play"
+   },
+   "enters_after_first_td": {
+    "value": null,
+    "verified": false,
+    "note": "not found in the rules read"
+   },
+   "no_td_listed": {
+    "value": null,
+    "verified": false,
+    "note": "not found in the rules read"
+   }
+  },
+  "fanduel": {
+   "name": "FanDuel",
+   "source": "https://massgaming.com/wp-content/uploads/FanDuel-House-Rules-12.5.23.pdf",
+   "source_date": "2023-12-05",
+   "checked": "2026-12-25",
+   "overtime_counts": {
+    "value": true,
+    "verified": true
+   },
+   "dst_counts": {
+    "value": true,
+    "verified": true,
+    "note": "Team Defense only"
+   },
+   "special_teams_in_dst": {
+    "value": false,
+    "verified": true
+   },
+   "returner_credited_to_player": {
+    "value": null,
+    "verified": false,
+    "note": "the winner is the player who has the ball in the end zone, which points to yes, but returns are not mentioned"
+   },
+   "void_if": {
+    "value": "no snap",
+    "verified": true
+   },
+   "enters_after_first_td": {
+    "value": null,
+    "verified": false,
+    "note": "only 'does not play a snap in that game' is given as a reason to void, which points to a loss"
+   },
+   "no_td_listed": {
+    "value": true,
+    "verified": true,
+    "note": "'No TD Scored' wins if there is no touchdown"
+   }
+  },
+  "fanatics": {
+   "name": "Fanatics",
+   "source": "https://massgaming.com/wp-content/uploads/Fanatics-House-Rules-10.10.24.pdf",
+   "source_date": "2024-10-10",
+   "checked": "2026-12-25",
+   "overtime_counts": {
+    "value": true,
+    "verified": true,
+    "note": "general football rule"
+   },
+   "dst_counts": {
+    "value": true,
+    "verified": true
+   },
+   "special_teams_in_dst": {
+    "value": true,
+    "verified": true,
+    "note": "when the selection is named Defensive/Special Teams Player"
+   },
+   "returner_credited_to_player": {
+    "value": true,
+    "verified": true,
+    "note": "a listed offensive player who scores on special teams wins, and so does the Defensive/Special Teams selection"
+   },
+   "void_if": {
+    "value": "no snap",
+    "verified": true,
+    "note": "special teams snaps count"
+   },
+   "enters_after_first_td": {
+    "value": null,
+    "verified": false,
+    "note": "not found in the rules read"
+   },
+   "no_td_listed": {
+    "value": null,
+    "verified": false,
+    "note": "wins if offered; if not offered and there is no touchdown, bets are void"
+   }
+  },
+  "caesars": {
+   "name": "Caesars",
+   "source": "https://www.caesars.com/content/dam/che/Gaming/the-book/caesarssportsbook_houserules.pdf",
+   "source_date": null,
+   "checked": "2026-12-25",
+   "note": "An undated copy for one casino. Newer copies could not be read as far as the football section, so nothing here counts as confirmed.",
+   "overtime_counts": {
+    "value": true,
+    "verified": false
+   },
+   "dst_counts": {
+    "value": null,
+    "verified": false,
+    "note": "not found in the rules read"
+   },
+   "special_teams_in_dst": {
+    "value": false,
+    "verified": false,
+    "note": "a punt or kickoff return does not count as a defensive touchdown"
+   },
+   "returner_credited_to_player": {
+    "value": null,
+    "verified": false,
+    "note": "not found in the rules read"
+   },
+   "void_if": {
+    "value": "not suited up",
+    "verified": false,
+    "note": "first touchdown only; anytime bets are void if he does not play"
+   },
+   "enters_after_first_td": {
+    "value": null,
+    "verified": false,
+    "note": "a player who is suited up has action, which points to a loss"
+   },
+   "no_td_listed": {
+    "value": null,
+    "verified": false,
+    "note": "not found in the rules read"
+   }
+  },
+  "betmgm": {
+   "name": "BetMGM",
+   "source": "https://massgaming.com/wp-content/uploads/BetMGM-House-Rules-3.28.25.pdf",
+   "source_date": "2025-03-28",
+   "checked": "2026-12-25",
+   "note": "The football section could not be read.",
+   "overtime_counts": {
+    "value": null,
+    "verified": false,
+    "note": "rules not read"
+   },
+   "dst_counts": {
+    "value": null,
+    "verified": false,
+    "note": "rules not read"
+   },
+   "special_teams_in_dst": {
+    "value": null,
+    "verified": false,
+    "note": "rules not read"
+   },
+   "returner_credited_to_player": {
+    "value": null,
+    "verified": false,
+    "note": "rules not read"
+   },
+   "void_if": {
+    "value": null,
+    "verified": false,
+    "note": "rules not read"
+   },
+   "enters_after_first_td": {
+    "value": null,
+    "verified": false,
+    "note": "rules not read"
+   },
+   "no_td_listed": {
+    "value": null,
+    "verified": false,
+    "note": "rules not read"
+   }
+  },
+  "kalshi": {
+   "name": "Kalshi",
+   "reference_only": true,
+   "source": "https://kalshi-public-docs.s3.amazonaws.com/contract_terms/NFL2TD.pdf",
+   "source_date": null,
+   "checked": "2026-12-25",
+   "note": "An exchange, listed for comparison. Its developer agreement forbids storing or sharing API data except for your own trading, so prices are not collected.",
+   "overtime_counts": {
+    "value": true,
+    "verified": true
+   },
+   "dst_counts": {
+    "value": true,
+    "verified": true,
+    "note": "defensive touchdowns count for the team defense, never for the player"
+   },
+   "special_teams_in_dst": {
+    "value": null,
+    "verified": false,
+    "note": "not stated"
+   },
+   "returner_credited_to_player": {
+    "value": true,
+    "verified": true
+   },
+   "void_if": {
+    "value": "no snap",
+    "verified": true,
+    "note": "settles at the last fair price instead of a refund"
+   },
+   "enters_after_first_td": {
+    "value": "loss",
+    "verified": true,
+    "note": "settles on touchdowns scored regardless of playing time"
+   },
+   "no_td_listed": {
+    "value": true,
+    "verified": false,
+    "note": "seen on the board by a third party; without a touchdown every player market is No"
+   }
+  }
+ }
+}

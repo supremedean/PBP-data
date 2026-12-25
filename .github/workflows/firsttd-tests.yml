@@ -1,0 +1,33 @@
+name: First touchdown tests
+
+on:
+  pull_request:
+    paths: ['firsttd/**', 'sim/features/**', 'sim/ingest/**', 'sim/params/scoring.json', '.github/workflows/firsttd*.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: firsttd/requirements.txt
+      - run: pip install -r firsttd/requirements.txt
+      - id: day
+        run: echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            sim/cache/raw
+            firsttd/cache/espn
+          key: firsttd-raw-${{ steps.day.outputs.today }}
+          restore-keys: firsttd-raw-
+      - run: python -m firsttd.store
+      - run: python -m pytest -q firsttd/tests

@@ -754,13 +754,14 @@ a.playPerson:hover{background:var(--soft)}
 }
 </style>
 <style id="researchStyles">
-#researchButton{color:#fff;font-size:12px;font-weight:700;padding:8px 11px;border-radius:9px;border:1px solid #ffffff38;white-space:nowrap}
-#researchButton[aria-pressed=true]{background:var(--action)}
-.onProps #leagueTabsBar button.bg-indigo-600{background:transparent!important;box-shadow:none}
+#researchButton,#firsttdButton{color:#fff;font-size:12px;font-weight:700;padding:8px 11px;border-radius:9px;border:1px solid #ffffff38;white-space:nowrap}
+#researchButton[aria-pressed=true],#firsttdButton[aria-pressed=true]{background:var(--action)}
+.onProps #leagueTabsBar button.bg-indigo-600,.onFirstTd #leagueTabsBar button.bg-indigo-600{background:transparent!important;box-shadow:none}
 #homeResearch{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 18px;text-align:left;border:1px solid var(--pp-border);border-radius:var(--radius);background:var(--pp-surface);color:var(--pp-text)}
 #homeResearch strong{display:block;font-size:16px}#homeResearch small{font-size:13px;color:var(--pp-text-muted)}
 </style>
 <link rel="stylesheet" href="props-page.css">
+<link rel="stylesheet" href="firsttd-page.css">
 <style id="profileStyles">
 .pageTabs{display:none}
 .panel,#teamView .panel{padding:18px 20px;border:1px solid var(--pp-border);border-radius:16px;background:var(--pp-surface);color:var(--pp-text);min-width:0;font-variant-numeric:tabular-nums}
@@ -938,7 +939,7 @@ a.playPerson:hover{background:var(--soft)}
 @media(max-width:760px){
  body{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
  #toast{bottom:calc(74px + env(safe-area-inset-bottom))!important}
- #researchButton,#todayButton,#leagueTabsBar,#pfToggle,#quickPlays{display:none!important}
+ #researchButton,#firsttdButton,#todayButton,#leagueTabsBar,#pfToggle,#quickPlays{display:none!important}
  header.inGame>div:first-child{flex-wrap:nowrap;padding:7px 10px!important;gap:7px!important;min-height:0}
  header.inGame>div:first-child>div:last-child{width:auto;flex:none;margin:0}
  header.inGame #pf{flex:1;margin:0;order:0}
@@ -951,7 +952,7 @@ a.playPerson:hover{background:var(--soft)}
  #tableBody tr[id]:not(:active):hover{background:transparent}
  #headerMenuPanel{top:46px}
  #headerMenuPanel button{min-height:42px}
- #phoneTabs{position:fixed;z-index:35;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(9,1fr);background:var(--pp-header);border-top:1px solid var(--pp-header-border);padding:5px 4px calc(5px + env(safe-area-inset-bottom))}
+ #phoneTabs{position:fixed;z-index:35;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(10,1fr);background:var(--pp-header);border-top:1px solid var(--pp-header-border);padding:5px 4px calc(5px + env(safe-area-inset-bottom))}
  #phoneTabs button{min-width:0;height:50px;border-radius:11px;color:#c4cfe1;font:700 11px/1.2 Archivo,system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
  #phoneTabs svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
  #phoneTabs button[aria-current=page]{background:var(--action);color:var(--on)}
@@ -1046,6 +1047,7 @@ a.playPerson:hover{background:var(--soft)}
       <!-- Right: compact NBA/NFL switch + hamburger menu -->
       <div class="flex items-center gap-2 shrink-0 relative">
         <button type="button" id="researchButton" aria-pressed="false">Player Props</button>
+        <button type="button" id="firsttdButton" aria-pressed="false">First TD</button>
         <button type="button" id="todayButton" aria-pressed="false">Today’s Games</button>
         <div id="leagueTabsBar" class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700" role="tablist" aria-label="League selector (drag to reorder)" title="Drag tabs to reorder">
           <button id="leagueBtnNba" data-league-tab="nba" draggable="true" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition bg-indigo-600 text-white shadow-sm cursor-grab active:cursor-grabbing">NBA</button>
@@ -1102,7 +1104,7 @@ a.playPerson:hover{background:var(--soft)}
     </form>
   </header>
   <main id="todayView" class="hidden"></main>
-<main id="researchView" class="hidden"></main><main id="previewView" class="hidden"></main><main id="teamView" class="hidden"></main><main id="playerView" class="hidden">
+<main id="researchView" class="hidden"></main><main id="firsttdView" class="hidden"></main><main id="previewView" class="hidden"></main><main id="teamView" class="hidden"></main><main id="playerView" class="hidden">
     <button type="button" id="returnGame" hidden>← Back to Game</button>
 <div class="profileHead" id="playerHead"><div><div class="pf-label" id="pfScope"></div><div class="nameLine"><span id="pfBadge"></span><h1 id="pfTitle"></h1></div></div>
       <div class="profileActions"><button id="pfRefresh">Refresh</button> <button id="pfLive">Live 30s</button></div>
@@ -1362,6 +1364,7 @@ a.playPerson:hover{background:var(--soft)}
     <button type="button" data-go="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</button>
     <button type="button" data-go="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Today</button>
     <button type="button" data-go="props"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/><path d="M4 7l6-5 6 7 5-4"/></svg>Props</button>
+    <button type="button" data-go="firsttd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4h11l-2.500 4L17 12H6"/></svg>1st TD</button>
     <button type="button" data-go="nba"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M6 5c4 4 4 10 0 14M18 5c-4 4-4 10 0 14"/></svg>NBA</button>
     <button type="button" data-go="nfl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C2 10 10 2 20 4c2 10-6 18-16 16zM9 15l6-6M10 11l3 3M12 9l3 3"/></svg>NFL</button>
     <button type="button" data-go="nhl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l7 14h7v3h-9L4 5M4 20h4"/></svg>NHL</button>
@@ -6384,6 +6387,7 @@ phoneTabs.onclick=e=>{
  const go=e.target.closest("[data-go]")?.dataset.go;
  if(!go)return;
  if(go==="props"){openResearch();return;}
+ if(go==="firsttd"){openFirstTd();return;}
  document.getElementById(go==="home"?"btnGoHome":go==="today"?"todayButton":"leagueBtn"+go[0].toUpperCase()+go.slice(1)).click();
  window.scrollTo(0,0);
 };
@@ -6409,7 +6413,7 @@ let phoneFilterKey="all|all||all";
  view.append(aside,main);}
 document.getElementById("boxScoreBody").addEventListener("click",()=>{phoneFilterKey=[state.playerFilter,state.category,state.search,state.quarter].join("|");},true);
 function renderPhone(){
- const current=state.view==="home"||state.view==="today"?state.view:state.view==="research"?"props":state.league;
+ const current=state.view==="home"||state.view==="today"?state.view:state.view==="research"?"props":state.view==="firsttd"?"firsttd":state.league;
  for(const b of phoneTabs.children)b.dataset.go===current?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current");
  if(state.view!=="explorer"){phoneGameId="";return;}
  const g=getCurrentGame();
@@ -6460,10 +6464,19 @@ function render() {
   researchRoot.classList.toggle("hidden",state.view!=="research");
   researchButton.setAttribute("aria-pressed",String(state.view==="research"));
   document.body.classList.toggle("onProps",state.view==="research");
+  // The First TD tab lives in firsttd-page.js.
+  firsttdRoot.classList.toggle("hidden",state.view!=="firsttd");
+  firsttdButton.setAttribute("aria-pressed",String(state.view==="firsttd"));
+  document.body.classList.toggle("onFirstTd",state.view==="firsttd");
   if(state.view==="research"){
     if(pfActive)pfStop();
     for(const id of ["homeView","soccerView","scoreboardView","explorerView","btnBackScores"])document.getElementById(id).classList.add("hidden");
     drawResearch();return;
+  }
+  if(state.view==="firsttd"){
+    if(pfActive)pfStop();
+    for(const id of ["homeView","soccerView","scoreboardView","explorerView","btnBackScores"])document.getElementById(id).classList.add("hidden");
+    drawFirstTd();return;
   }
   if(state.view==="preview"){
     if(pfActive)pfStop();
@@ -6747,6 +6760,7 @@ function openPreviewLink(lg,id){
 function buildHistoryState() {
   return {
     prop:state.view==="research"?propsState():null,
+    firsttd:state.view==="firsttd"?firstTdState():null,
     previewId:state.view==="preview"?String(preview?.g.id):null,
     team:activeTeam?.team,
     player: state.view==="player" ? pfActive?.query : null,
@@ -6772,6 +6786,7 @@ function buildHistoryHash() {
   if (state.view==="player" && pfActive) return "#player-"+state.league+"-"+encodeURIComponent(pfActive.query.name)+"-"+encodeURIComponent(pfActive.query.team);
   if(state.view==="today")return "#today";
   if(state.view==="research")return propsHash();
+  if(state.view==="firsttd")return firstTdHash();
   if(state.view==="preview"&&preview)return "#preview/"+preview.lg+"/"+encodeURIComponent(preview.g.id);
   if (state.view === "home") return `#home`;
   if (state.view === "explorer" && state.gameId) {
@@ -6801,6 +6816,7 @@ window.addEventListener("popstate", (e) => {
   _isPoppingHistory = true;
   try {
     if(st?.view==="research"){openResearch(true,st.prop);return;}
+    if(st?.view==="firsttd"){openFirstTd(true,st.firsttd);return;}
     if(st?.view==="preview"&&openPreviewLink(st.league,st.previewId))return;
     if(st?.view==="team"&&st.team){showClub(st.league,st.team,true);return;}
     if (st?.view==="player" && st.player) {pfStart(st.player,true);return;}
@@ -6841,7 +6857,7 @@ document.getElementById("btnBackScores").addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: "auto" });
 });
 document.getElementById("leagueBtnNba").addEventListener("click", () => {
-  if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.league === "nba") return;
+  if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.view !== "firsttd" && state.league === "nba") return;
   state.view = "scoreboard";
   state.league = "nba";
   state.scoreboardDate = getCurrentNbaDay();
@@ -6856,7 +6872,7 @@ document.getElementById("leagueBtnNba").addEventListener("click", () => {
 });
 const _nhlTabBtn = document.getElementById("leagueBtnNhl");
 if (_nhlTabBtn) _nhlTabBtn.addEventListener("click", () => {
-  if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.league === "nhl") return;
+  if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.view !== "firsttd" && state.league === "nhl") return;
   state.view = "scoreboard";
   state.league = "nhl";
   state.nhlDate = getCurrentNhlDay();
@@ -6870,7 +6886,7 @@ if (_nhlTabBtn) _nhlTabBtn.addEventListener("click", () => {
   resetFilters();
 });
 document.getElementById("leagueBtnNfl").addEventListener("click", () => {
-  if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.league === "nfl") return;
+  if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.view !== "firsttd" && state.league === "nfl") return;
   state.view = "scoreboard";
   state.league = "nfl";
   state.nflWeek = getCurrentNflWeek();
@@ -7429,7 +7445,7 @@ function renderCfbScoreboard(container, preloadedIds) {
 const _leagueBtnCfb = document.getElementById("leagueBtnCfb");
 if (_leagueBtnCfb) {
   _leagueBtnCfb.addEventListener("click", () => {
-    if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.league === "cfb") return;
+    if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.view !== "firsttd" && state.league === "cfb") return;
     state.league = "cfb";state.cfbWeek=nearestGroup(EMBEDDED_DATA.cfbWeeks)||"Bowls";state.cfbConf="All";
     state.view = "scoreboard";
     replaceAppHistory();
@@ -7564,7 +7580,7 @@ function renderCbbScoreboard(container, preloadedIds) {
 const _leagueBtnCbb = document.getElementById("leagueBtnCbb");
 if (_leagueBtnCbb) {
   _leagueBtnCbb.addEventListener("click", () => {
-    if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.league === "cbb") return;
+    if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.view !== "firsttd" && state.league === "cbb") return;
     state.league = "cbb";state.cbbConf="All";
     state.cbbDate = getCurrentCbbDay();
     state.view = "scoreboard";
@@ -8027,7 +8043,7 @@ if (_soccerSearchEl) {
 const _leagueBtnSoccer = document.getElementById("leagueBtnSoccer");
 if (_leagueBtnSoccer) {
   _leagueBtnSoccer.addEventListener("click", () => {
-    if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.league === "soccer") return;
+    if (state.view !== "today" && state.view !== "home" && state.view !== "player" && state.view !== "team" && state.view !== "firsttd" && state.league === "soccer") return;
     state.view = "scoreboard";
     state.league = "soccer";state.soccerDate=soccerDefault();state.soccerLeague="All";
     replaceAppHistory();
@@ -9090,6 +9106,7 @@ if (_btnToggleInjury) {
 window.addEventListener("DOMContentLoaded", () => {
   const fromLink=playPersonQuery(location.hash);if(fromLink){pfStart(fromLink,true);replaceAppHistory();return;}
   if(/^#(?:research|props)/.test(location.hash)){openResearch(true,readPropsHash(location.hash));return;}
+  if(/^#firsttd(?:\/|$)/.test(location.hash)){openFirstTd(true,readFirstTdHash(location.hash));return;}
   if(location.hash.startsWith("#preview/")){const [,lg,id]=location.hash.split("/");if(openPreviewLink(lg,decodeURIComponent(id||"")))return;}
   if(location.hash.startsWith("#play/")){const link=location.hash;replaceAppHistory();render();openSharedPlay(link);return;}
   if(location.hash==="#today"){state.view="today";replaceAppHistory();render();return;}
@@ -9100,5 +9117,6 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 </script>
 <script src="props-page.js"></script>
+<script src="firsttd-page.js"></script>
 </body>
 </html>

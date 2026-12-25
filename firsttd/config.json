@@ -1,0 +1,3 @@
+{
+ "odds_api": {"enabled": false, "regions": "us", "markets": ["player_1st_td", "player_anytime_td"]}
+}
