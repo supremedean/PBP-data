@@ -97,7 +97,9 @@ def test_a_worse_quarterback_costs_points(league):
     bad.update({("qb", n, None): 0.0 for n in ("complete", "intercept", "sack", "scramble", "air", "after_catch")})
     _, normal, _, _ = play(league, Squad(), {("qb", n, None): 0.0 for n in ("complete", "intercept", "sack", "scramble", "air", "after_catch")}, sims=2500)
     _, worse, _, _ = play(league, Squad(), bad, sims=2500)
-    assert worse.score[0].mean() < normal.score[0].mean() - 2 and abs(worse.score[1].mean() - normal.score[1].mean()) < 2
+    assert worse.score[0].mean() < normal.score[0].mean() - 2
+    # The other team gains a little from the extra turnovers and short fields, but never loses by it.
+    assert -1 < worse.score[1].mean() - normal.score[1].mean() < 4
 
 
 def test_same_seed_same_box_score(league):
