@@ -22,10 +22,10 @@ header{box-shadow:none!important}
 header #btnGoHome{font-stretch:80%;font-weight:780;font-size:21px;letter-spacing:0}
 header #btnGoHome:hover{color:#fff}
 #btnGoHome svg{width:26px;height:26px}
-#leagueTabsBar button,#researchButton,#todayButton{border-radius:0!important;background:none!important;border:0!important;box-shadow:inset 0 0 0 transparent!important;font-weight:600!important;font-size:14px!important;color:var(--board-muted)!important;padding:8px 10px!important;min-height:40px}
-:is(#leagueTabsBar button,#researchButton,#todayButton):hover{color:#fff!important}
-#leagueTabsBar button.bg-indigo-600,#researchButton[aria-pressed=true],#todayButton[aria-pressed=true]{color:#fff!important;box-shadow:inset 0 -3px 0 #fff!important}
-.onProps #leagueTabsBar button.bg-indigo-600{color:var(--board-muted)!important;box-shadow:none!important}
+#leagueTabsBar button,#researchButton,#firsttdButton,#todayButton{border-radius:0!important;background:none!important;border:0!important;box-shadow:inset 0 0 0 transparent!important;font-weight:600!important;font-size:14px!important;color:var(--board-muted)!important;padding:8px 10px!important;min-height:40px}
+:is(#leagueTabsBar button,#researchButton,#firsttdButton,#todayButton):hover{color:#fff!important}
+#leagueTabsBar button.bg-indigo-600,#researchButton[aria-pressed=true],#firsttdButton[aria-pressed=true],#todayButton[aria-pressed=true]{color:#fff!important;box-shadow:inset 0 -3px 0 #fff!important}
+:is(.onProps,.onFirstTd) #leagueTabsBar button.bg-indigo-600{color:var(--board-muted)!important;box-shadow:none!important}
 #todayButton svg{display:none}
 #themeSwitch,#btnHeaderMenu,#btnBackScores,#pfToggle{border-radius:6px!important;background:var(--board-2)!important;border-color:var(--board-line)!important}
 #pf #pfName,#pf #pfTeam{border-radius:6px!important;background:var(--board-2)!important;border-color:var(--board-line)!important}
