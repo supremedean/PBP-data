@@ -17,12 +17,13 @@ A reader refuses a `schema` it does not know. New optional fields do not change 
 
 `sim.export.game.build(...)` takes the engine's play log (`Game.play()`) plus:
 
-- **Four more log columns**, each an index into the players list, or -1: `passer` (passes and sacks), `rusher` (runs, scrambles, kneels),
-  `target` (passes aimed at someone, caught or not), `kicker` (field goals, and the kick or try after a touchdown).
-  Every player stat is counted from these, so box scores add up to the team by construction.
+- **Two player columns in the log**, slot numbers in the offense's own list, or -1: `passer` (passes, spikes and sacks) and `player`
+  (the intended receiver on passes, the ball carrier on runs, scrambles and kneels). Each side has one kicker, so kicks need no column.
+  `sim.export.stats.attach(log, slots, kickers)` turns slots into places in the players list. Every player stat is counted from these,
+  so box scores add up to the team by construction.
 - **`snaps`**, an array of players by sims: offensive snaps played. Optional.
 - **`players`**, a list of `{id, name, team: "home"|"away", pos, snap_share: {recent, projected}, reasons: [..], status}`. `id` is the `gsis_id`.
-- **`stages`**, for the Why panel: `[(label, note, log), ...]`, cumulative runs with the same seed, starting from two average teams at a neutral site.
+- **`stages`**, for the Why panel: `[(label, note, log, sims), ...]`, cumulative runs with the same seed, starting from two average teams at a neutral site.
   The last one is the projection itself. Fewer sims are fine for the earlier ones.
 
 ## Distributions
@@ -52,17 +53,18 @@ A distribution with a market line also has `line`:
 |---|---|
 | `schema`, `sample` | 1, and true for made-up data |
 | `meta` | `game`, `espn`, `season`, `week`, `kickoff`, `as_of`, `sims`, `seed`, `versions`, `neutral`, `venue`, `roof`, `home` and `away` (`abbr`, `name`, `color`), `market` (`home_by`, `total`, `at`, `book`), `weather`, `out` (`name`, `team`, `pos`, `status`) |
-| `win` | `home`, `away`, `tie`, adding to 1 |
+| `win` | `home`, `away`, `tie`, adding to 1, and `overtime` |
 | `margin`, `total` | Distributions, home minus away for margin. `line.over` on margin means the home team covers |
 | `score` | `home` and `away` distributions |
 | `joint` | `{"step": 4, "n": [[..]]}`: rows are home score bands, columns away. The last band is open-ended |
-| `periods` | `{"Q1": {"home": dist, "away": dist}, ...}` for Q1 to Q4, H1, H2 and OT |
+| `periods` | `{"Q1": {"home": dist, "away": dist}, ...}` for Q1 to Q4, H1 and H2 |
+| `first_td` | `other` (defense or return) and `none`; each player has a `first_td` |
 | `team` | `home` and `away`, each `{stat: dist}` |
 | `players` | Below |
 | `factors` | `margin`, `total` and `players[id][stat]`, each `[start, change, change, ...]` in the order of `labels` |
 | `correlations` | `pairs`: `[id, stat, id, stat, r, pA, pB, both]` for two players. `game`: `[id, stat, r with total, r with home margin]` |
 
-`home_by` is points the home team is favored by, as in nflverse. `pA`, `pB` and `both` are chances of going over each player's line, or his median when there is no line.
+`home_by` is points the home team is favored by, as in nflverse. `pA`, `pB` and `both` are chances of going over each player's line, or the median when there is no line.
 
 **Team stats:** `PLAYS ATT CMP PASSY RUSH RUSHY SACK TO FD`. `PASSY` is before sack yards, so it equals the receivers' total.
 
