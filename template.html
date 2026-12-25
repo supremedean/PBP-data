@@ -4839,7 +4839,7 @@ async function previewGame(lg,g,restore=false){
  render();window.scrollTo(0,0);
  loadChance(lg,g).then(c=>{if(c&&preview===x){x.chance=c;drawPreview();}}).catch(()=>{});
  if(lg==="nfl")Promise.all([firstTdFor(g.id,g.away.abbr,g.home.abbr).catch(()=>null),simGame(g.id).catch(()=>null),simFile("edges.json").catch(()=>null)]).then(([f,sim,test])=>{if((f||sim)&&preview===x){x.firstTd=f;x.sim=sim;x.simTest=test;drawPreview();}});
- if(lg==="nba")simGame(g.id,lg).then(sim=>{if(sim&&preview===x){x.sim=sim;drawPreview();}}).catch(()=>{});
+ if(lg==="nba")Promise.all([simGame(g.id,lg),simFile("edges.json",lg).catch(()=>null)]).then(([sim,test])=>{if(sim&&preview===x){x.sim=sim;x.simTest=test;drawPreview();}}).catch(()=>{});
  if(Date.parse(g.startUtc)>Date.now())loadProps(lg,g).then(list=>{if(preview===x){x.props=list;if(!x.loading)drawPreview();}}).catch(()=>{});
  const get=async id=>{const res=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[lg][1]+"/summary?event="+encodeURIComponent(id),{signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error("Unavailable");return res.json();};
  try{

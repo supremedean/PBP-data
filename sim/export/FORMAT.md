@@ -142,7 +142,7 @@ Player numbers from these games are the simulator's own, before the pull toward 
 
 ## Past edges file
 
-Written by hand with `python -m sim.backtest.edges <score files> --out data/sim/edges.json`; the scheduled runs don't touch it.
+Written by hand with `python -m sim.backtest.edges <score files> --out data/sim/edges.json`; the scheduled runs don't touch it. `data/sim-nba/edges.json` has the same shape and comes from `python -m nba.edges grade --out data/sim-nba/edges.json`.
 
 ```
 {"schema": 1, "from": 2021, "to": 2026, "games": 1583, "sims": 1000,

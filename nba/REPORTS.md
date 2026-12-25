@@ -99,7 +99,7 @@ Fitted by hand on 2023-24 to 2025-26, then run once on the 453 games of 2026-27 
 | Brier, winner | 0.2102 | 0.2106 | |
 | Brier, 26,966 props, lineups in | 0.2514 | 0.2511 | DraftKings 0.2470 |
 
-This was the fourth look at 2026-27. Finals of 4 to 6 points are now a little too common, 18% against 15%. No NBA edge has been tested against past prices, so the page still shows none.
+This was the fourth look at 2026-27. Finals of 4 to 6 points are now a little too common, 18% against 15%.
 
 ## Known gaps
 
@@ -136,6 +136,21 @@ What goes in: SportsDataverse box scores (plus ESPN's for games they don't have 
 Each run also stores 24 of its 10,000 games event by event for the page's replay, with a typical game, an upset, a shootout and a blowout named. The chance of winning in a replay comes from how all 10,000 games ended, given the lead and the time left. The file is about 40 KB.
 
 `python -m nba.record` grades finished games from the last file before the tip. `python -m nba.sample` makes two invented games for the page tests.
+
+## Edges against past odds
+
+Built 2026-12-25 (`nba/edges.py`). ESPN keeps each game's closing prices: 4,413 games from 2023-24 to 2026-27 have a spread, total and moneyline price from one book. Every second one was simulated 3,000 times, aimed at that book's line as on the site, and each bet with an expected gain was graded.
+
+| | Bets | Expected per $1 | Got per $1 | 95% range |
+|---|---|---|---|---|
+| Spreads | 831 | +2.4¢ | −5.0¢ | −11.6 to +1.5 |
+| Totals | 515 | +1.8¢ | −2.9¢ | −11.2 to +5.4 |
+| Moneylines | 1,006 | +7.3¢ | −11.9¢ | −22.3 to −1.5 |
+
+- Taking every bet blindly returned −4.5¢, −4.5¢ and −5.6¢. The edges did no better, and worse on moneylines, where most were long shots. Books shade those prices more than an even split of their cut assumes.
+- 2026-27 alone came out ahead in all three, on 195 bets, with ranges that all include a loss.
+- So the game page shows the simulator next to the odds, gives this result, and shows no edge.
+- The simulator was tuned on 2025-26, so this test is kind to it if anything.
 
 ## Next
 

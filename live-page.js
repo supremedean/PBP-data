@@ -10,7 +10,7 @@ var LiveCard = (() => {
   const badge = t => `<i class="smBadge" style="background:${color(t)}">${esc(t.abbr)}</i>`;
   const ordinal = n => ["", "1st", "2nd", "3rd", "4th"][n] || "";
   // "MadeFreeThrow" and "Pass Reception" both become plain words.
-  const label = k => { const t = String(k || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/\s+/g, " ").trim(); if (/default shot/i.test(t)) return "Shot"; return t && t[0].toUpperCase() + t.slice(1).toLowerCase(); };
+  const label = k => { const t = String(k || "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/\s+/g, " ").trim(); if (/default shot/i.test(t)) return "Shot"; if (/^no foul$/i.test(t)) return "Foul"; return t && t[0].toUpperCase() + t.slice(1).toLowerCase(); };
   const SKIP = /time ?out|^end\b|period (start|end)|two.minute|coin toss|substitution|stoppage|challenge|game start|start of/i;
 
   // ---------- football ----------
