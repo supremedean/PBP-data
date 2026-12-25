@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from sim.engine import game as gm
+from sim.export.__main__ import versions
 from sim.export import game, replay, sample, stats
 from sim.models.league import League
 
@@ -135,6 +136,27 @@ def test_same_seed_gives_identical_files(files):
     text = [json.dumps(f, separators=(",", ":"), ensure_ascii=False) for pair in files for f in pair]
     assert text[0] == text[2] and text[1] == text[3]
     assert all(len(t.encode()) < game.LIMIT for t in text)
+
+
+def test_a_side_without_a_quarterback_is_refused(cast):
+    log, snaps, who = cast
+    empty = [{**p, "pos": "K"} if p["team"] == "away" else p for p in who]
+    with pytest.raises(ValueError, match="away team has no quarterback"):
+        game.build(log, SIMS, empty, {"game": "x"}, snaps=snaps)
+
+
+def test_versions_change_with_any_input(tmp_path):
+    (tmp_path / "params").mkdir()
+    (tmp_path / "params" / "a.json").write_text("1")
+
+    def at(**dates):
+        (tmp_path / "meta.json").write_text(json.dumps({"built": "2026-12-25T05:40:19+00:00", "sources": {"pbp_2021.parquet": "Thu, 17 Dec 2026 17:03:15 GMT", "pbp_2026.parquet": "Fri, 25 Dec 2026 05:31:28 GMT", **dates}}))
+        return versions(tmp_path, tmp_path / "params")
+    first = at()
+    assert first["store"] == "2026-12-25T05:40:19Z" and first["sources"] == {"pbp": "2026-12-25T05:31:28Z"}
+    assert at()["inputs"] == first["inputs"] != at(**{"pbp_2021.parquet": "Fri, 18 Dec 2026 17:03:15 GMT"})["inputs"]
+    (tmp_path / "params" / "a.json").write_text("2")
+    assert at()["params"] != first["params"]
 
 
 def test_oversized_file_is_refused(tmp_path):

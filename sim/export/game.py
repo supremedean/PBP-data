@@ -96,6 +96,9 @@ def build(log, sims, players, meta, lines=None, snaps=None, stages=(), steps=(),
     A stage is (label, note, log, sims). The market spread and total come from meta["market"].
     """
     lines, log = lines or {}, st.ordered(log)
+    for w in ("home", "away"):
+        if not any(p["team"] == w and p["pos"] == "QB" for p in players):
+            raise ValueError(f"{meta['game']}: the {w} team has no quarterback, so its roster is probably not out yet")
     stats, team, quarters = st.player_stats(log, sims, len(players), snaps), st.team_stats(log, sims), st.period_points(log, sims)
     score = quarters.sum(1)
     margin, total = score[0] - score[1], score.sum(0)

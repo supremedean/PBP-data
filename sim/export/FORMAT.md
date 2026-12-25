@@ -11,6 +11,8 @@ Three kinds of file, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
 
 `game_id` is the nflverse ID. `meta.espn` joins it to the site's schedule. Each file must stay under 300 KB.
 A reader refuses a `schema` it does not know. New optional fields do not change the number; renamed or removed ones do.
+`meta.versions` holds `format`, `store` (when the data store was built), `sources` (date of the newest file behind each table), and `inputs` and `params`,
+fingerprints of all source file dates and of the saved parameters. Two runs with the same versions, `as_of`, seed and code should match.
 `"sample": true` marks made-up data, and the page puts a banner over it.
 
 ## What the engine hands over
