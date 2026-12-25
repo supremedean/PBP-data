@@ -109,7 +109,8 @@ class Projection:
         return distributions(self.cast, self.box, [(g["game_id"], g["home_team"], g["away_team"])], self.at)
 
 
-def project(store, game_id, at=None, sims=10_000, seed=0, step_sims=2000, use_market=True):
+def project(store, game_id, at=None, sims=10_000, seed=0, step_sims=2000, use_market=True, models=None):
+    """models saves fitting again when several games are projected from the same moment. They must not be fitted later than `at`."""
     row = store.table("schedule").filter(pl.col("game_id") == game_id)
     if not len(row):
         raise KeyError(f"{game_id} is not on the schedule")
@@ -118,7 +119,7 @@ def project(store, game_id, at=None, sims=10_000, seed=0, step_sims=2000, use_ma
     g = view.read("schedule").filter(pl.col("game_id") == game_id).row(0, named=True)
     if at >= g["kickoff"]:
         raise ValueError(f"{game_id}: {iso(at)} is not before kickoff {iso(g['kickoff'])}")
-    models = Models(view, g["season"])
+    models = models or Models(view, g["season"])
     playoff, s = g["game_type"] != "REG", models.prepare(view, [g], sims, seed, use_market)
 
     def step(name, shifts, cast=None):

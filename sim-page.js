@@ -378,12 +378,24 @@ const SimPage = (() => {
   function goTo(i) { st.at = clamp(i, 0, rp.plays.length - 1); drawReplay(); }
   function run() { stop(); timer = setInterval(() => { if (!root.isConnected || !root.querySelector("[data-play]")) return stop(); goTo(st.at + 1); }, 1300 / st.speed); }
 
+  // Says up front which weeks were graded from projections published before kickoff.
+  function weeksNote(weeks) {
+    const live = weeks.filter(w => w.live).length, back = weeks.length - live, count = n => `${n} ${n === 1 ? "week" : "weeks"}`;
+    if (!weeks.length) return "";
+    if (!live) return `These weeks are a backtest, replayed after the games. Live grades start with week ${weeks.at(-1).week + 1}.`;
+    return `${count(live)} graded live, from projections published before kickoff.${back ? ` ${count(back)} ${back === 1 ? "is" : "are"} a backtest, replayed after the games.` : ""}`;
+  }
+  // Beating a coin flip can come from overs losing more often than not, so show what that alone would score.
+  function overNote(s) {
+    const n = s.calibration.reduce((a, c) => a + c[2], 0), hit = s.calibration.reduce((a, c) => a + c[1] * c[2], 0) / n;
+    return n ? `That isn't proof of beating the book. Overs hit ${(hit * 100).toFixed(1)}% of the time on all ${n.toLocaleString("en-US")} props graded, and always giving that share would score ${(hit * (1 - hit)).toFixed(3)}.` : "";
+  }
   function recordHtml(x) {
     const s = x.stats.find(v => v.stat === st.record) || x.stats[0], g = x.games, all = s.stat === "all", name = v => v === "all" ? "All props" : STAT[v] || v, b = s.brier, b3 = v => v == null ? "—" : v.toFixed(3), foot = `<p class="smFoot">Games from ${esc(day(x.from))} to ${esc(day(x.to))} · updated ${esc(when(x.updated))}</p>`;
     const worst = Math.max(0, ...s.calibration.filter(c => c[2] >= 100).map(c => Math.abs(c[0] - c[1]))), few = !s.calibration.some(c => c[2] >= 100), row = (t, a, c) => `<tr><th scope="row">${t}</th><td>${a ?? "—"}</td><td>${c ?? "—"}</td></tr>`, wins = b.sim != null && b.old != null && b.sim < b.old;
     const rec = v => `${v[0]}–${v[1]}${v[2] ? `–${v[2]}` : ""}`;
     return `<div class="smBar"><label>Stat <select data-record>${x.stats.map(v => `<option value="${esc(v.stat)}" ${v === s ? "selected" : ""}>${esc(name(v.stat))}</option>`).join("")}</select></label></div>
-    <section class="smCard"><h2>${esc(name(s.stat))}</h2><p class="smLead">Over ${s.n.toLocaleString()} props, the simulator ${b.sim == null ? "hasn't been scored yet" : `${wins ? "beat" : "didn't beat"} the site's current model${b.sim < .25 ? " and a coin flip" : ", but not a coin flip"}`}. Lower scores are better.</p><div class="smTiles"><div><small>Simulator</small><strong>${b3(b.sim)}</strong><small>Brier score</small></div><div><small>Current model</small><strong>${b3(b.old)}</strong><small>Brier score</small></div><div><small>Coin flip</small><strong>0.250</strong><small>Brier score</small></div><div><small>Book, no-vig</small><strong>${b3(b.book)}</strong><small>${b.book == null ? "needs prices we don't have" : "Brier score"}</small></div></div>${s.crps?.sim != null && s.crps.old != null ? `<p class="smNote">Scoring the whole range of outcomes (CRPS): simulator ${s.crps.sim.toFixed(2)}, current model ${s.crps.old.toFixed(2)}.</p>` : ""}${foot}</section>
+    <section class="smCard"><h2>${esc(name(s.stat))}</h2><p class="smLead">Over ${s.n.toLocaleString()} props, the simulator ${b.sim == null ? "hasn't been scored yet" : `${wins ? "beat" : "didn't beat"} the site's current model${b.sim < .25 ? " and a coin flip" : ", but not a coin flip"}`}. Lower scores are better.${b.sim != null && b.sim < .25 ? " " + overNote(s) : ""}</p>${x.weeks?.length ? `<p class="smAlert">${weeksNote(x.weeks)}</p>` : ""}<div class="smTiles"><div><small>Simulator</small><strong>${b3(b.sim)}</strong><small>Brier score</small></div><div><small>Current model</small><strong>${b3(b.old)}</strong><small>Brier score</small></div><div><small>Coin flip</small><strong>0.250</strong><small>Brier score</small></div><div><small>Book, no-vig</small><strong>${b3(b.book)}</strong><small>${b.book == null ? "needs prices we don't have" : "Brier score"}</small></div></div>${s.crps?.sim != null && s.crps.old != null ? `<p class="smNote">Scoring the whole range of outcomes (CRPS): simulator ${s.crps.sim.toFixed(2)}, current model ${s.crps.old.toFixed(2)}.</p>` : ""}${foot}</section>
     <div class="smGrid">${chart("calibration", "When it says 60%, does it happen 60% of the time?", w => calibration(w, s.calibration), foot, { lead: `Dots on the dashed line are perfect. The shaded band is our goal, within 3 points. ${few ? "No group has 100 props yet, so don't read much into this." : `The furthest group with 100 or more props is ${(worst * 100).toFixed(1)} points off.`} Thin bars show how much could be luck.` })}
     <section class="smCard"><h2>Ranges</h2><table><thead><tr><th scope="col">Range</th><th scope="col">Results inside</th><th scope="col">Goal</th></tr></thead><tbody>${row("50% range", s.inside["50"] == null ? null : (s.inside["50"] * 100).toFixed(1) + "%", "50%")}${row("80% range", s.inside["80"] == null ? null : (s.inside["80"] * 100).toFixed(1) + "%", "77 to 83%")}</tbody></table>
     <h2 class="gap">Did lines move our way?</h2>${s.clv?.n ? `<div class="smWin" role="img" aria-label="Line movement"><span class="home" style="flex:${s.clv.toward}"></span><span class="tie" style="flex:${s.clv.n - s.clv.toward - s.clv.away}"></span><span class="away" style="flex:${s.clv.away}"></span></div><div class="smWinText"><span><i class="k home"></i>Toward us <b>${pct(s.clv.toward / s.clv.n)}</b></span><span><i class="k tie"></i>No move <b>${pct(1 - (s.clv.toward + s.clv.away) / s.clv.n)}</b></span><span><i class="k away"></i>Away <b>${pct(s.clv.away / s.clv.n)}</b></span></div><p class="smNote">From the opening to the last line on ${s.clv.n.toLocaleString()} props. More moves toward us than away means we saw it before the market did.</p>` : `<p class="smNote">Not measured yet.</p>`}${foot}</section>
@@ -482,7 +494,7 @@ const SimPage = (() => {
     return draw();
   }
   const show = h => { st = { ...st, line: null, ...readHash(h) }; return draw({ top: true }); };
-  return { mount, show, hash, readHash, split, fair, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, winLine, field, clockText, stop, STAT };
+  return { mount, show, hash, readHash, split, fair, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, clockText, stop, STAT };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 

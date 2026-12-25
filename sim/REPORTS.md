@@ -923,3 +923,181 @@ Built 2026-12-25 on made-up sample games, while Phases 4 and 5 were in progress.
 
 - For real games, the Why panel explains a single player only from "Today's players" on. Before that step the engine has no named players, so for them it shows what the betting line changed and no more. Those steps use 2,000 sims, not 10,000, so a small change can be noise, and players with under a 50% chance of playing get none.
 - `record.json` comes from the backtest and does not exist yet.
+
+## Phase 7, part: scheduled runs and weekly grading
+
+Finished 2026-12-25 and switched on the same day, once the full Phase 5 test and the visuals were in. Moving the Player Props tab to the simulator is covered in its own section below.
+
+### Turning it on
+
+`LIVE = True` in `sim/plan.py` switches publishing on; `False` stops it. To stop it at once without a code change, set the repository variable `SIM_LIVE` to `false` (Settings > Secrets and variables > Actions > Variables).
+
+### When games are simulated
+
+| Run | Time | Games |
+|---|---|---|
+| Daily | 8:00 am Eastern | The next 7 days |
+| Injury reports | 8:30 pm Eastern, Wednesday to Friday | The next 7 days |
+| Pregame | 90 and 30 minutes before each kickoff | Games about to start |
+
+The evening time follows the Phase 1 finding that 98 to 99% of final reports are in by 8 pm. If the inactive list is missing at 90 minutes, the run looks again every 10 minutes.
+
+A week of 16 games at 10,000 sims takes under two minutes on GitHub's runner, inputs included. The job limit is six hours.
+
+### Late starts
+
+GitHub's documentation says scheduled runs can be delayed or dropped, and one here started about six hours late. So nothing relies on a start being on time:
+
+- The workflow starts every hour, and also after the site's own update job. Each start works out which games have missed a planned time. Most find nothing and end within seconds.
+- A run that sees a pregame time in the next 11 hours waits for it, handing over to a new run before GitHub's six-hour limit. One start on the morning of a game day is enough, even for the night game.
+- A pregame run is missed only if GitHub drops every start in the 11 hours before it. That risk is real: the site's update job is due every 4 hours, and after 02:07 UTC on 2026-12-25 no scheduled start had come by 07:20.
+- A waiting run also does the daily and evening runs that come up while it waits. The first version did not, and the 8:00 am run on 2026-12-25 was missed that way.
+- While it waits, it looks at the site's update job every half hour and starts it if its newest run is over 5 hours old. GitHub left a gap of 16 hours between scheduled starts on 2026-12-24 and 25. The job's own schedule is unchanged.
+
+The waiting uses GitHub's free minutes for public repositories. On a Sunday it holds one machine for about 16 hours, mostly idle.
+
+### Safeguards
+
+- A result is thrown away if its game kicks off before it can be published.
+- A game with fewer than six projected players on a team, or no quarterback, is not published.
+- A game that fails is tried twice. The others still publish.
+- Runs commit only files under `data/sim`. If the site's own update job pushes first, the commit is redone on top of it.
+- Within 10 minutes of kickoff a run uses 1,000 sims instead of 10,000.
+
+### Three gaps that backtests could not show
+
+They affect only games that have not been played, and are fixed in `sim/ingest/live.py`.
+
+- **Next week's rosters.** nflverse has no roster rows for a week until it begins. Games in week 17 came out with no players at all. The newest roster is now carried forward.
+- **Inactives.** nflverse adds them after the game. ESPN lists them with the starting quarterback. In six week 15 games its list included every player nflverse later marked inactive. **Not yet checked:** when ESPN fills the list in before kickoff. Until it does, the run uses injury reports alone.
+
+- **Starting quarterbacks.** Until the inactive list is out, the roster file can point at the wrong starter. For week 16 it had Andy Dalton instead of Daniel Jones for Atlanta and Tyler Shough instead of Spencer Rattler for New Orleans. DraftKings lists passing lines for one quarterback per team, so he is now treated as the starter unless he is ruled out. If he can't be matched to a player on that team, the game is not simulated. This rule was added after looking at week 16 and has no backtest.
+
+### Size
+
+Replay files are about 240 KB, or 135 KB compressed, so they are written only from 36 hours before kickoff. Four days after a game its replay is deleted. The main file stays for grading.
+
+### Weekly grading
+
+`python -m sim.grade` reads the files the site published, so the record shows what people saw. It runs each day and acts once every game of a week has a result and snap counts, normally Wednesday.
+
+- **Closing line value** uses the first line we published next to and our chance at that moment (`first.json` in each week's folder). Later runs have already seen the line move, and the backtest used news from after the opening lines were posted, so it stays empty until live weeks are graded.
+- **Weeks 1 to 15 of 2026** come from the Phase 5 replay, marked as a backtest. Each week is corrected only by what earlier weeks showed. On the 5,265 props both models cover, the Brier score is 0.2474 against 0.2645 for `props-model.js`. Always saying 50% scores 0.2500, so the corrected chances are honest but rarely far from a coin flip.
+- **The correction is refitted** in the same step, on the chances from before it was applied (`line.raw` in the game files) plus the replay. Fitting on corrected chances would shrink them again each week. On the replay alone it gives exactly the numbers in `sim/params/trust.json`.
+- **Trial.** Week 15 was simulated as of 30 minutes before each kickoff and graded. This tests the tool, not the model: one week is far too few games to judge accuracy.
+
+### Commands
+
+```
+python -m sim.live --all                  # simulate the coming week into sim/cache/out, publish nothing
+python -m sim.live --games 2026_16_GB_CHI
+python -m sim.grade --folder some/folder  # grade files published there
+```
+
+## Phase 7, part: Player Props tab uses the simulator
+
+Built 2026-12-25. It changes only the NFL side of the tab.
+
+### What changes
+
+| Part of the tab | With a simulation | Without one |
+|---|---|---|
+| Projection, chance, fair price, alternate lines | From the game file's counts, pushes left out | `props-model.js`, as before |
+| How we got it | The simulator's steps, middle half of results, expected snaps, reasons, who is out | As before |
+| Track record, NFL | `data/sim/record.json` | The older model's scorecard |
+| Hit rates, past results, matchups, injuries, NBA | Unchanged | Unchanged |
+
+### When the older model is used
+
+- The game has no file, or the file is broken, made up, in an unknown format, or more than 36 hours old.
+- The simulator doesn't have a player DraftKings has a line for. If it left him out as injured, he gets no projection.
+
+The board marks such players "season average" when other games are simulated.
+
+### Choices
+
+- The files already include the correction toward the book's line, so the tab doesn't correct again.
+- If the simulation read a newer DraftKings line than the tab has saved, the tab uses the newer one. If DraftKings moves a line after the run, the chance is worked out at the new line from the same counts, which were pulled toward the old one. The page then shows the old line and says to trust the chance less until the next run.
+- "Check news" appears when the simulator alone gave one side 85% or more at the book's line. In the 2026 replay it was right on about half of those 83 props.
+- The board loads about 16 game files, roughly 0.5 MB compressed, only when someone picks NFL.
+
+### Checked
+
+- `node --test sim/tests/props.test.mjs` runs in GitHub Actions: chances, pushes, steps, old files and name matching.
+- `sim/tests/props-phone.mjs` runs by hand with real simulations of week 16, at 320, 390 and 1200 pixels: board, player, typed line, track record, links, two broken games, and no simulations at all.
+- The first published run has a simulated player for all 572 saved DraftKings lines in week 16.
+
+## Follow-up: players coming off a short game
+
+Finished 2026-12-25. The brief asks that players whose last game was under 40% of their usual snaps are projected no worse than players with full games. **The target is still missed for snaps and carries, and the evidence says it can't be met as written.** Nothing in the projections changes: the fixes tried did not improve the prop chances.
+
+### Where the gap stands
+
+Measured on the full Phase 5 replay, against players with a normal last game and the same projected number:
+
+| | 2021 to 2023 | 2024 to 2026 |
+|---|---|---|
+| Snaps | 29% worse | 15% worse |
+| Carries | 4% worse | 24% worse (86 players, range 2% to 48%) |
+| Targets | 11% worse | 8% worse, within noise |
+| Receptions, receiving yards | 0% to 2% worse, within noise | 2% to 3% worse, within noise |
+
+### Why most of it is the situation, not the model
+
+- **All of it is about snaps.** On 2021 to 2023, runners after a short game got 0.292 carries per snap against 0.290 projected, and targets per snap were 0.097 against 0.097. The six-snap game no longer hurts a player's rates.
+- **Averages are close to right.** Across short-game players the snap share came in 0.8 points below the prediction. Running backs were 3 points below (163 cases), which was not corrected.
+- **Other players whose role is in doubt are missed by a similar amount, without any short game.** On snaps, with the same matching:
+
+| Group, none off a short game | 2021 to 2023 | 2024 to 2026 |
+|---|---|---|
+| Played far more than usual last game | 21% worse | 36% worse |
+| Listed as questionable | 12% worse | 18% worse |
+| Played clearly less, but not a short game | 10% worse | 8% worse |
+
+- **Even a model that has seen the answers falls short.** Fitted directly on the 2021 to 2023 short games it is graded on, with every extra input below, the snap model closes about 40% of the gap in RMSE. That is an upper limit, not something a real forecast could reach.
+
+### What was tried
+
+Inputs for the snap model were chosen on 2021 to 2023 with a quick snaps-only replay, then checked in full replays. Negative is better.
+
+| Change in snap miss (CRPS), snaps-only replay | Short game, 2021-23 | Short game, 2024-26 | Everyone else, 2021-23 | Everyone else, 2024-26 |
+|---|---|---|---|---|
+| Extra special teams work, or a short game in the season's last week | -1.5% | -0.3% (noise) | 0.0% | 0.0% |
+| Playing time that opened up at the position since the last game | -0.2% (noise) | +0.3% (noise) | -0.7% | -0.5% |
+
+- Being hurt in the last game (from the play descriptions), touching the ball only in the first half, a lopsided score and a teammate's return, each used only for short-game players, gave nothing reliable.
+- **The first row did not hold up** on 2024 to 2026, so it is out.
+- **The second row is real but is not used.** In the full replay it lowers the snap miss for all players by 0.3% to 0.5% (z of -5 and -9), and carries by 0.2%. It does nothing for short games, and nothing for the chances people bet on:
+
+| Brier score of P(over) | Props | Now | With the input | z |
+|---|---|---|---|---|
+| 2026 DraftKings lines | 15,184 | 0.2545 | 0.2546 | +0.5 |
+| Same, props `props-model.js` also covers | 5,265 | 0.2507 | 0.2515 | +2.1 |
+| Made-up lines, 2024 to 2026 | 30,554 | 0.2214 | 0.2214 | -0.2 |
+| Made-up lines, 2021 to 2023 | 32,768 | 0.2203 | 0.2202 | -0.9 |
+
+### A fairer target
+
+Short-game ranges should be honest rather than as narrow as everyone else's. The share of results inside the 80% range, for short-game players (goal: 77% to 83%):
+
+| | 2021 to 2023 | 2024 to 2026 |
+|---|---|---|
+| Snaps | 74% | 80% |
+| Carries | 75% | 78% |
+| Receptions | 81% | 82% |
+| Receiving yards | 81% | 81% |
+
+By that measure the last three seasons pass on all four. Snaps and carries were too narrow in the earlier ones.
+
+### Limits
+
+- Several inputs were compared on about 690 short games, so small gains there can be luck. 2024 to 2026 was looked at for three versions here, on top of earlier looks.
+- **Quarterbacks after a short game** were too high in 2024 to 2026 (201 passing yards against 145, 37 cases). The tuning seasons have only about 25 such cases and show no problem, so there was nothing to fit a fix on.
+
+### Fixed along the way
+
+`sim.backtest.players` graded games of a week still under way as zeros for everyone, once one game of that week was final. It now grades only games with snap counts. The tables above and in Phase 5 were not affected.
+
+```
+python -m sim.backtest.partial <players file>    # the test, now with the comparison groups
+```
