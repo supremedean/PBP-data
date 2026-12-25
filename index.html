@@ -795,6 +795,86 @@ button.rsRow:hover{background:var(--pp-surface-alt)}
  .rsCols{grid-template-columns:1fr}
 }
 </style>
+<style id="profileStyles">
+.pageTabs{display:none}
+.panel,#teamView .panel{padding:18px 20px;border:1px solid var(--pp-border);border-radius:16px;background:var(--pp-surface);color:var(--pp-text);min-width:0;font-variant-numeric:tabular-nums}
+.nameLine{display:flex;align-items:center;gap:14px;margin-top:10px}
+#playerView .nameLine h1,#teamView .nameLine h1{margin:0}
+.nameBadge{flex:none;display:grid;place-items:center;width:62px;height:62px;border-radius:18px;font:800 22px/1 Inter,system-ui;letter-spacing:-.03em;box-shadow:0 0 0 2px #ffffff59}
+#pfOverview{display:grid;grid-template-columns:minmax(290px,.8fr) 1.6fr;gap:16px;margin:16px 0}
+#pfOverview:empty{display:none}
+#pfHistory{margin:16px 0}
+#pfHistory[hidden]{display:none}
+#playerView .panel h2,#teamView .panel h2{font-size:18px;font-weight:750;margin:0 0 10px}
+.panel table{width:100%;border-collapse:collapse;font-size:14px}
+.panel :is(th,td){padding:10px 8px;border-top:1px solid var(--pp-border);text-align:right;white-space:nowrap}
+.panel thead th{border-top:0;font-size:12px;font-weight:700;color:var(--pp-text-muted)}
+.panel :is(th,td):first-child{text-align:left;font-weight:600}
+.panel .scrollX{overflow-x:auto}
+#pfHistory :is(th,td):nth-child(2){text-align:left}
+#playerView .nextUp .go{font-size:14px;padding:0 16px;border-radius:10px}
+.panel .quiet{font-size:13px;line-height:1.5;color:var(--pp-text-muted);margin:8px 0 0}
+.nextUp strong{display:block;font-size:20px;letter-spacing:-.02em}
+.nextUp .when{font-size:14px;color:var(--pp-text-muted);margin:3px 0 0}
+.nextUp .hurt{margin-top:10px;padding:9px 12px;border-radius:10px;background:var(--pp-surface-alt);font-size:14px}
+.nextUp .go{margin-top:12px;min-height:42px;padding:0 16px;border-radius:10px;background:var(--action)!important;color:var(--on)!important;border:0;font-size:14px;font-weight:700}
+.lineChips{display:grid;gap:6px;margin-top:12px}
+#playerView .lineChips button{display:flex;justify-content:space-between;gap:10px;width:100%;min-height:42px;align-items:center;padding:0 12px;border-radius:10px;border:1px solid var(--pp-border);font-size:14px;background:var(--pp-surface-alt)}
+.lineChips span{color:var(--pp-text-muted);font-weight:500}
+#pfHistory tbody tr{cursor:pointer}
+#pfHistory tbody tr:hover,#pfHistory tr[aria-selected=true]{background:var(--soft)}
+#playerView #pfHistory td button{padding:0;border:0;background:none;font:inherit;font-weight:600;color:var(--pp-accent);text-align:left}
+#pfHistory .won{color:#087a55;font-weight:700}#pfHistory .lost{color:#c02c48;font-weight:700}
+.afterDark #pfHistory .won{color:#5ce9b8}.afterDark #pfHistory .lost{color:#ff899c}
+.moreRows{display:block;width:100%;min-height:44px;margin-top:8px;border-radius:10px;border:1px solid var(--pp-border)!important;background:var(--pp-surface-alt)!important;color:var(--pp-accent)!important;font-size:14px;font-weight:700}
+#playerView.fromSaved :is(#pfCards,.scrollCards){display:none}
+#pfStatus:empty{display:none}
+#teamView .teamTop{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:16px}
+#teamView .teamMid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+#teamView .clubColumns .panel{padding:18px 20px}
+.rankNote{color:var(--pp-text-muted);font-weight:500}
+.leaderRow{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:8px 0;border-top:1px solid var(--pp-border);text-align:left;color:var(--pp-text)}
+.leaderRow:first-of-type{border-top:0}
+.leaderRow .nameBadge{width:38px;height:38px;border-radius:11px;font-size:13px;box-shadow:inset 0 0 0 1px #ffffff40}
+.leaderRow span.who{flex:1;min-width:0;font-size:15px;font-weight:650}.leaderRow small{display:block;font-size:12px;font-weight:500;color:var(--pp-text-muted)}
+.leaderRow b{font-size:20px;letter-spacing:-.03em}
+.marginChart{display:flex;align-items:center;gap:6px;height:150px;margin:4px 0 30px}
+.marginChart button{position:relative;flex:1;min-width:0;height:100%}
+.marginChart i{position:absolute;left:8%;right:8%;border-radius:4px;background:var(--pp-accent)}
+.marginChart .minus i{background:var(--pp-text-muted);opacity:.6}
+.marginChart b{position:absolute;left:0;right:0;font-size:12px;text-align:center;color:var(--pp-text)}
+.marginChart small{position:absolute;top:calc(100% + 5px);left:0;right:0;font-size:11px;text-align:center;color:var(--pp-text-muted);white-space:nowrap}
+.marginChart button:before{content:"";position:absolute;left:0;right:-6px;top:50%;border-top:1px solid var(--pp-border)}
+.upRow{display:flex;justify-content:space-between;gap:12px;width:100%;min-height:44px;align-items:center;border-top:1px solid var(--pp-border);font-size:14px;text-align:left;color:var(--pp-text)}
+.upRow:first-of-type{border-top:0}.upRow span{color:var(--pp-text-muted);text-align:right}
+.hurtList{margin:0;padding:0;list-style:none}.hurtList li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--pp-border);font-size:14px}.hurtList li:first-child{border-top:0}.hurtList span{color:var(--pp-text-muted);text-align:right}
+.profileHead .headStats{display:flex;gap:26px;margin-top:14px;color:#fff}
+.headStats div{font-size:12px;font-weight:600;color:#d6e6ff}.headStats strong{display:block;font-size:23px;letter-spacing:-.03em;color:#fff;line-height:1.2}
+@media(max-width:980px){#teamView .teamTop{grid-template-columns:1fr 1fr}#teamView .teamTop .panel:first-child{grid-column:1/-1}#pfOverview{grid-template-columns:1fr}}
+@media(max-width:760px){
+ .pageTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;position:sticky;top:var(--nav-height,54px);z-index:15;margin:10px -8px;padding:8px 10px;background:var(--pp-bg)}
+ #teamTabs{grid-template-columns:repeat(3,1fr)}
+ #playerView .pageTabs button,.pageTabs button{height:40px;padding:0;border:0;border-radius:10px;font:700 14px Inter,system-ui;color:var(--pp-text-muted);background:var(--pp-surface)}
+ #playerView .pageTabs button[aria-selected=true],.pageTabs button[aria-selected=true]{background:var(--action);color:var(--on)}
+ [data-pane].offTab{display:none!important}
+ .panel,#teamView .panel,#teamView .clubColumns .panel{padding:14px}
+ #pfOverview,#pfHistory{margin:0;gap:11px}
+ #teamView .teamTop,#teamView .teamMid{grid-template-columns:1fr;gap:11px;margin-bottom:11px}
+ .nameBadge{width:52px;height:52px;border-radius:15px;font-size:18px}
+ .panel :is(th,td){padding:10px 4px}
+ .panel table{font-size:13px}
+ .panel thead th{font-size:11px}
+ .profileHead .headStats{gap:20px}
+ #playerView .profileActions{position:absolute;right:12px;top:12px;gap:6px}
+ #playerView #pfRefresh{display:none}
+ #playerView .profileHead #pfLive{min-height:34px;padding:0 10px}
+ #pfTotals button{padding:7px 4px}
+ #playerView #pfStats .pf-controls{display:grid;grid-template-columns:1fr 1fr 78px;gap:8px;width:100%;align-items:end}
+ #playerView #pfStats .pf-controls label{display:grid;gap:4px;min-width:0}
+ #playerView #pfStats .pf-controls :is(select,input){width:100%!important;max-width:none;min-width:0;min-height:42px}
+}
+#clubGames button[hidden]{display:none!important}
+</style>
 <style id="previewStyles">
 #previewView{width:100%;max-width:1180px;margin:auto;padding:20px 22px 50px;flex:1;color:var(--pp-text);font-variant-numeric:tabular-nums}
 #previewView .pvBack{min-height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--pp-border);background:var(--pp-surface);font-size:13px;font-weight:700;color:var(--pp-accent);margin-bottom:12px}
@@ -1057,22 +1137,20 @@ button.rsRow:hover{background:var(--pp-surface-alt)}
   <main id="todayView" class="hidden"></main>
 <main id="researchView" class="hidden"></main><main id="previewView" class="hidden"></main><main id="teamView" class="hidden"></main><main id="playerView" class="hidden">
     <button type="button" id="returnGame" hidden>← Back to Game</button>
-<div class="profileHead" id="playerHead"><div><div class="pf-label" id="pfScope"></div><h1 id="pfTitle"></h1></div>
+<div class="profileHead" id="playerHead"><div><div class="pf-label" id="pfScope"></div><div class="nameLine"><span id="pfBadge"></span><h1 id="pfTitle"></h1></div></div>
       <div class="profileActions"><button id="pfRefresh">Refresh</button> <button id="pfLive">Live 30s</button></div>
     </div>
     <section id="pfMoments" aria-live="polite" hidden></section>
-    <div class="profileBar"><h2>Game log</h2><p id="pfStatus" role="status"></p><div class="scrollCards"><button type="button" id="previousCards" aria-label="Newer games">‹</button><button type="button" id="nextCards" aria-label="Older games">›</button></div></div>
-    <nav id="pfCards" aria-label="Games with player events"></nav>
-    <section id="pfStats" hidden>
-      <div class="pf-line"><strong id="pfGame"></strong><label>Period <select id="pfPeriod" aria-label="Period for player and last five">
+    <nav id="pfTabs" class="pageTabs" role="tablist" aria-label="Player sections"><button type="button" role="tab" data-ptab="over">Overview</button><button type="button" role="tab" data-ptab="trend">Trends</button><button type="button" role="tab" data-ptab="log">Game log</button><button type="button" role="tab" data-ptab="plays">Plays</button></nav>
+    <div id="pfOverview" data-pane="over"></div>
+    <section id="pfStats" data-pane="trend" hidden>
+      <section id="pfTrend">
+        <div class="profileBar"><h2>Trends</h2><div id="trendRate"></div></div>
+        <div class="pf-line"><div><select id="pfWindow" aria-label="Previous games"><option value="5">Last 5</option><option value="10">Last 10</option><option value="season">Season</option></select> <select id="pfVenue" aria-label="Home or away"><option value="all">All Venues</option><option value="home">Home</option><option value="away">Away</option></select><small id="pfRange"></small></div>
+          <div class="pf-controls"><label>Period <select id="pfPeriod" aria-label="Period for player and last five">
         <option value="all">Full Game</option><option value="h1">First Half</option><option value="h2">Second Half</option>
         <option value="1">First Quarter</option><option value="2">Second Quarter</option><option value="3">Third Quarter</option><option value="4">Fourth Quarter</option><option value="ot">Overtime</option>
-      </select></label></div>
-      <div id="pfTotals" aria-label="Filter events by statistic"></div>
-      <section id="pfTrend">
-        <div class="profileBar"><h2>Performance trends</h2><div id="trendRate"></div></div>
-        <div class="pf-line"><div><select id="pfWindow" aria-label="Previous games"><option value="5">Last 5</option><option value="10">Last 10</option><option value="season">Season</option></select> <select id="pfVenue" aria-label="Home or away"><option value="all">All Venues</option><option value="home">Home</option><option value="away">Away</option></select><small id="pfRange"></small></div>
-          <div class="pf-controls"><label>Stat <select id="pfMarket"></select></label>
+      </select></label><label>Stat <select id="pfMarket"></select></label>
           <label>Line <input id="pfLine" type="number" step="0.5" value="0.5"></label></div>
         </div>
         <div class="pf-charts"><div><div id="pfGraph"></div><input id="pfSlider" type="range" aria-label="Adjust comparison line" step="0.5" value="0.5"></div>
@@ -1080,9 +1158,14 @@ button.rsRow:hover{background:var(--pp-surface-alt)}
         <small id="pfCoverage"></small>
       </section>
     </section>
-    <h2 class="logTitle">Play-by-play</h2>
-    <section id="pfLog" aria-label="Player play-by-play"></section>
-    <p id="pfNote">Matches full names and initial–surname mentions anywhere in the play, including secondary roles. Shared initials can overlap. Times are Eastern and come from ESPN. Missing times are never estimated; a range is shown when ESPN's time is clearly wrong.</p>
+    <section id="pfHistory" data-pane="log" class="panel" hidden></section>
+    <div id="pfGameHead" data-pane="plays">
+      <div class="profileBar"><h2 id="pfGame">Play-by-play</h2><p id="pfStatus" role="status"></p><div class="scrollCards"><button type="button" id="previousCards" aria-label="Newer games">‹</button><button type="button" id="nextCards" aria-label="Older games">›</button></div></div>
+    <nav id="pfCards" aria-label="Games with player events"></nav>
+      <div id="pfTotals" aria-label="Filter events by statistic"></div>
+    </div>
+    <section id="pfLog" data-pane="plays" aria-label="Player play-by-play"></section>
+    <p id="pfNote" data-pane="plays">Matches full names and initial–surname mentions anywhere in the play, including secondary roles. Shared initials can overlap. Times are Eastern and come from ESPN. Missing times are never estimated; a range is shown when ESPN's time is clearly wrong.</p>
   </main>
 
 
@@ -2754,14 +2837,16 @@ function pfStart(query, restore=false) {
   if(query.fromPlay&&canonical&&team&&!dir[canonical]?.includes(team))canonical=null;
   const clubs=query.fromPlay&&team?[team]:EMBEDDED_DATA.affiliations?.[lg]?.[canonical] && dir[canonical]?.length===1 ? dir[canonical] : team ? [team] : canonical ? dir[canonical] : [];
   const historyTeams=EMBEDDED_DATA.affiliations?.[lg]?.[canonical||name]||{};
-  const x=pfActive={query,lg,clubs,pattern:pfPattern(canonical||name),games:new Map(),hits:new Map(),selected:query.selected||"",failed:0};
+  const x=pfActive={query,lg,clubs,name:canonical||name,want:new Set(query.selected?[String(query.selected)]:[]),pattern:pfPattern(canonical||name),games:new Map(),hits:new Map(),selected:query.selected||"",failed:0};
   state.view="player"; state.league=lg;
   if (!restore) pushAppHistory();
   render(); pfReveal(false); window.scrollTo(0,0); pfLastY=0;
   pfEl("Scope").innerHTML=pfTags(lg,clubs[0])+" · "+(clubs[0]&&pfClubs.has(lg+":"+clubs[0])?teamLink(lg,clubs[0]):"Player events");
   pfEl("Title").textContent=canonical||name;
   paintProfile(document.getElementById("playerHead"),lg,pfClubs.get(lg+":"+clubs[0])?.color);
-  pfEl("Cards").scrollLeft=0;
+  pfEl("Cards").scrollLeft=0;pfEl("Overview").innerHTML="";pfEl("History").hidden=true;
+  setPane(playerRoot,"data-ptab",query.fromPlay?"plays":"over");
+  drawPlayerOverview(x);loadPlayerExtras(x);
   const loaded=[...(EMBEDDED_DATA[lg]||[]),...(state.customGames[lg]||[])];
   for (const g of [...pfSchedule(lg),...loaded]) {
     const id=String(g.id);
@@ -2892,13 +2977,13 @@ function pfRank(x,hits){
 
 async function pfLoad(x) {
   if (!x || x.busy) return;
-  x.busy=true; x.failed=0; x.checked=0; x.pending=0;
+  x.busy=true; x.failed=0; x.failedIds=new Set(); x.checked=0; x.pending=0;
   x.controller=new AbortController();
   if(x.lg==="cbb"&&x.clubs.length){
     x.remaining=1; x.shortSchedule=false; pfDraw(x);
     await pfGetSeason(x); if(x!==pfActive)return;
   }
-  const logs=await loadPlayLogs(x.lg);
+  const [logs]=await Promise.all([loadPlayLogs(x.lg),["nba","nfl","nhl"].includes(x.lg)?loadHistory():null]);
   if(x!==pfActive)return;
   const queue=[];
   for (const g of [...x.games.values()].sort((a,b)=>Date.parse(b.startUtc)-Date.parse(a.startUtc))) {
@@ -2916,6 +3001,8 @@ async function pfLoad(x) {
     if (rows) {pfRecord(x,cached?.meta||g,rows);x.checked++;}
     if (cached?.final || snapshot || (rows && g.statusName==="STATUS_FINAL" && x.lg!=="cbb")) continue;
     if (!x.clubs.length) {x.pending++;continue;}
+    // Saved box scores already cover the numbers, so fetch plays only where they're needed.
+    if(savedLog(x).length&&!x.query.moment&&dayDone(g)&&!x.want.has(String(g.id))){if(x.want.size)continue;x.want.add(String(g.id));}
     queue.push({g,had:!!rows});
   }
   x.remaining=queue.length;
@@ -2930,7 +3017,7 @@ async function pfLoad(x) {
         pfCache.set(x.lg+g.id,result);
         pfRecord(x,result.meta,result.rows);
         if (!had) x.checked++;
-      } catch {x.failed++;}
+      } catch {x.failed++;x.failedIds.add(String(g.id));}
       if (x!==pfActive) return;
       x.remaining--;
       pfDraw(x);
@@ -2939,15 +3026,19 @@ async function pfLoad(x) {
   await Promise.all([worker(),worker(),worker()]);
   x.busy=false;
   if (x===pfActive) pfDraw(x);
+  if (x===pfActive&&x.again) {x.again=false;pfLoad(x);}
 }
 function pfDraw(x) {
   const hits=[...x.hits.values()].sort((a,b)=>Date.parse(b.g.startUtc)-Date.parse(a.g.startUtc));
   const current=x.hits.get(x.selected)||hits[0];
-  const status=[x.checked+" game logs checked",hits.length+" with mentions"];
+  drawPlayerOverview(x);
+  const saved=savedLog(x).length>0;
+  const status=saved?[]:[x.checked+" game logs checked",hits.length+" with mentions"];
   if(hits.some(h=>h.g.playerClub&&h.g.playerClub!==x.clubs[0]))status.push("* Played for a different team");
   if (x.remaining) status.push("Loading "+x.remaining+" more…");
   if(x.shortSchedule)status.push("Earlier schedule unavailable");
-  if (x.failed) status.push(x.failed+" unavailable or stale · Refresh to retry");
+  if (x.failed&&saved) {if(x.failedIds.has(String(x.selected))||!x.selected)status.push(current?"Those plays couldn't load, so this is an earlier game. Tap the game in the log to retry.":"Those plays couldn't load. Tap the game in the log to retry.");}
+  else if (x.failed) status.push(x.failed+" unavailable or stale · Refresh to retry");
   if (x.pending) status.push("Choose a team to load missing games from ESPN");
   if (!x.clubs.length && x.lg==="nfl") status.push("All teams · choose a team for live updates");
   if (x.clubs.length && !x.remaining && !x.failed && !x.busy && state.livePoll) status.push("Checked "+fmtAuto.format(new Date()));
@@ -2974,7 +3065,7 @@ function pfDraw(x) {
   drawMoments(x,hits);
   const log=pfEl("Log");
   const enabled=!!current && !!pfMarkets[x.lg];
-  pfEl("Stats").hidden=!enabled;
+  pfEl("Stats").hidden=!enabled;pfEl("Totals").hidden=!enabled;
   if (!current) {
     log.innerHTML='<div class="pf-line">'+(x.remaining?"Looking for recorded events…":"No matching events in checked logs. Try a full name, an initial and surname, or choose a team.")+'</div>';
     return;
@@ -3156,23 +3247,25 @@ async function showClub(lg,team,restore=false){
  for(const g of recentTeamGames(lg,team))x.games.set(String(g.id),g);
  if(!restore)pushAppHistory();
  render();window.scrollTo(0,0);
- teamRoot.innerHTML=`<div class="clubTitle profileHead"><div>${pfTags(lg,team)}<h1>${escapeHtml(club.name)}</h1></div><div id="clubForm"></div></div>
- <div class="clubColumns"><section><div class="clubRange"><h2>Recent Games</h2></div><div id="clubGames"></div><button id="clubMore" hidden aria-expanded="false">View more</button></section>
- <section><div class="profileBar"><h2>Roster averages</h2><input id="rosterSearch" type="search" aria-label="Filter roster by name" placeholder="Find on roster"></div><nav aria-label="Roster period" id="clubPeriods"></nav><p id="clubCoverage" role="status">Loading recent box scores…</p><div id="clubLeaders"></div></section></div>`;
+ teamRoot.innerHTML=`<div class="clubTitle profileHead"><div>${pfTags(lg,"")}<div class="nameLine">${nameBadge(club.name,club.color,team.slice(0,4))}<h1>${escapeHtml(club.name)}</h1></div><div id="teamRecord" class="headStats"></div></div><div id="clubForm"></div></div>
+ <nav id="teamTabs" class="pageTabs" role="tablist" aria-label="Team sections"><button type="button" role="tab" data-ttab="over">Overview</button><button type="button" role="tab" data-ttab="games">Games</button><button type="button" role="tab" data-ttab="roster">Roster</button></nav>
+ <div id="teamTop" class="teamTop" data-pane="over"></div><div id="teamMid" class="teamMid" data-pane="over"></div>
+ <div class="clubColumns"><section class="panel" data-pane="games"><div class="clubRange"><h2>Results</h2></div><div id="clubGames"></div><button id="clubMore" class="moreRows" hidden aria-expanded="false">View more</button></section>
+ <section class="panel" data-pane="roster"><div class="profileBar"><h2>Roster averages</h2><input id="rosterSearch" type="search" aria-label="Filter roster by name" placeholder="Find on roster"></div><nav aria-label="Roster period" id="clubPeriods"></nav><p id="clubCoverage" role="status">Loading recent box scores…</p><div id="clubLeaders"></div></section></div>`;
+ setPane(teamRoot,"data-ttab","over");drawTeamPanels(x);
+ const upcoming=nextGameFor(lg,team)[0];
+ if(upcoming)gameReport(lg,upcoming).then(r=>{if(r&&x===activeTeam){x.report=r;drawTeamPanels(x);}});
  paintProfile(teamRoot.querySelector(".clubTitle"),lg,club.color);
  const more=document.getElementById("clubMore"),historyList=document.getElementById("clubGames");
  function fitHistory(){
   if(activeTeam!==x)return;
   const expanded=more.getAttribute("aria-expanded")==="true";
-  const room=Math.max(190,window.innerHeight-(historyList.getBoundingClientRect().top+window.scrollY)-62);
-  let height=0;
-  for(const row of historyList.children){if(height+row.offsetHeight>room&&height>0)break;height+=row.offsetHeight}
-  historyList.style.maxHeight=expanded||!height?"none":height+"px";
-  more.hidden=historyList.scrollHeight<=room+1;
+  const rows=[...historyList.children];
+  rows.forEach((row,i)=>{row.hidden=!expanded&&i>=10;});
+  more.hidden=rows.length<=10;
   more.textContent=expanded?"View less":"View more";
  }
  more.onclick=()=>{more.setAttribute("aria-expanded",more.getAttribute("aria-expanded")==="true"?"false":"true");fitHistory()};
- window.addEventListener("resize",fitHistory,{signal:x.controller.signal});
  function drawGames(){
   const games=[...x.games.values()].filter(startedGame).sort((a,b)=>Date.parse(b.startUtc)-Date.parse(a.startUtc));
   const list=document.getElementById("clubGames");
@@ -3200,12 +3293,13 @@ async function showClub(lg,team,restore=false){
  if(x!==activeTeam)return;
  drawGames();
  const games=[...x.games.values()].filter(g=>g.statusName==="STATUS_FINAL").sort((a,b)=>Date.parse(b.startUtc)-Date.parse(a.startUtc));
- teamRoot.insertAdjacentHTML("beforeend",teamMedia(lg,team,club,games));
+ teamRoot.insertAdjacentHTML("beforeend",teamMedia(lg,team,club,games));teamRoot.lastElementChild.dataset.pane="games";setPane(teamRoot,"data-ttab",teamRoot.dataset.tab);
  const basket=lg==="nba"||lg==="cbb", leaders=document.getElementById("clubLeaders"), coverage=document.getElementById("clubCoverage");
  const names=new Set(Object.entries(pfDirectory(lg)).filter(([,teams])=>teams.includes(team)).map(([n])=>n));
  const records=[],missing=[];
  const teamId=club.id||(lg==="nfl"?team:null);
  await loadHistory();if(x!==activeTeam)return;
+ drawTeamPanels(x);
  async function expandRoster(){
   if(!teamId)return;
   try{
@@ -3652,6 +3746,7 @@ function pfTrendDraw(x){
   const avg=values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
   x.scope=scope;
   if(document.activeElement!==field || x.lastScope!==scope){
+    if(x.wantLine!=null){x.lines[scope]=x.wantLine;x.wantLine=null;}
     field.value=x.lines[scope]??(avg===null?"":Math.round(avg));
   }
   x.lastScope=scope;
@@ -3733,7 +3828,7 @@ function pfTrendDraw(x){
 }
 function pfPanel(x,hits,current){
   if(!x.ready){
-    x.ready=true;x.filter="";x.lines={};pfEl("Window").value="5";pfEl("Venue").value="all";
+    x.ready=true;x.filter="";x.lines={};pfEl("Window").value=savedLog(x).length?"10":"5";pfEl("Venue").value="all";
     pfEl("Period").value="all";
     for(const opt of pfEl("Period").options){
       if(x.lg==="nhl"){
@@ -3759,18 +3854,20 @@ function pfPanel(x,hits,current){
     x.order=order.join();
   }
   const g=current.g,stat=pfAggregate(x,current);
-  pfEl("Game").textContent=g.away.abbr+" @ "+g.home.abbr+" · "+(Number.isFinite(Date.parse(g.startUtc))?fmtDateAuto.format(new Date(g.startUtc)):"Game")+" · Player Totals";
+  pfEl("Game").textContent=g.away.abbr+" @ "+g.home.abbr+" · "+(Number.isFinite(Date.parse(g.startUtc))?fmtDateAuto.format(new Date(g.startUtc)):"Game")+(pfEl("Period").value==="all"?"":" · "+pfEl("Period").selectedOptions[0].textContent);
   pfEl("Totals").innerHTML=["",...order].map(k=>[k,stat.totals[k]]).map(([k,v])=>
     `<button data-stat="${k}" title="${k==="PRA"?"Points + Rebounds + Assists":pfMarkets[x.lg][k]||"All Plays"}" aria-pressed="${x.filter===k}">${pfMarkets[x.lg][k]||"All Plays"}<b>${k?(v??"—"):stat.events.length}</b></button>`).join("");
   // Choose full-game appearances before applying a period or stat filter.
   const span=pfEl("Window").value,venue=pfEl("Venue").value;
-  x.previous=hits.filter(h=>(span==="season"||Date.parse(h.g.startUtc)<Date.parse(g.startUtc)) &&
+  const savedHits=savedAppearances(x);
+  x.previous=(savedHits||hits).filter(h=>(savedHits||span==="season"||Date.parse(h.g.startUtc)<Date.parse(g.startUtc)) &&
     (/FINAL/.test(h.g.statusName)||/^Final/i.test(h.g.statusText)) &&
     (venue==="all"||h.g[venue]?.abbr===(h.g.playerClub||x.clubs[0]))).slice(0,span==="season"?Infinity:Number(span));
-  const incomplete=x.failed||x.remaining||x.pending||x.shortSchedule;
+  const incomplete=!savedHits&&(x.failed||x.remaining||x.pending||x.shortSchedule);
   pfEl("Coverage").textContent=(incomplete?"Partial coverage · Some games are loading or unavailable. ":"")+
     (span==="season"?"All available completed appearances this season. ":"Prior completed games with a player mention. ")+"No events in the selected period count as zero. Halves exclude overtime. Full-game basketball totals use ESPN box scores when available. Splits and running totals come from plays and may differ after corrections.";
-  if(x.lg==="nhl")pfEl("Coverage").textContent=(incomplete?"Partial coverage · ":"")+"Full Games use available box scores. Shootout attempts are excluded. Period stats use play records."+(current.unknownGA?" Goalie attribution unavailable for this game's goals.":"");
+  if(savedHits)pfEl("Coverage").textContent="From saved box scores. "+(pfEl("Period").value==="all"?"Full games include overtime.":"Quarters and halves come from the play-by-play and exclude overtime.");
+  else if(x.lg==="nhl")pfEl("Coverage").textContent=(incomplete?"Partial coverage · ":"")+"Full Games use available box scores. Shootout attempts are excluded. Period stats use play records."+(current.unknownGA?" Goalie attribution unavailable for this game's goals.":"");
   pfTrendDraw(x);
   return stat.events.filter(e=>!x.filter||x.filter in e.delta);
 }
@@ -4478,6 +4575,154 @@ async function openNhlDayGame(meta, opts = {}) {
   }
 }
 
+// ---------- PLAYER AND TEAM PAGES ----------
+function nameBadge(name,color,text){
+ const c=/^#[0-9a-f]{6}$/i.test(color||"")?color:"#53667e",[r,g,b]=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+ const parts=name.replace(/,?\s+(?:jr|sr|ii|iii|iv|v)\.?$/i,"").split(/\s+/),letters=text||(parts[0]?.[0]||"")+(parts.length>1?parts.at(-1)[0]:"");
+ return `<span class="nameBadge" aria-hidden="true" style="background:${c};color:${(r*299+g*587+b*114)/1000>150?"#111b2d":"#fff"}">${escapeHtml(letters.toUpperCase())}</span>`;
+}
+function nextGameFor(lg,team){
+ const now=Date.now();
+ return pfSchedule(lg).filter(g=>[g.away.abbr,g.home.abbr].includes(team)&&!dayDone(g)&&!/POSTPONED|CANCEL/.test(g.statusName||"")&&Date.parse(g.startUtc)>now-6*3600000).sort((a,b)=>Date.parse(a.startUtc)-Date.parse(b.startUtc));
+}
+const gameReports=new Map();
+// Injuries as ESPN lists them for one upcoming or live game.
+function gameReport(lg,g){
+ const key=lg+g.id;
+ if(!gameReports.has(key))gameReports.set(key,fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[lg][1]+"/summary?event="+encodeURIComponent(g.id),{signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw Error("Unavailable");return r.json();}).then(d=>extractInjuriesAndDnps(d).injuries||[]).catch(()=>{gameReports.delete(key);return null;}));
+ return gameReports.get(key);
+}
+function whenText(g){
+ const fc=formatWallClock(g.startUtc,"auto"),live=startedGame(g)&&!dayDone(g);
+ return live?"Live now · "+(g.statusText||""):fc.dateStr.replace(/, \d{4}$/,"")+" · "+(g.timeTbd||fc.hhmm==="00:00"?"Time TBD":fc.short+" "+fc.tz);
+}
+function setPane(root,attr,value){
+ root.dataset.tab=value;
+ for(const b of root.querySelectorAll(`.pageTabs [${attr}]`))b.setAttribute("aria-selected",String(b.getAttribute(attr)===value));
+ for(const el of root.querySelectorAll("[data-pane]"))el.classList.toggle("offTab",el.dataset.pane!==value);
+}
+const playerRoot=document.getElementById("playerView");
+document.getElementById("pfTabs").onclick=e=>{const t=e.target.closest("[data-ptab]")?.dataset.ptab;if(t){setPane(playerRoot,"data-ptab",t);window.scrollTo(0,0);if(t==="trend"&&pfActive)pfDraw(pfActive);}};
+const logColumns={nba:["MIN","PTS","REB","AST","3PM","STL","BLK","TOV"],pass:["CMP","ATT","PASSY","PASSTD","INT","RUSHY"],run:["RUSH","RUSHY","RUSHTD","REC","RECY"],catch:["REC","RECY","RECTD","RUSHY"],skate:["MIN","G","A","PTS","SOG","HIT","BLK"],goal:["MIN","SV","GA"]};
+const columnNames={PASSY:"Pass yds",PASSTD:"Pass TD",RUSH:"Car",RUSHY:"Rush yds",RUSHTD:"Rush TD",REC:"Rec",RECY:"Rec yds",RECTD:"Rec TD"};
+function savedLog(x){return x.clubs[0]?playerLog(x.lg,x.name,x.clubs[0]):[];}
+function logKind(lg,log){
+ const mean=k=>log.reduce((n,e)=>n+statOf(e.line,k),0)/log.length;
+ if(lg==="nba")return "nba";
+ if(lg==="nhl")return mean("SV")>3?"goal":"skate";
+ return mean("ATT")>4?"pass":mean("RUSHY")>mean("RECY")?"run":"catch";
+}
+function meanText(list,k){const v=list.filter(e=>e.line[k]!=null);return v.length?(v.reduce((n,e)=>n+Number(e.line[k]),0)/list.length).toFixed(1):list.length?"0.0":"—";}
+function drawPlayerOverview(x){
+ if(x!==pfActive)return;
+ const e=escapeHtml,log=savedLog(x),club=x.clubs[0],info=pfClubs.get(x.lg+":"+club),next=club?nextGameFor(x.lg,club)[0]:null,over=pfEl("Overview");
+ pfEl("Badge").innerHTML=nameBadge(x.name,info?.color);
+ playerRoot.classList.toggle("fromSaved",log.length>0);
+ let html="";
+ if(next){
+  const home=next.home.abbr===club,opp=home?next.away:next.home,hurt=x.report?.find(n=>pfNormalize(n.name)===pfNormalize(x.name)),live=startedGame(next);
+  const lines=(x.bookLines||[]).map(l=>{const v=log.slice(0,10).map(i=>statOf(i.line,l.stat));return {...l,hits:v.filter(n=>n>l.line).length,n:v.length};});
+  html+=`<section class="panel nextUp"><h2>${live?"Playing now":"Next game"}</h2><strong>${home?"vs":"@"} ${e(opp.name||opp.abbr)}</strong><p class="when">${e(whenText(next))}</p>${hurt?`<div class="hurt"><b>${e(hurt.status||"Listed")}</b> ${e(hurt.injury||"")}</div>`:""}${lines.length?`<div class="lineChips">${lines.map(l=>`<button type="button" data-line-stat="${e(l.stat)}" data-line="${l.line}"><b>${l.line} ${e(l.label)}</b><span>over in ${l.hits} of last ${l.n}</span></button>`).join("")}</div><p class="quiet">DraftKings lines from ESPN. Check the current number.</p>`:""}<button type="button" class="go" data-next>${live?"Open live game":"Game preview"}</button></section>`;
+ }
+ if(log.length){
+  const kind=logKind(x.lg,log),cols=logColumns[kind],vs=next?log.filter(i=>i.opp===(next.home.abbr===club?next.away.abbr:next.home.abbr)):[],opp=next&&(next.home.abbr===club?next.away.abbr:next.home.abbr);
+  const rows=[["Season",log],["Last 10",log.slice(0,10)],["Last 5",log.slice(0,5)],["Home",log.filter(i=>i.home)],["Away",log.filter(i=>!i.home)],...(vs.length?[["vs "+opp,vs]]:[])];
+  html+=`<section class="panel"><h2>Averages</h2><div class="scrollX"><table><thead><tr><th></th><th>GP</th>${cols.map(k=>`<th>${e(columnNames[k]||k)}</th>`).join("")}</tr></thead><tbody>${rows.map(([n,l])=>`<tr><th>${e(n)}</th><td>${l.length}</td>${cols.map(k=>`<td>${meanText(l,k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${(()=>{const gone=finishedGames(x.lg,club).filter(r=>!EMBEDDED_DATA.teamLines[r.g.id]).length;return gone?`<p class="quiet">${gone} earlier team ${gone===1?"game isn't":"games aren't"} saved yet, so these averages are partial.</p>`:"";})()}</section>`;
+  drawHistory(x,log,cols);
+ }else pfEl("History").hidden=true;
+ if(over.innerHTML!==html)over.innerHTML=html;
+}
+function drawHistory(x,log,cols){
+ const e=escapeHtml,box=pfEl("History"),shown=x.allGames?log:log.slice(0,10);
+ box.hidden=false;
+ box.innerHTML=`<h2>Game log</h2><div class="scrollX"><table><thead><tr><th>Date</th><th>Opponent</th><th>Result</th>${cols.map(k=>`<th>${e(columnNames[k]||k)}</th>`).join("")}</tr></thead><tbody>${shown.map(i=>{
+  const us=i.home?i.g.home:i.g.away,them=i.home?i.g.away:i.g.home,won=+us.score>+them.score,tie=+us.score===+them.score;
+  return `<tr data-log="${e(String(i.g.id))}" aria-selected="${String(i.g.id)===String(x.currentId)}"><td><button type="button">${pfDate.format(new Date(i.g.startUtc))}</button></td><td>${i.home?"vs":"@"} ${e(i.opp)}</td><td><span class="${won?"won":tie?"":"lost"}">${won?"W":tie?"T":"L"}</span> ${us.score}–${them.score}</td>${cols.map(k=>`<td>${i.line[k]==null?"0":k==="MIN"?Math.round(i.line[k]):e(String(i.line[k]))}</td>`).join("")}</tr>`;}).join("")}</tbody></table></div>${log.length>10?`<button type="button" class="moreRows" data-all>${x.allGames?"Show last 10":"Show all "+log.length}</button>`:""}<p class="quiet">Tap a game for its timestamped plays.</p>`;
+}
+async function loadPlayerExtras(x){
+ const next=x.clubs[0]&&nextGameFor(x.lg,x.clubs[0])[0];
+ if(!next)return;
+ gameReport(x.lg,next).then(r=>{if(x===pfActive&&r){x.report=r;drawPlayerOverview(x);}});
+ if(propTypes[x.lg]&&Date.parse(next.startUtc)>Date.now())loadProps(x.lg,next).then(list=>{
+  if(x!==pfActive)return;
+  x.bookLines=list.filter(l=>l.team===x.clubs[0]&&pfNormalize(l.name)===pfNormalize(x.name));
+  if(x.bookLines.length)drawPlayerOverview(x);
+ }).catch(()=>{});
+}
+pfEl("Overview").addEventListener("click",e=>{
+ const x=pfActive,b=e.target.closest("button");
+ if(!x||!b)return;
+ if("next" in b.dataset){const g=nextGameFor(x.lg,x.clubs[0])[0];if(g)teamOpenGame(x.lg,g);return;}
+ const select=pfEl("Market");
+ if(![...select.options].some(o=>o.value===b.dataset.lineStat))return;
+ select.value=b.dataset.lineStat;x.marketChosen=true;pfEl("Period").value="all";pfEl("Window").value="10";pfEl("Venue").value="all";
+ setPane(playerRoot,"data-ptab","trend");x.wantLine=Number(b.dataset.line);pfDraw(x);
+ pfEl("Trend").scrollIntoView({block:"start"});if(matchMedia("(max-width:760px)").matches)window.scrollTo(0,0);else window.scrollBy(0,-80);
+});
+pfEl("History").addEventListener("click",e=>{
+ const x=pfActive,row=e.target.closest("[data-log]");
+ if(!x)return;
+ if(e.target.closest("[data-all]")){x.allGames=!x.allGames;drawPlayerOverview(x);return;}
+ if(!row)return;
+ const id=row.dataset.log;
+ x.selected=x.query.selected=id;x.want.add(id);
+ setPane(playerRoot,"data-ptab","plays");
+ replaceAppHistory();
+ if(x.hits.has(id))pfDraw(x);else if(x.busy)x.again=true;else pfLoad(x);
+ if(matchMedia("(max-width:760px)").matches)window.scrollTo(0,0);else{pfEl("GameHead").scrollIntoView({block:"start"});window.scrollBy(0,-75);}
+});
+// Trends come from saved box scores and splits, so every game counts right away.
+function savedAppearances(x){
+ const period=pfEl("Period").value;
+ if(period==="ot")return null;
+ const log=savedLog(x),span=/^\d$/.test(period)?Number(period):period;
+ if(!log.length||(x.lg==="nhl"&&/^h/.test(period)))return null;
+ const list=log.filter(i=>period==="all"||i.split);
+ if(!list.length)return null;
+ return list.map(i=>({g:{...i.g,playerClub:i.home?i.g.home.abbr:i.g.away.abbr},stats:{period,events:[],totals:Object.fromEntries(Object.keys(pfMarkets[x.lg]).map(k=>[k,spanValue(i,k,span)]))}}));
+}
+function teamNumbers(lg){
+ const all=new Map();
+ for(const g of pfSchedule(lg))if(g.statusName==="STATUS_FINAL")for(const [us,them] of [[g.away,g.home],[g.home,g.away]]){
+  const t=all.get(us.abbr)||{n:0,f:0,a:0};t.n++;t.f+=Number(us.score);t.a+=Number(them.score);all.set(us.abbr,t);
+ }
+ return [...all].map(([team,t])=>({team,n:t.n,f:t.f/t.n,a:t.a/t.n,d:(t.f-t.a)/t.n}));
+}
+const ordinal=n=>n+(n%100>10&&n%100<14?"th":["th","st","nd","rd"][n%10]||"th");
+function drawTeamPanels(x){
+ if(x!==activeTeam)return;
+ const {lg,team}=x,e=escapeHtml,club=pfClubs.get(lg+":"+team),list=lg==="cbb"?finishedGames(lg,team,[...x.games.values()].sort((a,b)=>Date.parse(b.startUtc)-Date.parse(a.startUtc))):finishedGames(lg,team),next=nextGameFor(lg,team),first=next[0],unit=lg==="nhl"?"Goals":"Points";
+ const top=document.getElementById("teamTop"),mid=document.getElementById("teamMid"),pro=["nba","nfl","nhl"].includes(lg);
+ const rec=(first&&(first.home.abbr===team?first.home:first.away).rec)||(list[0]&&(list[0].home?list[0].g.home:list[0].g.away).rec)||"";
+ document.getElementById("teamRecord").innerHTML=[rec?`<div>Record<strong>${e(rec)}</strong></div>`:"",list.length?`<div>${(()=>{const w=list[0].us>list[0].them;let n=0;for(const r of list){if((r.us>r.them)!==w||r.us===r.them)break;n++;}return `Streak<strong>${list[0].us===list[0].them?"T1":(w?"W":"L")+n}</strong>`;})()}</div>`:""].join("");
+ const numbers=pro?teamNumbers(lg):[],mine=numbers.find(t=>t.team===team),rank=(k,low)=>{const s=[...numbers].sort((a,b)=>low?a[k]-b[k]:b[k]-a[k]);return ordinal(s.findIndex(t=>t.team===team)+1);};
+ const avg=k=>list.reduce((n,r)=>n+r[k],0)/list.length,lines=lineRecords(lg,team,list),home=list.filter(r=>r.home),away=list.filter(r=>!r.home);
+ const row=(n,v,note)=>`<tr><th>${n}</th><td>${v}${note?` <span class="rankNote">${note}</span>`:""}</td></tr>`;
+ const leaders=[];
+ if(historyLoaded||teamCache.size){
+  const people=previewPlayers(lg,team);
+  for(const [k,label] of previewStats[lg].slice(0,3)){const p=[...people].sort((a,b)=>b.season[k]-a.season[k])[0];if(p&&p.season[k]>0)leaders.push({p,k,label});}
+ }
+ const nextHtml=first?(()=>{const h=first.home.abbr===team,o=h?first.away:first.home,live=startedGame(first),sp=first.odds?fmtSpreadPair(first):null;return `<strong>${h?"vs":"@"} ${e(o.name||o.abbr)}</strong><p class="when">${e(whenText(first))}${o.rec?" · "+e(o.rec):""}</p>${sp&&first.odds.ou!=null?`<p class="when">${e(team)} ${h?sp.home:sp.away} · Total ${Number(first.odds.ou)}</p>`:""}<button type="button" class="go" data-up="0">${live?"Open live game":"Game preview"}</button>${next.length>1?`<div style="margin-top:12px">${next.slice(1,4).map((g,i)=>{const hh=g.home.abbr===team;return `<button type="button" class="upRow" data-up="${i+1}"><b>${hh?"vs":"@"} ${e((hh?g.away:g.home).name)}</b><span>${e(whenText(g))}</span></button>`}).join("")}</div>`:""}`;})():'<p class="quiet">No upcoming game in the schedule yet.</p>';
+ top.innerHTML=`<section class="panel nextUp"><h2>${first&&startedGame(first)?"Playing now":"Next game"}</h2>${nextHtml}</section>
+ <section class="panel"><h2>Season numbers</h2>${list.length?`<table><tbody>${row(unit+" per game",avg("us").toFixed(1),mine&&rank("f"))}${row(unit+" allowed",avg("them").toFixed(1),mine&&rank("a",true))}${row("Average margin",(avg("us")-avg("them")>0?"+":"")+(avg("us")-avg("them")).toFixed(1),mine&&rank("d"))}${row("Home",winLoss(home))}${row("Away",winLoss(away))}${lg!=="nhl"&&lines.ats!=="—"?row("Against the spread",lines.ats):""}${lines.ou!=="—"?row("Over–under",lines.ou):""}</tbody></table><p class="quiet">${mine?"Ranks are out of "+numbers.length+" teams, best first. ":""}From ${list.length} saved ${list.length===1?"game":"games"}${lines.n?`; betting records use the ${lines.n} with a saved line`:""}.</p>`:'<p class="quiet">No finished games saved yet.</p>'}</section>
+ <section class="panel"><h2>Leaders</h2>${leaders.map(l=>`<button type="button" class="leaderRow" data-leader-name="${e(l.p.name)}">${nameBadge(l.p.name,club.color)}<span class="who">${e(l.p.name)}<small>${e(l.label)} · last 5: ${l.p.recent[l.k].toFixed(1)}</small></span><b>${l.p.season[l.k].toFixed(1)}</b></button>`).join("")||`<p class="quiet">${historyReady&&!historyLoaded?"Loading box scores…":"No box scores saved yet."}</p>`}</section>`;
+ const ten=list.slice(0,10).reverse(),max=Math.max(1,...ten.map(r=>Math.abs(r.us-r.them))),periods=lg==="cbb"?2:lg==="nhl"?3:4;
+ const by=Array.from({length:periods},(_,i)=>{const v=list.map(r=>[r.home?r.g.home:r.g.away,r.home?r.g.away:r.g.home].map(t=>Number(t.ls?.[i]))).filter(v=>v.every(Number.isFinite));return v.length?[0,1].map(k=>v.reduce((n,p)=>n+p[k],0)/v.length):null;});
+ const hurt=(x.report||[]).filter(n=>n.team===team);
+ mid.innerHTML=`${ten.length?`<section class="panel"><h2>Last ${ten.length} margins</h2><div class="marginChart">${ten.map(r=>{const d=r.us-r.them,h=Math.max(1.5,Math.abs(d)/max*38);return `<button type="button" data-old="${e(String(r.g.id))}" class="${d<0?"minus":""}" aria-label="${e((r.home?"vs ":"at ")+r.opp.abbr+", "+r.us+" to "+r.them)}"><i style="height:${h}%;${d<0?"top:50%":"bottom:50%"}"></i><b style="${d<0?`top:${51+h}%`:`bottom:${51+h}%`}">${d>0?"+":""}${d}</b><small>${e(r.opp.abbr)}</small></button>`}).join("")}</div></section>`:""}
+ ${by.some(Boolean)?`<section class="panel"><h2>By ${lg==="cbb"?"half":lg==="nhl"?"period":"quarter"}</h2><table><thead><tr><th></th>${by.map((_,i)=>`<th>${lg==="cbb"?"H"+(i+1):lg==="nhl"?(i+1)+"P":"Q"+(i+1)}</th>`).join("")}</tr></thead><tbody>${["Scored","Allowed"].map((n,k)=>`<tr><th>${n}</th>${by.map(v=>`<td>${v?v[k].toFixed(1):"—"}</td>`).join("")}</tr>`).join("")}<tr><th>Margin</th>${by.map(v=>`<td>${v?(v[0]-v[1]>0?"+":"")+(v[0]-v[1]).toFixed(1):"—"}</td>`).join("")}</tr></tbody></table></section>`:""}
+ ${first&&x.report?`<section class="panel" style="grid-column:1/-1"><h2>Injuries</h2>${hurt.length?`<ul class="hurtList">${hurt.map(n=>`<li><strong>${e(n.name)}${n.pos?" · "+e(n.pos):""}</strong><span>${e([n.status,n.injury].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>`:'<p class="quiet">ESPN lists no injuries for the next game.</p>'}</section>`:""}`;
+}
+teamRoot.addEventListener("click",ev=>{
+ const x=activeTeam,b=ev.target.closest("button");
+ if(!x||!b)return;
+ if(b.dataset.ttab){setPane(teamRoot,"data-ttab",b.dataset.ttab);window.scrollTo(0,0);}
+ else if(b.dataset.up!=null){const g=nextGameFor(x.lg,x.team)[b.dataset.up];if(g)teamOpenGame(x.lg,g);}
+ else if(b.dataset.old){const g=pfSchedule(x.lg).find(g=>String(g.id)===b.dataset.old);if(g)teamOpenGame(x.lg,g);}
+ else if(b.dataset.leaderName)pfStart({lg:x.lg,team:x.team,name:b.dataset.leaderName});
+});
+
 // ---------- PROP RESEARCH ----------
 const researchRoot=document.getElementById("researchView"),researchButton=document.getElementById("researchButton");
 const research={lg:"",game:"all",stat:"",span:"all",sort:"l10",open:"",limit:40,lines:new Map(),asked:new Set(),custom:new Map()};
@@ -4601,8 +4846,8 @@ researchRoot.addEventListener("click",ev=>{
 // ---------- UPCOMING GAME PAGE ----------
 const previewRoot=document.getElementById("previewView");
 let preview=null;
-function finishedGames(lg,team){
- return recentTeamGames(lg,team).filter(g=>g.statusName==="STATUS_FINAL").map(g=>{
+function finishedGames(lg,team,games=recentTeamGames(lg,team)){
+ return games.filter(g=>g.statusName==="STATUS_FINAL").map(g=>{
   const us=g.away.abbr===team?g.away:g.home,them=us===g.away?g.home:g.away;
   return {g,us:Number(us.score),them:Number(them.score),opp:them,home:us===g.home};
  }).filter(r=>Number.isFinite(r.us)&&Number.isFinite(r.them));
