@@ -79,7 +79,10 @@ def project(store, game_id, at=None, sims=10_000, seed=0, step_sims=2000):
         return game, game.play()
 
     def step(name, *setup):
-        return {"name": name, "score": run(step_sims, *setup)[0].score.mean(1).tolist()}
+        game, log = run(step_sims, *setup)
+        # With players on the field, each step also carries every stat's average as [side, slot].
+        means = {k: v.mean(2).round(3) for k, v in box_score(game, log).items()} if game.cast else None
+        return {"name": name, "score": game.score.mean(1).tolist(), "players": means}
 
     named = [(game_id, home, away)]
     steps = [step("two average teams", {"passes": np.zeros(2)}), step("team strength and style", shifts[0]), step("today's players", shifts[0], models.cast(view, named, step_sims, seed))] if step_sims else []
