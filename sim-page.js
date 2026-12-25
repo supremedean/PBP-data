@@ -370,7 +370,7 @@ const SimPage = (() => {
   }
 
   // ---------- page ----------
-  let root, load, changed, resize, firstTd = null, timer = null, hold = 0, clean = null;
+  let root, load, changed, resize, renew = null, firstTd = null, timer = null, hold = 0, clean = null;
   const files = new Map(), loaded = new Map(), charts = new Map();
   const fresh = () => ({ league: "nfl", game: null, tab: "game", player: null, stat: null, mode: "median", side: "home", target: "margin", sim: 0, at: 0, speed: 1, line: null, record: "all", open: new Set(), top: "games" });
   let st = fresh();
@@ -379,7 +379,7 @@ const SimPage = (() => {
     const league = st.league, path = league + "/" + name;
     // New runs replace these files, so a page left open asks again after five minutes.
     if (Date.now() - (loaded.get(path) || 0) > 3e5) { files.delete(path); loaded.set(path, Date.now()); }
-    if (!files.has(path)) files.set(path, Promise.resolve(load(name, league)).then(d => { if (!d || d.schema !== SCHEMA) throw new Error("This page doesn't understand that file yet."); return d; }).catch(e => { files.delete(path); throw e; }));
+    if (!files.has(path)) files.set(path, Promise.resolve(load(name, league)).catch(e => { throw Object.assign(new Error(e.message), { missing: true }); }).then(d => { if (!d || d.schema !== SCHEMA) throw new Error("This page doesn't understand that file yet."); return d; }).catch(e => { files.delete(path); throw e; }));
     return files.get(path);
   }
   const stamp = m => `<p class="smFoot">As of ${esc(when(m.as_of))} · ${m.sims.toLocaleString()} sims</p>`;
@@ -700,12 +700,16 @@ const SimPage = (() => {
           body = st.player ? playerHtml(d, first) : st.tab === "replay" ? !row.replay ? `<p class="smNote">The replay for this game isn't ready yet. The other tabs are up to date.</p>` : replayHtml(d, await get(row.replay), row.replay) : st.tab === "box" ? boxHtml(d) : st.tab === "why" ? whyHtml(d) : st.tab === "yours" ? yoursHtml(d) : gameHtml(d, first);
         }
       }
-    } catch (e) { body = `<p class="smNote" role="status">Couldn't load the simulator's results. ${esc(e.message || "")} <button type="button" class="smBack" data-retry>Try again</button></p>`; }
+    } catch (e) {
+      // The file arrived but this script can't draw it, which happens when the site was updated while the page was open or cached.
+      if (!e.missing && mine === turn && renew?.()) return;
+      body = `<p class="smNote" role="status">${e.missing ? `Couldn't load the simulator's results. ${esc(e.message || "")}` : "This page couldn't show these results. The site may have been updated, so reload the page."} <button type="button" class="smBack" data-retry>Try again</button></p>`;
+    }
     if (mine !== turn) return;
     const focus = document.activeElement && root.contains(document.activeElement) ? Object.entries(document.activeElement.dataset)[0] : null;
     root.innerHTML = `${st.game && st.top === "games" ? "" : `<h1>Game simulator</h1>${nav}`}${sampleBar(sample)}${head}${body}<p class="smNote smEnd">Every number is a chance or a range from simulated games, not a sure thing. Data: ${st.league === "nba" ? `<a href="https://sportsdataverse.org" rel="noopener">SportsDataverse</a> (CC BY 4.0), ESPN, DraftKings` : "nflverse, FTN Data, ESPN, Open-Meteo"}.</p>`;
     if (focus) root.querySelector(`[data-${focus[0]}="${CSS.escape(focus[1])}"]`)?.focus({ preventScroll: true });
-    paint(); drawReplay();
+    try { paint(); drawReplay(); } catch (e) { if (!renew?.()) throw e; return; }
     for (const b of root.querySelectorAll(".smChips [aria-pressed=true]")) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 40;
     if (top) window.scrollTo(0, 0);
   }
@@ -752,9 +756,10 @@ const SimPage = (() => {
     box.style.transform = `translate(${x}px,${y < 8 ? e.clientY + 20 : y}px)`;
   }
   // load(path) returns the parsed file for a path inside data/sim. onChange(hash) lets the host update the address bar.
+  // renew() (optional) gets the newest page when this one can't draw a file. It returns false if that was just tried.
   // firstTd (optional) brings the First TD numbers: open() shows the First TD board, find(row of index.json), section(found, game file) and player(found, id).
   function mount(element, options) {
-    root = element; load = options.load; changed = options.onChange; firstTd = options.firstTd || null; root.classList.add("sim");
+    root = element; load = options.load; changed = options.onChange; renew = options.renew || null; firstTd = options.firstTd || null; root.classList.add("sim");
     root.addEventListener("click", onClick); root.addEventListener("input", onInput); root.addEventListener("change", onInput);
     root.addEventListener("pointermove", onPoint); root.addEventListener("pointerdown", onPoint); root.addEventListener("pointerleave", onPoint);
     root.addEventListener("toggle", e => { const k = e.target.dataset?.fold; if (k) st.open[e.target.open ? "add" : "delete"](k); }, true);
@@ -770,6 +775,13 @@ if (typeof module !== "undefined") module.exports = SimPage;
 
 // Joins the tab to the site. The buttons stay hidden until real simulated games have been saved.
 const simRoot = typeof document !== "undefined" && document.getElementById("simButton") ? document.getElementById("simView") : null;
+// Browsers keep the page's scripts for ten minutes, so new results can meet an old script. Fetches the newest ones, then reloads.
+function simRenew() {
+  const key = "simRenewed";
+  try { if (Date.now() - Number(sessionStorage.getItem(key) || 0) < 6e5) return false; sessionStorage.setItem(key, String(Date.now())); } catch { return false; }
+  Promise.allSettled([location.pathname, "sim-page.js", "sim-page.css", "sim-engine.js", "firsttd-page.js"].map(f => fetch(f, { cache: "reload" }).then(r => r.arrayBuffer()))).then(() => location.reload());
+  return true;
+}
 const simFile = (path, league) => fetch(`data/sim${league === "nba" ? "-nba" : ""}/${path}`, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status === 404 ? "Nothing has been saved yet." : "Check your connection."); return r.json(); });
 function drawSimHost() {
   const on = state.view === "sim";
@@ -780,7 +792,7 @@ function drawSimHost() {
 function openSim(restore = false, hash = "#sim") {
   state.view = "sim";
   if (simRoot.classList.contains("sim")) SimPage.show(hash || "#sim");
-  else SimPage.mount(simRoot, { load: simFile, hash: hash || "#sim", onChange: () => pushAppHistory(), firstTd: { open: () => openFirstTd(), find: g => firstTdFor(g.espn, g.away.abbr, g.home.abbr), section: firstTdSection, player: firstTdPlayer } });
+  else SimPage.mount(simRoot, { load: simFile, renew: simRenew, hash: hash || "#sim", onChange: () => pushAppHistory(), firstTd: { open: () => openFirstTd(), find: g => firstTdFor(g.espn, g.away.abbr, g.home.abbr), section: firstTdSection, player: firstTdPlayer } });
   if (restore) replaceAppHistory(); else pushAppHistory();
   render(); window.scrollTo(0, 0);
 }
