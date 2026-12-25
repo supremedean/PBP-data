@@ -1,0 +1,231 @@
+"""Who is on the field, and how often.
+
+One table holds every skill player on a game-day roster, with what was known about him before that game: recent snap shares,
+injury status, depth chart, and how much playing time is up for grabs in his position group. Past games train the model and
+the coming game uses exactly the same columns, so the two cannot drift apart. Every history column is shifted by one game.
+"""
+import numpy as np
+import polars as pl
+
+from .tables import points, rates, table
+
+GROUPS = {"QB": "QB", "RB": "RB", "FB": "RB", "HB": "RB", "WR": "WR", "TE": "TE"}
+SKILL = ["RB", "WR", "TE"]
+PARTIAL = 0.40       # under this share of his usual snaps, a game is a partial game
+SHARE_HALF_LIFE = 3  # games
+RATE_HALF_LIFE = 7
+PULL = {"targets": 100, "carries": 50}  # snaps of the typical rate for his role that each player starts with
+CLOSE = 10           # yards from the end zone where usage changes
+CLOSE_PULL = 8       # chances near the goal line that each player starts with at his normal share
+COUNTS = ["targets", "carries", "close_targets", "close_carries"]
+STATUS = {"Out": "out", "Doubtful": "doubtful", "Questionable": "questionable"}
+PRACTICE = {"Did Not Participate In Practice": "dnp", "Limited Participation in Practice": "limited", "Full Participation in Practice": "full"}
+
+
+def chances(plays):
+    """Passes thrown to and designed runs by each player, everywhere and near the goal line. Scrambles and kneels are left out."""
+    d = plays.filter((pl.col("two_point_attempt").fill_null(0) == 0) & pl.col("play_type").is_in(["pass", "run"]) & pl.col("down").is_not_null())
+    near = pl.col("yardline_100") <= CLOSE
+    a = d.filter((pl.col("pass") == 1) & pl.col("receiver_player_id").is_not_null()).group_by("game_id", pl.col("receiver_player_id").alias("gsis_id")).agg(pl.len().alias("targets"), near.sum().alias("close_targets"))
+    b = d.filter((pl.col("pass") == 0) & pl.col("rusher_player_id").is_not_null()).group_by("game_id", pl.col("rusher_player_id").alias("gsis_id")).agg(pl.len().alias("carries"), near.sum().alias("close_carries"))
+    return a.join(b, on=["game_id", "gsis_id"], how="full", coalesce=True).with_columns(pl.col(COUNTS).fill_null(0))
+
+
+def player_games(view, first_season):
+    """One row per skill player on a roster for each game, coming games included."""
+    kick = view.latest("schedule", ["game_id"]).select("game_id", "season", "week", "kickoff", "home_team", "away_team", "game_type").filter(pl.col("season") >= first_season)
+    roster = view.latest("rosters", ["game_id", "gsis_id"]).filter(pl.col("position").is_in(list(GROUPS)) & pl.col("status").is_in(["ACT", "INA"])).select("game_id", "team", "gsis_id", "position", "full_name", "status")
+    snaps = view.read("snaps").select("game_id", "gsis_id", "offense_snaps", "offense_pct")
+    stats = chances(view.read("plays").filter(pl.col("season") >= first_season))
+    hurt = view.latest("injuries", ["game_id", "gsis_id"]).select("game_id", "gsis_id", pl.col("report_status").replace_strict(STATUS, default="none").fill_null("none").alias("report"), pl.col("practice_status").replace_strict(PRACTICE, default="none").fill_null("none").alias("practice"))
+    qb = view.latest("gameday", ["game_id"])
+    df = roster.join(kick, on="game_id").with_columns(pl.col("position").replace_strict(GROUPS).alias("group"))
+    df = df.join(snaps, on=["game_id", "gsis_id"], how="left").join(stats, on=["game_id", "gsis_id"], how="left").join(hurt, on=["game_id", "gsis_id"], how="left")
+    done = df.filter(pl.col("offense_snaps").is_not_null()).select("game_id").unique().with_columns(pl.lit(True).alias("played_game"))
+    df = df.join(done, on="game_id", how="left").with_columns(pl.col("played_game").fill_null(False), pl.col("report", "practice").fill_null("none"))
+    df = df.join(qb.select("game_id", "home_qb_id", "away_qb_id"), on="game_id", how="left").with_columns(
+        (pl.when(pl.col("team") == pl.col("home_team")).then("home_qb_id").otherwise("away_qb_id") == pl.col("gsis_id")).alias("starts_at_qb"))
+    # An active player with no snap row did not play on offense. An inactive one gives no evidence either way.
+    zero = pl.col("played_game") & (pl.col("status") == "ACT")
+    df = df.with_columns([pl.when(zero).then(pl.col(c).fill_null(0)).otherwise(None).cast(pl.Float64).alias(c) for c in ("offense_snaps", "offense_pct", *COUNTS)])
+    return df.join(ranks(view, df), on=["game_id", "gsis_id"], how="left").sort("gsis_id", "kickoff")
+
+
+def ranks(view, df):
+    """Position on the newest depth chart published before each game, counted within the position group."""
+    chart = view.read("depth").filter(pl.col("slot").is_in(["QB", "RB", "HB", "FB", "WR", "TE", "LWR", "RWR", "SWR", "WR1", "WR2", "WR3"])).group_by("team", "gsis_id", "as_of").agg(pl.col("rank").min()).sort("as_of")
+    charts = chart.select("team", "as_of").unique().with_columns(pl.col("as_of").alias("chart")).sort("as_of")
+    games = df.select("game_id", "team", "kickoff").unique().with_columns((pl.col("kickoff") - pl.duration(hours=1)).alias("as_of")).sort("as_of")
+    newest = games.join_asof(charts, on="as_of", by="team", tolerance="30d").select("game_id", "team", "chart")
+    found = newest.join(chart.rename({"as_of": "chart"}), on=["team", "chart"]).select("game_id", "gsis_id", pl.col("rank").alias("depth"))
+    return found.unique(["game_id", "gsis_id"], maintain_order=True)
+
+
+def history(df, share_half_life=SHARE_HALF_LIFE, rate_half_life=RATE_HALF_LIFE):
+    """Adds what each player's earlier games say. Nothing here looks at the row's own game."""
+    ew = lambda c, hl: pl.col(c).ewm_mean(half_life=hl, ignore_nulls=True).forward_fill().shift(1).over("gsis_id")
+    df = df.with_columns(
+        pl.col("offense_pct").is_not_null().cast(pl.Int32).cum_sum().shift(1).over("gsis_id").fill_null(0).alias("games"),
+        ew("offense_pct", share_half_life).alias("share_recent"), ew("offense_pct", 12).alias("share_long"),
+        pl.col("offense_pct").forward_fill().shift(1).over("gsis_id").alias("share_last"),
+        pl.col("offense_pct").is_null().shift(1).over("gsis_id").fill_null(False).alias("missed_last"),
+        pl.col("team").shift(1).over("gsis_id").alias("last_team"), pl.col("season").shift(1).over("gsis_id").alias("last_season"),
+        *[ew(c, rate_half_life).alias(f"m_{c}") for c in ("offense_snaps", *COUNTS)])
+    decay = 0.5 ** (1 / rate_half_life)
+    df = df.with_columns(((1 - decay ** pl.col("games")) / (1 - decay)).alias("weight"))
+    # A median of recent games says what is usual without being told which game was cut short.
+    usual = df.filter(pl.col("offense_pct").is_not_null()).select("gsis_id", "game_id", pl.col("offense_pct").rolling_median(5, min_samples=1).over("gsis_id").alias("med"), pl.col("offense_pct").shift(1).rolling_median(5, min_samples=3).over("gsis_id").alias("med_before"))
+    df = df.join(usual, on=["gsis_id", "game_id"], how="left", maintain_order="left").with_columns(
+        pl.col("med").forward_fill().shift(1).over("gsis_id").alias("share_usual"),
+        ((pl.col("offense_pct") < PARTIAL * pl.col("med_before")) & (pl.col("med_before") >= 0.35)).alias("partial"))
+    df = df.with_columns(pl.col("partial").forward_fill().shift(1).over("gsis_id").fill_null(False).alias("last_partial"), (pl.col("last_team") != pl.col("team")).fill_null(False).alias("new_team"), (pl.col("last_season") != pl.col("season")).fill_null(True).alias("first_of_season"))
+    return df.drop("med", "med_before", "last_team", "last_season")
+
+
+def crowd(df):
+    """How the available players' usual shares add up against what the position group normally plays."""
+    df = df.with_columns(pl.when(pl.col("status") == "ACT").then(pl.col("share_usual").fill_null(0.05) * pl.col("p_active")).otherwise(0.0).alias("claim"))
+    team = df.group_by("team", "group", "game_id").agg(pl.col("kickoff").first(), pl.col("offense_pct").sum().alias("used"), pl.col("played_game").first()).sort("kickoff")
+    team = team.with_columns(pl.when(pl.col("played_game")).then("used").otherwise(None).alias("used"))
+    team = team.with_columns(pl.col("used").ewm_mean(half_life=6, ignore_nulls=True).forward_fill().shift(1).over("team", "group").alias("normal")).with_columns(pl.col("normal").fill_null(pl.col("used").mean().over("group")))
+    df = df.join(team.select("team", "group", "game_id", "normal"), on=["team", "group", "game_id"], how="left")
+    return df.with_columns(pl.col("claim").sum().over("team", "group", "game_id").alias("claimed")).with_columns((pl.col("normal") / pl.max_horizontal("claimed", 0.2)).log().clip(-1, 1.5).alias("room"))
+
+
+class Curve:
+    """Logistic regression on numbers, for yes-or-no outcomes and for shares between 0 and 1."""
+
+    def __init__(self, beta):
+        self.beta = beta
+
+    @staticmethod
+    def fit(x, y, ridge=1.0, rounds=12):
+        x = np.c_[np.ones(len(x)), x]
+        beta, penalty = np.zeros(x.shape[1]), np.r_[1e-6, np.full(x.shape[1] - 1, ridge)]
+        for _ in range(rounds):
+            p = 1 / (1 + np.exp(-np.clip(x @ beta, -30, 30)))
+            w = p * (1 - p) + 1e-9
+            beta += np.linalg.solve((x * w[:, None]).T @ x + np.diag(penalty), x.T @ (y - p) - penalty * beta)
+        return Curve(beta)
+
+    def predict(self, x):
+        return 1 / (1 + np.exp(-np.clip(np.c_[np.ones(len(x)), x] @ self.beta, -30, 30)))
+
+
+def share_inputs(df):
+    lo = lambda c: (pl.col(c).fill_null(0.05).clip(0.01, 0.99) / (1 - pl.col(c).fill_null(0.05).clip(0.01, 0.99))).log()
+    known = pl.col("games") > 0
+    x = df.select(lo("share_usual").alias("usual"), lo("share_recent").alias("recent"), lo("share_last").alias("last"), lo("share_long").alias("long"), (~known).alias("new"), "room", (lo("share_usual") * pl.col("room")).alias("room_usual"),
+                  (pl.col("room") * (pl.col("depth").fill_null(4) <= 2)).alias("room_depth"), "last_partial", (pl.col("last_partial") * (lo("share_usual") - lo("share_last"))).alias("rebound"), "missed_last", "new_team", "first_of_season",
+                  (pl.col("report") == "questionable").alias("q"), (pl.col("practice") == "dnp").alias("dnp"), (pl.col("practice") == "limited").alias("lim"),
+                  (pl.col("depth") == 1).fill_null(False).alias("d1"), (pl.col("depth") == 2).fill_null(False).alias("d2"), pl.col("depth").is_null().alias("d0"), ((pl.col("depth") == 1).fill_null(False) & ~known).alias("new_d1"))
+    return x.cast(pl.Float64).to_numpy()
+
+
+ROLE_EDGES = [0.15, 0.45, 0.70]  # usual snap share: fringe, part-time, regular, every-down
+UNKNOWN = 16                      # the team's final injury report is not public yet
+
+
+def report_code(df):
+    """Injury status, practice status and size of role as one number."""
+    order = {"none": 0, "questionable": 1, "doubtful": 2, "out": 3}
+    practice = {"none": 0, "full": 1, "limited": 2, "dnp": 3}
+    listed = (df["report"] != "none") | (df["practice"] != "none")
+    public = listed.to_frame("x").with_columns(df["game_id"], df["team"]).select(pl.col("x").any().over("game_id", "team"))["x"].to_numpy()
+    status = np.where(public, df["report"].replace_strict(order).to_numpy() * 4 + df["practice"].replace_strict(practice).to_numpy(), UNKNOWN)
+    return status * 4 + np.digitize(df["share_usual"].fill_null(0.0).to_numpy(), ROLE_EDGES)
+
+
+SHARE_BINS = 12
+
+
+def share_bin(p):
+    return np.minimum((np.asarray(p) * SHARE_BINS).astype(int), SHARE_BINS - 1)
+
+
+class Usage:
+    """Fitted on finished games; describes the players of games still to come."""
+
+    def __init__(self, view, season, first_season=2020):
+        df = history(player_games(view, first_season))
+        done = df["played_game"].to_numpy()
+        # Before the inactive list is out, a status only makes playing more or less likely.
+        code, active = report_code(df), (df["status"] == "ACT").to_numpy()
+        n = 4 * (UNKNOWN + 1)
+        self.active = rates(code[done], active[done], n, k=20, within=[np.arange(n) // 4, np.arange(n) // 16])
+        # Nobody's report is out: every past player of that role, whatever his report said later.
+        role = code % 4
+        self.active[4 * UNKNOWN:] = [active[done & (role == r)].mean() for r in range(4)]
+        known = df["kickoff"].dt.epoch("s").to_numpy() - 90 * 60 <= view.at.timestamp()
+        df = df.with_columns(pl.Series("p_active", np.where(known, active.astype(float), self.active[code])))
+        df = crowd(df)
+        self.everyone = df.select("gsis_id", "group").unique("gsis_id", keep="last", maintain_order=True)
+        fit = df.filter(pl.col("played_game") & (pl.col("status") == "ACT"))
+        shares, self.table = np.zeros(len(df)), {}
+        group = df["group"].to_numpy()
+        for g in SKILL:
+            x = fit.filter(pl.col("group") == g)
+            model = Curve.fit(share_inputs(x), x["offense_pct"].to_numpy())
+            m = group == g
+            shares[m] = model.predict(share_inputs(df.filter(pl.col("group") == g)))
+            guess = model.predict(share_inputs(x))
+            self.table[g] = table(share_bin(guess), (1000 * x["offense_pct"]).round().cast(pl.Int64), SHARE_BINS, least=60, within=[np.arange(SHARE_BINS) // 3])
+        starters = fit.filter((pl.col("group") == "QB") & pl.col("starts_at_qb"))
+        self.table["QB"] = points((1000 * starters["offense_pct"]).round().cast(pl.Int64))[None]
+        shares[group == "QB"] = 0.97
+        df = df.with_columns(pl.Series("snap_share", shares))
+        past = df.filter(pl.col("played_game") & (pl.col("status") == "ACT")).with_columns(pl.Series("bin", share_bin(df.filter(pl.col("played_game") & (pl.col("status") == "ACT"))["snap_share"]) // 3))
+        usual = past.group_by("group", "bin").agg(*[(pl.col(c).sum() / pl.col("offense_snaps").sum()).alias(f"role_{c}") for c in PULL])
+        df = df.filter(~pl.col("played_game")).with_columns(pl.Series("bin", share_bin(df.filter(~pl.col("played_game"))["snap_share"]) // 3)).join(usual, on=["group", "bin"], how="left")
+        snaps = pl.col("m_offense_snaps").fill_null(0) * pl.col("weight")
+        df = df.with_columns([((pl.col(f"m_{c}").fill_null(0) * pl.col("weight") + k * pl.col(f"role_{c}")) / (snaps + k)).alias(f"{c}_per_snap") for c, k in PULL.items()])
+        # Share of the chances near the goal line, relative to his share everywhere.
+        for c in PULL:
+            typical = past.filter(pl.col("group").is_in(SKILL))[f"close_{c}"].sum() / past.filter(pl.col("group").is_in(SKILL))[c].sum()
+            seen, normal = pl.col(f"m_close_{c}").fill_null(0) * pl.col("weight"), pl.col(f"m_{c}").fill_null(0) * pl.col("weight") * typical
+            df = df.with_columns(((seen + CLOSE_PULL) / (normal + CLOSE_PULL)).alias(f"close_{c}_factor"))
+        self.players = df
+        kickers = view.latest("rosters", ["game_id", "gsis_id"]).filter((pl.col("position") == "K") & (pl.col("status") == "ACT") & (pl.col("season") == season))
+        self.kickers = {(r["game_id"], r["team"]): {"gsis_id": r["gsis_id"], "full_name": r["full_name"]} for r in kickers.sort("gsis_id", descending=True).iter_rows(named=True)}
+
+    def kicker(self, game_id, team):
+        return self.kickers.get((game_id, team))
+
+    def team(self, game_id, team):
+        """Players for one side: quarterbacks first, in the order they would play."""
+        d = self.players.filter((pl.col("game_id") == game_id) & (pl.col("team") == team) & (pl.col("p_active") > 0))
+        qbs = d.filter(pl.col("group") == "QB").sort(pl.col("starts_at_qb").fill_null(False), -pl.col("depth").fill_null(9), pl.col("share_recent").fill_null(0), descending=True)
+        rest = d.filter(pl.col("group") != "QB").sort("snap_share", "gsis_id", descending=True)
+        picked = pl.concat([qbs.head(3), rest.head(SLOTS - 3)])
+        everyone = self.players.filter((pl.col("game_id") == game_id) & (pl.col("team") == team))
+        return picked.with_columns(pl.Series("reasons", [reasons(r, everyone) for r in picked.iter_rows(named=True)], dtype=pl.List(pl.String))), min(len(qbs), 3)
+
+
+def reasons(r, team):
+    """Plain sentences on what moves this player's projected role away from the usual one."""
+    out, share = [], lambda x: f"{100 * x:.0f}%"
+    if r["report"] != "none" or r["practice"] in ("limited", "dnp"):
+        practice = {"dnp": "did not practice", "limited": "limited in practice", "full": "practiced in full", "none": "no practice status"}[r["practice"]]
+        out.append(f"Listed {r['report']}, {practice}" if r["report"] != "none" else f"No injury status, {practice}")
+        if r["p_active"] < 0.95:
+            out.append(f"{share(r['p_active'])} chance to be active")
+    missing = team.filter((pl.col("group") == r["group"]) & (pl.col("gsis_id") != r["gsis_id"]) & (pl.col("p_active") < 0.5) & (pl.col("share_usual").fill_null(0) >= 0.25))
+    for m in missing.sort("share_usual", descending=True).head(3).iter_rows(named=True):
+        out.append(f"{m['full_name']} {'is out' if m['p_active'] == 0 else 'is unlikely to play'}, usually {share(m['share_usual'])} of snaps")
+    if r["group"] == "QB":
+        return out + (["Expected to start"] if r["starts_at_qb"] else [])
+    usual, last = r["share_usual"], r["share_last"]
+    if r["last_partial"]:
+        out.append(f"Played only {share(last)} of snaps last game against a usual {share(usual)}, treated as a partial game")
+    elif usual is not None and abs(r["share_recent"] - r["share_long"]) >= 0.12:
+        out.append(f"Role {'growing' if r['share_recent'] > r['share_long'] else 'shrinking'}: {share(r['share_recent'])} of snaps lately, {share(r['share_long'])} over the longer run")
+    if r["missed_last"] and usual is not None:
+        out.append("Missed the last game")
+    if r["new_team"]:
+        out.append("New team")
+    if usual is None:
+        out.append("No snaps on record, so the projection leans on the depth chart")
+    return out
+
+
+SLOTS = 18  # players tracked per team
