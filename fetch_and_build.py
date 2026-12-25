@@ -5,7 +5,9 @@ Zero third-party dependencies — uses Python 3 standard library only.
 Refreshes NBA, NFL (Weeks 1-18), and CBB scoreboards + DraftKings odds
 (with ESPN core API fallback for live/finished games) and rebuilds index.html.
 """
+import csv
 import datetime
+import io
 import json
 import os
 import time
@@ -162,6 +164,46 @@ def backfill_missing_odds(targets):
                 filled += 1
     return filled
 
+NFL_LINES = "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"
+
+def fill_nfl_lines(data):
+    """Closing spreads and totals from the open nflverse file, for games ESPN left blank."""
+    try:
+        req = urllib.request.Request(NFL_LINES, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=40) as resp:
+            rows = {r["espn"]: r for r in csv.DictReader(io.StringIO(resp.read().decode("utf-8"))) if r.get("espn")}
+    except Exception as err:
+        print(f"nflverse lines skipped: {err}")
+        return 0
+    num = lambda v: float(v) if v not in (None, "", "NA") else None
+    filled = 0
+    for games in data.get("nflWeeks", {}).values():
+        for g in games:
+            row = rows.get(str(g["id"]))
+            if g.get("odds") or not row or num(row["spread_line"]) is None or num(row["total_line"]) is None:
+                continue
+            home_by, whole = num(row["spread_line"]), lambda v: int(num(v)) if num(v) is not None else None
+            show = lambda v: f"{v:g}"
+            g["odds"] = {
+                "prov": "nflverse", "spread": -home_by, "ou": num(row["total_line"]),
+                "details": "EVEN" if home_by == 0 else f"{(g['home'] if home_by > 0 else g['away'])['abbr']} -{show(abs(home_by))}",
+                "awayFav": home_by < 0, "homeFav": home_by > 0,
+                "awaySpOdds": whole(row["away_spread_odds"]), "homeSpOdds": whole(row["home_spread_odds"]),
+                "awayML": whole(row["away_moneyline"]), "homeML": whole(row["home_moneyline"]), "drawML": None,
+                "overOdds": whole(row["over_odds"]), "underOdds": whole(row["under_odds"]),
+            }
+            filled += 1
+    return filled
+
+def finals_without_lines(data, limit=450):
+    """Finished games still missing a spread and total, newest first."""
+    out = []
+    for key, sport, league in (("nbaDays", "basketball", "nba"), ("nhlDays", "hockey", "nhl"), ("cfbWeeks", "football", "college-football"), ("cbbDays", "basketball", "mens-college-basketball")):
+        games = [g for gs in data.get(key, {}).values() for g in gs if g.get("statusName") == "STATUS_FINAL" and not g.get("odds") and g.get("oddsTries", 0) < 3]
+        for g in sorted(games, key=lambda g: g["startUtc"], reverse=True):
+            out.append((sport, league, g))
+    return out[:limit]
+
 def refresh_college_calendar(data, today, prev_odds):
     from zoneinfo import ZoneInfo
     eastern = ZoneInfo("America/New_York")
@@ -290,7 +332,14 @@ def main():
             print(f"NFL Week {wk} skipped: {e}")
 
     # 3. Backfill missing odds from ESPN core API (handles live/final games where /scoreboard strips odds)
+    print(f"Filled {fill_nfl_lines(data)} NFL lines from nflverse")
+    seen = {str(g["id"]) for _, _, g in odds_targets}
+    older = [t for t in finals_without_lines(data) if str(t[2]["id"]) not in seen]
+    odds_targets += older
     filled = backfill_missing_odds(odds_targets)
+    for _, _, g in older:
+        if not g.get("odds"):
+            g["oddsTries"] = g.get("oddsTries", 0) + 1
     print(f"Backfilled {filled}/{len(odds_targets)} missing odds from ESPN core API")
 
     write_data(SCHEDULE_FILE, data)

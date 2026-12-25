@@ -29,6 +29,13 @@ jobs:
       - name: Save new box scores
         continue-on-error: true
         run: node update_history.mjs
+      - name: Save player lines and injuries
+        continue-on-error: true
+        timeout-minutes: 6
+        run: node update_props.mjs
+      - name: Grade the projections
+        continue-on-error: true
+        run: node test-props.mjs
       - name: Rebuild index.html
         run: python3 -c "import fetch_and_build; fetch_and_build.build_page()"
       - name: Commit & push if changed

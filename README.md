@@ -13,10 +13,16 @@ Free static hosting (\$0/month) + twice-daily automated schedule refreshes + bui
 
 ## Updates
 - **Live games (every 30 seconds, free):** Click **Live 30s: Off** in the top bar. It polls ESPN directly from your browser with zero server cost.
-- **Automatic updates (every 4 hours, free):** `.github/workflows/update-pbp.yml` refreshes schedules and odds, then saves box scores for finished games. GitHub can start these runs late. Click **Actions → Update PBP Data → Run workflow** for an instant refresh.
+- **Automatic updates (every 4 hours, free):** `.github/workflows/update-pbp.yml` refreshes schedules and odds, saves box scores for finished games, then saves player lines and injuries. GitHub can start these runs late. Click **Actions → Update PBP Data → Run workflow** for an instant refresh.
 
 ## Files
 - `template.html`: the site. Edit this one. `index.html` is built from it.
 - `data/schedule.js`: games, scores and odds, rewritten on each update.
 - `data/history/<month>.json`: finished box scores and quarter splits. Only the current month normally changes.
 - `data/core.js` and `logs/`: rosters, featured games and season play logs.
+- `props-page.js`, `props-page.css`: the Player Props tab. `props-model.js` makes its projections and reads the DraftKings lines on ESPN.
+- `update_props.mjs`: writes `data/props.json` (upcoming lines), `data/injuries.json` and `data/lines/<month>.json` (last listed lines for finished games).
+- `test-props.mjs`: replays the season to grade the projections and writes `data/model-report.json`, shown under Track record.
+
+## The vault
+The prop tracker is turned off but still in `template.html`. Set `PROP_TRACKER` to `true` and rebuild to bring it back.

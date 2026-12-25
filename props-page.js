@@ -1,0 +1,253 @@
+// Player Props tab. Uses the site's helpers from index.html and PropModel from props-model.js.
+const researchRoot = document.getElementById("researchView"), researchButton = document.getElementById("researchButton");
+const M = PropModel;
+const pp = { tab: "board", lg: "", game: "all", stat: "all", side: "any", sort: "gap", book: true, q: "", limit: 40, detail: null, span: "all", games: 10, pos: "", saved: { games: {} }, injuries: {}, report: null, archive: {}, index: new Map(), rows: null, ready: false, custom: new Map(), live: new Map(), liveOff: false };
+const statName = (lg, s) => ({ PTS: "Points", REB: "Rebounds", AST: "Assists", "3PM": "Threes", STL: "Steals", BLK: "Blocks", PRA: "Pts + Reb + Ast", "P+R": "Pts + Reb", "P+A": "Pts + Ast", "R+A": "Reb + Ast", PASSY: "Passing yards", CMP: "Completions", ATT: "Pass attempts", PASSTD: "Passing TDs", RUSHY: "Rushing yards", RUSH: "Carries", RECY: "Receiving yards", REC: "Receptions" })[s] || s;
+const pct = v => v == null || !Number.isFinite(v) ? "—" : Math.round(v * 100) + "%", odds = v => v == null ? "—" : v > 0 ? "+" + v : "−" + Math.abs(v);
+const esc = escapeHtml;
+const spreadOf = g => { const o = g?.odds, m = String(o?.details || "").match(/^(\S+) ([+-]?\d+(?:\.\d+)?)$/); if (!(o?.ou > 0)) return null; if (/^(EVEN|PK)/i.test(o.details || "")) return { total: o.ou, homeBy: 0 }; return m && Math.abs(m[2]) < 60 ? { total: o.ou, homeBy: m[1] === g.home.abbr ? -m[2] : +m[2] } : null; };
+const clockText = iso => { const f = formatWallClock(iso, "auto"); return f.dateStr.replace(/, \d{4}$/, "") + ", " + f.short + " " + f.tz; };
+
+function propsState() { return { tab: pp.tab, lg: pp.lg, detail: pp.detail }; }
+function propsHash() { const d = pp.detail; return d ? "#props/" + [d.lg, d.game, d.team, d.name, d.stat].map(encodeURIComponent).join("/") : pp.tab === "board" ? "#props" : "#props/" + pp.tab; }
+function readPropsHash(hash) {
+  const p = hash.split("/").slice(1).map(v => { try { return decodeURIComponent(v); } catch { return ""; } });
+  if (p.length >= 5 && M.STATS[p[0]]?.includes(p[4])) return { tab: "board", lg: p[0], detail: { lg: p[0], game: p[1], team: p[2], name: p[3], stat: p[4] } };
+  return { tab: ["matchups", "injuries", "record"].includes(p[0]) ? p[0] : "board" };
+}
+function propGames(lg) {
+  const now = Date.now(), days = lg === "nfl" ? 8 : 3;
+  return pfSchedule(lg).filter(g => g.statusName === "STATUS_SCHEDULED" && Date.parse(g.startUtc) > now && Date.parse(g.startUtc) < now + days * 864e5).sort((a, b) => Date.parse(a.startUtc) - Date.parse(b.startUtc));
+}
+function modelIndex(lg) {
+  if (!pp.index.has(lg)) {
+    const positions = {};
+    if (lg === "nba") {
+      for (const r of Object.values(EMBEDDED_DATA.nbaRosters || {})) for (const p of r) positions[p.name] = p.pos;
+      for (const g of Object.values(EMBEDDED_DATA.nbaLineups || {})) for (const r of Object.values(g)) for (const [n, p] of r) positions[n] ??= p;
+    }
+    const ix = new M.Index(lg, positions);
+    ix.games = new Map();
+    for (const g of pfSchedule(lg).filter(g => g.statusName === "STATUS_FINAL" && EMBEDDED_DATA.teamLines?.[g.id]).sort((a, b) => a.startUtc.localeCompare(b.startUtc))) { ix.add(g, EMBEDDED_DATA.teamLines[g.id], EMBEDDED_DATA.splits[g.id], spreadOf(g) || {}); ix.games.set(String(g.id), g); }
+    pp.index.set(lg, ix);
+  }
+  return pp.index.get(lg);
+}
+const hurtList = (lg, team) => (pp.injuries[lg] || []).filter(i => i.team === team);
+const isOut = i => /^(out|doubtful|injured reserve|suspension|suspended|physically unable)/i.test(i.status);
+function bookFor(lg, game, team, name, stat) {
+  const key = pfNormalize(name), list = pp.live.get(game) || pp.saved.games?.[game]?.lines || [];
+  return list.find(l => l.team === team && l.stat === stat && pfNormalize(l.name) === key) || null;
+}
+const median = v => { const s = [...v].sort((a, b) => a - b); return Math.floor(s[s.length >> 1]) + .5; };
+// Everything the tab knows about one player, stat and upcoming game.
+function propRow(lg, g, home, name, stat) {
+  const ix = modelIndex(lg), t = home ? g.home : g.away, o = home ? g.away : g.home, log = ix.log(name, t.abbr);
+  if (log.length < 5) return null;
+  const hurt = hurtList(lg, t.abbr), info = spreadOf(g), book = bookFor(lg, String(g.id), t.abbr, name, stat), values = log.map(e => M.value(e.line, stat)).reverse();
+  const id = [g.id, t.abbr, name, stat].join("|"), own = book && book.line !== null ? book.line : null, line = pp.custom.get(id) ?? own ?? median(values);
+  const p = ix.project({ name, team: t.abbr, opp: o.abbr, home, at: Date.parse(g.startUtc), stat, out: hurt.filter(isOut).map(i => i.name), implied: info ? (info.total + (home ? 1 : -1) * info.homeBy) / 2 : null });
+  const model = p ? M.over(lg, stat, p.mean, line) : null, market = own !== null && line === own ? M.fair(book.over, book.under) : null, rate = n => { const v = values.slice(0, n); return v.filter(x => x > line).length / v.length; };
+  return { id, lg, g, home, team: t.abbr, opp: o.abbr, name, stat, log, values, line, own, book, p, model, market, gap: model === null ? null : model - (market ?? .5), l5: rate(5), l10: rate(10), l20: rate(20), all: rate(999), avg: values.reduce((a, b) => a + b, 0) / values.length, status: hurt.find(i => pfNormalize(i.name) === pfNormalize(name)) };
+}
+function boardRows() {
+  if (pp.rows) return pp.rows;
+  const { lg } = pp, ix = modelIndex(lg), dir = pfDirectory(lg), rows = [], seen = new Set(), stats = pp.stat === "all" ? M.STATS[lg] : [pp.stat];
+  for (const g of propGames(lg)) for (const home of [false, true]) {
+    const t = home ? g.home : g.away;
+    if (pp.game !== "all" ? pp.game !== String(g.id) : seen.has(t.abbr)) continue;
+    seen.add(t.abbr);
+    const names = new Set((ix.teams.get(t.abbr) || []).slice(-3).flatMap(r => [...r.names])), out = new Set(hurtList(lg, t.abbr).filter(isOut).map(i => pfNormalize(i.name)));
+    for (const name of names) {
+      if (dir[name] && !dir[name].includes(t.abbr) || out.has(pfNormalize(name))) continue;
+      for (const stat of stats) { const r = propRow(lg, g, home, name, stat); if (r && (r.own !== null || r.p)) rows.push(r); }
+    }
+  }
+  return pp.rows = rows;
+}
+function shownRows() {
+  const all = boardRows(), lined = all.some(r => r.own !== null), q = pfNormalize(pp.q);
+  let rows = all.filter(r => (!pp.book || !lined || r.own !== null) && (!q || pfNormalize(r.name).includes(q) || pfNormalize(r.team) === q) && (pp.side === "any" || r.gap !== null && (pp.side === "over") === r.gap > 0));
+  const strength = r => r.gap === null ? -1 : Math.abs(r.gap), dir = pp.side === "under" ? -1 : 1;
+  const by = { gap: r => -strength(r), l10: r => -dir * r.l10, l5: r => -dir * r.l5, all: r => -dir * r.all, avg: r => -r.avg }[pp.sort];
+  return { rows: rows.sort((a, b) => by(a) - by(b) || b.avg - a.avg), lined, total: all.length };
+}
+const heat = v => v == null ? "" : v >= .7 ? "hot" : v <= .3 ? "cold" : "";
+const options = (list, value) => list.map(([v, l]) => `<option value="${esc(String(v))}" ${String(v) === String(value) ? "selected" : ""}>${esc(l)}</option>`).join("");
+const when = g => pfDate.format(new Date(g.startUtc));
+function freshness() {
+  const live = Math.max(0, ...[...pp.live.values()].map(l => l.at || 0)), at = live ? new Date(live).toISOString() : pp.saved.updated;
+  return at ? `DraftKings lines from ESPN, ${live ? "checked" : "saved"} ${clockText(at)}.` : "No DraftKings lines are saved yet.";
+}
+function boardHtml() {
+  const { lg } = pp, games = propGames(lg), { rows, lined, total } = shownRows(), shown = rows.slice(0, pp.limit);
+  const filters = `<div class="ppFilters"><label>League<select data-pp="lg">${options([["nba", "NBA"], ["nfl", "NFL"]], lg)}</select></label><label>Game<select data-pp="game">${options([["all", "Each team's next game"], ...games.map(g => [g.id, g.away.abbr + " @ " + g.home.abbr + " · " + when(g)])], pp.game)}</select></label><label>Stat<select data-pp="stat">${options([["all", "All stats"], ...M.STATS[lg].map(s => [s, statName(lg, s)])], pp.stat)}</select></label><label>Side<select data-pp="side">${options([["any", "Over or under"], ["over", "Over"], ["under", "Under"]], pp.side)}</select></label><label>Sort by<select data-pp="sort">${options([["gap", "Biggest gap"], ["l10", "Last 10"], ["l5", "Last 5"], ["all", "Season"], ["avg", "Average"]], pp.sort)}</select></label><label>Find<input data-pp="q" type="search" placeholder="Player or team" value="${esc(pp.q)}"></label></div>
+  <label class="ppCheck"><input type="checkbox" data-pp="book" ${pp.book ? "checked" : ""} ${lined ? "" : "disabled"}> Only players with a DraftKings line</label>`;
+  if (!games.length) return filters + `<p class="ppNote">No upcoming ${lg.toUpperCase()} games in the schedule right now.</p>`;
+  return filters + `<p class="ppNote">${freshness()}${lined ? "" : " Until lines are posted, each player is compared with his own middle result."}</p>` + (rows.length ? `<div class="ppList"><div class="ppRow ppHead"><span>Player</span><span>Line</span><span>Proj.</span><span>Model</span><span class="wide">DraftKings</span><span>Gap</span><span class="wide">Last 5</span><span>Last 10</span><span class="wide">Season</span></div>${shown.map(r => {
+    const over = r.gap === null ? r.l10 >= .5 : r.gap > 0, side = v => v == null ? null : over ? v : 1 - v;
+    return `<button type="button" class="ppRow" data-open="${esc(r.id)}"><span><strong>${esc(r.name)}</strong><small>${esc(r.team)} ${r.home ? "vs" : "@"} ${esc(r.opp)}${r.status ? ` · <em>${esc(r.status.status)}</em>` : ""}</small></span><span><b>${over ? "O" : "U"} ${r.line}</b><small>${esc(statName(lg, r.stat))}${r.own === null ? " · no line" : ""}</small></span><span>${r.p ? r.p.mean.toFixed(1) : "—"}</span><span>${pct(side(r.model))}</span><span class="wide">${pct(side(r.market))}</span><span class="${r.gap !== null && Math.abs(r.gap) >= .07 ? "hot" : ""}">${r.gap === null ? "—" : "+" + Math.round(Math.abs(r.gap) * 100)}</span><span class="wide ${heat(side(r.l5))}">${pct(side(r.l5))}</span><span class="${heat(side(r.l10))}">${pct(side(r.l10))}</span><span class="wide ${heat(side(r.all))}">${pct(side(r.all))}</span></button>`;
+  }).join("")}${rows.length > shown.length ? `<button type="button" class="ppMore" data-more>Show more (${rows.length - shown.length})</button>` : ""}</div>` : `<p class="ppNote">${total ? "No players match those filters." : "Not enough saved games yet."}</p>`)
+  + `<p class="ppNote"><b>Model</b> is the chance our projection gives that side. <b>DraftKings</b> is the chance its two prices imply once the book's cut is removed. <b>Gap</b> is the difference in points${rows.some(r => r.own !== null && r.market === null) ? ", measured from 50% when there's no price" : ""}. A big gap often means the book knows something we don't, like an injury or a lineup change, so check the news first.</p>`;
+}
+function splitRow(name, list, r, extra = "") {
+  if (!list.length) return "";
+  const v = list.map(x => x.v), hits = v.filter(x => x > r.line).length;
+  return `<tr><th>${name}</th><td>${hits} of ${v.length}</td><td class="${v.length >= 5 ? heat(hits / v.length) : ""}">${pct(hits / v.length)}</td><td>${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)}</td></tr>${extra}`;
+}
+function withWithout(r) {
+  const ix = modelIndex(r.lg), team = (ix.teams.get(r.team) || []).slice(), log = new Map(r.log.filter(e => e.team === r.team).map(e => [e.id, M.value(e.line, r.stat)])), games = team.filter(t => log.has(t.id));
+  const count = new Map(); for (const t of team) for (const n of t.names) count.set(n, (count.get(n) || 0) + 1);
+  const minutes = new Map(); if (r.lg === "nba") for (const t of team) for (const [n, m] of t.minutes) minutes.set(n, (minutes.get(n) || 0) + m);
+  const out = new Set(hurtList(r.lg, r.team).filter(isOut).map(i => pfNormalize(i.name))), avg = l => l.reduce((a, t) => a + log.get(t.id), 0) / l.length, need = r.lg === "nba" ? 3 : 2, rows = [];
+  for (const [n, c] of count) {
+    if (n === r.name || c < 5 || r.lg === "nba" && minutes.get(n) / c < 18) continue;
+    const joined = team.findIndex(t => t.names.has(n)), off = games.filter(t => !t.names.has(n) && team.indexOf(t) > joined), on = games.filter(t => t.names.has(n));
+    if (off.length >= need && on.length >= need) rows.push({ n, off: off.length, without: avg(off), on: avg(on), out: out.has(pfNormalize(n)) });
+  }
+  return rows.sort((a, b) => b.out - a.out || Math.abs(b.without - b.on) - Math.abs(a.without - a.on)).slice(0, 6);
+}
+function detailHtml() {
+  const d = pp.detail, g = pfSchedule(d.lg).find(g => String(g.id) === d.game);
+  const back = `<button type="button" class="ppBack" data-back>← All props</button>`;
+  if (!g) return back + `<p class="ppNote">That game isn't in the schedule anymore.</p>`;
+  const home = g.home.abbr === d.team, r = propRow(d.lg, g, home, d.name, d.stat), { lg } = d;
+  if (!r) return back + `<p class="ppNote">There aren't enough saved games for ${esc(d.name)} yet.</p>`;
+  const ix = modelIndex(lg), started = startedGame(g), club = home ? g.home : g.away, periods = [["all", "Full game"], ["h1", "1st half"], ["h2", "2nd half"], [1, "Q1"], [2, "Q2"], [3, "Q3"], [4, "Q4"]];
+  const full = pp.span === "all", span = full ? "all" : /^\d$/.test(pp.span) ? Number(pp.span) : pp.span;
+  const list = [...r.log].reverse().map(e => ({ e, v: full ? M.value(e.line, r.stat) : spanValue({ line: e.line, split: e.split }, r.stat, span) })).filter(x => Number.isFinite(x.v));
+  const spanKey = r.id + "|" + pp.span, x = full ? r : { ...r, line: pp.custom.get(spanKey) ?? (list.length ? median(list.map(i => i.v)) : 0) };
+  const info = e => { const s = spreadOf(ix.games.get(e.id)); return s ? (e.home ? 1 : -1) * s.homeBy : null; }, at = e => ix.teams.get(e.team)?.findIndex(t => t.id === e.id), rest = e => { const i = at(e), all = ix.teams.get(e.team); return i > 0 ? (e.at - all[i - 1].at) / 864e5 : 9; };
+  const vs = list.filter(i => i.e.opp === r.opp), booked = list.map(i => ({ i, l: pp.archive[i.e.id]?.[r.name]?.[r.stat]?.[0] })).filter(b => b.l != null);
+  const bars = list.slice(0, pp.games).reverse(), max = Math.max(x.line, ...bars.map(b => b.v), 1), def = ix.defense(r.opp, r.stat), pos = lg === "nba" ? ix.position(r.name) : "", posDef = pos && ix.defense(r.opp, r.stat, pos);
+  const rank = p => { const l = [...ix.allowed.keys()].map(t => [t, ix.defense(t, r.stat, p)?.average]).filter(v => v[1] != null).sort((a, b) => b[1] - a[1]); return [l.findIndex(v => v[0] === r.opp) + 1, l.length]; };
+  const stats = M.STATS[lg].filter(s => s === r.stat || bookFor(lg, d.game, d.team, d.name, s)?.line != null || r.log.reduce((a, e) => a + M.value(e.line, s), 0) / r.log.length >= M.FLOOR[s]);
+  const alts = (r.book?.alts || []).filter(a => r.p && a[0] > 0), ww = withWithout(r), moves = r.book?.moves || [], outs = hurtList(lg, r.team).filter(isOut);
+  const over = r.gap === null ? null : r.gap > 0;
+  return `${back}<section class="ppCard ppTop"><div class="nameLine">${nameBadge(r.name, club.color)}<div><h1>${esc(r.name)}</h1><p>${esc(r.team)} ${home ? "vs" : "@"} ${esc(r.opp)} · ${esc(started ? "Started" : whenText(g))}${spreadOf(g) ? ` · ${esc(g.odds.details)}, total ${g.odds.ou}` : ""}</p></div></div>
+  ${r.status ? `<p class="ppAlert"><b>${esc(r.status.status)}</b> ${esc(r.status.injury)}</p>` : ""}
+  <div class="ppChips" role="group" aria-label="Stat">${stats.map(s => `<button type="button" data-stat="${esc(s)}" aria-pressed="${s === r.stat}">${esc(statName(lg, s))}</button>`).join("")}</div>
+  <div class="ppBig"><div><small>Line</small><input id="ppLine" type="number" inputmode="decimal" step="0.5" min="0" value="${x.line}" aria-label="Line"><small>${!full ? "for this period" : r.own === null ? "no DraftKings line" : r.line === r.own ? "DraftKings" : `DraftKings ${r.own}`}</small></div><div><small>Projection</small><strong>${full && r.p ? r.p.mean.toFixed(1) : "—"}</strong><small>average ${(full ? r.avg : list.length ? list.reduce((a, i) => a + i.v, 0) / list.length : 0).toFixed(1)}</small></div><div><small>Model: over</small><strong>${full ? pct(r.model) : "—"}</strong><small>${full && r.model !== null ? "fair price " + odds(M.american(r.model)) : "full game only"}</small></div><div><small>DraftKings: over</small><strong>${full ? pct(r.market) : "—"}</strong><small>${!full ? "full game only" : !r.book?.over ? "no prices" : `${r.line === r.own ? "" : "at " + r.own + ": "}O ${odds(r.book.over)} · U ${odds(r.book.under)}`}</small></div></div>
+  ${full && r.gap !== null ? `<p class="ppVerdict">Our model leans <b>${over ? "over" : "under"}</b> by ${Math.round(Math.abs(r.gap) * 100)} points against ${r.market === null ? "an even line" : "DraftKings"}.${Math.abs(r.gap) >= .12 ? " That's a big gap, so look for news the model can't see." : ""}</p>` : ""}</section>
+  <div class="ppCols"><section class="ppCard"><div class="ppBar"><h2>Results</h2><div><select data-pd="span" aria-label="Period">${options(periods, pp.span)}</select><select data-pd="games" aria-label="Games shown">${options([[10, "Last 10"], [20, "Last 20"]], pp.games)}</select></div></div><div class="rsBars ${bars.length > 10 ? "tight" : ""}" role="img" aria-label="${esc(bars.map(b => b.v).join(", "))}">${bars.map(b => `<div class="${b.v > x.line ? "over" : ""}" style="height:${Math.max(1, b.v / max * 82)}%" title="${esc(pfDate.format(new Date(b.e.at)) + " " + (b.e.home ? "vs " : "@ ") + b.e.opp + ": " + b.v)}"><b>${b.v}</b><small>${b.e.home ? "vs" : "@"}<br>${esc(b.e.opp)}</small></div>`).join("")}<hr style="bottom:${x.line / max * 82}%"></div>
+  <table><thead><tr><th>Over ${x.line}</th><th>Hits</th><th>Rate</th><th>Average</th></tr></thead><tbody>${splitRow("Last 5", list.slice(0, 5), x)}${splitRow("Last 10", list.slice(0, 10), x)}${splitRow("Last 20", list.length > 10 ? list.slice(0, 20) : [], x)}${splitRow("Season", list, x)}${splitRow("Home", list.filter(i => i.e.home), x)}${splitRow("Away", list.filter(i => !i.e.home), x)}${splitRow("vs " + esc(r.opp), vs, x)}${splitRow("Favored", list.filter(i => info(i.e) > 0), x)}${splitRow("Underdog", list.filter(i => info(i.e) !== null && info(i.e) < 0), x)}${lg === "nba" ? splitRow("No rest day", list.filter(i => rest(i.e) < 1.6), x) : ""}${full && booked.length >= 3 ? `<tr><th>His line that night</th><td>${booked.filter(b => b.i.v > b.l).length} of ${booked.length}</td><td>${pct(booked.filter(b => b.i.v > b.l).length / booked.length)}</td><td></td></tr>` : ""}</tbody></table><p class="ppNote">Under five games, treat a rate as a hint.</p></section>
+  <div class="ppStack">${r.p ? `<section class="ppCard"><h2>How we got ${r.p.mean.toFixed(1)}</h2><table><tbody>${r.p.steps.map(([n, v], i) => `<tr><th>${esc(n)}</th><td>${i ? (v - r.p.steps[i - 1][1] >= 0 ? "+" : "−") + Math.abs(v - r.p.steps[i - 1][1]).toFixed(1) : v.toFixed(1)}</td></tr>`).join("")}</tbody></table>${r.p.minutes ? `<p class="ppNote">Expected minutes: ${r.p.minutes.toFixed(0)}. Last five: ${r.log.slice(-5).reverse().map(e => Math.round(e.line.MIN)).join(", ")}.</p>` : ""}${outs.length ? `<p class="ppNote">Counted as out: ${outs.map(i => esc(i.name)).join(", ").replace(/\.$/, "")}.</p>` : ""}</section>` : ""}
+  ${def ? `<section class="ppCard"><h2>${esc(r.opp)} defense</h2><table><tbody><tr><th>${esc(statName(lg, r.stat))} allowed</th><td>${def.average.toFixed(1)} a game</td><td>${ordinal(rank("")[0])} most of ${rank("")[1]}</td></tr>${posDef ? `<tr><th>To ${({ G: "guards", F: "forwards", C: "centers" })[pos] || pos}</th><td>${posDef.average.toFixed(1)} a game</td><td>${ordinal(rank(pos)[0])} most</td></tr>` : ""}</tbody></table></section>` : ""}
+  ${alts.length ? `<section class="ppCard"><h2>Alternate lines</h2><table><thead><tr><th>${esc(statName(lg, r.stat))}</th><th>Price</th><th>Needs</th><th>Model</th><th>Season</th></tr></thead><tbody>${alts.map(([n, price]) => { const need = M.implied(price), m = M.atLeast(lg, r.stat, r.p.mean, n); return `<tr><th>${n}+</th><td>${odds(price)}</td><td>${pct(need)}</td><td class="${m - need >= .05 ? "hot" : ""}">${pct(m)}</td><td>${pct(r.values.filter(v => v >= n).length / r.values.length)}</td></tr>`; }).join("")}</tbody></table><p class="ppNote">“Needs” is how often it has to hit to break even at that price.</p></section>` : ""}
+  ${ww.length ? `<section class="ppCard"><h2>Without a teammate</h2><table><thead><tr><th>Teammate</th><th>Games out</th><th>Without</th><th>With</th></tr></thead><tbody>${ww.map(w => `<tr><th>${esc(w.n)}${w.out ? " <em>out</em>" : ""}</th><td>${w.off}</td><td>${w.without.toFixed(1)}</td><td>${w.on.toFixed(1)}</td></tr>`).join("")}</tbody></table></section>` : ""}
+  ${moves.length ? `<section class="ppCard"><h2>Line movement</h2><table><tbody>${r.book.open != null ? `<tr><th>Opened</th><td>${r.book.open}</td><td></td></tr>` : ""}${[...moves].reverse().slice(0, 6).map(m => `<tr><th>${esc(clockText(m[0]))}</th><td>${m[1]}</td><td>${m[2] ? `O ${odds(m[2])} · U ${odds(m[3])}` : ""}</td></tr>`).join("")}</tbody></table></section>` : ""}
+  <div class="ppLinks"><button type="button" data-player>Player page</button><button type="button" data-preview-game>Game preview</button></div></div></div>
+  <p class="ppNote">${freshness()} Projections use this season's saved games and ESPN's injury list. They're estimates, not advice.</p>`;
+}
+function matchupsHtml() {
+  const { lg } = pp, ix = modelIndex(lg), stat = pp.stat === "all" ? M.STATS[lg][0] : pp.stat, pos = lg === "nba" ? pp.pos : "", games = propGames(lg);
+  const rows = [...ix.allowed.keys()].map(t => ({ t, d: ix.defense(t, stat, pos) })).filter(r => r.d).sort((a, b) => b.d.average - a.d.average);
+  return `<div class="ppFilters"><label>League<select data-pp="lg">${options([["nba", "NBA"], ["nfl", "NFL"]], lg)}</select></label><label>Stat<select data-pp="stat">${options(M.STATS[lg].map(s => [s, statName(lg, s)]), stat)}</select></label>${lg === "nba" ? `<label>Position<select data-pp="pos">${options([["", "Everyone"], ["G", "Guards"], ["F", "Forwards"], ["C", "Centers"]], pp.pos)}</select></label>` : ""}</div>
+  <p class="ppNote">What each defense gives up per game, most first. The last column is who faces it next.</p><section class="ppCard"><table><thead><tr><th>Defense</th><th>Allowed</th><th>vs average</th><th>Next opponent</th></tr></thead><tbody>${rows.map((r, i) => { const g = games.find(g => [g.away.abbr, g.home.abbr].includes(r.t)), diff = Math.round((r.d.ratio - 1) * 100); return `<tr><th>${i + 1}. ${esc(r.t)}</th><td>${r.d.average.toFixed(1)}</td><td class="${diff >= 6 ? "hot" : diff <= -6 ? "cold" : ""}">${diff > 0 ? "+" : ""}${diff}%</td><td>${g ? `<button type="button" class="ppText" data-game="${esc(String(g.id))}">${esc(g.away.abbr === r.t ? g.home.abbr : g.away.abbr)} · ${when(g)}</button>` : "—"}</td></tr>`; }).join("")}</tbody></table></section>`;
+}
+function injuriesHtml() {
+  const { lg } = pp, ix = modelIndex(lg), stat = lg === "nba" ? "PRA" : null, games = propGames(lg), seen = new Set(), head = `<div class="ppFilters"><label>League<select data-pp="lg">${options([["nba", "NBA"], ["nfl", "NFL"]], lg)}</select></label></div><p class="ppNote">Players on ESPN's injury list for each team's next game${pp.injuries.updated ? `, saved ${esc(clockText(pp.injuries.updated))}` : ""}.${stat ? " For regulars, you'll also see whose points, rebounds and assists rose most when he sat." : ""}</p>`;
+  const cards = games.flatMap(g => [g.away, g.home].filter(t => !seen.has(t.abbr) && seen.add(t.abbr)).map(t => {
+    const list = hurtList(lg, t.abbr); if (!list.length) return "";
+    const team = ix.teams.get(t.abbr) || [];
+    return `<section class="ppCard"><h2>${esc(t.name || t.abbr)}</h2>${list.map(i => {
+      let gain = "";
+      if (stat && isOut(i)) {
+        const log = ix.log(i.name, t.abbr), minutes = log.length ? log.reduce((a, e) => a + e.line.MIN, 0) / log.length : 0;
+        if (minutes >= 18) {
+          const joined = team.find(r => r.names.has(i.name))?.at ?? 0, recent = new Set(team.slice(-3).flatMap(r => [...r.names])), ups = [...recent].map(n => { const l = ix.log(n, t.abbr).filter(e => e.team === t.abbr && e.at >= joined), off = l.filter(e => !team.find(r => r.id === e.id)?.names.has(i.name)), on = l.filter(e => team.find(r => r.id === e.id)?.names.has(i.name)), avg = v => v.reduce((a, e) => a + M.value(e.line, stat), 0) / v.length; return off.length >= 3 && on.length >= 3 ? { n, d: avg(off) - avg(on), c: off.length } : null; }).filter(u => u && u.d >= 1.5).sort((a, b) => b.d - a.d).slice(0, 3);
+          if (ups.length) gain = `<small>Without him: ${ups.map(u => `${esc(u.n)} +${u.d.toFixed(1)} (${u.c} games)`).join(", ")}</small>`;
+        }
+      }
+      return `<div class="ppHurt"><span><strong>${esc(i.name)}</strong>${i.pos ? " · " + esc(i.pos) : ""}${gain}</span><span class="${isOut(i) ? "cold" : ""}">${esc(i.status)}<small>${esc(i.injury)}</small></span></div>`;
+    }).join("")}</section>`;
+  })).filter(Boolean);
+  return head + (cards.length ? `<div class="ppGrid">${cards.join("")}</div>` : `<p class="ppNote">${pp.injuries[lg] ? "Nobody listed." : "The injury list hasn't been saved yet."}</p>`);
+}
+function recordHtml() {
+  const rep = pp.report?.leagues?.[pp.lg], head = `<div class="ppFilters"><label>League<select data-pp="lg">${options([["nba", "NBA"], ["nfl", "NFL"]], pp.lg)}</select></label></div>`;
+  if (!rep) return head + `<p class="ppNote">The scorecard hasn't been saved yet.</p>`;
+  const b = rep.book, better = Object.values(rep.stats).filter(s => s.miss < s.missAverage).length, n = Object.keys(rep.stats).length;
+  return head + `<section class="ppCard"><h2>Does the model work?</h2><p>We replayed ${rep.games} games since ${esc(pfDate.format(new Date(rep.from + "T17:00Z")))} in order. Each projection used only earlier games, plus who actually sat out that night. It came closer than a season average on ${better} of ${n} stats, though usually by a little.</p>
+  ${b && b.n >= 200 ? `<h3>Against DraftKings</h3><p>On ${b.n.toLocaleString()} saved lines, the side the model preferred won ${pct(b.won / b.n)} of the time. At typical prices you need about 52% to break even.${b.won / b.n < .524 ? " So it hasn't beaten DraftKings." : " That's a short record, so don't count on it lasting."}</p><table><thead><tr><th>Gap</th><th>Lines</th><th>Won</th></tr></thead><tbody>${b.byGap.filter(x => x[1]).map(x => `<tr><th>${esc(x[0])}</th><td>${x[1]}</td><td>${pct(x[2] / x[1])}</td></tr>`).join("")}</tbody></table>` : `<p>We don't have enough past DraftKings lines saved yet to say whether it beats the book. Assume it doesn't until this page shows otherwise.</p>`}</section>
+  <div class="ppGrid"><section class="ppCard"><h2>When it says…</h2><table><thead><tr><th>Model's chance</th><th>Checks</th><th>It happened</th></tr></thead><tbody>${rep.ladder.map(x => `<tr><th>${pct(x[1])}</th><td>${x[0].toLocaleString()}</td><td>${pct(x[2])}</td></tr>`).join("")}</tbody></table><p class="ppNote">The first and last columns should be close.</p></section>
+  <section class="ppCard"><h2>Average miss</h2><table><thead><tr><th>Stat</th><th>Model</th><th>Season avg</th><th>Last 5</th></tr></thead><tbody>${Object.entries(rep.stats).map(([s, v]) => `<tr><th>${esc(statName(pp.lg, s))}</th><td>${v.miss.toFixed(1)}</td><td>${v.missAverage.toFixed(1)}</td><td>${v.missLast5.toFixed(1)}</td></tr>`).join("")}</tbody></table><p class="ppNote">How far off each method was, on average. Lower is better.</p></section></div>`;
+}
+function drawResearch() {
+  if (state.view !== "research" || ["ppLine"].includes(document.activeElement?.id)) return;
+  const focus = document.activeElement?.dataset?.pp, caret = focus === "q" ? document.activeElement.selectionStart : null;
+  let html;
+  if (!pp.ready) html = `<h1>Player props</h1><p class="ppNote" role="status">Loading this season's games…</p>`;
+  else if (!historyLoaded) html = `<h1>Player props</h1><p class="ppNote" role="status">Couldn't load past games. Check your connection and reload the page.</p>`;
+  else if (pp.detail) html = detailHtml();
+  else html = `<h1>Player props</h1><nav class="ppTabs" role="tablist">${[["board", "Board"], ["matchups", "Matchups"], ["injuries", "Injuries"], ["record", "Track record"]].map(([k, n]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${pp.tab === k}">${n}</button>`).join("")}</nav>` + ({ board: boardHtml, matchups: matchupsHtml, injuries: injuriesHtml, record: recordHtml })[pp.tab]();
+  researchRoot.innerHTML = html;
+  if (focus) { const el = researchRoot.querySelector(`[data-pp="${focus}"]`); el?.focus({ preventScroll: true }); if (caret !== null) el?.setSelectionRange(caret, caret); }
+}
+async function loadPropsData() {
+  const get = f => fetch("data/" + f, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const [, saved, injuries, report] = await Promise.all([loadHistory(), savedLines(), get("injuries.json"), get("model-report.json")]);
+  pp.saved = saved || { games: {} }; pp.injuries = injuries || {}; pp.report = report; pp.ready = true;
+  if (!historyLoaded) { pp.ready = true; pp.loading = null; }
+  drawResearch();
+  Promise.all((pp.saved.months || []).map(m => get("lines/" + m + ".json"))).then(list => { Object.assign(pp.archive, ...list.filter(Boolean)); if (pp.detail) drawResearch(); });
+}
+// While the tab is open, ask ESPN for newer lines on games that haven't started.
+async function refreshLines() {
+  if (state.view !== "research" || document.hidden || pp.liveOff || pp.busy || !pp.ready) return;
+  const lg = pp.detail?.lg || pp.lg, due = propGames(lg).filter(g => pp.saved.games?.[g.id] && (pp.detail ? pp.detail.game === String(g.id) : pp.game === "all" || pp.game === String(g.id)) && Date.now() - (pp.live.get(String(g.id))?.at || 0) > 290000).slice(0, 5);
+  if (!due.length) return;
+  pp.busy = true;
+  let changed = false;
+  for (const g of due) {
+    try {
+      const items = [];
+      for (let page = 1, pages = 1; page <= pages && page <= 5; page++) { const res = await fetch(coreFeed(lg, g.id) + "/odds/100/propBets?limit=1000&page=" + page, { signal: AbortSignal.timeout(15000) }); if (!res.ok) throw Error("Unavailable"); const d = await res.json(); pages = d.pageCount || 1; items.push(...(d.items || [])); }
+      const found = M.parseProps(lg, items), old = pp.saved.games[g.id].lines;
+      if (!Object.keys(found).length) continue;
+      const people = new Map(old.map(l => [l.id, l]));
+      const list = Object.values(found).filter(p => people.has(p.id)).map(p => { const was = old.find(l => l.id === p.id && l.stat === p.stat), who = people.get(p.id); return { ...p, name: who.name, team: who.team, moves: was?.moves || [] }; });
+      list.at = Date.now(); pp.live.set(String(g.id), list); changed = true;
+    } catch { pp.liveFails = (pp.liveFails || 0) + 1; if (pp.liveFails >= 2 && !pp.live.size) pp.liveOff = true; break; }
+  }
+  pp.busy = false;
+  if (changed) { pp.rows = null; drawResearch(); }
+}
+setInterval(refreshLines, 60000);
+function openResearch(restore = false, to = null) {
+  if (to) { pp.tab = to.tab || "board"; if (to.lg && to.lg !== pp.lg) { pp.lg = to.lg; pp.game = "all"; pp.stat = "all"; pp.rows = null; } pp.detail = to.detail || null; }
+  else if (!restore) { pp.tab = "board"; pp.detail = null; }
+  if (!pp.lg) pp.lg = ["nba", "nfl"].map(l => [l, propGames(l)[0]]).filter(v => v[1]).sort((a, b) => Date.parse(a[1].startUtc) - Date.parse(b[1].startUtc))[0]?.[0] || "nba";
+  state.view = "research";
+  if (!restore) pushAppHistory();
+  render(); window.scrollTo(0, 0);
+  if (!pp.ready || !historyLoaded) (pp.loading ??= loadPropsData()).then(refreshLines); else refreshLines();
+}
+const openProp = detail => { pp.detail = detail; pp.span = "all"; pushAppHistory(); drawResearch(); window.scrollTo(0, 0); refreshLines(); };
+researchButton.onclick = document.getElementById("homeResearch").onclick = () => openResearch();
+researchRoot.addEventListener("input", ev => { if (ev.target.dataset.pp === "q") { pp.q = ev.target.value; pp.limit = 40; drawResearch(); } });
+researchRoot.addEventListener("change", ev => {
+  const el = ev.target;
+  if (el.id === "ppLine") {
+    const v = el.valueAsNumber, d = pp.detail; el.blur(); if (!Number.isFinite(v)) return;
+    const id = [d.game, d.team, d.name, d.stat].join("|"); pp.custom.set(pp.span === "all" ? id : id + "|" + pp.span, v); pp.rows = null; drawResearch(); return;
+  }
+  if (el.dataset.pd) { pp[el.dataset.pd] = el.dataset.pd === "games" ? Number(el.value) : el.value; drawResearch(); return; }
+  const key = el.dataset.pp; if (!key || key === "q") return;
+  pp[key] = key === "book" ? el.checked : el.value; pp.limit = 40;
+  if (key === "lg") { pp.game = "all"; pp.stat = "all"; pp.pos = ""; pp.q = ""; }
+  if (["lg", "game", "stat"].includes(key)) pp.rows = null;
+  drawResearch(); refreshLines();
+});
+researchRoot.addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  const d = pp.detail;
+  if (b.dataset.tab) { pp.tab = b.dataset.tab; pushAppHistory(); drawResearch(); }
+  else if (b.dataset.open) { const [game, team, name, stat] = b.dataset.open.split("|"); pp.from = window.scrollY; openProp({ lg: pp.lg, game, team, name, stat }); }
+  else if ("more" in b.dataset) { pp.limit += 40; drawResearch(); }
+  else if ("back" in b.dataset) { pp.detail = null; pp.tab = "board"; pp.lg = d.lg; pushAppHistory(); drawResearch(); window.scrollTo(0, pp.from || 0); }
+  else if (b.dataset.stat) { pp.detail = { ...d, stat: b.dataset.stat }; replaceAppHistory(); drawResearch(); }
+  else if (b.dataset.game) { pp.game = b.dataset.game; pp.tab = "board"; pp.rows = null; pushAppHistory(); drawResearch(); window.scrollTo(0, 0); }
+  else if ("player" in b.dataset) pfStart({ lg: d.lg, team: d.team, name: d.name });
+  else if ("previewGame" in b.dataset) { const g = pfSchedule(d.lg).find(g => String(g.id) === d.game); if (g) teamOpenGame(d.lg, g); }
+});
