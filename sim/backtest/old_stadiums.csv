@@ -1,0 +1,12 @@
+stadium_id,name,lat,lon,altitude_m,roof,surface,tz
+ATL00,Georgia Dome,33.7577,-84.4008,315,dome,turf,America/New_York
+BUF01,Rogers Centre,43.6414,-79.3894,85,dome,turf,America/Toronto
+LAX97,StubHub Center,33.8644,-118.2611,15,outdoor,grass,America/Los_Angeles
+LAX99,Los Angeles Memorial Coliseum,34.0141,-118.2879,50,outdoor,grass,America/Los_Angeles
+LON01,Twickenham Stadium,51.4559,-0.3415,10,outdoor,grass,Europe/London
+MIN00,Mall of America Field,44.9738,-93.2581,257,dome,turf,America/Chicago
+MIN98,TCF Bank Stadium,44.9764,-93.2246,255,outdoor,turf,America/Chicago
+OAK00,Ring Central Coliseum,37.7516,-122.2005,3,outdoor,grass,America/Los_Angeles
+SDG00,Qualcomm Stadium,32.7831,-117.1196,20,outdoor,grass,America/Los_Angeles
+SFO00,Candlestick Park,37.7136,-122.3863,3,outdoor,grass,America/Los_Angeles
+STL00,Edward Jones Dome,38.6328,-90.1885,142,dome,turf,America/Chicago
