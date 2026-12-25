@@ -1114,3 +1114,26 @@ Built 2026-12-25. Every game has a **Your run** view: a visitor plays the game o
 - `sim/tests/test_rerun.py` repeats that comparison on made-up teams, in regular season and playoff rules. An engine change that is not copied over should fail it.
 - One game takes under 0.1 s and 1,000 about 0.6 s on the test machine. The extra download is about 48 KB, once, when a visitor first runs a game.
 - Games simulated before this was added show no button until their next run.
+
+## Simulator against the odds
+
+Built 2026-12-25. The page of each simulated game that hasn't started compares the book's spread, moneyline and total with the simulator, and links to the full simulation. The chances come from the game file's margin and total counts at the book's current number (`edges()` in `sim-page.js`).
+
+**These edges have not paid.** At closing prices, over 1,583 games from 2021 to 2026, taking every bet the simulator expected to gain on:
+
+| | Bets | Won, lost, pushed | Expected per $1 | Real per $1 | 95% range |
+|---|---|---|---|---|---|
+| Spread | 701 | 331-354-16 | +3.1¢ | −5.0¢ | −12.2¢ to +2.2¢ |
+| Moneyline | 1,085 | 355-726-4 | +8.7¢ | −3.5¢ | −12.6¢ to +5.5¢ |
+| Total | 733 | 354-376-3 | +2.8¢ | −5.7¢ | −12.7¢ to +1.4¢ |
+
+- That is about what the book's cut costs on any bet. Bigger expected gains did no better: above 5¢, the results were −15.8¢, −3.7¢ and −18.2¢.
+- **The simulator is too kind to underdogs.** It gave them 35.5% on average. The moneyline said 33.7%, and 33.3% won. Most moneyline edges on the page are this.
+- So the page puts this result above the table and highlights no bet. It names a bet only when the gain is bigger than the luck in the number of sims.
+- If the line has moved since the run, the gap may only be the move. The page says so and names no bet on it. A moved spread counts for the moneyline too.
+- The replay used 1,000 sims a game against 10,000 live, so more of its small edges are chance. The 2024 and 2025 games were replayed without weather, because the free weather service had reached its limit. Their margin and total misses match the full test (9.56 and 10.22 on 2024 to 2026).
+
+```
+python -m sim.backtest.edges <score files> --out data/sim/edges.json
+node sim/tests/odds-phone.mjs
+```

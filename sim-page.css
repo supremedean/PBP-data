@@ -98,3 +98,8 @@
 #homeSim strong{display:block;font-size:20px;font-stretch:84%;font-weight:750}#homeSim small{font-size:15px;color:var(--pp-text-muted)}#homeSim:hover strong{text-decoration:underline;text-underline-offset:4px}
 :is(#simButton,#homeSim)[hidden]{display:none}
 .smBadge{box-shadow:0 0 0 1px #ffffff2e}
+/* The odds comparison on the page of an upcoming game. That page styles the box, headings and table. */
+.smOddsLead{font-size:15px;line-height:1.5;margin:0 0 10px}.smOddsBox{font-size:14px;line-height:1.5;padding:10px 13px;border-radius:var(--radius);background:var(--pp-surface-alt);margin:0 0 10px}
+.smOdds{table-layout:fixed;font-variant-numeric:tabular-nums}.smOdds th:first-child{width:28%}#previewView .smOdds thead th{vertical-align:top}.smOdds thead small{display:block;font-weight:500}.smOdds tbody+tbody tr:first-child>*{border-top-width:2px!important}
+#previewView .smFull{min-height:44px;margin-top:14px;padding:0 18px;border-radius:var(--radius);background:var(--action);color:var(--on);font-size:14px;font-weight:700}
+@media(max-width:760px){#previewView .smOdds :is(th,td){padding-left:3px;padding-right:3px}.smOdds th:first-child{width:27%}}
