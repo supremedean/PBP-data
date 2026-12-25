@@ -52,6 +52,21 @@
 .smReplay{overflow:hidden}.smReplay h2{margin-top:14px;font-size:15px}
 .turf{fill:color-mix(in srgb,#2f8f4e 20%,var(--pp-surface))}.end0{fill:color-mix(in srgb,var(--home) 34%,var(--pp-surface))}.end1{fill:color-mix(in srgb,var(--away) 34%,var(--pp-surface))}.yard{stroke:color-mix(in srgb,var(--pp-text) 16%,transparent)}.sim svg .yardNo{font-size:11px}.sim svg .zone{font-size:13px;font-weight:800;fill:var(--pp-text)}
 .play{stroke-width:2.5;stroke-linecap:round;opacity:.6}.play.air{stroke-dasharray:5 5}.play.now{stroke-width:4;opacity:1}.play.s0{stroke:var(--home)}.play.s1{stroke:var(--away)}.stop.s0,.arrow.s0{fill:var(--home)}.stop.s1,.arrow.s1{fill:var(--away)}.stop{stroke:var(--pp-surface)}.lost{stroke:var(--pp-text);stroke-width:2.5;fill:none}.scrim{stroke:var(--pp-text);stroke-width:2}.first{stroke:#d28e05;stroke-width:2.5}
+/* A score. Everything rests in its final, still state, so it also works with motion turned off. */
+.smField{position:relative}.smCheer{position:absolute;inset:0;overflow:hidden;pointer-events:none}.sim .smCheer svg{position:absolute;inset:0;margin:0}
+.smBanner{position:absolute;left:50%;top:50%;translate:-50% -50%;padding:9px 20px 11px;border-radius:var(--radius);background:var(--club);box-shadow:0 0 0 2px #fff,0 6px 22px #0007;color:var(--ink);text-align:center;white-space:nowrap;animation:smBanner var(--t) both}
+.smBanner b{display:block;font-size:clamp(25px,7vw,38px);font-weight:800;font-stretch:80%;line-height:1.1}.smBanner span{font-size:14px;font-weight:600}
+.glow{fill:var(--club);opacity:.35;animation:smGlow var(--t) both}.ball{fill:#7b4323;stroke:#fff;stroke-width:1.2}.lace{stroke:#fff;stroke-width:1;fill:none}.posts{fill:none;stroke:#d28e05;stroke-width:3.5;stroke-linecap:round}
+.fly{animation:smFly calc(var(--t)*.36) linear both}.arc{animation:smArc calc(var(--t)*.36) both}
+.bit{opacity:0;fill:var(--club);transform-box:fill-box;transform-origin:center;animation:smBit calc(var(--t)*.62) calc(var(--t)*.34) cubic-bezier(.15,.7,.4,1)}.bit.b1{fill:#fff;stroke:var(--club);stroke-width:.7}.bit.b2{fill:#d28e05}
+.smScore strong.up{animation:smUp .7s .5s both}
+@keyframes smBanner{0%,30%{opacity:0;transform:scale(.6)}40%{opacity:1;transform:scale(1.06)}46%,90%{opacity:1;transform:none}100%{opacity:0;transform:none}}
+@keyframes smGlow{0%,28%{opacity:0}42%{opacity:.75}100%{opacity:0}}
+@keyframes smFly{from{transform:translate(var(--x),var(--y))}to{transform:none}}
+@keyframes smArc{0%{transform:none;animation-timing-function:ease-out}50%{transform:translateY(var(--up));animation-timing-function:ease-in}100%{transform:none}}
+@keyframes smBit{0%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r))}}
+@keyframes smUp{40%{transform:scale(1.35)}}
+@media(prefers-reduced-motion:reduce){.smCheer *,.smScore .up{animation:none!important}}
 .smControls{display:grid;grid-template-columns:48px 48px 1fr 48px 48px;gap:8px;margin-top:12px}.sim .smControls button{min-height:44px;border-radius:var(--radius);border:1px solid var(--pp-border);background:var(--pp-surface);color:var(--pp-accent);font-size:18px;font-weight:700}.sim .smControls .main{background:var(--action);border-color:var(--action);color:var(--on);font-size:15px}
 .smSeek{display:flex;gap:12px;align-items:center;margin-top:8px}.smSeek select{flex:none;width:76px}.sim input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--action)}
 .smFeed{list-style:none;margin:0;padding:0;max-height:420px;overflow-y:auto;font-size:14px;line-height:1.45}.smFeed li{padding:9px 0;border-top:1px solid var(--pp-border)}.smFeed li:first-child{border-top:0}.smFeed small{display:block;font-size:12px;color:var(--pp-text-muted)}.smFeed .score{font-weight:650}
