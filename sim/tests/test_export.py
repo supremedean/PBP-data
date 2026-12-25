@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 from sim.engine import game as gm
-from sim.export.__main__ import versions
+from sim.engine.cast import CODES, SLOTS
+from sim.export.__main__ import by_player, versions
 from sim.export import game, replay, sample, stats
 from sim.models.league import League
 
@@ -143,6 +144,21 @@ def test_a_side_without_a_quarterback_is_refused(cast):
     empty = [{**p, "pos": "K"} if p["team"] == "away" else p for p in who]
     with pytest.raises(ValueError, match="away team has no quarterback"):
         game.build(log, SIMS, empty, {"game": "x"}, snaps=snaps)
+
+
+def test_steps_end_at_the_projection_and_start_players_where_they_enter():
+    """A real game's explanation comes from averages per step. Rarely used players and early steps have none."""
+    slots = np.full((2, SLOTS), -1)
+    slots[0, :2], slots[1, 0] = [0, 1], 2
+    means = {k: np.arange(2.0 * SLOTS).reshape(2, SLOTS) + 1 for parts in CODES.values() for k in parts}
+    early = by_player(means, slots, 3)
+    assert early["RECY"].tolist() == [1, 2, SLOTS + 1] and early["TD"].tolist() == [2, 4, 2 * (SLOTS + 1)] and by_player(None, slots, 3) is None
+    who, kept, share = [{"id": x} for x in "abc"], [["RECY", "SNAPS"]] * 3, [1, 0.4, 0.8]
+    steps = [("Average teams", "", 22, 21, None), ("Players", "", 24, 20, early), ("Line", "", 23, 20, early)]
+    f = game.factors((), who, kept, share, steps, (3.5, 44, {"RECY": np.array([4, 5, 20])}))
+    assert f["from"] == 1 and set(f["players"]) == {"a", "c"} and f["players"]["a"] == {"RECY": [1, 3]}
+    assert np.isclose(sum(f["players"]["c"]["RECY"]), 25) and np.isclose(sum(f["margin"]), 3.5) and np.isclose(sum(f["total"]), 44)
+    assert game.factors((), who, kept, share, steps[:2], (3.5, 44, {}))["players"] == {}  # no betting line, so nothing changes after players enter
 
 
 def test_versions_change_with_any_input(tmp_path):

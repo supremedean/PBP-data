@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..engine.cast import CODES
 from ..features import context
 from ..ingest.ids import normalize, team as nflverse_team
 from ..ingest.store import Store
@@ -18,7 +19,12 @@ from ..timeutil import iso, utc
 from . import game, replay, sample, stats
 
 ROOT = Path(__file__).resolve().parents[2]
-NOTES = {"two average teams": "Two league-average teams on a neutral field", "team strength and style": "How good each team is and how it likes to play", "today's players": "Who is expected to play, and how much"}
+# Our own step names -> what the page shows: a label short enough for a phone, and what it means.
+STEPS = {"two average teams": ("Average teams", "Two league-average teams on a neutral field"),
+         "team strength and style": ("Team strength", "How good each team is and how it likes to play"),
+         "weather, rest and missing linemen or defenders": ("Conditions", "The weather, days off, travel, and starters on the offensive line or defense who are out"),
+         "today's players": ("Today's players", "Who is expected to play, and how much"),
+         "the betting line": ("Betting line", "Moves both scores toward the market's spread and total")}
 
 
 def versions(root, params=ROOT / "sim" / "params"):
@@ -76,6 +82,19 @@ def people(cast):
     return players, slots, kickers
 
 
+def by_player(means, slots, count):
+    """A step's box score averages under the site's stat names: {stat: [one per player]}. None before players are added."""
+    if means is None:
+        return None
+    s, j = np.nonzero(slots >= 0)
+    out = {}
+    for code, parts in CODES.items():
+        if code in stats.PLAYER_STATS:
+            out[code] = np.zeros(count)
+            out[code][slots[s, j]] = sum(means[k] for k in parts)[s, j]
+    return out
+
+
 def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "sim", models=None):
     p = project(store, game_id, at, sims, seed, models=models)
     g, view, (players, slots, kickers) = p.info, store.view(p.at), people(p.cast)
@@ -95,7 +114,7 @@ def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "si
             "unused": [k for k, used in (("market", p.line), ("weather", p.weather)) if not used],
             "out": [{"name": n, "team": w, "pos": q, "status": s} for w in ("home", "away") for n, q, s in out_list(view, game_id, abbr[w])]}
     lines, missed = book_lines(espn, players, abbr, p.at)
-    steps = [(s["name"][0].upper() + s["name"][1:], NOTES.get(s["name"], ""), *s["score"]) for s in p.steps]
+    steps = [(*STEPS.get(s["name"], (s["name"][0].upper() + s["name"][1:], "")), *s["score"], by_player(s["players"], slots, len(players))) for s in p.steps]
     main = game.build(log, sims, players, meta, lines, snaps, steps=steps)
     folder = f"{g['season']}-wk{g['week']:02d}"
     row = sample.index_row(main, folder)
