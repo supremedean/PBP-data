@@ -49,6 +49,12 @@ def one(job):
     return rows, scores, sim.box.sum(2).mean((0, 1))
 
 
+def named(x):
+    """The game with its real starting five filled in."""
+    game, sides, context = x
+    return game, [(t, rows, [f | {"first": float(bool(r["starter"]))} for r, f in zip(rows, feats)]) for t, rows, feats in sides], context
+
+
 def replay(games, p, sims=400, seed=7, workers=4, **kw):
     jobs = [(games[i:i + BATCH], p, seed + i, sims, kw) for i in range(0, len(games), BATCH)]
     with ProcessPoolExecutor(workers, mp_context=get_context("spawn")) as ex:
@@ -89,10 +95,13 @@ def main():
     ap.add_argument("season", type=int)
     ap.add_argument("--every", type=int, default=1)
     ap.add_argument("--sims", type=int, default=400)
+    ap.add_argument("--lineups", action="store_true", help="as if run after both starting lineups were announced, about 30 minutes before tip")
     ap.add_argument("--out")
     a = ap.parse_args()
     p = players.params()
     games = [x for x in features.walk(range(a.season - 2, a.season + 1), a.season)][::a.every]
+    if a.lineups:
+        games = [named(x) for x in games]
     rows, scores, sim = replay(games, p, a.sims)
     real = league(games)
     pl.Config.set_tbl_rows(40); pl.Config.set_tbl_cols(20); pl.Config.set_tbl_width_chars(200)

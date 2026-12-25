@@ -68,12 +68,25 @@ What the data changed:
 - **Season settings** (league averages, minutes model) are fitted on 2023-24 to 2025-26, so the 2025-26 figures flatter the model a little.
 - Prices are DraftKings' last listed ones. They look like closing prices, but ESPN does not say when they were set.
 
+## With starting lineups announced
+
+Teams name their starters about 30 minutes before tip. The simulator uses all ten when they are known, and otherwise projects from past starts.
+
+| | Without | With |
+|---|---|---|
+| Minutes miss, 2025-26 (189 games) | 4.81 | 4.69 |
+| PRA error (CRPS), 2025-26 | 4.401 | 4.370 |
+| Brier, 2026-27 props | 0.2519 | 0.2514 |
+| Current model / DraftKings, same props | 0.2560 / 0.2470 | 0.2560 / 0.2470 |
+
+A small gain. Steals got worse on 2026-27 and blocks on 2025-26, both within noise. It still does not beat the book (4.7 standard errors), and this was the third run on the test season.
+
 ## Known gaps
 
 - Stars are still about 1 point low and heavy minutes about 2.7 minutes high (the few players simulated at 36 or more).
 - Overtime comes up in 3.5% of games against about 4.7% in regulation ties. The endgame is too simple.
 - Totals spread 18.9 points against a real 17.8.
-- **Starting lineups are not used.** On 2025-26, knowing the starters cut the minutes error from 4.68 to 4.48. Teams name them about 30 minutes before tip, so this is the most promising next step, if the feed has them in time.
+- Starting lineups help a little (next section). The feed that would supply them live is still being checked.
 - First basket, double-doubles and quarter props are not exported.
 - Games without a betting line are simulated from player rates alone and have not been tested.
 
@@ -86,12 +99,13 @@ python -m nba.features && python -m nba.shape && python -m nba.fit
 python -m nba.backtest 2026 --every 7 --sims 200          # tuning season, half a minute
 python -m nba.backtest 2027 --sims 1000 --out nba/cache/test_2027.parquet
 python -m nba.grade nba/cache/test_2027.parquet           # against DraftKings and the current model
+# add --lineups to a backtest to run it as if both lineups were out
 python -m pytest nba/tests
 ```
 
 ## Plan
 
-1. Starting lineups and late news, then live projections for tonight's games, saved with their as-of time.
+1. Read starting lineups and late news live, then make live projections for tonight's games, saved with their as-of time.
 2. Scheduled runs before each tip and daily grading, in a workflow of their own so the NFL runs are not affected.
 3. NBA games in the Simulator tab: score chart, player distributions, replay and box score. This changes the site, so it waits for Dean's word.
 4. Pull chances toward the book's price before showing them, as the NFL side does.

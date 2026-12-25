@@ -25,6 +25,12 @@ def minute_inputs(f):
             max(slow - 30, 0), max(fast - 34, 0)]  # heavy minutes rarely get heavier
 
 
+def lineup_inputs(f):
+    """The same with the announced lineup, `first`: 1 if he starts today, 0 if not."""
+    a = f["first"]
+    return minute_inputs(f) + [a, a * f["started"], a * f["slow"]]
+
+
 def play_inputs(f):
     return minute_inputs(f) + [f["played"], f["last_game"]]
 
@@ -54,17 +60,19 @@ def rates(f, prior=PRIOR, shots=SHOTS, trip=.33):
 
 def side(feats, p, prior=PRIOR, shots=SHOTS):
     """(players kept, minutes if he plays, chance he plays, spread of minutes, chance to start, rates) for one team."""
-    w = np.array(p["minutes"])
-    m = np.array([minute_inputs(f) for f in feats]) @ w
+    named = sum(f.get("first") or 0 for f in feats) == 5  # otherwise no lineup is out yet
+    m = np.array([lineup_inputs(f) for f in feats]) @ np.array(p["lineup"]) if named else np.array([minute_inputs(f) for f in feats]) @ np.array(p["minutes"])
     m = np.clip(m, 2, 40)
     play = expit(np.array([play_inputs(f) for f in feats]) @ np.array(p["play"]))
+    if named:
+        play = np.where([f["first"] for f in feats], 1., play)
     keep = np.argsort(-m * play, kind="stable")[:LAST]
     m, play = m[keep], play[keep]
     for _ in range(4):  # 240 minutes a side; those in the middle of the range give and take the most
         room = np.maximum(m, 1) * (41 - m)
         m = np.clip(m + room / (room * play).sum() * (240 - (m * play).sum()), 1, 39)
-    sd = np.interp(m, p["spread_at"], p["spread"])
-    st = np.array([np.clip(feats[k]["started"], .02, .98) for k in keep])
+    sd = np.interp(m, p["spread_at"], p["lineup_spread"] if named else p["spread"])
+    st = np.array([np.clip(feats[k]["first"] if named else feats[k]["started"], .001 if named else .02, .999 if named else .98) for k in keep])
     return keep, m, play, sd, st, np.array([rates(feats[k], prior, shots) for k in keep])
 
 
