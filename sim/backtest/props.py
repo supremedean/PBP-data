@@ -165,7 +165,9 @@ def walk(rows, projections, change):
 def recalibrate(rows, projections, minimum=300):
     """Corrects each stat's level and width, using earlier results. It does not look at the book's lines."""
     def change(past):
-        fits = {s: ds.Recalibration.fit(x["below"], x["through"]) for (s,), x in past.group_by("stat") if len(x) >= minimum}
+        # Only players with a line: errors on the end of the bench say little about the players people bet on.
+        listed = past.filter(c("last").is_not_null())
+        fits = {s: ds.Recalibration.fit(x["below"], x["through"]) for (s,), x in listed.group_by("stat") if len(x) >= minimum}
         return lambda r: fits[r["stat"]].apply(r["low"], np.asarray(r["probs"], float)) if r["stat"] in fits else (r["low"], r["probs"])
     return walk(rows, projections, change)
 

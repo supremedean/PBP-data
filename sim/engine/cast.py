@@ -12,7 +12,7 @@ from ..models.usage import CLOSE, ESTABLISHED, SLOTS, share_row
 
 # How much the split of throws and runs moves from game to game beyond chance. Lower is wilder. The split is drawn so that
 # everyone keeps their expected share. Chosen on 2021 to 2023.
-STEADY = {"targets": 120.0, "carries": 16.0}
+STEADY = {"targets": 120.0, "carries": 30.0}
 ON_FIELD = 5.08    # backs, receivers and tight ends per snap, 2021 to 2023
 PENALTIES = 1.0175 # official snap counts include plays wiped out by penalties, which the engine does not log as snaps
 WHOLE_GAME = 0.9   # a starting quarterback under this share of the snaps left early

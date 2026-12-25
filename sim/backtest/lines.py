@@ -17,7 +17,7 @@ from .scoring import brier, buckets, log_loss
 def chance(price):
     """What an American price says before the book's cut is taken out."""
     price = np.asarray(price, float)
-    return np.where(price < 0, -price / (100 - price), 100 / (100 + np.abs(price)))
+    return np.where(price < 0, np.abs(price), 100) / (100 + np.abs(price))
 
 
 def fair(a, b):

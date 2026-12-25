@@ -16,9 +16,6 @@ from ..ingest.store import Store
 from ..timeutil import UTC, iso
 from . import lines, props
 
-# The site's names for stats that sim.snapshot spells differently.
-SITE = {"LONGREC": "LREC", "LONGRUSH": "LRUSH", "FGM": "FG"}
-
 
 def short(x, n=4):
     return None if x is None or x != x else round(float(x), n)
@@ -33,7 +30,7 @@ def stat_entry(stat, new, old, raw, line):
     both = props.compare(new, old, line) if old is not None else None
     v = props.line_value(raw)
     # With both models present, scores are on the props they share, so they can be compared.
-    return {"stat": SITE.get(stat, stat), "n": both["n"] if both else s["n"],
+    return {"stat": stat, "n": both["n"] if both else s["n"],
             "brier": {"sim": short(both["brier"] if both else s["brier"]), "old": short(both["brier_other"]) if both else None, "book": None},
             "crps": {"sim": short(both["crps"] if both else s["crps"], 3), "old": short(both["crps_other"], 3) if both else None},
             "inside": {"50": short(s["inside50"], 3), "80": short(s["inside80"], 3)}, "calibration": bucket_rows(s["calibration"]),
