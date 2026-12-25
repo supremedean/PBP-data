@@ -40,7 +40,10 @@ const hurtList = (lg, team) => (pp.injuries[lg] || []).filter(i => i.team === te
 const isOut = i => /^(out|doubtful|injured reserve|suspension|suspended|physically unable)/i.test(i.status);
 function bookFor(lg, game, team, name, stat) {
   const key = pfNormalize(name), list = pp.live.get(game) || pp.saved.games?.[game]?.lines || [];
-  return list.find(l => l.team === team && l.stat === stat && pfNormalize(l.name) === key) || null;
+  const found = list.find(l => l.team === team && l.stat === stat && pfNormalize(l.name) === key) || null, file = found && simFor(lg, game);
+  // A simulation reads DraftKings itself, so its line can be newer than the saved one.
+  const line = file && M.simPlayer(file, file.meta.home.abbr === team, name)?.player?.stats[stat]?.line;
+  return line && Date.parse(line.at) > (pp.live.get(game)?.at || Date.parse(pp.saved.updated)) ? { ...found, line: line.value, over: line.price?.[0] ?? null, under: line.price?.[1] ?? null } : found;
 }
 const simFor = (lg, id) => { const f = lg === "nfl" ? pp.sims.get(String(id)) : null; return f && M.simUsable(f) ? f : null; };
 // The simulator's projection when it has this player, else the older model's. Null when neither has one.
@@ -53,6 +56,8 @@ function projection(lg, g, home, name, stat, listed, old) {
 // On its own the simulator was nearly certain about a line DraftKings set. In the 2026 replay those 83 props went its way only
 // about half the time, so they usually mean news it doesn't have.
 const farFromBook = r => { const l = r.p?.dist?.line; return l?.raw != null && l.value === r.own && Math.abs(l.raw - .5) >= .35; };
+// DraftKings changed the line after the simulation ran. The simulation was pulled toward the old one, so our chance is less sure.
+const lineMoved = r => r.p?.dist?.line != null && r.own !== null && r.own !== r.p.dist.line.value;
 const chanceOver = (lg, stat, p, line) => p.dist ? M.simOver(p.dist, line) : M.over(lg, stat, p.mean, line);
 const median = v => { const s = [...v].sort((a, b) => a - b); return Math.floor(s[s.length >> 1]) + .5; };
 // Everything the tab knows about one player, stat and upcoming game.
@@ -121,7 +126,7 @@ function boardHtml() {
   return filters + `<p class="ppNote tight">${freshness()} ${!lined ? "Until lines are posted, each player is compared with his own middle result." : pp.sort !== "gap" ? "" : !priced ? "No DraftKings prices here, so these are ranked by our chance." : bigGapNote()}${simNote(rows)}</p>` + (rows.length ? `<div class="ppList"><div class="ppRow ppHead" aria-hidden="true"><span>Player</span><span class="wide">Line</span><span>Proj.</span><span class="wide">Last 5</span><span>Last 10</span><span class="wide">Season</span><span>Chance</span><span class="wide">DraftKings</span><span class="wide">Diff.</span></div>${shown.map(r => {
     const over = r.lean === null ? r.l10 >= .5 : r.lean > 0, side = v => v == null ? null : over ? v : 1 - v, word = over ? "Over" : "Under", check = r.gap !== null && Math.abs(r.gap) >= .12 || farFromBook(r);
     const label = `${r.name}, ${word.toLowerCase()} ${r.line} ${statName(lg, r.stat)}, projection ${r.p ? r.p.mean.toFixed(1) : "none"}, our chance ${esc(chance(side(r.model)))}, ${r.market === null ? "no DraftKings price" : "DraftKings " + pct(side(r.market))}, hit in ${pct(side(r.l10))} of last 10${r.status ? ", " + r.status.status : ""}${check ? ", check news" : ""}`;
-    return `<button type="button" class="ppRow" data-open="${esc(r.id)}" aria-label="${esc(label)}"><span><strong>${esc(r.name)}</strong><b class="thin">${word} ${r.line} ${esc(shortStat(lg, r.stat))}</b><small>${esc(r.team)} ${r.home ? "vs" : "@"} ${esc(r.opp)}${r.own === null ? " · no line" : ""}${pp.sims.size && lg === "nfl" && r.p && !r.p.dist ? " · season average" : ""}${r.status ? ` · <em>${esc(r.status.status)}</em>` : check ? " · <em>Check news</em>" : ""}</small></span><span class="wide"><b>${word} ${r.line}</b><small>${esc(statName(lg, r.stat))}</small></span><span>${r.p ? r.p.mean.toFixed(1) : "—"}</span><span class="wide ${heat(side(r.l5))}">${pct(side(r.l5))}</span><span class="${heat(side(r.l10))}">${pct(side(r.l10))}</span><span class="wide ${heat(side(r.all))}">${pct(side(r.all))}</span><span><b>${chance(side(r.model))}</b>${r.market === null ? "" : `<small class="thin">DK ${pct(side(r.market))}</small>`}</span><span class="wide">${pct(side(r.market))}</span><span class="wide"><b>${r.gap === null ? "—" : "+" + Math.round(Math.abs(r.gap) * 100) + "%"}</b></span></button>`;
+    return `<button type="button" class="ppRow" data-open="${esc(r.id)}" aria-label="${esc(label)}"><span><strong>${esc(r.name)}</strong><b class="thin">${word} ${r.line} ${esc(shortStat(lg, r.stat))}</b><small>${esc(r.team)} ${r.home ? "vs" : "@"} ${esc(r.opp)}${r.own === null ? " · no line" : ""}${pp.sims.size && lg === "nfl" && r.p && !r.p.dist ? " · season average" : ""}${lineMoved(r) ? ` · was ${r.p.dist.line.value}` : ""}${r.status ? ` · <em>${esc(r.status.status)}</em>` : check ? " · <em>Check news</em>" : ""}</small></span><span class="wide"><b>${word} ${r.line}</b><small>${esc(statName(lg, r.stat))}</small></span><span>${r.p ? r.p.mean.toFixed(1) : "—"}</span><span class="wide ${heat(side(r.l5))}">${pct(side(r.l5))}</span><span class="${heat(side(r.l10))}">${pct(side(r.l10))}</span><span class="wide ${heat(side(r.all))}">${pct(side(r.all))}</span><span><b>${chance(side(r.model))}</b>${r.market === null ? "" : `<small class="thin">DK ${pct(side(r.market))}</small>`}</span><span class="wide">${pct(side(r.market))}</span><span class="wide"><b>${r.gap === null ? "—" : "+" + Math.round(Math.abs(r.gap) * 100) + "%"}</b></span></button>`;
   }).join("")}${rows.length > shown.length ? `<button type="button" class="ppMore" data-more>Show more (${rows.length - shown.length})</button>` : ""}</div>` : `<p class="ppNote">${total ? "No players match those filters." : "Not enough saved games yet."}</p>`)
   + `<p class="ppNote"><b>Chance</b> is how often our projection says that side hits. <b>${priced ? "DK" : "DraftKings"}</b> is the chance in DraftKings' prices after taking out its cut.${rows.some(r => r.own !== null && r.market === null) ? " Some lines come without prices, so there's nothing to compare." : ""}</p>`;
 }
@@ -149,7 +154,7 @@ function simDetail(r, home) {
   if (share) notes.push(`Expected to play ${whole(share.projected)} of his team's snaps${share.recent == null ? "" : `, against ${whole(share.recent)} lately`}.`);
   if (player.reasons?.length) notes.push(player.reasons.map(esc).join(". ") + ".");
   if (player.p_play < .95) notes.push(`He plays in ${chance(player.p_play)} of the simulations, and these numbers count only those.`);
-  if (line != null && r.own !== null && line !== r.own) notes.push(`DraftKings had ${line} when we ran this and has ${r.own} now.`);
+  if (lineMoved(r)) notes.push(`DraftKings had ${line} when we ran this and has ${r.own} now, so trust our chance less until the next run.`);
   const out = (sim.out || []).filter(p => p.team === (home ? "home" : "away"));
   if (out.length) notes.push(`Out or doubtful: ${out.map(p => esc(p.name)).join(", ")}.`.replace("..", "."));
   return `<p class="ppNote">Middle half of results: ${dist.q[1]} to ${dist.q[3]}.</p>` + notes.map(n => `<p class="ppNote">${n}</p>`).join("");

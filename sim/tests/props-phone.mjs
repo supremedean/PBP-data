@@ -40,6 +40,16 @@ for (const width of [320, 390, 1200]) {
   const all = await rows(), old = new Set(all.filter(r => /season average/.test(r[1])).map(r => r[0].split("|")[0])), games = new Set(all.map(r => r[0].split("|")[0]));
   assert.equal(old.size, 2); assert.ok(games.size > 10); assert.deepEqual(errors, []); console.log("two broken games: only they fall back");
 }
+{ // A line that moved after the run is marked, and a newer line in the simulation replaces the saved one.
+  const change = updated => p => p.route(/data\/props\.json/, async r => { const d = await (await r.fetch()).json(); d.updated = updated; for (const g of Object.values(d.games)) for (const l of g.lines) if (l.line !== null) l.line += 1; return r.fulfill({ json: d }); });
+  const later = await open(site, 390, change("2100-01-01T00:00:00Z")), sooner = await open(site, 390, change("2000-01-01T00:00:00Z"));
+  assert.match(await later.text(".ppList"), /· was \d/); assert.doesNotMatch(await sooner.text(".ppList"), /· was \d/);
+  assert.deepEqual([...later.errors, ...sooner.errors], []); console.log("moved lines: the newer one is used, and later moves are marked");
+}
+{ // Files over 36 hours old: the older model everywhere.
+  const { errors, text } = await open(site, 390, p => p.route(/data\/sim\/20.*\.json/, async r => { const d = await (await r.fetch()).json(); d.meta.as_of = new Date(Math.min(Date.now(), Date.parse(d.meta.kickoff)) - 37 * 36e5).toISOString(); return r.fulfill({ json: d }); }));
+  assert.match(await text("#researchView"), /season averages/); assert.deepEqual(errors, []); console.log("old simulations: older model everywhere");
+}
 { // Nothing published: the tab is what it was.
   const { errors, text, shot } = await open(plain, 390);
   assert.match(await text("#researchView"), /season averages/); await shot("fallback"); assert.deepEqual(errors, []); console.log("no simulations: older model everywhere");

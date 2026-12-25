@@ -1015,7 +1015,7 @@ The board marks such players "season average" when other games are simulated.
 ### Choices
 
 - The files already include the correction toward the book's line, so the tab doesn't correct again.
-- If DraftKings moves a line after the run, the chance is worked out at the new line from the same counts, and the page says what the line was.
+- If the simulation read a newer DraftKings line than the tab has saved, the tab uses the newer one. If DraftKings moves a line after the run, the chance is worked out at the new line from the same counts, which were pulled toward the old one. The page then shows the old line and says to trust the chance less until the next run.
 - "Check news" appears when the simulator alone gave one side 85% or more at the book's line. In the 2026 replay it was right on about half of those 83 props.
 - The board loads about 16 game files, roughly 0.5 MB compressed, only when someone picks NFL.
 
