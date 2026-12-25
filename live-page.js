@@ -170,7 +170,7 @@ var LiveProps = (() => {
     return `<div class="lcHead"><h2>Live player lines</h2></div><div class="lpTabs" role="group" aria-label="Stat">${tabs.map(([k, t]) => `<button type="button" data-lp="${k}" aria-pressed="${k === stat}">${t}</button>`).join("")}</div>
     <table class="lpTable"><thead><tr><th scope="col">Player</th><th scope="col">So far</th><th scope="col">Line</th>${priced ? `<th scope="col">Over</th><th scope="col">Under</th>` : ""}</tr></thead><tbody>${cut.map(l => `<tr><th scope="row">${esc(l.name)}<small>${esc(l.team)}${l.open != null && l.open !== l.line ? ` · opened ${l.open}` : ""}</small></th><td>${l.has ?? "—"}</td><td><b>${l.line}</b></td>${priced ? `<td>${price(l.over)}</td><td>${price(l.under)}</td>` : ""}</tr>`).join("")}</tbody></table>
     ${list.length > FEW ? `<button type="button" class="lpMore" data-lp-all aria-expanded="${all}">${all ? "Show fewer" : `Show all ${list.length}`}</button>` : ""}
-    <p class="lcKey">DraftKings through ESPN, checked ${esc(time(x.at))}. ${priced ? "" : "ESPN gives no NFL prices. "}These can run a few minutes behind the sportsbook, so check there before you bet.</p>`;
+    <p class="lcKey">DraftKings through ESPN, checked ${esc(time(x.at))}. ${priced ? "" : "ESPN gives no NFL prices. "}These run a minute or two behind the sportsbook, so check there before you bet.</p>`;
   }
   // `get` loads {lines, names} for the game. It is asked at most once a minute.
   function update(host, { id, league, live, box, get, time }) {
