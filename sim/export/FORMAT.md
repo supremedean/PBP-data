@@ -5,11 +5,12 @@ Six kinds of file, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
 | File | Contents | Loaded |
 |---|---|---|
 | `data/sim/index.json` | One short row per game | When the tab opens |
-| `data/sim/<season>-wk<week>/<game_id>.json` | Distributions, factors, correlations | When a game opens |
+| `data/sim/<season>-wk<week>/<game_id>.json` | Distributions, factors | When a game opens |
 | `data/sim/<season>-wk<week>/<game_id>-replay.json` | 200 stored sims, every play | When the replay opens |
 | `data/sim/<season>-wk<week>/engine.json` | The league tables for playing a game again | When a visitor runs a game |
 | `data/sim/record.json` | Track record | When that page opens |
 | `data/sim/edges.json` | How past bets with an expected gain did | When an upcoming game's page opens |
+| `data/sim/plays.json`, `data/sim-nba/plays.json` | How the Best plays tab's rules did this season. Made by hand with `python -m sim.backtest.plays` and `python -m nba.plays` | When that tab opens |
 
 `game_id` is the nflverse ID. `meta.espn` joins it to the site's schedule. Each file must stay under 300 KB.
 A reader refuses a `schema` it does not know. New optional fields do not change the number; renamed or removed ones do.
@@ -70,18 +71,17 @@ A distribution with a market line also has `line`:
 | `players` | Below |
 | `factors` | `margin`, `total` and `players[id][stat]`, each `[start, change, change, ...]` in the order of `labels`. Optional `from`: the step that player lists start at, because the first steps have no players in them |
 | `setup` | Optional. What a visitor's browser needs to play this game again, see "Playing a game again" |
-| `correlations` | `pairs`: `[id, stat, id, stat, r, pA, pB, both]` for two players. `game`: `[id, stat, r with total, r with home margin]` |
 
-`home_by` is points the home team is favored by, as in nflverse. `pA`, `pB` and `both` are chances of going over each player's line, or the median when there is no line.
+`home_by` is points the home team is favored by, as in nflverse.
 
 **Team stats:** `PLAYS ATT CMP PASSY RUSH RUSHY SACK TO FD`. `PASSY` is before sack yards, so it equals the receivers' total.
 
-**Player:** `{id, name, team, pos, snap_share, reasons, status, p_play, first_td, stats: {stat: dist}}`. `p_play` is the share of sims in which they play.
+**Player:** `{id, name, team, pos, snap_share, reasons, status, season, p_play, first_td, stats: {stat: dist}}`. `p_play` is the share of sims in which they play. `season` is `{games, stat: average}` over the games he has played this season, or null.
 
 **Player stats:** the site's keys, `PASSY CMP ATT PASSTD RUSHY RUSH RECY REC`, plus `INT RUSHTD RECTD TGT LONGREC LONGRUSH TD FGM KPTS SNAPS`.
 `TD` counts rushing and receiving touchdowns, so P(anytime) is 1 minus the share at zero. Scrambles and kneels count as carries, as the NFL counts them.
 When `meta.trust` is set, every player stat with a line has been corrected toward that line (`sim/calibrate/trust.py`): counts, range, average, `line.over` and `alts` alike.
-`line.raw` is the simulator's own P(over) before that, with pushes left out. Weekly grading refits the correction on it. Corrected stats no longer add up to the team exactly.
+`line.raw` is the simulator's own P(over) before that, with pushes left out. Weekly grading refits the correction on it. `line.own` is `{mean, q}` before the correction, which the Best plays tab uses. Corrected stats no longer add up to the team exactly.
 A player's list in `factors` then ends with one more step for the correction, which the margin and total don't have.
 A stat a player almost never records (mean under 0.02) is left out.
 

@@ -219,3 +219,17 @@ def test_page_counts_the_same_box_score(cast, files, tmp_path):
         box = {w: b for w, b in box}
         for k in ("PASSY", "CMP", "ATT", "PASSTD", "INT", "RUSHY", "RUSH", "LONGRUSH", "RUSHTD", "RECY", "REC", "TGT", "LONGREC", "RECTD", "TD", "FGM"):
             assert [box.get(i, {}).get(k, 0) for i in range(len(who))] == ours[k][:, s].tolist(), k
+
+
+def test_the_own_average_is_the_one_before_the_pull(cast):
+    log, snaps, who = cast
+    lines = sample.lines(log, SIMS, who, snaps)
+    main = game.build(log, SIMS, who, {"game": "x"}, lines, snaps, trust={"lift": -.05, "trust": .25})
+    plain = game.build(log, SIMS, who, {"game": "x"}, None, snaps)
+    raw, moved = {p["id"]: p["stats"] for p in plain["players"]}, 0
+    for p in main["players"]:
+        for s, x in p["stats"].items():
+            if "line" in x:
+                assert x["line"]["own"] == {k: raw[p["id"]][s][k] for k in ("mean", "q")}
+                moved += x["mean"] != x["line"]["own"]["mean"]
+    assert moved > 5

@@ -372,7 +372,7 @@ const SimPage = (() => {
   // ---------- page ----------
   let root, load, changed, resize, renew = null, firstTd = null, timer = null, hold = 0, clean = null;
   const files = new Map(), loaded = new Map(), charts = new Map();
-  const fresh = () => ({ league: "nfl", game: null, tab: "game", player: null, stat: null, mode: "median", side: "home", target: "margin", sim: 0, at: 0, speed: 1, line: null, record: "all", open: new Set(), top: "games" });
+  const fresh = () => ({ league: "nfl", game: null, tab: "game", player: null, stat: null, mode: "median", side: "home", target: "margin", sim: 0, at: 0, speed: 1, line: null, record: "all", open: new Set(), top: "games", prop: "all", day: null });
   let st = fresh();
   const TABS = [["game", "Game"], ["yours", "Your run"], ["replay", "Replay"], ["box", "Box score"], ["why", "Why"]];
   async function get(name) {
@@ -420,7 +420,7 @@ const SimPage = (() => {
     ${chart("joint", "Score map", w => heatmap(w, d.joint, H, A, m.sims, [d.score.home.q[2], d.score.away.q[2]]), foot, { lead: "The stronger the color, the more likely the score. The dot is the middle score, and the dashed line is a tie." })}
     <section class="smCard"><h2>Points by quarter</h2><table><thead><tr><th scope="col">Average</th>${quarters.map(q => `<th scope="col">${{ H1: "1st half", H2: "2nd half" }[q] || q}</th>`).join("")}</tr></thead><tbody>${["away", "home"].map(w => `<tr><th scope="row">${esc(m[w].abbr)}</th>${quarters.map(q => `<td>${num(d.periods[q][w].mean)}</td>`).join("")}</tr>`).join("")}</tbody></table>
     <h2 class="gap">Team totals</h2><table><thead><tr><th scope="col">Middle half of sims</th><th scope="col">${esc(A)}</th><th scope="col">${esc(H)}</th></tr></thead><tbody>${(isNba(m) ? ["FGA", "3PA", "3PM", "FTA", "REB", "AST", "TOV", "STL", "BLK"] : ["PLAYS", "FD", "PASSY", "ATT", "RUSHY", "RUSH", "SACK", "TO"]).map(k => `<tr><th scope="row">${STAT[k]}</th>${["away", "home"].map(w => { const q = d.team[w][k].q; return `<td>${q[1]}–${q[3]}</td>`; }).join("")}</tr>`).join("")}</tbody></table>${foot}</section>
-    ${isNba(m) ? outCard(d, foot) : ""}${d.correlations?.pairs.length ? `<section class="smCard wide"><h2>What moves together</h2><p class="smLead">For same-game parlays. "Both" is how often both went over the line, or over the middle result where there is no line. "If unrelated" is what you'd get by multiplying the two chances.</p><div class="smScroll"><table><thead><tr><th scope="col">Pair</th><th scope="col">Link</th><th scope="col">Both</th><th scope="col">If unrelated</th></tr></thead><tbody>${d.correlations.pairs.slice(0, 10).map(([a, s1, b, s2, r, p, q, both]) => `<tr><th scope="row">${esc(names.get(a)?.name)} <small>${STAT[s1]}</small><br>${esc(names.get(b)?.name)} <small>${STAT[s2]}</small></th><td>${signed(r, 2)}</td><td><b>${pct(both)}</b></td><td>${pct(p * q)}</td></tr>`).join("")}</tbody></table></div><p class="smNote">Link runs from −1 (opposite) to +1 (always together).</p>${foot}</section>` : ""}</div>`;
+    ${isNba(m) ? outCard(d, foot) : ""}${d.players.some(p => p.season) ? aboveCard([d], foot) : ""}</div>`;
   }
   // Who is missing, with the minutes he has been playing, so it's clear whose absence matters.
   function outCard(d, foot) {
@@ -628,6 +628,61 @@ const SimPage = (() => {
     ${all && g ? `<section class="smCard"><h2>Games</h2><table><thead><tr><th scope="col">Average miss, ${g.n} games</th><th scope="col">Simulator</th><th scope="col">Closing line</th></tr></thead><tbody>${row("Margin, points", num(g.margin.sim), num(g.margin.line))}${row("Total, points", num(g.total.sim), num(g.total.line))}${row("Winner, Brier score", b3(g.win_brier.sim), b3(g.win_brier.line))}</tbody></table>${g.ats ? `<p class="smNote">Against the spread ${rec(g.ats)}, over/under ${rec(g.ou)}. You need about 52.4% to break even at −110.</p>` : `<p class="smNote">The simulator is aimed at the betting line, so the two should be about the same.</p>`}${foot}</section>` : ""}</div>`;
   }
 
+  // ---------- best plays ----------
+  // The rules here are replayed on past games by sim/backtest/plays.py and nba/plays.py, so change them together.
+  const PROPS = { nfl: ["PASSY", "RUSHY", "RECY", "REC"], nba: ["PTS", "REB", "AST", "3PM", "PRA"] }, LEADERS = { nfl: ["PASSY", "PASSTD", "RUSHY", "RECY", "REC", "TD"], nba: ["PTS", "REB", "AST", "3PM", "PRA"] };
+  const LEAST = { PASSY: 100, RUSHY: 15, RECY: 15, REC: 1.5, PTS: 8, REB: 3, AST: 2, "3PM": 1, PRA: 12 }, LISTED = ["PASSY", "CMP", "ATT", "PASSTD", "INT", "RUSHY", "RUSH", "LONGRUSH", "RECY", "REC", "LONGREC", "FGM", "KPTS", "TD"];
+  const ABOVE = .1, GAMES = 3, PLAYS = .5, PICKS = 10;
+  // The simulator's average and range before the pull toward the book.
+  const ownOf = x => x.line?.own || x, ownOver = l => l.raw ?? l.over / (1 - l.push);
+  const leagueOf = m => isNba(m) ? "nba" : "nfl", likely = p => p.p_play >= PLAYS;
+  // Players projected at least 10% over their average this season, biggest jump first. With no stat given, each player's biggest jump only.
+  function above(files, stat) {
+    const out = [];
+    for (const d of files) for (const p of d.players.filter(p => likely(p) && p.season?.games >= GAMES)) {
+      const all = (stat ? [stat] : PROPS[leagueOf(d.meta)]).filter(s => p.stats[s] && p.season[s] >= LEAST[s]).map(s => ({ d, p, stat: s, x: p.stats[s], average: p.season[s], up: ownOf(p.stats[s]).mean / p.season[s] - 1 })).filter(r => r.up >= ABOVE).sort((a, b) => b.up - a.up);
+      out.push(...all.slice(0, 1));
+    }
+    return out.sort((a, b) => b.up - a.up);
+  }
+  // Most of one stat. Touchdowns are ranked by the chance of scoring at all.
+  const leaders = (files, stat) => files.flatMap(d => d.players.filter(p => likely(p) && p.stats[stat]).map(p => ({ d, p, stat, x: p.stats[stat], value: stat === "TD" ? atLeastOne(p.stats[stat]) : ownOf(p.stats[stat]).mean }))).sort((a, b) => b.value - a.value);
+  // Where the simulator on its own is furthest from the book, one prop per player. The NFL has no free prices, so its lines count as even.
+  function gaps(files) {
+    const out = [];
+    for (const d of files) for (const p of d.players.filter(likely)) {
+      const nba = isNba(d.meta), all = Object.entries(p.stats).filter(([s, x]) => x.line && x.line.push < 1 && (nba ? x.line.book_over != null && x.line.price?.[1] != null : LISTED.includes(s))).map(([stat, x]) => {
+        const sim = ownOver(x.line), book = nba ? x.line.book_over : .5, over = sim > book;
+        return { d, p, stat, over, line: x.line.value, price: x.line.price?.[over ? 0 : 1] ?? null, sim: over ? sim : 1 - sim, book: over ? book : 1 - book, gap: Math.abs(sim - book) };
+      }).sort((a, b) => b.gap - a.gap);
+      out.push(...all.slice(0, 1));
+    }
+    return out.sort((a, b) => b.gap - a.gap);
+  }
+  const label = s => SHORT[s] || STAT[s], small = s => STAT[s].toLowerCase().replace("tds", "TDs").replace("anytime td", "touchdowns"), who = (r, note) => `<th scope="row"><button type="button" class="smName" data-player="${esc(r.p.id)}" data-stat="${esc(r.stat)}" data-in="${esc(r.d.meta.game)}">${esc(r.p.name)}</button><small>${esc(r.d.meta[r.p.team].abbr)} ${note}${r.p.p_play < .97 ? ` · ${pct(r.p.p_play)} to play` : ""}</small></th>`;
+  function aboveCard(files, foot, tested) {
+    const stats = PROPS[leagueOf(files[0].meta)], stat = stats.includes(st.prop) ? st.prop : null, list = above(files, stat).slice(0, 12), t = tested?.above;
+    return `<section class="smCard wide"><h2>Above their average</h2><p class="smLead">Players projected at least ${ABOVE * 100}% over their average this season, biggest jump first.</p><div class="smChips" role="group" aria-label="Prop">${[["all", "All props"], ...stats.map(s => [s, label(s)])].map(([k, x]) => `<button type="button" data-prop="${k}" aria-pressed="${k === (stat || "all")}">${x}</button>`).join("")}</div>${list.length ? `<table class="smPlays"><thead><tr><th scope="col">Player</th><th scope="col">Season</th><th scope="col">Sim</th><th scope="col">Line</th></tr></thead><tbody>${list.map(r => `<tr>${who(r, esc(small(r.stat)))}<td>${num(r.average)}</td><td><b>${num(ownOf(r.x).mean)}</b><small>+${Math.round(r.up * 100)}%</small></td><td>${r.x.line ? `${r.x.line.value}<small>${pct(ownOver(r.x.line))} over</small>` : "—"}</td></tr>`).join("")}</tbody></table>` : `<p class="smNote">${files.some(d => d.players.some(p => p.season)) ? "Nobody is projected that far over their average." : "Season averages come with each game's next simulation."}</p>`}<p class="smNote">Season and Sim are averages per game played. Sim is the simulator's own number, before it leans on the book, so player pages can differ.${t ? ` In a replay of this season, players like these beat their own average ${pct(t.beat[1])} of the time, against ${pct(t.rest[1])} for other players. They went over the book's line ${pct(t.line[1])} of the time, against ${pct(t.every[1])} for every player, because the line usually knows about the bigger role too. So this shows who is set up for more, not which overs to bet.` : " The book's line usually knows about a bigger role too, so compare the two before betting an over."}</p>${foot}</section>`;
+  }
+  function leadersCard(files, foot) {
+    return `<section class="smCard wide"><h2>Projected leaders</h2><p class="smLead">The highest averages across the day's games. Anyone can have a bigger day, so the range shows where 80% of sims land. These are the simulator's own numbers, before it leans on the book.</p><div class="smLeaders">${LEADERS[leagueOf(files[0].meta)].map(s => { const td = s === "TD"; return `<table class="smPlays"><thead><tr><th scope="col">${td ? "Touchdowns" : label(s)}</th><th scope="col">${td ? "Scores" : "Average"}</th><th scope="col">${td ? "Average" : "Range"}</th></tr></thead><tbody>${leaders(files, s).slice(0, 5).map(r => `<tr>${who(r, esc(`${r.p.team === "home" ? "vs" : "at"} ${r.d.meta[r.p.team === "home" ? "away" : "home"].abbr}`))}<td><b>${td ? pct(r.value) : num(r.value)}</b></td><td>${td ? r.x.mean.toFixed(2) : `${ownOf(r.x).q[0]}–${ownOf(r.x).q[4]}`}</td></tr>`).join("")}</tbody></table>`; }).join("")}</div>${foot}</section>`;
+  }
+  function gapsCard(files, foot, tested) {
+    const nba = files.length && isNba(files[0].meta), list = gaps(files).slice(0, PICKS), t = tested?.edges, rate = v => v[1] == null ? "—" : pct(v[1]);
+    const past = !t ? "" : `In a replay of this season, the ${PICKS} biggest gaps each day won ${rate(t.all)} of ${t.all[0].toLocaleString("en-US")} bets (unders ${rate(t.under)}, overs ${rate(t.over)}). ${t.got != null ? `At DraftKings' prices that ${t.got < 0 ? "lost" : "made"} ${Math.abs(t.got * 100).toFixed(1)}¢ per $1${t.range[0] < 0 && t.range[1] > 0 ? ", which is within the range of luck" : ""}.` : "At the usual −110 you need 52.4%, but we can't see NFL prop prices, and a lopsided bet costs more than that."}`;
+    return `<section class="smCard wide"><h2>Biggest edges</h2><p class="smLead">Where the simulator on its own is furthest from the book, one prop per player. Only games that haven't started.</p><p class="smAlert"><b>These edges aren't proven.</b> ${past || "Treat them as something to look into, not as picks."}</p>${list.length ? `<table class="smPlays"><thead><tr><th scope="col">Bet</th><th scope="col">Sim</th><th scope="col">Book</th><th scope="col">Edge</th></tr></thead><tbody>${list.map(r => `<tr>${who(r, `<b>${r.over ? "over" : "under"} ${r.line}</b> ${esc(small(r.stat))}${r.gap >= .35 ? " · check news" : ""}`)}<td>${pct(r.sim)}</td><td>${pct(r.book)}${r.price ? `<small>${price(r.price)}</small>` : ""}</td><td><b>+${Math.round(r.gap * 100)}</b></td></tr>`).join("")}</tbody></table>` : `<p class="smNote">No open props to compare right now.</p>`}<p class="smNote">Edge is Sim minus Book, in percentage points. ${nba ? "Book is the chance in DraftKings' price with its cut removed." : "No free source has NFL prop prices, so Book treats every line as even."} Player pages lean on the book, so chances there are closer to it.${list.some(r => r.gap >= .35) ? " A gap this big often means the book knows something we don't, so check the news first." : ""}</p>${foot}</section>`;
+  }
+  const dayKey = t => new Date(t).toLocaleDateString("en-CA"), dayName = k => k === dayKey(Date.now()) ? "Today" : new Date(k + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  async function playsHtml(ix) {
+    const days = [...new Set(ix.games.map(g => dayKey(g.kickoff)))].sort(), open = ix.games.filter(g => Date.parse(g.kickoff) > Date.now()).map(g => dayKey(g.kickoff)).sort()[0];
+    if (!days.length) return `<p class="smNote">No simulated games to pick from right now.</p>`;
+    const today = dayKey(Date.now()), pick = days.includes(st.day) ? st.day : days.includes(today) ? today : open || days.at(-1), rows = ix.games.filter(g => dayKey(g.kickoff) === pick);
+    const [tested, ...got] = await Promise.all([get("plays.json").catch(() => null), ...rows.map(g => get(g.file).catch(() => null))]), files = got.filter(Boolean), waiting = files.filter(d => Date.parse(d.meta.kickoff) > Date.now());
+    if (!files.length) throw Object.assign(new Error("Check your connection."), { missing: true });
+    const times = files.map(d => d.meta.as_of).sort(), foot = `<p class="smFoot">${files.length} ${files.length === 1 ? "game" : "games"} · oldest run ${esc(when(times[0]))} · ${files[0].meta.sims.toLocaleString()} sims each</p>`;
+    return `<div class="smChips" role="group" aria-label="Day">${days.filter(k => k >= today || k === pick).map(k => `<button type="button" data-day="${k}" aria-pressed="${k === pick}">${esc(dayName(k))}</button>`).join("")}</div>${files.length < rows.length ? `<p class="smAlert">${rows.length - files.length} of ${rows.length} games couldn't be loaded, so these lists miss their players.</p>` : ""}<div class="smGrid">${aboveCard(files, foot, tested)}${leadersCard(files, foot)}${gapsCard(waiting, foot, tested)}</div>`;
+  }
+
   // ---------- against the book ----------
   // The simulator next to today's odds, for the page of a game that hasn't started.
   const price = v => (v < 0 ? "−" : "+") + Math.abs(v), implied = v => v < 0 ? -v / (100 - v) : 100 / (v + 100), pays = v => v < 0 ? 100 / -v : v / 100, isPrice = v => Number.isFinite(v) && Math.abs(v) >= 100;
@@ -683,14 +738,14 @@ const SimPage = (() => {
   }
 
   // ---------- routing ----------
-  // #sim, #sim/record, #sim/<game>/<tab> and #sim/<game>/player/<id>/<stat>
-  // NBA pages have #sim/nba and #sim/nba/record. An NBA game's id starts with nba-, so its links look like the NFL's.
-  function hash() { const e = encodeURIComponent, home = st.league === "nba" ? "#sim/nba" : "#sim"; return st.top === "record" ? home + "/record" : !st.game ? home : st.player ? `#sim/${e(st.game)}/player/${e(st.player)}${st.stat ? "/" + st.stat : ""}` : `#sim/${e(st.game)}/${st.tab}`; }
+  // #sim, #sim/plays, #sim/record, #sim/<game>/<tab> and #sim/<game>/player/<id>/<stat>
+  // NBA pages have #sim/nba, #sim/nba/plays and #sim/nba/record. An NBA game's id starts with nba-, so its links look like the NFL's.
+  function hash() { const e = encodeURIComponent, home = st.league === "nba" ? "#sim/nba" : "#sim"; return st.top !== "games" ? `${home}/${st.top}` : !st.game ? home : st.player ? `#sim/${e(st.game)}/player/${e(st.player)}${st.stat ? "/" + st.stat : ""}` : `#sim/${e(st.game)}/${st.tab}`; }
   function readHash(h) {
     const p = String(h || "").split("/").slice(1).map(v => { try { return decodeURIComponent(v); } catch { return ""; } });
     const league = /^nba(-|$)/.test(p[0] || "") ? "nba" : "nfl";
     if (p[0] === "nba") p.shift();
-    if (p[0] === "record") return { league, top: "record" };
+    if (p[0] === "record" || p[0] === "plays") return { league, top: p[0] };
     if (!p[0]) return { league, top: "games", game: null, player: null };
     if (p[1] === "player") return { league, top: "games", game: p[0], tab: "box", player: p[2] || null, stat: STAT[p[3]] ? p[3] : null };
     return { league, top: "games", game: p[0], tab: TABS.some(t => t[0] === p[1]) ? p[1] : "game", player: null, stat: null };
@@ -698,13 +753,14 @@ const SimPage = (() => {
   let turn = 0;
   async function draw({ top = false } = {}) {
     const mine = ++turn;
-    if (!["replay", "yours"].includes(st.tab) || st.player || st.top === "record") stop();
+    if (!["replay", "yours"].includes(st.tab) || st.player || st.top !== "games") stop();
     let head = "", body, sample = false;
-    const nav = `<div class="smTabs main" role="group" aria-label="Simulator"><button type="button" data-top="games" ${st.top === "games" ? 'aria-current="page"' : ""}>Games</button><button type="button" data-top="record" ${st.top === "record" ? 'aria-current="page"' : ""}>Track record</button></div><div class="smSeg smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.league === k}">${t}</button>`).join("")}</div>`;
+    const nav = `<div class="smTabs main" role="group" aria-label="Simulator"><button type="button" data-top="games" ${st.top === "games" ? 'aria-current="page"' : ""}>Games</button><button type="button" data-top="plays" ${st.top === "plays" ? 'aria-current="page"' : ""}>Best plays</button><button type="button" data-top="record" ${st.top === "record" ? 'aria-current="page"' : ""}>Track record</button></div><div class="smSeg smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.league === k}">${t}</button>`).join("")}</div>`;
     if (!root.firstChild) root.innerHTML = `<h1>Game simulator</h1><p class="smNote" role="status">Loading…</p>`;
     charts.clear();
     try {
       if (st.top === "record") { const x = await get("record.json"); sample = x.sample; body = recordHtml(x); }
+      else if (st.top === "plays") { const ix = await get("index.json"); sample = ix.sample; body = await playsHtml(ix); }
       else {
         const ix = await get("index.json"), row = ix.games.find(g => g.game === st.game); sample = ix.sample;
         if (!st.game) body = gamesHtml(ix);
@@ -734,13 +790,15 @@ const SimPage = (() => {
   function onClick(e) {
     const b = e.target.closest("button"); if (!b || !root.contains(b)) return;
     const d = b.dataset;
-    if (d.league) go({ league: d.league, game: null, player: null, tab: "game", record: "all" });
+    if (d.league) go({ league: d.league, game: null, player: null, tab: "game", record: "all", prop: "all", day: null });
     else if (d.top) go({ top: d.top, game: null, player: null, tab: "game", at: 0, sim: 0 });
     else if (d.game) go({ game: d.game, tab: "game", player: null, at: 0, sim: 0, target: "margin" });
     else if (d.tab) { if (d.tab !== st.tab) stop(); go({ tab: d.tab, player: null }); }
     else if (d.run) get("index.json").then(ix => get(ix.games.find(g => g.game === st.game).file)).then(x => runOwn(x, +d.run)).catch(() => draw());
     else if (d.mode) go({ mode: d.mode }, false);
-    else if (d.player) go({ player: d.player, stat: d.stat || null, line: null });
+    else if (d.prop) go({ prop: d.prop }, false);
+    else if (d.day) go({ day: d.day }, false);
+    else if (d.player) go({ ...(d.in ? { game: d.in, top: "games", tab: "box" } : {}), player: d.player, stat: d.stat || null, line: null });
     else if ("back" in d) go({ player: null, tab: "box", line: null });
     else if (d.pick) go({ stat: d.pick, line: null }, false);
     else if (d.line) go({ line: +d.line }, false);
@@ -784,7 +842,7 @@ const SimPage = (() => {
     return draw();
   }
   const show = h => { st = { ...st, line: null, ...readHash(h) }; return draw({ top: true }); };
-  return { hoopPlays, hoopText, hoopBox, stretches, court, mount, show, hash, readHash, split, fair, edges, oddsHtml, playersHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT };
+  return { hoopPlays, hoopText, hoopBox, stretches, court, mount, show, hash, readHash, split, fair, above, leaders, gaps, edges, oddsHtml, playersHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 
