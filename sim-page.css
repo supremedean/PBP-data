@@ -107,3 +107,6 @@
 .smOdds{table-layout:fixed;font-variant-numeric:tabular-nums}.smOdds th:first-child{width:28%}#previewView .smOdds thead th{vertical-align:top}.smOdds thead small{display:block;font-weight:500}.smOdds tbody+tbody tr:first-child>*{border-top-width:2px!important}
 #previewView .smFull{min-height:44px;margin-top:14px;padding:0 18px;border-radius:var(--radius);background:var(--action);color:var(--on);font-size:14px;font-weight:700}
 @media(max-width:760px){#previewView .smOdds :is(th,td){padding-left:3px;padding-right:3px}.smOdds th:first-child{width:27%}}
+.smNight .pvPlayer{overflow-wrap:anywhere}.smNight{table-layout:fixed;font-variant-numeric:tabular-nums}.smNight th:first-child{width:34%}.smNight small{display:block;font-weight:500;color:var(--pp-text-muted);white-space:nowrap}#previewView .smNight :is(th,td){padding-left:3px;padding-right:3px}
+@media(max-width:480px){.smNight th:first-child{width:30%}#previewView .smNight :is(th,td){padding-left:1px;padding-right:1px}}
+@media(max-width:360px){#previewView .smNight :is(td,small,.pvPlayer){font-size:12px}#previewView .smNight small{font-size:11px;letter-spacing:-.02em}}
