@@ -26,6 +26,7 @@ Free static hosting (\$0/month) + twice-daily automated schedule refreshes + bui
 - `test-props.mjs`: replays the season to grade the projections and writes `data/model-report.json`, shown under Track record.
 - `sim/`: the NFL simulator, in progress. See `sim/REPORTS.md`. Each upcoming game's page compares it with the odds. `data/sim/` holds its dated copies of lines and injury reports.
 - `nba/`: the NBA game simulator behind the NBA side of the Simulator tab. `nba/live.py` runs it on its own schedule and writes `data/sim-nba/`. See [`nba/REPORTS.md`](nba/REPORTS.md).
+- `tennis/`: results, ratings and serve stats behind the Tennis tab, written to `data/tennis/` twice a day. `tennis-page.js` and `tennis-page.css` draw the tab and read live scores from ESPN. The serve stats may not be used commercially. See [`tennis/REPORTS.md`](tennis/REPORTS.md).
 - `firsttd/`: the first touchdown model behind the first touchdown odds. See [`firsttd/REPORTS.md`](firsttd/REPORTS.md) for how it works and how well it does. `data/firsttd/` holds its projections, the checked first touchdown of every game since 2016 and the track record. `firsttd-page.js` and `firsttd-page.css` draw the First TD tab (off, see The vault) and the First touchdown section on each simulated game and each upcoming NFL game's page. `.github/workflows/firsttd.yml` updates the data daily, after injury reports and before kickoffs.
 
 ## The vault
