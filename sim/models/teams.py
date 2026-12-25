@@ -28,16 +28,14 @@ def rank(tab, code, value):
     return out
 
 
-def leftovers(plays, p):
-    """One row per game and offense. For each model: `r_` the surplus over the league and `w_` how much evidence it rests on."""
-    sub = lg.subsets(lg.label(plays))
-    keys = ["game_id", "posteam", "defteam"]
-    out = plays.filter(pl.col("posteam").is_not_null()).group_by(keys).agg(pl.col("season").first(), pl.col("week").first(), pl.col("kickoff").first(), pl.col("home_team").first())
+def surplus(plays, p):
+    """For each model, its plays with `r`, the surplus over the league, and `w`, how much evidence each play holds."""
+    # A scramble is listed under the runner only.
+    plays = plays.with_columns(pl.when(pl.col("qb_scramble") == 1).then(pl.coalesce("passer_player_id", "rusher_player_id")).otherwise("passer_player_id").alias("passer_player_id"))
+    sub, out = lg.subsets(lg.label(plays)), {}
 
     def add(name, d, r, w):
-        nonlocal out
-        g = d.select(keys).with_columns(pl.Series("r", np.asarray(r, float)), pl.Series("w", np.broadcast_to(np.asarray(w, float), len(d)).copy())).group_by(keys).agg(pl.col("r").sum().alias(f"r_{name}"), pl.col("w").sum().alias(f"w_{name}"))
-        out = out.join(g, on=keys, how="left")
+        out[name] = d.select("game_id", "posteam", "defteam", "passer_player_id", "rusher_player_id", "receiver_player_id").with_columns(pl.Series("r", np.asarray(r, float)), pl.Series("w", np.broadcast_to(np.asarray(w, float), len(d)).copy()))
 
     def yes_no(name, d, chance, hit):
         add(name, d, hit.cast(pl.Float64).fill_null(0).to_numpy() - chance, chance * (1 - chance))
@@ -73,6 +71,15 @@ def leftovers(plays, p):
     spread("pace", moving, p.dt, lg.moving_code(moving), moving["dt"].to_numpy())
     normal = sub["normal"]
     yes_no("flag", normal, p.flag[lg.flag_code(normal)], (normal["play_type"] == "no_play") & (normal["penalty"] == 1))
+    return out
+
+
+def leftovers(plays, p):
+    """The surplus added up by game and offense: columns r_<model> and w_<model>."""
+    keys = ["game_id", "posteam", "defteam"]
+    out = plays.filter(pl.col("posteam").is_not_null()).group_by(keys).agg(pl.col("season").first(), pl.col("week").first(), pl.col("kickoff").first(), pl.col("home_team").first())
+    for name, d in surplus(plays, p).items():
+        out = out.join(d.group_by(keys).agg(pl.col("r").sum().alias(f"r_{name}"), pl.col("w").sum().alias(f"w_{name}")), on=keys, how="left")
     return out.with_columns(pl.col("^[rw]_.*$").fill_null(0.0)).sort("kickoff", "game_id", "posteam")
 
 

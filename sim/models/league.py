@@ -291,6 +291,10 @@ class League:
             coefs = [raw.pop(k) for k in sorted(k for k in list(raw) if k.startswith(name + "__"))]
             setattr(self, name, Logit([coefs[0], *coefs[1:]]))
         self.__dict__.update(raw)
+        # Punts sorted within each spot: ordinary ones by where the receiving team starts, then returns for a score and muffs.
+        spots = np.repeat(np.arange(len(self.punt_start) - 1), np.diff(self.punt_start))
+        self.punt_events = self.punt_events[np.lexsort((self.punt_events[:, 0], self.punt_events[:, 1] != 0, spots))]
+        self.punt_plain = np.array([(self.punt_events[a:b, 1] == 0).mean() if b > a else 1.0 for a, b in zip(self.punt_start[:-1], self.punt_start[1:])] + [1.0])
 
 
 if __name__ == "__main__":

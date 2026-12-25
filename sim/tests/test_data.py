@@ -185,7 +185,7 @@ def test_team_models_ignore_later_games(store):
     from sim.project import project
     game = "2024_15_BUF_DET"
     at = pregame(store.table("schedule").filter(pl.col("game_id") == game)["kickoff"][0])
-    a, b = (project(s, game, at, sims=300, seed=4)[2].score for s in (store, poisoned(store, at)))
-    assert (a == b).all()
+    a, b = (project(s, game, at, sims=300, seed=4, step_sims=0) for s in (store, poisoned(store, at)))
+    assert (a.game.score == b.game.score).all() and all((a.box[k] == b.box[k]).all() for k in a.box)
     with pytest.raises(ValueError):
         project(store, game, at + timedelta(seconds=1), sims=10)
