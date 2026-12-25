@@ -86,6 +86,15 @@ test("the last step of each factor chart is the projection shown elsewhere", () 
   for (const [d] of games) { near(add(d.factors.margin), d.margin.mean, .05); for (const p of d.players) for (const [k, x] of Object.entries(p.stats)) if (d.factors.players[p.id][k]) near(add(d.factors.players[p.id][k]), x.mean, .05); }
 });
 
+test("the track record says which weeks are a backtest and what overs alone would score", () => {
+  const w = (week, live) => ({ week, live });
+  assert.equal(P.weeksNote([w(14, false), w(15, false)]), "These weeks are a backtest, replayed after the games. Live grades start with week 16.");
+  assert.equal(P.weeksNote([w(14, false), w(15, false), w(16, true)]), "1 week graded live, from projections published before kickoff. 2 weeks are a backtest, replayed after the games.");
+  assert.equal(P.weeksNote([w(16, true), w(17, true)]), "2 weeks graded live, from projections published before kickoff.");
+  assert.match(P.overNote({ calibration: [[.4, .45, 600, .02], [.5, .5, 400, .02]] }), /Overs hit 47\.0% of the time on all 1,000 props graded, and always giving that share would score 0\.249\./);
+  assert.equal(P.overNote({ calibration: [] }), "");
+});
+
 test("names from the data cannot inject markup", () => {
   const bad = '<img src=x onerror=1>"', c = P.waterfall(300, { labels: [bad, "b"], notes: [bad, bad] }, [1, 2], { title: bad });
   assert.ok(!c.svg.includes("<img"));
