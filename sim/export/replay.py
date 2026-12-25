@@ -98,4 +98,4 @@ def build(log, sims, players, meta, sample=False, stored=STORED):
                     "k": pack([index[tuple(c)] for c in code[row].tolist()]), "c": pack(log["clock"][row] - log["end_clock"][row]), "y": pack(np.where(kick[row], 0, log["yl"][row])),
                     "g": pack(log["yards"][row] + 50), "d": pack(np.where(log["down"][row] == 0, 0, 4 * (log["togo"][row] - 1) + log["down"][row])),
                     "a": pack(actor[row] + 1), "w": pack(np.round(home[row] * 90).astype(int))})
-    return {"schema": 1, "sample": sample, "game": meta["game"], "as_of": meta["as_of"], "seed": meta["seed"], "players": [p["id"] for p in players], "codes": codes.tolist(), "featured": named, "sims": out}
+    return {"schema": 1, "sample": sample, "game": meta["game"], "as_of": meta["as_of"], "seed": meta["seed"], "of": sims, "players": [p["id"] for p in players], "names": [[p["name"], p["team"]] for p in players], "codes": codes.tolist(), "featured": named, "sims": out}

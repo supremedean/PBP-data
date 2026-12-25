@@ -55,7 +55,7 @@ A distribution with a market line also has `line`:
 | Key | Contents |
 |---|---|
 | `schema`, `sample` | 1, and true for made-up data |
-| `meta` | `game`, `espn`, `season`, `week`, `kickoff`, `as_of`, `sims`, `seed`, `versions`, `neutral`, `venue`, `roof`, `home` and `away` (`abbr`, `name`, `color`), `market` (`home_by`, `total`, `at`, `book`), `weather`, `out` (`name`, `team`, `pos`, `status`), `unused` (inputs shown but not used in the projection) |
+| `meta` | `game`, `espn`, `season`, `week`, `kickoff`, `as_of`, `sims`, `seed`, `versions`, `neutral`, `venue`, `roof`, `home` and `away` (`abbr`, `name`, `color`), `market` (`home_by`, `total`, `at`, `book`), `weather`, `out` (`name`, `team`, `pos`, `status`), `unused` (inputs shown but not used in the projection), optional `inactives` (`at`, `home` and `away` lists of names) |
 | `win` | `home`, `away`, `tie`, adding to 1, and `overtime` |
 | `margin`, `total` | Distributions, home minus away for margin. `line.over` on margin means the home team covers |
 | `score` | `home` and `away` distributions |
@@ -79,7 +79,10 @@ A stat a player almost never records (mean under 0.02) is left out.
 
 ## Replay file
 
-`{"schema", "sample", "game", "as_of", "players": [id, ..], "codes": [[side, kind, result, scored, try_points], ..], "featured": {"typical": 17, ...}, "sims": [..]}`
+`{"schema", "sample", "game", "as_of", "seed", "of": 10000, "players": [id, ..], "names": [[name, "home"|"away"], ..], "codes": [[side, kind, result, scored, try_points], ..], "featured": {"typical": 17, ...}, "sims": [..]}`
+
+`of` is how many sims the stored ones were picked from. The file may be older than the game file, because runs close to kickoff only rewrite the game file.
+So it carries its own names and times, and the page shows those. An index row with `"replay": null` has no replay yet.
 
 One sim is `{"home": 27, "away": 20, "periods": [41, 44, 38, 45], "pass": [[0, player], ..], k, c, y, g, d, a, w}`. The one-letter fields are strings with one character per play:
 
