@@ -4,7 +4,7 @@
 
 Checked 2026-12-25 (UTC), with 224 of 272 regular-season games finished. No simulator code exists yet, and no existing file was changed.
 
-**Status:** waiting for Dean's review. nflverse, ESPN and Open-Meteo's forecast and Historical Forecast APIs were tested directly. The Previous Runs API was only checked in its documentation.
+**Status:** waiting for Dean's review. nflverse, ESPN and Open-Meteo were tested directly, except Open-Meteo's Single Runs API, which was only checked in its documentation.
 
 ### 1. What changes the plan
 
@@ -13,7 +13,7 @@ Checked 2026-12-25 (UTC), with 224 of 272 regular-season games finished. No simu
 | 1 | ESPN's feed carries no NFL prop prices. None of the 154,845 entries across all 224 finished games has one. NBA entries do. This is the feed, not a bug in our parser. | No-vig price, fair odds against the book, and Brier against the closing price cannot be computed for NFL today. |
 | 2 | ESPN still serves opening and last lines for all 224 finished games of 2026, but returned nothing for the 20 games tried from 2022 to 2025. We have saved only 70 games. | The test against DraftKings lines can cover all of 2026 (about 9,600 props) for free, but no earlier season. |
 | 3 | nflverse injury files have one row per player per week, holding the final status. The modified time exists for 2020 to 2024 and is gone from 2025. | Day-by-day practice history cannot be rebuilt for past seasons, and 2025 on needs a conservative publication-time rule. |
-| 4 | Open-Meteo's Historical Forecast API stitches together the first few hours of each model run. | It is close to observed weather, so using it as a pre-game forecast would leak. Fixed-lead forecasts mostly start in January 2024. |
+| 4 | Open-Meteo's Historical Forecast API stitches together the first few hours of each model run. | It is close to observed weather, so using it as a pre-game forecast would leak. True day-ahead wind, rain and snow forecasts start in 2024. |
 | 5 | Participation data exists for 2020 to 2025, including coverage type. There is no 2026 file. | More useful than the brief assumed, but only for fitting, never as a current-season input. |
 | 6 | The only scheduled workflow run on record started at 19:19 UTC, for a 13:00 UTC slot. | GitHub cannot promise a run 30 minutes before kickoff. |
 | 7 | 200 full sample games take about 1.1 MB of JSON, 217 to 252 KB gzipped. | They do not fit in a 300 KB game file. |
@@ -90,12 +90,12 @@ Gaps to handle:
 - **Game rosters** have `active` and `didNotPlay` flags. How soon they fill in before kickoff has to be watched on a live game day.
 - **Playoffs.** The feed already has placeholder games for 16 to 18 January 2027.
 
-#### Weather, Open-Meteo (Forecast and Historical Forecast tested; the rest from documentation)
+#### Weather, Open-Meteo (all tested in Buffalo except Single Runs)
 
 | API | What it returns | Starts | Use |
 |---|---|---|---|
 | Forecast | Current forecast, including gusts and snowfall | Now | Upcoming games |
-| Previous Runs | Value predicted 1 to 7 days earlier. Gusts are not listed. | January 2024 for most models; GFS temperature March 2021 | Backtests from 2024 |
+| Previous Runs | Value predicted 1 to 7 days earlier | December samples: temperature from 2021; wind, gusts, rain and snow in 2024 and 2025 but empty for 2021 to 2023 | Backtests from 2024 |
 | Historical Forecast | First hours of each run, stitched together | Full hourly data returned for 2022 in Buffalo | Measuring weather effects only |
 | Single Runs | One full model run | March 2024 for ECMWF, April 2026 for most others | Cross-check |
 
