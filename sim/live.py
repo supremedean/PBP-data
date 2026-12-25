@@ -279,11 +279,15 @@ def refresh():
 
 
 def publish_games(rows):
+    from picks import save as picks
+    odds = picks.fetch_odds("nfl", [r["espn"] for r in rows])
+
     def change():
         copy(OUT, DATA, rows)
+        picks.publish("nfl", rows, odds)
         # Our sightings of lines and injuries were dropped by the reset, so look again on top of the newest files.
         snapshot()
-    return publish(f"Update simulations for {len(rows)} game{'s' if len(rows) != 1 else ''}", change)
+    return publish(f"Update simulations for {len(rows)} game{'s' if len(rows) != 1 else ''}", change, ("data/sim", "data/picks/nfl"))
 
 
 # ---- the loop
