@@ -10,6 +10,7 @@ A game is simulated once its betting line is out, again on the day, and a last t
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
 import traceback
@@ -196,11 +197,20 @@ def anything_due(games, index, at):
     return bool(due(games, index, at, lambda g: True)) or bool(look and look - at <= REACH)
 
 
-def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep):
-    """Does what is due, then waits for the next lineups. Returns True when games are still ahead as this run's time ends."""
-    end, failed = clock() + timedelta(minutes=minutes), {}
+def code_version():
+    """The code on disk. sync() can bring in newer code while a run waits, and a run must not mix the two."""
+    return subprocess.run(["git", "rev-parse", "HEAD:nba", "HEAD:sim"], cwd=ROOT, capture_output=True, text=True).stdout
+
+
+def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version=lambda: ""):
+    """Does what is due, then waits for the next lineups. Returns True when a fresh run should take over: games are still ahead as
+    this run's time ends, or the code changed while it waited."""
+    end, failed, began = clock() + timedelta(minutes=minutes), {}, version()
     while True:
         games, index = state(clock())
+        if version() != began:
+            print("the code changed, so a fresh run takes over", flush=True)
+            return True
         jobs = [j for j in due(games, index, clock(), lineups_out) if failed.get((j.game["game_id"], j.kind), 0) < 2]
         if jobs:
             good = {int(r["espn"]) for r in work(jobs)}
@@ -253,7 +263,7 @@ def main():
     if a.all:
         jobs = [Job(g, "by hand") for g in state(now())[0] if g["spread"] is not None]
         sys.exit(0 if not jobs or len(work(jobs)) == len(jobs) else 1)
-    again = loop(a.minutes, work, state, feed.lineups_out)
+    again = loop(a.minutes, work, state, feed.lineups_out, version=code_version if a.publish else lambda: "")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"again={'true' if again else 'false'}\n")

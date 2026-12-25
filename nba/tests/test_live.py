@@ -131,6 +131,12 @@ def test_a_failing_game_is_not_tried_forever():
     assert len(tries) <= 2
 
 
+def test_new_code_hands_over_to_a_fresh_run():
+    versions, work = iter(["a", "b"]), []
+    assert live.loop(320, work.append, lambda at: ([game(1, AT + timedelta(hours=9))], NONE), None, lambda: AT, None, lambda: next(versions)) is True
+    assert work == []
+
+
 def test_nothing_is_published_after_the_tip(tmp_path, files):
     main, row, replay, past = files[0]
     live.save(tmp_path / "raw", main, row, replay, past)
