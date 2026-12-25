@@ -42,17 +42,18 @@ class Strength:
         return (total + margin) / 2, (total - margin) / 2
 
 
-def anchor(league, shifts, targets, sims=2000, seed=0, rounds=3):
+def anchor(league, shifts, targets, sims=2000, seed=0, rounds=3, cast=None):
     """Adds the quality shifts that bring simulated points to the targets. One entry in each list per game.
 
     Games are simulated side by side, which is much faster than one at a time. Returns new shifts and the quality added.
+    With `cast` (made for `sims` copies of the same games), the target holds with those players on the field.
     """
     n, targets = len(shifts), np.asarray(targets, float).T
     names, q = sorted(set(QUALITY).union(*shifts)), np.zeros((2, n))
     base = {k: np.stack([s.get(k, np.zeros(2)) for s in shifts], 1) for k in names}
     for r in range(rounds):
         now = {k: base[k] + QUALITY.get(k, 0) * q for k in names}
-        g = Game(league, sims * n, seed + r, shifts={k: np.repeat(v, sims, 1) for k, v in now.items()})
+        g = Game(league, sims * n, seed + r, shifts={k: np.repeat(v, sims, 1) for k, v in now.items()}, cast=cast)
         g.play()
         q = np.clip(q + (targets - g.score.reshape(2, n, sims).mean(2)) / RESPONSE * (1 if r == 0 else 0.7), -25, 25)
     return [{k: base[k][:, j] + QUALITY.get(k, 0) * q[:, j] for k in names} for j in range(n)], q.T

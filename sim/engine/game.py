@@ -25,7 +25,7 @@ FIELDS = {"sim": np.int32, "step": np.int16, "qtr": np.int8, "clock": np.int16, 
 NOBODY = -1  # in the passer and player columns of the log
 # How far an offense strays from its expected level in a single game, beyond luck on each play (standard deviation of the
 # shift). Game plans, matchups and form are not known in advance. Measured on 2021 to 2023 by sim.backtest.tune.
-WOBBLE = {"passes": 0.28, "sack": 0.33, "scramble": 0.50, "air": 0.18, "intercept": 0.31, "complete": 0.15, "after_catch": 0.14, "run_yards": 0.13, "go": 0.69, "pace": 0.38, "flag": 0.14}
+WOBBLE = {"passes": 0.32, "sack": 0.33, "scramble": 0.50, "air": 0.18, "intercept": 0.31, "complete": 0.19, "after_catch": 0.14, "run_yards": 0.13, "go": 0.69, "pace": 0.38, "flag": 0.14}
 MAX_STEPS = 400
 
 
