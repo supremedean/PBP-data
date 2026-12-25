@@ -229,24 +229,45 @@ const SimPage = (() => {
     out += `<polyline class="line sim" points="${pts.map(([a, v]) => `${a.toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}"/><circle class="dot" cx="${x.toFixed(1)}" cy="${Y(now).toFixed(1)}" r="5"/>` + text(x + 9, clamp(Y(now) + 4, 14, base), pct(now), { c: "strong" });
     return { svg: svg(w, 150, `${teams[0].abbr} win probability, now ${pct(now)}`, out), now };
   }
-  function field(w, plays, drive, i, teams) {
-    const h = clamp(w * .36, 150, 270), zone = w / 12, px = v => zone + v / 100 * (w - 2 * zone), spot = (side, y) => side === 1 ? 100 - y : y, p = plays[i], next = plays[i + 1];
-    let out = `<rect class="turf" width="${w}" height="${h}" rx="8"/><rect class="end1" x="0" width="${zone}" height="${h}" rx="8"/><rect class="end0" x="${w - zone}" width="${zone}" height="${h}" rx="8"/>`;
-    for (let v = 0; v <= 100; v += 10) { out += `<line class="yard" x1="${px(v)}" x2="${px(v)}" y1="0" y2="${h}"/>`; if (v % 20 === 10 || v === 50) out += text(px(v), h - 6, v > 50 ? 100 - v : v, { end: "middle", c: "yardNo" }); }
-    out += `<text class="zone" transform="translate(${zone / 2 + 4} ${h / 2}) rotate(-90)" text-anchor="middle">${esc(teams[1].abbr)}</text><text class="zone" transform="translate(${w - zone / 2 + 4} ${h / 2}) rotate(-90)" text-anchor="middle">${esc(teams[0].abbr)}</text>`;
-    const seen = drive.plays.filter(q => q.i <= i && !isKick(q) && q.kind !== PENALTY), lane = Math.min(18, (h - 46) / Math.max(1, seen.length)), y0 = 16;
-    const finish = q => { const n = plays[q.i + 1]; if (q.scored === TOUCHDOWN) return 0; if (q.kind <= SPIKE) return q.result === INTERCEPTED ? q.y : clamp(q.y - q.gain, 0, 100); if (q.kind === FIELD_GOAL) return 0; return n && !isKick(n) ? 100 - n.y : q.y; };
-    seen.forEach((q, j) => {
-      const a = px(spot(q.side, q.y)), b = px(spot(q.side, finish(q))) + (q.scored === TOUCHDOWN || q.kind === FIELD_GOAL ? (q.side ? zone / 2 : -zone / 2) : 0), y = y0 + j * lane, air = q.kind === PASS || q.kind === PUNT || q.kind === FIELD_GOAL, bad = q.kind <= SPIKE && (q.result === INTERCEPTED || q.result === FUMBLE_LOST) || q.kind === FIELD_GOAL && q.result !== GOOD, cls = `play s${q.side}${air ? " air" : ""}${q.i === i ? " now" : ""}`;
-      out += Math.abs(a - b) < 2 ? `<circle class="stop s${q.side}" cx="${a.toFixed(1)}" cy="${y.toFixed(1)}" r="3"/>` : `<line class="${cls}" x1="${a.toFixed(1)}" x2="${b.toFixed(1)}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/><circle class="stop s${q.side}" cx="${b.toFixed(1)}" cy="${y.toFixed(1)}" r="${q.i === i ? 5 : 3}"/>`;
-      if (bad) out += `<path class="lost" d="M${b - 5} ${y - 5}l10 10m0 -10l-10 10"/>`;
-    });
-    if (next && !isKick(next) && next.down && !p.scored) {
-      const x = px(spot(next.side, next.y)), goal = next.togo >= next.y ? null : px(spot(next.side, next.y - next.togo));
-      out += `<line class="scrim" x1="${x}" x2="${x}" y1="0" y2="${h}"/>` + (goal == null ? "" : `<line class="first" x1="${goal}" x2="${goal}" y1="0" y2="${h}"/>`);
-      out += `<path class="arrow s${next.side}" d="M${x + (next.side ? 4 : -4)} ${h - 30}l${next.side ? 9 : -9} 6l${next.side ? -9 : 9} 6z"/>`;
+  // The field, drawn the way it looks on TV: blue line for the ball, yellow for the first down.
+  const football = `<ellipse class="fbSkin" rx="8.500" ry="5.500"/><path class="fbLace" d="M-3.500 0h7M-2-1.700v3.400M0-1.700v3.400M2-1.700v3.400"/>`.replace(/(\d)00\b/g, "$1");
+  const fieldH = w => Math.round(clamp(w * .4, 184, 400));
+  const laneY = (w, n) => { const h = fieldH(w), room = h * .5, lane = Math.min(w < 560 ? 13 : 20, room / Math.max(1, n)), top = h * .26 + Math.max(0, (room - lane * n) / 2); return j => top + (j + .5) * lane; };
+  function field(w, plays, drive, i, teams, move = 0) {
+    const h = fieldH(w), zone = w / 12, px = v => zone + v / 100 * (w - 2 * zone), spot = (side, y) => side === 1 ? 100 - y : y, p = plays[i], next = plays[i + 1], yd = (w - 2 * zone) / 100, small = w < 560, f = v => v.toFixed(1), color = t => /^#[0-9a-f]{6}$/i.test(t.color || "") ? t.color : "#53667e";
+    let out = `<rect class="turf" width="${w}" height="${f(h)}"/>`;
+    for (let v = 0; v < 100; v += 10) out += `<rect class="mow" x="${f(px(v))}" width="${f(yd * 5)}" height="${f(h)}"/>`;
+    // End zones carry the club's color and nickname.
+    for (const [t, x, turn] of [[teams[1], 0, -90], [teams[0], w - zone, 90]]) {
+      const word = String(t.name || t.abbr).split(" ").at(-1).toUpperCase(), size = Math.min(zone * .56, h * .86 / (word.length * .66));
+      out += `<rect x="${f(x)}" width="${f(zone)}" height="${f(h)}" fill="${color(t)}"/><text class="zone" transform="translate(${f(x + zone / 2)} ${f(h / 2)}) rotate(${turn})" text-anchor="middle" dominant-baseline="central" style="font-size:${f(size)}px;fill:${inkOn(color(t))}">${esc(word)}</text>`;
     }
-    return svg(w, h, `Field. ${teams[drive.side].abbr} drive, ${seen.length} plays so far.`, out);
+    for (let v = 0; v <= 100; v += small ? 10 : 5) out += `<line class="${v % 100 ? "yard" : "goal"}" x1="${f(px(v))}" x2="${f(px(v))}" y1="0" y2="${f(h)}"/>`;
+    let marks = ""; for (let v = 1; v < 100; v++) if (small ? v % 2 && v % 5 : v % 5) for (const [a, b] of [[4, 5], [h * .4, 5], [h * .6 - 5, 5], [h - 9, 5]]) marks += `M${f(px(v))} ${f(a)}v${b}`;
+    out += `<path class="hash" d="${marks}"/>`;
+    for (let v = 10; v <= 90; v += 10) { const n = String(v > 50 ? 100 - v : v), size = small ? 13 : clamp(yd * 3, 17, 26); for (const [y, r] of [[h * .13, 180], [h * .87, 0]]) out += `<text class="yardNo" transform="translate(${f(px(v))} ${f(y)}) rotate(${r})" text-anchor="middle" dominant-baseline="central" style="font-size:${f(size)}px;letter-spacing:${f(yd * .5)}px">${n}</text>`; }
+    out += `<rect class="edge" x="1.500" y="1.500" width="${w - 3}" height="${f(h - 3)}"/>`.replace(/1\.500/g, "1.5");
+    const seen = drive.plays.filter(q => q.i <= i && !isKick(q) && q.kind !== PENALTY), rowY = laneY(w, seen.length);
+    const finish = q => { const n = plays[q.i + 1]; if (q.scored === TOUCHDOWN) return 0; if (q.kind <= SPIKE) return q.result === INTERCEPTED ? q.y : clamp(q.y - q.gain, 0, 100); if (q.kind === FIELD_GOAL) return 0; return n && !isKick(n) ? 100 - n.y : q.y; };
+    // Where the ball is now, with the ground still to gain.
+    const live = next && !isKick(next) && next.down && !p.scored, x = live ? px(spot(next.side, next.y)) : null;
+    if (live) {
+      const goal = next.togo >= next.y ? null : px(spot(next.side, next.y - next.togo)), aim = goal ?? px(spot(next.side, 0));
+      out += `<rect class="togo" x="${f(Math.min(x, aim))}" width="${f(Math.abs(aim - x))}" height="${f(h)}"/><line class="scrim" x1="${f(x)}" x2="${f(x)}" y1="0" y2="${f(h)}"/>` + (goal == null ? "" : `<line class="first" x1="${f(goal)}" x2="${f(goal)}" y1="0" y2="${f(h)}"/>`);
+    }
+    let ball = live ? [x, h / 2] : null, route = "", chip = "";
+    seen.forEach((q, j) => {
+      const a = px(spot(q.side, q.y)), b = px(spot(q.side, finish(q))) + (q.scored === TOUCHDOWN || q.kind === FIELD_GOAL ? (q.side ? zone / 2 : -zone / 2) : 0), y = rowY(j), now = q.i === i, air = q.kind === PASS || q.kind === PUNT || q.kind === FIELD_GOAL, bad = q.kind <= SPIKE && (q.result === INTERCEPTED || q.result === FUMBLE_LOST) || q.kind === FIELD_GOAL && q.result !== GOOD;
+      const far = Math.abs(a - b), path = `M${f(a)} ${f(y)}` + (air ? `Q${f((a + b) / 2)} ${f(y - Math.min(h * .3, far * .32))} ${f(b)} ${f(y)}` : `L${f(b)} ${f(y)}`);
+      if (far >= 2) out += (now ? `<path class="casing" d="${path}"/>` : "") + `<path class="play${air ? " air" : ""}${now ? " now" + (move ? " draw" : "") : ""}" pathLength="1" d="${path}"${now && move ? ` style="--t:${move}ms"` : ""}/>`;
+      out += `<circle class="stop${now ? " now" : ""}" cx="${f(a)}" cy="${f(y)}" r="${now ? 3.5 : 2.5}"/>`;
+      if (bad) out += `<path class="lost" d="M${f(b - 6)} ${f(y - 6)}l12 12m0 -12l-12 12"/>`;
+      if (now) { ball = [b, y]; if (far >= 2) route = path; if (q.kind <= SCRAMBLE && !q.scored && !bad && q.gain) { const s = (q.gain > 0 ? "+" : "−") + Math.abs(q.gain), dir = b >= a ? 1 : -1, wide = 14 + s.length * 8; chip = `<g class="gain${q.gain < 0 ? " loss" : ""}" transform="translate(${f(clamp(b + dir * (13 + wide / 2), wide / 2 + 3, w - wide / 2 - 3))} ${f(y)})"><rect x="${-wide / 2}" y="-10" width="${wide}" height="20" rx="4"/><text text-anchor="middle" dominant-baseline="central">${s}</text></g>`; } }
+    });
+    out += chip;
+    if (ball) out += route && move ? `<g class="fbBall go" style="--t:${move}ms;offset-path:path('${route}')">${football}</g>` : `<g class="fbBall" transform="translate(${f(ball[0])} ${f(ball[1])})">${football}</g>`;
+    const where = live ? ` Ball on ${next.y === 50 ? "midfield" : `the ${teams[next.y > 50 ? next.side : 1 - next.side].abbr} ${next.y > 50 ? 100 - next.y : next.y}`}, ${["", "1st", "2nd", "3rd", "4th"][next.down]} and ${next.togo >= next.y ? "goal" : next.togo}.` : "";
+    return svg(w, Math.round(h), `Field. ${teams[drive.side].abbr} drive, ${seen.length} plays so far.${where}`, out);
   }
 
   const clubColor = t => /^#[0-9a-f]{6}$/i.test(t.color || "") ? t.color : "#53667e";
@@ -256,9 +277,9 @@ const SimPage = (() => {
   function cheer(w, plays, drive, i, teams, name) {
     const p = plays[i];
     if (!p.points) return "";
-    const h = clamp(w * .36, 150, 270), zone = w / 12, team = teams[p.to], club = clubColor(team), field = p.scored === THREE, safety = p.scored === SAFETY, back = p.scored === DEFENSIVE_TOUCHDOWN || isKick(p), rows = drive.plays.filter(q => q.i <= i && !isKick(q) && q.kind !== PENALTY).length;
+    const h = fieldH(w), zone = w / 12, team = teams[p.to], club = clubColor(team), field = p.scored === THREE, safety = p.scored === SAFETY, back = p.scored === DEFENSIVE_TOUCHDOWN || isKick(p), rows = drive.plays.filter(q => q.i <= i && !isKick(q) && q.kind !== PENALTY).length;
     // The away side drives right. A safety happens in that same end zone, because the other team is backed up there.
-    const right = p.to === 1, x = right ? w - zone / 2 : zone / 2, spot = p.side === 1 ? 100 - p.y : p.y, from = zone + spot / 100 * (w - 2 * zone), y0 = back || safety ? h / 2 : 16 + Math.max(0, rows - 1) * Math.min(18, (h - 46) / Math.max(1, rows)), y1 = field ? h / 2 - 22 : h / 2, lift = field ? h * .3 : p.kind === PASS && !back ? h * .16 : 0;
+    const right = p.to === 1, x = right ? w - zone / 2 : zone / 2, spot = p.side === 1 ? 100 - p.y : p.y, from = zone + spot / 100 * (w - 2 * zone), y0 = back || safety ? h / 2 : laneY(w, rows)(Math.max(0, rows - 1)), y1 = field ? h / 2 - 22 : h / 2, lift = field ? h * .3 : p.kind === PASS && !back ? h * .16 : 0;
     const title = field ? "Field goal" : safety ? "Safety" : "Touchdown", who = field ? `${p.y + 18} yards` : safety ? "" : back ? "on a return" : p.who >= 0 ? name(p.who) : "";
     const bits = field || safety ? "" : Array.from({ length: 28 }, (_, k) => { const a = k * 2.4, far = 45 + k * 37 % 90; return `<rect class="bit b${k % 3}" x="${(x - 3).toFixed(1)}" y="${h / 2 - 3}" width="6" height="${5 + k % 4 * 2}" rx="1" style="--x:${(Math.cos(a) * far * (right ? 1 : -1) - (right ? far * .8 : -far * .8)).toFixed(0)}px;--y:${(Math.sin(a) * h * .42).toFixed(0)}px;--r:${k * 97 % 540}deg"/>`; }).join("");
     const posts = field ? `<path class="posts" d="M${x.toFixed(1)} ${h / 2 + 34}v-22M${(x - 13).toFixed(1)} ${h / 2 - 24}v36h26v-36"/>` : "";
@@ -375,6 +396,7 @@ const SimPage = (() => {
   function replayCards(d, foot) {
     const [home, away] = rp.plays.at(-1).score;
     return `<section class="smCard smReplay"><div data-live="score"></div><div class="smField"><div data-live="field"></div><div class="smCheer" data-live="cheer" aria-hidden="true"></div></div>
+    <p class="smLegend"><span><i style="background:#1d5fd0"></i>Ball</span><span><i style="background:#ffd60a"></i>First down</span><span>Curved lines are throws and kicks</span></p>
     <div class="smControls"><button type="button" data-go="drive-1" aria-label="Previous drive">⏮&#xFE0E;</button><button type="button" data-go="-1" aria-label="Previous play">‹</button><button type="button" class="main" data-play></button><button type="button" data-go="1" aria-label="Next play">›</button><button type="button" data-go="drive1" aria-label="Next drive">⏭&#xFE0E;</button></div>
     <div class="smSeek"><input type="range" data-seek min="0" max="${rp.plays.length - 1}" value="${st.at}" aria-label="Play"><select data-speed aria-label="Speed">${[1, 2, 4].map(v => `<option value="${v}" ${v === st.speed ? "selected" : ""}>${v}×</option>`).join("")}</select></div>
     <h2>${esc(d.meta.home.abbr)} chance of winning</h2><div data-live="win"></div>${foot}</section>
@@ -390,10 +412,10 @@ const SimPage = (() => {
   function drawReplay(moved = false) {
     if (!rp || !root.querySelector("[data-live=field]")) return;
     const { plays, teams, name } = rp, i = st.at, p = plays[i], next = plays[i + 1], drive = rp.of.get(i), live = k => root.querySelector(`[data-live=${k}]`), wide = live("field").clientWidth || 340, end = !next, ball = next ? next.side : p.side;
-    live("score").innerHTML = `<div class="smScore">${[1, 0].map(s => `<span class="${s === ball && !end ? "ball" : ""}">${badge(teams[s])}<strong${moved && p.points && s === p.to ? ' class="up"' : ""}>${p.score[s]}</strong></span>`).join(`<span class="mid"><b>${end ? "Final" : quarterText(next.quarter) + " " + clockText(next.quarter, next.clock)}</b><small>${end ? (p.quarter > 4 ? "after overtime" : "") : next.down ? esc(downText(next)) : "Kickoff next"}</small></span>`)}</div><p class="smNow">${esc(describe(p, next, name, teams))}</p>`;
-    live("field").innerHTML = field(wide, plays, drive, i, teams);
+    live("score").innerHTML = `<div class="smScore">${[1, 0].map(s => `<span class="${s === ball && !end ? "ball" : ""}">${badge(teams[s])}<strong${moved && p.points && s === p.to ? ' class="up"' : ""}>${p.score[s]}</strong>${s === ball && !end ? `<svg class="has" viewBox="-10 -7 20 14" width="22" height="15" role="img" aria-label="has the ball">${football}</svg>` : ""}</span>`).join(`<span class="mid"><b>${end ? "Final" : quarterText(next.quarter) + " " + clockText(next.quarter, next.clock)}</b><small>${end ? (p.quarter > 4 ? "after overtime" : "") : next.down ? esc(downText(next)) : "Kickoff next"}</small></span>`)}</div><p class="smNow">${esc(describe(p, next, name, teams))}</p>`;
     clearTimeout(clean);
     hold = moved && p.points ? { 1: 2600, 2: 1700, 4: 1000 }[st.speed] : 0;
+    live("field").innerHTML = field(wide, plays, drive, i, teams, hold ? hold * .36 : moved ? Math.min(650, 900 / st.speed) : 0);
     const party = live("cheer");
     party.style.setProperty("--t", hold + "ms");
     party.innerHTML = hold ? cheer(wide, plays, drive, i, teams, name) : "";

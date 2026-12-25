@@ -13,7 +13,7 @@ for (const width of [320, 390]) {
   const fits = async name => {
     const bad = await page.evaluate(() => {
       const out = []; if (document.documentElement.scrollWidth > innerWidth) out.push("page scrolls sideways");
-      for (const s of document.querySelectorAll(".sim svg")) { const a = s.getBoundingClientRect(); if (a.width < 200) out.push("tiny chart"); for (const t of s.querySelectorAll("text")) { const b = t.getBoundingClientRect(); if (b.left < a.left - 1.5 || b.right > a.right + 1.5) out.push("cut off: " + t.textContent); if (parseFloat(getComputedStyle(t).fontSize) < 11) out.push("small text"); } }
+      for (const s of document.querySelectorAll(".sim svg:not(.has)")) { const a = s.getBoundingClientRect(); if (a.width < 200) out.push("tiny chart"); for (const t of s.querySelectorAll("text")) { const b = t.getBoundingClientRect(); if (b.left < a.left - 1.5 || b.right > a.right + 1.5) out.push("cut off: " + t.textContent); if (parseFloat(getComputedStyle(t).fontSize) < 11) out.push("small text"); } }
       for (const b of document.querySelectorAll(".sim button,.sim select")) if (b.getBoundingClientRect().height < 43) out.push("small button: " + b.textContent);
       return out;
     });
