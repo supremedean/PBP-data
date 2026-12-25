@@ -53,7 +53,9 @@ def finished(table, view=None):
 def week(job):
     season, number, sims, steady, use_market = job
     store = Store()
-    games = store.table("schedule").filter((pl.col("season") == season) & (pl.col("week") == number) & (pl.col("game_type") == "REG")).sort("kickoff", "game_id").to_dicts()
+    games = store.table("schedule").filter((pl.col("season") == season) & (pl.col("week") == number) & (pl.col("game_type") == "REG"))
+    # In a week still under way, a game without snap counts yet would be graded as zeros for everyone.
+    games = games.join(store.table("snaps"), on="game_id", how="semi").sort("kickoff", "game_id").to_dicts()
     models = Models(store.view(games[0]["kickoff"] - timedelta(seconds=1)), season)
     real, out, teams, chances, finals = finished(store).filter(pl.col("game_id").is_in([g["game_id"] for g in games])), [], [], [], []
     for kick in sorted({g["kickoff"] for g in games}):
@@ -91,7 +93,7 @@ def week(job):
 
 def run(seasons, sims, workers=4, weeks=range(1, 19), steady=None, use_market=True):
     store = Store()
-    done = set(store.table("schedule").join(store.table("results"), on="game_id").filter(pl.col("game_type") == "REG").select("season", "week").unique().iter_rows())
+    done = set(store.table("schedule").join(store.table("snaps"), on="game_id", how="semi").filter(pl.col("game_type") == "REG").select("season", "week").unique().iter_rows())
     jobs = [(s, w, sims, steady, use_market) for s in seasons for w in weeks if (s, w) in done]
     with get_context("spawn").Pool(workers) as pool:
         out = list(pool.imap_unordered(week, jobs))
