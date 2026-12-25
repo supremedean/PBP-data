@@ -19,12 +19,24 @@ test("chances on the page match the exporter's", () => {
   assert.ok(lines > 300);
 });
 
-test("fair odds", () => {
-  assert.equal(P.fair(.5, .5), "+100");
-  assert.equal(P.fair(.6, .4), "−150");
-  assert.equal(P.fair(.4, .6), "+150");
-  assert.equal(P.fair(.45, .45), "+100"); // a 10% push does not change the price
-  assert.equal(P.fair(0, 1), "—");
+test("bet at: the worst price that still breaks even", () => {
+  assert.equal(P.betAt(.5, .5), 100);
+  assert.equal(P.betAt(.55, .45), -122); // 122.2, and -123 would lose
+  assert.equal(P.betAt(.45, .55), 123); // 122.2, and +122 would lose
+  assert.equal(P.betAt(.6, .4), -150); assert.equal(P.betAt(.4, .6), 150);
+  assert.equal(P.betAt(.501, .499), 100); // -100 and +100 are the same price
+  assert.equal(P.betAt(.5, .4), -125); // a 10% push returns the bet
+  assert.equal(P.betAt(.45, .45), 100);
+  for (const [w, l] of [[0, 1], [1, 0], [0, 0], [null, 1], [NaN, .5]]) assert.equal(P.betAt(w, l), null);
+  assert.equal(P.betAt(.0001, .9999), 999900); assert.equal(P.betAt(.9999, .0001), -999900);
+  assert.equal(P.odds(-122), "−122"); assert.equal(P.odds(145), "+145"); assert.equal(P.odds(12400), "+12,400"); assert.equal(P.odds(null), "—");
+  // Never a loss at the price shown, and always one at the next worse price.
+  for (let win = 1; win < 1000; win++) for (const push of [0, 37]) {
+    const lose = 1000 - win - push; if (lose <= 0) continue;
+    const v = P.betAt(win / 1000, lose / 1000), worse = v === 100 ? -101 : v - 1;
+    assert.ok(P.gain(v, win / 1000, lose / 1000) > -1e-9, `${win} ${push}`); assert.ok(P.gain(worse, win / 1000, lose / 1000) < 0, `${win} ${push}`);
+  }
+  assert.equal(P.gain(null, .5, .5), null); near(P.implied(-110), 110 / 210);
 });
 
 test("bars hold every sim and never straddle the line", () => {
@@ -161,6 +173,7 @@ test("odds next to the simulator: no-vig chance, edge and value", () => {
   // 100 sims: the home team wins by 7 in 50, by 3 in 10 and loses by 1 in 40. Every game has 40 points except 30 with 50.
   const count = pairs => { const from = Math.min(...pairs.map(p => p[0])), n = Array(Math.max(...pairs.map(p => p[0])) - from + 1).fill(0); for (const [v, k] of pairs) n[v - from] = k; return { from, n }; };
   const made = () => ({ meta: { game: "g", sims: 100, as_of: "2026-12-25T13:00:00Z", home: { abbr: "HOM" }, away: { abbr: "AWY" }, market: { home_by: 3, total: 44.5 } }, margin: count([[7, 50], [3, 10], [-1, 40]]), total: count([[40, 70], [50, 30]]), win: { home: .6, away: .4, tie: 0 } });
+  const nba = () => { const d = made(); d.meta.league = "nba"; return d; };
   const all = { spread: -3, total: 44.5, awaySpread: -110, homeSpread: -110, awayWin: 150, homeWin: -180, over: -120, under: 100 }, { bets, moved } = P.edges(made(), all), [as, hs, aw, hw, over, under] = bets;
   assert.deepEqual(moved, { spread: false, total: false });
   near(as.book, .5); near(hs.sim, 50 / 90); near(hs.edge, 50 / 90 - .5); near(hs.value, .5 * 100 / 110 - .4); // a push returns the bet
@@ -171,11 +184,17 @@ test("odds next to the simulator: no-vig chance, edge and value", () => {
   const late = P.edges(made(), { ...all, spread: 1.5, total: 52.5 });
   assert.deepEqual(late.moved, { spread: true, total: true });
   near(late.bets[1].sim, 1); assert.ok(late.bets.every(b => !b.beats));
-  assert.match(P.oddsHtml(made(), { ...all, spread: 1.5, total: null }, {}, null), /line has moved since.*spread went from HOM −3 to AWY −1.5/s);
+  assert.match(P.oddsHtml(nba(), { ...all, spread: 1.5, total: null }, {}, null), /line has moved since.*spread went from HOM −3 to AWY −1.5/s);
   // Lines without prices, and no odds at all.
   assert.ok(P.edges(made(), { spread: -3, total: 44.5 }).bets.every(b => b.edge === null && b.value === null && b.sim > 0));
-  assert.match(P.oddsHtml(made(), {}, {}, null), /No prices are listed/);
-  const said = P.oddsHtml(made(), all, { book: "DraftKings" }, { games: 1200, from: 2021, to: 2026, markets: { spread: { n: 9, got: -.081 }, total: { n: 0 }, win: { n: 5, got: .02, range: [-.1, .14] } } });
+  assert.match(P.oddsHtml(nba(), {}, {}, null), /No prices are listed/);
+  const said = P.oddsHtml(nba(), all, { book: "DraftKings" }, { games: 1200, from: 2021, to: 2026, markets: { spread: { n: 9, got: -.081 }, total: { n: 0 }, win: { n: 5, got: .02, range: [-.1, .14] } } });
+  assert.deepEqual(bets.map(b => b.at), [125, -125, 150, -150, 234, -233]); // spread: 50 wins, 40 losses, 10 pushes
+  assert.ok(!/%/.test(said.match(/<table.*<\/table>/s)[0])); assert.match(said, /−125.*−110.*\+\$0\.05/s);
+  assert.match(P.oddsHtml(nba(), { spread: -3 }, {}, null), /<b>−125<\/b><\/td><td><small>No price<\/small><\/td><td><\/td>/);
+  // NFL pages keep the score, the lines and the book's prices, and show no edge in any form.
+  const nfl = P.oddsHtml({ ...made(), score: { home: { mean: 24.6 }, away: { mean: 20 } } }, all, { book: "DraftKings" }, null);
+  assert.match(nfl, /AWY 20\.0, HOM 24\.6/); assert.match(nfl, /HOM −3<\/th><td>−110/); assert.match(nfl, /data-sim-game="g"/); assert.doesNotMatch(nfl, /Bet at|Per \$1|would pay|%/);
   assert.match(said, /data-sim-game="g"/); assert.match(said, /<b>Under 44.5<\/b> \(\+100\) would pay/); assert.match(said, /returned −8.1¢ on spreads and \+2.0¢ on picking winners\. A gain that small could be luck/);
 });
 
