@@ -19,8 +19,8 @@
 .ftSeg{display:inline-flex;gap:3px;max-width:100%;padding:3px;margin-bottom:12px;border-radius:12px;background:var(--pp-surface-alt);border:1px solid var(--pp-border)}
 .ftSeg button{min-height:42px;padding:0 14px;border-radius:9px;font-size:14px;font-weight:700;color:var(--pp-text-muted);white-space:nowrap}
 .ftSeg button[aria-pressed=true]{background:var(--pp-surface);color:var(--pp-accent);box-shadow:0 1px 3px #0003}
-.ftRow{display:grid;grid-template-columns:minmax(180px,2.4fr) 1fr 1fr 112px 1.2fr;gap:12px;align-items:center;padding:7px 16px;border-top:1px solid var(--pp-border);font-size:14px}
-.ftRow.priced{grid-template-columns:minmax(180px,2.4fr) repeat(4,1fr) 112px 1.2fr}.ftRow.bare{grid-template-columns:minmax(180px,2.4fr) 1fr 1fr 140px}
+.ftRow{display:grid;grid-template-columns:minmax(180px,2.4fr) 1fr 140px;gap:12px;align-items:center;padding:7px 16px;border-top:1px solid var(--pp-border);font-size:14px}
+.ftRow.gain{grid-template-columns:minmax(180px,2.4fr) 1fr 140px 1fr}.ftRow.priced{grid-template-columns:minmax(180px,2.4fr) 1fr 1fr 140px}.ftRow.priced.gain{grid-template-columns:minmax(180px,2.4fr) 1fr 1fr 140px 1fr}
 .ftOne{grid-template-columns:minmax(0,320px)}.ftOne+.ppNote{margin-top:12px}.ftCredits{margin-top:14px;font-size:12px}
 .ftRow>span:not(:first-child){text-align:right;min-width:0}.ftRow small{display:block;font-size:12px;color:var(--pp-text-muted)}
 .ftRow.ftHead{border-top:0;padding:11px 16px;font-size:12px;font-weight:700;color:var(--pp-text-muted);background:var(--pp-surface-alt)}
@@ -79,8 +79,8 @@
  #firsttdView{padding:12px 10px 26px}#firsttdView h1{font-size:25px}
  .ftFilters{grid-template-columns:1fr 1fr}
  .ftSeg{display:flex}.ftSeg button{flex:1;padding:0 6px;font-size:13px}
- .ftRow,.ftRow.ftHead{grid-template-columns:minmax(0,1fr) 46px 52px 72px 58px;gap:7px;padding:7px 10px;font-size:13px}
- .ftRow.bare{grid-template-columns:minmax(0,1fr) 46px 52px 78px}.ftRow.priced{grid-template-columns:minmax(0,1fr) 46px 56px 64px 60px}.ftRow .wide,.ftRow.priced .ftEnter{display:none}
+ .ftRow,.ftRow.ftHead{grid-template-columns:minmax(0,1fr) 64px 78px;gap:7px;padding:7px 10px;font-size:13px}
+ .ftRow.gain{grid-template-columns:minmax(0,1fr) 64px 78px 58px}.ftRow.priced{grid-template-columns:minmax(0,1fr) 64px 72px}.ftRow.priced.gain{grid-template-columns:minmax(0,1fr) 64px 72px 58px}.ftRow.priced .ftEnter{display:none}
  .ftRow small{font-size:11px}.ftName{font-size:14px}#firsttdView .ftRow input.ftPrice{padding:4px 7px}
  #firsttdView .ppCard table{font-size:13px}#firsttdView .ftPrices,#firsttdView .ftPrices tbody{display:block}#firsttdView .ftPrices thead{display:none}#firsttdView .ftPrices tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 12px;padding:13px 0;border-bottom:1px solid var(--pp-border)}#firsttdView .ftPrices tr:last-child{border:0}#firsttdView .ftPrices tr,#firsttdView .ftPrices tr>*{background:none!important}#firsttdView .ftPrices.bare tr{grid-template-columns:52px 60px 96px minmax(0,1fr)}#firsttdView .ftPrices th{grid-column:1/-1;padding:0;border:0;font-size:15px}#firsttdView .ftPrices td{padding:0;border:0;text-align:left;white-space:normal}#firsttdView .ftPrices td:before{content:attr(data-label);display:block;margin-bottom:3px;color:var(--pp-text-muted);font-size:11px;font-weight:600}#firsttdView .ftPrices input{width:100%;max-width:104px;margin:0;padding:4px 7px}
  #firsttdView .ppCols{gap:11px}.ftTiles{margin-top:11px}
@@ -100,3 +100,4 @@
 .ftSection .ftOpen{display:inline-flex;align-items:center;min-height:44px;max-width:100%;font-size:14px;font-weight:650;line-height:1.25;text-align:left}.ftSection button.ftOpen{color:var(--pp-accent);cursor:pointer}
 @media(hover:hover){.ftSection button.ftOpen:hover{text-decoration:underline}}
 @media(max-width:760px){.ftTwo{grid-template-columns:minmax(0,1fr)}.ftSection .ftTwo :is(th,td):first-child{width:40%}.ftSection .ftTwo.both :is(th,td):first-child{width:32%}:is(.sim,#previewView) .ftTwo :is(th,td){padding-left:3px;padding-right:3px}}
+@media(max-width:360px){.ftSection .ftTwo.both td b{font-size:12px;letter-spacing:-.02em}.ftSection .ftTwo.both :is(th,td):first-child{width:28%!important}}

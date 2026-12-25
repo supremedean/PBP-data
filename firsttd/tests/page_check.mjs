@@ -79,6 +79,8 @@ const server = http.createServer((req, res) => {
   send(fs.readFileSync(file), TYPES[path.extname(file)] || "application/octet-stream");
 });
 await new Promise(r => server.listen(0, "127.0.0.1", r));
+// Ranks prices from the likeliest to the least likely.
+const odds = t => { const v = Number(t.trim().split(/\s/)[0].replace("−", "-").replaceAll(",", "")); return v < 0 ? -100 / v : v / 100; };
 const base = `http://127.0.0.1:${server.address().port}/`, browser = await chromium.launch(), failed = [];
 let count = 0;
 const check = (name, ok, detail = "") => { count++; if (!ok) failed.push(`${name} ${detail}`); console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : " " + detail}`); };
@@ -114,8 +116,8 @@ try {
   const { page, errors, context } = await open({ width: 1280, height: 900 }, false, "Europe/London"), text = s => page.locator(s).first().innerText();
   await page.goto(base); await page.click("#firsttdButton"); await page.waitForSelector(".ftRow [data-player]");
   check("header button opens the tab", page.url().endsWith("#firsttd") && await page.getAttribute("#firsttdButton", "aria-pressed") === "true");
-  const edges = (await page.locator(".ftRow:not(.ftHead) .ftEdge b").allInnerTexts()).map(v => Number(v.replace("−", "-")));
-  check("board is sorted by edge", edges.length > 5 && edges.every((v, i) => !i || v <= edges[i - 1]), edges.join());
+  const edges = (await page.locator(".ftRow:not(.ftHead) .ftEdge b").allInnerTexts()).map(v => Number(v.replace("−", "-").replace("$", "")));
+  check("board is sorted by gain per $1", edges.length > 5 && edges.every((v, i) => !i || v <= edges[i - 1]), edges.join());
   await page.click('[data-market="anytime"]'); await page.selectOption('[data-ft="pos"]', "TE");
   check("bet type and position filters work", (await page.locator(".ftRow:not(.ftHead) small:first-of-type").allInnerTexts()).length > 0 && (await page.locator(".ftRow:not(.ftHead)").count()) === 8);
   await page.click('[data-market="game_first"]'); await page.selectOption('[data-ft="pos"]', "all"); await page.selectOption('[data-ft="book"]', "FanDuel");
@@ -124,7 +126,7 @@ try {
   await page.fill('[data-ft="q"]', "den"); await page.waitForTimeout(50);
   check("search keeps the cursor and finds a team", await page.evaluate(() => document.activeElement?.dataset.ft) === "q" && await page.locator(".ftRow:not(.ftHead)").count() === 10);
   const input = page.locator('.ftPrice[data-price$="00-DEN-1|game_first"]'); await input.fill("+900"); await input.press("Enter"); await page.waitForTimeout(80);
-  check("a typed price gives an edge against break-even", /\+4\.2/.test(await text(".ftRow:not(.ftHead) .ftEdge")), await text(".ftRow:not(.ftHead) .ftEdge"));
+  check("a typed price shows the gain per $1", /\+\$0\.42/.test(await text(".ftRow:not(.ftHead) .ftEdge")), await text(".ftRow:not(.ftHead) .ftEdge"));
   await page.locator('.ftPrice[data-price$="00-DEN-2|game_first"]').fill("50"); await page.keyboard.press("Tab"); await page.waitForTimeout(80);
   check("a price that isn't American odds is refused", (await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("pbp-firsttd-prices-v1"))).length)) === 1);
   await page.reload(); await page.waitForSelector(".ftRow [data-player]");
@@ -158,11 +160,11 @@ try {
   none.edges = true;
   for (const [label, size] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1280, height: 900 }]]) {
     const v = await open(size, false, "America/New_York"), all = () => v.page.locator("#firsttdView").innerText(); await v.page.goto(base + "#firsttd"); await v.page.waitForSelector(".ftBoard");
-    const model = (await v.page.locator(".ftRow:not(.ftHead)>span:nth-child(2)").allInnerTexts()).map(parseFloat);
-    check(`${label}, edges off: ranked by our chance`, model.length > 5 && model.every((x, i) => !i || x <= model[i - 1]) && await v.page.locator(".ftHead", { hasText: "Needs" }).count() === 1, model.join());
+    const model = (await v.page.locator(".ftRow:not(.ftHead)>span:nth-child(2)").allInnerTexts()).map(odds);
+    check(`${label}, edges off: ranked by our chance`, model.length > 5 && model.every((x, i) => !i || x >= model[i - 1]) && await v.page.locator(".ftHead", { hasText: "Bet at" }).count() === 1, model.join());
     // A phone hides the typing box on a board that already has prices.
     const f = v.page.locator(".ftPrice").first(); if (label === "desktop") { await f.fill("+900"); await f.press("Enter"); await v.page.waitForTimeout(80); }
-    if (label === "desktop") check(`${label}, edges off: a typed price shows only what it needs`, /10\.0%/.test((await v.page.locator(".ftRow:not(.ftHead) .ftEdge").allInnerTexts()).join()) && !/per \$1/.test(await all()));
+    if (label === "desktop") check(`${label}, edges off: a typed price shows no gain`, await v.page.locator(".ftEdge").count() === 0 && !/per \$1/.test(await all()));
     for (const hash of ["#firsttd", "#firsttd/game/2026_16_GB_CHI", "#firsttd/player/2026_16_GB_CHI/00-CHI-1"]) {
       await v.page.goto(base + "?e" + hash.length + hash); await v.page.waitForSelector("#firsttdView .ftAsOf"); const said = await all(), tips = await v.page.evaluate(() => [...document.querySelectorAll("#firsttdView [data-tip]")].map(x => x.dataset.tip).join());
       check(`${label}, edges off, ${hash}: no edge or profit anywhere`, !/per \$1|Sorted by edge/.test(said) && !/edge/.test(tips) && await v.page.locator("#firsttdView .hot").count() === 0 && !/undefined|NaN|null/.test(said + tips) && await wide(v.page) <= 0);
@@ -176,8 +178,8 @@ try {
   none.prices = false;
   for (const [label, size] of [["phone", { width: 390, height: 844 }], ["desktop", { width: 1280, height: 900 }]]) {
     const v = await open(size, false, "America/New_York"); await v.page.goto(base + "#firsttd"); await v.page.waitForSelector(".ftBoard");
-    const model = (await v.page.locator(".ftRow:not(.ftHead)>span:nth-child(2)").allInnerTexts()).map(parseFloat);
-    check(`${label}, no prices: ranked by our chance and says why`, model.every((x, i) => !i || x <= model[i - 1]) && /No free source/.test(await v.page.locator("#firsttdView").innerText()) && await v.page.locator(".ftHead", { hasText: "No-vig" }).count() === 0);
+    const model = (await v.page.locator(".ftRow:not(.ftHead)>span:nth-child(2)").allInnerTexts()).map(odds);
+    check(`${label}, no prices: ranked by our chance and says why`, model.every((x, i) => !i || x >= model[i - 1]) && /No free source/.test(await v.page.locator("#firsttdView").innerText()) && await v.page.locator(".ftHead", { hasText: "No-vig" }).count() === 0);
     check(`${label}, no prices: a price can be typed`, await v.page.locator(".ftPrice").first().isVisible() && await wide(v.page) <= 0);
     if (label === "phone") { const f = v.page.locator(".ftPrice").first(); await f.fill("+1000"); await f.press("Enter"); await v.page.waitForTimeout(80); await v.page.click('#phoneTabs [data-go="home"]'); check("phone tabs switch away", await v.page.locator("#homeView:not(.hidden)").count() === 1); await v.page.click('#phoneTabs [data-go="firsttd"]'); check("phone tab opens it", await v.page.locator('#phoneTabs [data-go="firsttd"][aria-current=page]').count() === 1); }
     if (shots) await v.page.screenshot({ path: path.join(shots, `${label}-no-prices.png`) });
@@ -216,8 +218,8 @@ try {
     for (const at of ["simulator", "game page"]) {
       await v.page.goto(base + "?s" + at.length + (at === "simulator" ? "#sim/2026_16_BUF_DEN" : ""));
       if (at !== "simulator") await upcoming("401873142", "BUF", "DEN");
-      await box.waitFor(); const said = await box.innerText(), model = (await box.locator("tbody td:nth-child(2)").allInnerTexts()).map(parseFloat);
-      check(`${label}, ${at}: first touchdown chances for both teams`, model.length === 12 && [0, 6].every(n => model.slice(n, n + 6).every((x, i, l) => !i || x <= l[i - 1])) && /BUF Player 1/.test(said) && /DEN Player 1/.test(said), model.join());
+      await box.waitFor(); const said = await box.innerText(), model = (await box.locator("tbody td:nth-child(2)").allInnerTexts()).map(odds);
+      check(`${label}, ${at}: first touchdown chances for both teams`, model.length === 12 && [0, 6].every(n => model.slice(n, n + 6).every((x, i, l) => !i || x >= l[i - 1])) && /BUF Player 1/.test(said) && /DEN Player 1/.test(said), model.join());
       check(`${label}, ${at}: a player the simulator doesn't have shows a dash`, await box.locator("tbody td").count() === 48 && /Sim as of/.test(said) && (await box.locator("tbody tr").first().locator("td").nth(1).innerText()).trim().startsWith("—"));
       check(`${label}, ${at}: fits, says when it was made and has no broken values`, await wide(v.page) <= 0 && /as of/i.test(said) && /40 hours old/.test(said) && !/undefined|NaN|null/.test(said));
       if (shots) await box.screenshot({ path: path.join(shots, `${label.replace(/\W+/g, "-")}-section-${at.replace(" ", "-")}.png`) });

@@ -53,6 +53,6 @@ test("replays rebuild to the stored score, clock and box", () => {
 test("the game page shows edges with a warning that they have lost money", () => {
   const d = games[0], odds = { spread: -3, total: 220, homeSpread: -110, awaySpread: -110, over: -110, under: -110, homeWin: -150, awayWin: 130 }, tested = JSON.parse(readFileSync(new URL("../../data/sim-nba/edges.json", import.meta.url), "utf8"));
   const said = P.oddsHtml(d, odds, { book: "DraftKings" }, tested);
-  assert.match(said, /<th scope="col">Edge/); assert.match(said, /Warning: bets like these have lost money\.<\/b> We tested them on 2,205 games from 2023-24 to 2026-27.*−5\.0¢ on spreads, −2\.9¢ on totals and −11\.9¢ on picking winners.*not a pick/s);
+  assert.match(said, /<th scope="col">Bet at/); assert.match(said, /Warning: bets like these have lost money\.<\/b> We tested them on 2,205 games from 2023-24 to 2026-27.*−5\.0¢ on spreads, −2\.9¢ on totals and −11\.9¢ on picking winners.*not a pick/s);
   assert.doesNotMatch(P.oddsHtml(d, odds, {}, null), /Warning/);
 });
