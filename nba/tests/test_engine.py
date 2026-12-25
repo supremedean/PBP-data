@@ -85,3 +85,28 @@ def test_average_teams_look_like_the_nba(sim):
     margin = (sim.score[:, 0] - sim.score[:, 1]).std()
     assert 12.5 < margin < 15.5
     assert .02 < (sim.quarters[:, 4].sum(1) > 0).mean() < .08
+
+
+def test_stars_get_their_own_rate():
+    """Five men share each chance. A star's rate must survive playing next to other good players."""
+    from nba.project import anchor
+
+    t = league_teams(1)
+    t.rates[0, 0, :5, [R["two"], R["three"], R["ast"]]] *= 1.3
+    t.rates[0, 0, 5:, [R["two"], R["three"], R["ast"]]] *= .7
+    aim = t.rates[0, 0, 0, R["two"]] / t.rates[0, 0, 6, R["two"]]
+    t = anchor(t, np.array([-6.]), np.array([228.]), seed=2, sims=600)
+    s = Sim(t, 3000, seed=9).run()
+    b = s.box[:, 0, :11].sum(0)
+    rate = (b[:, B["FGA"]] - b[:, B["3PA"]]) / b[:, B["SEC"]]
+    assert rate[0] / rate[6] == pytest.approx(aim, rel=.08)
+    assert (s.score[:, 0] - s.score[:, 1]).mean() == pytest.approx(6, abs=1.2)
+    assert s.score.sum(1).mean() == pytest.approx(228, abs=1.5)
+
+
+def test_lead_is_worth_less_than_it_looks(sim):
+    """Leads shrink: about a tenth of a point per point of lead each quarter in real games."""
+    q = sim.quarters[:, :4].astype(float)
+    lead = q[:, 0, 0] + q[:, 1, 0] - q[:, 0, 1] - q[:, 1, 1]
+    third = q[:, 2, 0] - q[:, 2, 1]
+    assert -.18 < np.polyfit(lead, third, 1)[0] < -.03
