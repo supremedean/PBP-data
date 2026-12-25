@@ -13,8 +13,10 @@ GROUPS = {"QB": "QB", "RB": "RB", "FB": "RB", "HB": "RB", "WR": "WR", "TE": "TE"
 SKILL = ["RB", "WR", "TE"]
 PARTIAL = 0.40       # under this share of his usual snaps, a game is a partial game
 SHARE_HALF_LIFE = 3  # games
-RATE_HALF_LIFE = 7
-PULL = {"targets": 100, "carries": 50}  # snaps of the typical rate for his role that each player starts with
+RATE_HALF_LIFE = 4   # games, for the recent rate per snap
+# Long memory per snap rate: half-life in games, snaps of the typical rate for the role each player starts with, and how many
+# snaps of the long-run rate the recent rate starts with. Chosen on 2021 to 2023 by how well they predict the next game's count.
+RATES = {"targets": (12, 100, 800), "carries": (40, 50, 100)}
 CLOSE = 10           # yards from the end zone where usage changes
 CLOSE_PULL = 8       # chances near the goal line that each player starts with at his normal share
 COUNTS = ["targets", "carries", "close_targets", "close_carries"]
@@ -68,11 +70,14 @@ def history(df, share_half_life=SHARE_HALF_LIFE, rate_half_life=RATE_HALF_LIFE):
         pl.col("offense_pct").is_not_null().cast(pl.Int32).cum_sum().shift(1).over("gsis_id").fill_null(0).alias("games"),
         ew("offense_pct", share_half_life).alias("share_recent"), ew("offense_pct", 12).alias("share_long"),
         pl.col("offense_pct").forward_fill().shift(1).over("gsis_id").alias("share_last"),
+        (pl.col("kickoff") - pl.col("kickoff").shift(1).over("gsis_id")).dt.total_days().fill_null(99).alias("days_off"),
         pl.col("offense_pct").is_null().shift(1).over("gsis_id").fill_null(False).alias("missed_last"),
         pl.col("team").shift(1).over("gsis_id").alias("last_team"), pl.col("season").shift(1).over("gsis_id").alias("last_season"),
-        *[ew(c, rate_half_life).alias(f"m_{c}") for c in ("offense_snaps", *COUNTS)])
-    decay = 0.5 ** (1 / rate_half_life)
-    df = df.with_columns(((1 - decay ** pl.col("games")) / (1 - decay)).alias("weight"))
+        *[ew(c, rate_half_life).alias(f"m_{c}") for c in ("offense_snaps", *COUNTS)],
+        *[ew(x, RATES[c][0]).alias(f"{name}_{c}") for c in RATES for name, x in (("long", c), ("longsnaps", "offense_snaps"), ("longclose", f"close_{c}"))])
+    # An average over games becomes a total again when multiplied by the games it stands for.
+    stands = lambda hl: (1 - 0.5 ** (pl.col("games") / hl)) / (1 - 0.5 ** (1 / hl))
+    df = df.with_columns(stands(rate_half_life).alias("weight"), *[stands(RATES[c][0]).alias(f"weight_{c}") for c in RATES])
     # A median of recent games says what is usual without being told which game was cut short.
     usual = df.filter(pl.col("offense_pct").is_not_null()).select("gsis_id", "game_id", pl.col("offense_pct").rolling_median(5, min_samples=1).over("gsis_id").alias("med"), pl.col("offense_pct").shift(1).rolling_median(5, min_samples=3).over("gsis_id").alias("med_before"))
     df = df.join(usual, on=["gsis_id", "game_id"], how="left", maintain_order="left").with_columns(
@@ -115,13 +120,18 @@ class Curve:
 def share_inputs(df):
     lo = lambda c: (pl.col(c).fill_null(0.05).clip(0.01, 0.99) / (1 - pl.col(c).fill_null(0.05).clip(0.01, 0.99))).log()
     known = pl.col("games") > 0
+    # What happens after a short game depends on whether he is still on the injury report and on who else is there.
+    short, listed = pl.col("last_partial"), (pl.col("report") != "none") | (pl.col("practice") != "none")
     x = df.select(lo("share_usual").alias("usual"), lo("share_recent").alias("recent"), lo("share_last").alias("last"), lo("share_long").alias("long"), (~known).alias("new"), "room", (lo("share_usual") * pl.col("room")).alias("room_usual"),
                   (pl.col("room") * (pl.col("depth").fill_null(4) <= 2)).alias("room_depth"), "last_partial", (pl.col("last_partial") * (lo("share_usual") - lo("share_last"))).alias("rebound"), "missed_last", "new_team", "first_of_season",
                   (pl.col("report") == "questionable").alias("q"), (pl.col("practice") == "dnp").alias("dnp"), (pl.col("practice") == "limited").alias("lim"),
-                  (pl.col("depth") == 1).fill_null(False).alias("d1"), (pl.col("depth") == 2).fill_null(False).alias("d2"), pl.col("depth").is_null().alias("d0"), ((pl.col("depth") == 1).fill_null(False) & ~known).alias("new_d1"))
-    return x.cast(pl.Float64).to_numpy()
+                  (pl.col("depth") == 1).fill_null(False).alias("d1"), (pl.col("depth") == 2).fill_null(False).alias("d2"), pl.col("depth").is_null().alias("d0"), ((pl.col("depth") == 1).fill_null(False) & ~known).alias("new_d1"),
+                  (short & listed).alias("short_listed"), (short & (pl.col("practice") == "full")).alias("short_full"), ((short & ~listed) * (lo("share_usual") - lo("share_last"))).alias("short_rebound"),
+                  (short & (pl.col("depth") == 1).fill_null(False)).alias("short_d1"), (short * pl.col("room")).alias("short_room"), (short & (pl.col("days_off") > 10)).alias("short_rest"))
+    return x.cast(pl.Float64).fill_null(0.0).to_numpy()
 
 
+ESTABLISHED = 0.9                 # usual snap share of a quarterback who holds the job
 ROLE_EDGES = [0.15, 0.45, 0.70]  # usual snap share: fringe, part-time, regular, every-down
 UNKNOWN = 16                      # the team's final injury report is not public yet
 
@@ -141,6 +151,11 @@ SHARE_BINS = 12
 
 def share_bin(p):
     return np.minimum((np.asarray(p) * SHARE_BINS).astype(int), SHARE_BINS - 1)
+
+
+def share_row(p, partial):
+    """Row of the snap share tables. Players coming off a short game are harder to predict, so they have rows of their own."""
+    return share_bin(p) + SHARE_BINS * np.asarray(partial, int)
 
 
 class Usage:
@@ -169,20 +184,23 @@ class Usage:
             m = group == g
             shares[m] = model.predict(share_inputs(df.filter(pl.col("group") == g)))
             guess = model.predict(share_inputs(x))
-            self.table[g] = table(share_bin(guess), (1000 * x["offense_pct"]).round().cast(pl.Int64), SHARE_BINS, least=60, within=[np.arange(SHARE_BINS) // 3])
+            self.table[g] = table(share_row(guess, x["last_partial"].to_numpy()), (1000 * x["offense_pct"]).round().cast(pl.Int64), 2 * SHARE_BINS, least=60, within=[np.arange(2 * SHARE_BINS) // 3, np.arange(2 * SHARE_BINS) % SHARE_BINS])
         starters = fit.filter((pl.col("group") == "QB") & pl.col("starts_at_qb"))
-        self.table["QB"] = points((1000 * starters["offense_pct"]).round().cast(pl.Int64))[None]
+        # New or backup starters leave games early more often than established ones: rows are new, then established.
+        settled = pl.col("share_usual").fill_null(0) >= ESTABLISHED
+        self.table["QB"] = np.stack([points((1000 * starters.filter(m)["offense_pct"]).round().cast(pl.Int64)) for m in (~settled, settled)])
         shares[group == "QB"] = 0.97
         df = df.with_columns(pl.Series("snap_share", shares))
         past = df.filter(pl.col("played_game") & (pl.col("status") == "ACT")).with_columns(pl.Series("bin", share_bin(df.filter(pl.col("played_game") & (pl.col("status") == "ACT"))["snap_share"]) // 3))
-        usual = past.group_by("group", "bin").agg(*[(pl.col(c).sum() / pl.col("offense_snaps").sum()).alias(f"role_{c}") for c in PULL])
+        usual = past.group_by("group", "bin").agg(*[(pl.col(c).sum() / pl.col("offense_snaps").sum()).alias(f"role_{c}") for c in RATES])
         df = df.filter(~pl.col("played_game")).with_columns(pl.Series("bin", share_bin(df.filter(~pl.col("played_game"))["snap_share"]) // 3)).join(usual, on=["group", "bin"], how="left")
-        snaps = pl.col("m_offense_snaps").fill_null(0) * pl.col("weight")
-        df = df.with_columns([((pl.col(f"m_{c}").fill_null(0) * pl.col("weight") + k * pl.col(f"role_{c}")) / (snaps + k)).alias(f"{c}_per_snap") for c, k in PULL.items()])
+        total = lambda name, weight: pl.col(name).fill_null(0) * pl.col(weight)
+        long = {c: (total(f"long_{c}", f"weight_{c}") + k * pl.col(f"role_{c}")) / (total(f"longsnaps_{c}", f"weight_{c}") + k) for c, (_, k, _) in RATES.items()}
+        df = df.with_columns([((total(f"m_{c}", "weight") + k * long[c]) / (total("m_offense_snaps", "weight") + k)).alias(f"{c}_per_snap") for c, (_, _, k) in RATES.items()])
         # Share of the chances near the goal line, relative to his share everywhere.
-        for c in PULL:
+        for c in RATES:
             typical = past.filter(pl.col("group").is_in(SKILL))[f"close_{c}"].sum() / past.filter(pl.col("group").is_in(SKILL))[c].sum()
-            seen, normal = pl.col(f"m_close_{c}").fill_null(0) * pl.col("weight"), pl.col(f"m_{c}").fill_null(0) * pl.col("weight") * typical
+            seen, normal = total(f"longclose_{c}", f"weight_{c}"), total(f"long_{c}", f"weight_{c}") * typical
             df = df.with_columns(((seen + CLOSE_PULL) / (normal + CLOSE_PULL)).alias(f"close_{c}_factor"))
         self.players = df
         kickers = view.latest("rosters", ["game_id", "gsis_id"]).filter((pl.col("position") == "K") & (pl.col("status") == "ACT") & (pl.col("season") == season))

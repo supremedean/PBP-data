@@ -258,5 +258,51 @@ def test_late_choices_make_sense(league):
     assert np.mean(choose() <= gm.PASS) > 0.95
 
 
+def test_uneven_teams_do_not_raise_how_often_rare_things_happen():
+    """Shifts that average to zero must leave the average rate of scrambles, sacks and interceptions where it was."""
+    from sim.models.tables import scale
+    p, shift = np.full(400_000, 0.05), np.random.default_rng(1).normal(0, 0.35, 400_000)
+    assert abs(scale(p, shift).mean() - 0.05) < 0.0002 and np.array_equal(scale(p, 0), p)
+    assert abs(scale(0.05, 1.0) - 0.0975) < 1e-9 and scale(0.05, -5.0) == 0.01
+
+
+def test_a_late_timeout_leaves_time_for_a_kick(league):
+    """With a timeout in hand and the ball in range, a team does not let the first half run out on an in-bounds play."""
+    n = 20000
+    g = gm.Game(league, n, 4)
+    g.qtr[:], g.clock[:], g.kick[:], g.off[:], g.yl[:], g.togo[:], g.down[:], g.timeouts[:] = 2, 20, 0, 0, 30, 10, 1, 3
+    g.step = 0
+    g.snap(np.arange(n))
+    row = g.log[0]
+    called = g.timeouts[0] < 3
+    called &= g.qtr == 2
+    assert called.sum() > 1000 and np.all(g.clock[called] > 0)
+    assert np.mean(g.clock[called] <= 5) > 0.1                 # some let it run down to the last kick
+    assert np.all(row["end_clock"] <= 20)
+
+
+def test_the_last_seconds_of_the_half_are_for_kicking(league):
+    n = 4000
+    g = gm.Game(league, n, 3)
+    g.qtr[:], g.clock[:], g.kick[:], g.off[:], g.yl[:], g.togo[:], g.down[:] = 2, 3, 0, 0, 25, 10, 1
+    u = np.random.default_rng(1).random((4, n))
+    choose = lambda: g.choose(np.arange(n), sit.context(g.qtr, g.clock, g.score[0] - g.score[1], g.yl), u)[0]
+    assert np.mean(choose() == gm.FIELD_GOAL) > 0.85
+    g.clock[:] = 60
+    assert np.mean(choose() == gm.FIELD_GOAL) < 0.05
+
+
+def test_overtime_teams_play_for_the_winning_kick(league):
+    """Tied after both teams have had the ball, a team in range mostly runs or kicks. On the opening drive it plays on."""
+    g, i = in_overtime(league, 4000)
+    g.yl[:], g.down[:], g.togo[:] = 15, 3, 8
+    u = np.random.default_rng(1).random((4, len(i)))
+    choose = lambda: g.choose(i, sit.context(g.qtr, g.clock, g.score[0] - g.score[1], g.yl), u)[0]
+    assert np.mean(choose() == gm.FIELD_GOAL) < 0.05
+    g.drives[:] = 1
+    kind = choose()
+    assert np.mean(kind == gm.FIELD_GOAL) > 0.25 and np.mean(kind == gm.PASS) < 0.3
+
+
 if __name__ == "__main__":
     GOLDEN.write_text(json.dumps({"params": hashlib.sha256(PATH.read_bytes()).hexdigest(), "plays": digest(League())}, indent=1) + "\n")

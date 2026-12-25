@@ -12,20 +12,11 @@ import polars as pl
 
 from . import league as lg
 from . import situation as sit
-from .tables import Q
+from .tables import Q, rank
 
 SETTINGS = Path(__file__).resolve().parents[1] / "params" / "teams.json"
 WHAT = {"passes": "pass or run", "sack": "sack", "scramble": "scramble", "air": "throw depth", "intercept": "interception", "complete": "completion", "after_catch": "yards after catch", "run_yards": "run yards",
         "go": "going for it on fourth down", "pace": "seconds between snaps", "flag": "penalties"}
-
-
-def rank(tab, code, value):
-    """Where each value sits in its league distribution, 0 to 1, taking the middle of ties."""
-    out = np.empty(len(value))
-    for c in np.unique(code):
-        m = code == c
-        out[m] = (np.searchsorted(tab[c], value[m], "left") + np.searchsorted(tab[c], value[m], "right")) / (2 * Q)
-    return out
 
 
 def surplus(plays, p):

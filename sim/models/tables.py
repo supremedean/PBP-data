@@ -51,12 +51,30 @@ def censored_table(code, values, ended, n, least=60):
     return out
 
 
+def rank(tab, code, value):
+    """Where each value sits in its league distribution, 0 to 1, taking the middle of ties."""
+    out = np.empty(len(value))
+    for c in np.unique(code):
+        m = code == c
+        out[m] = (np.searchsorted(tab[c], value[m], "left") + np.searchsorted(tab[c], value[m], "right")) / (2 * Q)
+    return out
+
+
 def tilt(p, shift):
     """Move a probability by a shift on the logit scale. On a quantile, a positive shift means larger values."""
     if np.ndim(shift) == 0 and shift == 0:
         return p
     e = np.exp(shift)
     return p * e / (1 - p + p * e)
+
+
+def scale(p, shift):
+    """Move the chance of a rare event in proportion to a shift.
+
+    Team and player effects are fitted as straight-line changes in the rate. For a rare event tilt() would turn a large one into far
+    more than was fitted, and would raise the average whenever shifts vary. A shift of 1 about doubles the rate here.
+    """
+    return np.clip(p * (1 + (1 - p) * shift), p / 5, 0.9)
 
 
 def draw(tab, code, u):

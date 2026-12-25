@@ -19,12 +19,12 @@ class Squad:
     """Two made-up teams, so these checks need no downloaded data."""
 
     def __init__(self, qb_active=(1.0, 1.0), leaves=False, **change):
-        self.table = {g: np.tile((np.arange(us.SHARE_BINS)[:, None] + 0.5) / us.SHARE_BINS * 1000, (1, 1000)).astype(int) for g in us.SKILL}
-        self.table["QB"] = np.full((1, 1000), 500 if leaves else 1000)
+        self.table = {g: np.tile((np.arange(2 * us.SHARE_BINS)[:, None] % us.SHARE_BINS + 0.5) / us.SHARE_BINS * 1000, (1, 1000)).astype(int) for g in us.SKILL}
+        self.table["QB"] = np.full((2, 1000), 500 if leaves else 1000)
         self.qb_active, self.change = qb_active, change
 
     def team(self, game_id, team):
-        base = {"p_active": 1.0, "targets_per_snap": 0.1, "carries_per_snap": 0.02, "close_targets_factor": 1.0, "close_carries_factor": 1.0}
+        base = {"p_active": 1.0, "share_usual": 1.0, "last_partial": False, "targets_per_snap": 0.1, "carries_per_snap": 0.02, "close_targets_factor": 1.0, "close_carries_factor": 1.0}
         rows = [{**base, "gsis_id": f"{team}-QB{i}", "group": "QB", "snap_share": 0.97, "carries_per_snap": 0.06, "p_active": p} for i, p in enumerate(self.qb_active)]
         rows += [{**base, "gsis_id": f"{team}-{g}{i}", "group": g, "snap_share": s, "carries_per_snap": 0.3 if g == "RB" else 0.01} for g, i, s in (("RB", 1, 0.6), ("RB", 2, 0.4), ("WR", 1, 0.9), ("WR", 2, 0.8), ("WR", 3, 0.6), ("TE", 1, 0.7), ("TE", 2, 0.4))]
         rows = [{**r, **self.change.get(r["gsis_id"].split("-")[1], {})} for r in rows]
@@ -97,7 +97,9 @@ def test_a_worse_quarterback_costs_points(league):
     bad.update({("qb", n, None): 0.0 for n in ("complete", "intercept", "sack", "scramble", "air", "after_catch")})
     _, normal, _, _ = play(league, Squad(), {("qb", n, None): 0.0 for n in ("complete", "intercept", "sack", "scramble", "air", "after_catch")}, sims=2500)
     _, worse, _, _ = play(league, Squad(), bad, sims=2500)
-    assert worse.score[0].mean() < normal.score[0].mean() - 2 and abs(worse.score[1].mean() - normal.score[1].mean()) < 2
+    assert worse.score[0].mean() < normal.score[0].mean() - 2
+    # The other team gains a little from the extra turnovers and short fields, but never loses by it.
+    assert -1 < worse.score[1].mean() - normal.score[1].mean() < 4
 
 
 def test_same_seed_same_box_score(league):
