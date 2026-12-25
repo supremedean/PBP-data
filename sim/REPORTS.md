@@ -774,5 +774,5 @@ Built 2026-12-25 on made-up sample games, while Phases 4 and 5 were in progress.
 
 ### Not done
 
-- The Why panel explains the margin and total for real games, but not single players, until the staged runs keep player stats.
+- For real games, the Why panel explains a single player only from "Today's players" on. Before that step the engine has no named players, so for them it shows what the betting line changed and no more. Those steps use 2,000 sims, not 10,000, so a small change can be noise, and players with under a 50% chance of playing get none.
 - `record.json` comes from the backtest and does not exist yet.

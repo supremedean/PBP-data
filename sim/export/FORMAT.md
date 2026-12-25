@@ -66,7 +66,7 @@ A distribution with a market line also has `line`:
 | `first_td` | `other` (defense or return) and `none`; each player has a `first_td` |
 | `team` | `home` and `away`, each `{stat: dist}` |
 | `players` | Below |
-| `factors` | `margin`, `total` and `players[id][stat]`, each `[start, change, change, ...]` in the order of `labels` |
+| `factors` | `margin`, `total` and `players[id][stat]`, each `[start, change, change, ...]` in the order of `labels`. Optional `from`: the step that player lists start at, because the first steps have no players in them |
 | `correlations` | `pairs`: `[id, stat, id, stat, r, pA, pB, both]` for two players. `game`: `[id, stat, r with total, r with home margin]` |
 
 `home_by` is points the home team is favored by, as in nflverse. `pA`, `pB` and `both` are chances of going over each player's line, or the median when there is no line.

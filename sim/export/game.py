@@ -13,6 +13,7 @@ LADDER = {"PASSY": 10, "RUSHY": 5, "RECY": 5, "CMP": 1, "ATT": 1, "RUSH": 1, "RE
 PAIR_STATS = {"QB": ["PASSY", "PASSTD", "RUSHY"], "RB": ["RUSHY", "REC", "TD"], "WR": ["RECY", "TD"], "TE": ["RECY", "TD"], "K": ["KPTS"]}
 PAIRS = 24
 LIMIT = 300_000
+SURE = 0.5              # below this chance of playing, a player gets no step by step explanation
 
 
 def r(x, places=3):
@@ -76,12 +77,16 @@ def averages(log, sims, count):
 def factors(stages, players, kept, share, steps=(), final=None):
     """Start value and change at each stage, for the margin, the total and every exported player stat.
 
-    steps is the short form, average scores alone: (label, note, home, away). It explains the margin and total but no player.
+    steps is the short form, averages alone: (label, note, home, away, players), where players is {stat: [one per player]} or None.
+    Steps come from fewer sims, so players who rarely play are left out: their changes would be mostly noise.
+    Early steps have no players, so a player's list starts at step `from`. The last value is always the full projection in `final`.
     """
     if steps:
-        m, t = [h - a for *_, h, a in steps[:-1]] + [final[0]], [h + a for *_, h, a in steps[:-1]] + [final[1]]
+        m, t = [h - a for _, _, h, a, _ in steps[:-1]] + [final[0]], [h + a for _, _, h, a, _ in steps[:-1]] + [final[1]]
+        start = next((i for i, s in enumerate(steps) if s[4] is not None), len(steps))
         moves = lambda v: [r(v[0], 2)] + [r(b - a, 2) for a, b in zip(v, v[1:])]
-        return {"labels": [s[0] for s in steps], "notes": [s[1] for s in steps], "margin": moves(m), "total": moves(t), "players": {}}
+        return {"labels": [s[0] for s in steps], "notes": [s[1] for s in steps], "margin": moves(m), "total": moves(t), "from": start, "players": {} if start >= len(steps) - 1 else {
+            p["id"]: {k: moves([s[4][k][i] / share[i] for s in steps[start:-1]] + [final[2][k][i] / share[i]]) for k in kept[i] if k in steps[start][4]} for i, p in enumerate(players) if kept[i] and share[i] >= SURE}}
     if not stages:
         return None
     means = [averages(log, sims, len(players)) for _, _, log, sims in stages]
@@ -126,7 +131,7 @@ def build(log, sims, players, meta, lines=None, snaps=None, stages=(), steps=(),
         "joint": {"step": STEP, "n": np.bincount(band[0] * BANDS + band[1], minlength=BANDS * BANDS).reshape(BANDS, BANDS).tolist()},
         "periods": {k: side(quarters[:, q].sum(1)) for k, q in halves.items()},
         "team": {w: {s: dist(team[s][i]) for s in st.TEAM_STATS} for i, w in enumerate(("home", "away"))},
-        "first_td": {"other": r(other, 4), "none": r(none, 4)}, "players": out, "factors": factors(stages, players, kept, played.mean(1), steps, (margin.mean(), total.mean())),
+        "first_td": {"other": r(other, 4), "none": r(none, 4)}, "players": out, "factors": factors(stages, players, kept, played.mean(1), steps, (margin.mean(), total.mean(), {k: v.mean(1) for k, v in stats.items()})),
         "correlations": correlations(players, stats, lines, margin, total, played)}
 
 
