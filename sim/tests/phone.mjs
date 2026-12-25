@@ -53,7 +53,7 @@ for (const width of [320, 390]) {
   await tap("[data-prop=REC]"); await page.waitForSelector("[data-prop=REC][aria-pressed=true]"); await fits("one prop"); await tap(".smLeaders [data-player]"); await page.waitForSelector("[data-chart=player] svg"); await page.goBack(); await page.waitForSelector(".smLeaders");
   await tap("[data-top=record]"); await page.waitForSelector("[data-chart=calibration] svg"); await fits("track record");
   await page.selectOption("[data-record]", "RECY"); await fits("one stat");
-  await page.goBack(); await page.goBack(); await page.waitForSelector("[data-tab]");
+  await page.goBack(); await page.goBack(); await page.goBack(); await page.waitForSelector("[data-tab]");
   assert.deepEqual(errors, []);
   console.log(`${width}px: every view works`);
 }
