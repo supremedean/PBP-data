@@ -77,6 +77,19 @@ def tune(name):
     return name, pick, rows
 
 
+def wobble(name):
+    """How far offenses stray from their predicted level in single games, once luck on each play is taken out (standard deviation of the shift)."""
+    data, s, top, bottom = load(), json.loads(SETTINGS.read_text())[name], 0.0, 0.0
+    for season in TUNE:
+        e, weeks = data[season]
+        r, w = e.rows[f"r_{name}"].to_numpy(), e.rows[f"w_{name}"].to_numpy()
+        for at, m, _ in weeks:
+            o, d, h, c = e.fit(name, at, season, s["half_life"], s["carry"], s["off"], s["def"])
+            left = r[m] - w[m] * (c + o[e.off[m]] + d[e.dfn[m]] + h * e.home[m])
+            top, bottom = top + (left ** 2 - w[m]).sum(), bottom + (w[m] ** 2).sum()
+    return name, max(top / bottom, 0) ** 0.5
+
+
 def strength(setting):
     """Walk-forward margin and total predictions from points ratings: season, rating gap, rating sum, real margin, real total."""
     half_life, carry, off, dfn = setting
@@ -140,6 +153,7 @@ if __name__ == "__main__":
     for name, s, rows in found:
         print(f"{name:13}{s['half_life']:>10}{s['carry']:>7}  " + "   ".join(f"{o - l:7.1f} /{r - l:7.1f} z{z:5.1f}" for o, l, r, z in rows))
     report_strength(ratings)
+    print("game-to-game variation (WOBBLE in engine/game.py)", {n: round(v, 2) for n, v in map(wobble, WHAT)})
     quality()
     if a.write:
         SETTINGS.write_text("{\n" + ",\n".join(f' "{n}": {json.dumps(s)}' for n, s, _ in found) + "\n}\n")
