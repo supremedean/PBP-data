@@ -1,8 +1,8 @@
-// First TD tab. Uses the site's helpers from index.html. The numbers come from data/firsttd, written by firsttd/export.py.
+// First TD, a section of the Simulator tab. Uses the site's helpers from index.html. The numbers come from data/firsttd, written by firsttd/export.py.
 const firsttdRoot = document.getElementById("firsttdView"), firsttdButton = document.getElementById("firsttdButton");
 const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, firstTdFor, firstTdSection, firstTdPlayer, simGame } = (() => {
   const root = firsttdRoot, esc = v => escapeHtml(String(v ?? ""));
-  const MARKETS = { game_first: "First TD", team_first: "Team's first TD", anytime: "Anytime TD" }, TABS = [["board", "Board"], ["games", "Games"], ["history", "History"], ["record", "Track record"]];
+  const MARKETS = { game_first: "First TD", team_first: "Team's first TD", anytime: "Anytime TD" }, TABS = [["board", "Board"], ["games", "By game"], ["history", "History"], ["record", "Model record"]];
   const ft = { tab: "board", game: null, player: null, market: "game_first", book: "", at: "all", pos: "all", q: "", limit: 30, filters: false, team: "", bucket: "game_first", span: "past", dir: "", index: null, files: new Map(), record: null, state: "idle", missing: 0, ladder: false, folds: new Map() };
 
   // -- Words and numbers ---------------------------------------------------------------------------------------------
@@ -224,7 +224,7 @@ const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, fi
   function drawFirstTd() {
     if (state.view !== "firsttd") return;
     const active = root.contains(document.activeElement) ? document.activeElement : null, attr = active && [...active.attributes].find(a => a.name.startsWith("data-") && a.name !== "data-tip"), caret = active?.dataset.ft === "q" ? active.selectionStart : null;
-    const one = ft.tab === "game" || ft.tab === "player", head = `<h1>First touchdown</h1>`, nav = `<nav class="ppTabs" aria-label="First touchdown">${TABS.map(([k, n]) => `<button type="button" data-tab="${k}" ${ft.tab === k ? 'aria-current="page"' : ""}>${n}</button>`).join("")}</nav>`;
+    const one = ft.tab === "game" || ft.tab === "player", head = `<h1>Game simulator</h1><nav class="ppTabs" aria-label="Simulator"><button type="button" data-sim="#sim">Games</button><button type="button" data-sim="here" aria-current="page">First TD</button><button type="button" data-sim="#sim/record">Track record</button></nav><h2 class="ftTitle">First touchdown</h2>`, nav = `<nav class="ppTabs ftNav" aria-label="First touchdown">${TABS.map(([k, n]) => `<button type="button" data-tab="${k}" ${ft.tab === k ? 'aria-current="page"' : ""}>${n}</button>`).join("")}</nav>`;
     let html;
     if (ft.tab === "record" && ft.state !== "loading" && ft.state !== "idle") html = head + nav + recordHtml();
     else if (ft.state === "idle" || ft.state === "loading") html = head + `<p class="ppNote" role="status">Loading games…</p>`;
@@ -306,7 +306,8 @@ const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, fi
   root.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     const d = b.dataset;
-    if (d.tab) go({ tab: d.tab });
+    if (d.sim) d.sim === "here" ? go({ tab: "board" }) : openSim(false, d.sim);
+    else if (d.tab) go({ tab: d.tab });
     else if (d.player) { const [game, player] = d.player.split("|"); go({ tab: "player", game, player }); }
     else if (d.openGame) go({ tab: "game", game: d.openGame });
     else if (d.back) go(d.back === "game" ? { tab: "game", game: ft.game } : { tab: d.back });
@@ -369,7 +370,7 @@ const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, fi
     const heads = both ? `<tr><th></th><th scope="colgroup" colspan="2">First TD</th><th scope="colgroup" colspan="2" class="ftGap">Anytime TD</th></tr><tr><th scope="col">Player</th><th scope="col">Model</th><th scope="col">Sim</th><th scope="col" class="ftGap">Model</th><th scope="col">Sim</th></tr>` : `<tr><th scope="col">Player</th><th scope="col">First TD</th><th scope="col" class="ftGap">Anytime</th></tr>`;
     return `<h2>First touchdown</h2><p class="ftSub">Who scores first${both ? ", by the First TD model" : ""}</p>${stack(f)}
     <div class="ftTwo${both ? " both" : ""}">${["away", "home"].map(s => `<div><h3>${esc(f.meta[s].name || f.meta[s].abbr)}</h3><table><thead>${heads}</thead><tbody>${list(s).map(row).join("")}</tbody></table></div>`).join("")}</div>
-    ${alerts(f)}<p class="ftSub">${both ? `<b>Model</b> is the First TD tab's model, which was tested on past seasons. <b>Sim</b> counts who scored in ${sim.meta.sims.toLocaleString()} simulated games. Its first touchdown chances haven't been tested on past games yet. ` : ""}The big number is the overall chance. The small one is the fair price, with no profit for anyone, if the player plays. Even the likeliest first scorer usually isn't it.</p>
+    ${alerts(f)}<p class="ftSub">${both ? `<b>Model</b> is our first touchdown model, which was tested on past seasons. <b>Sim</b> counts who scored in ${sim.meta.sims.toLocaleString()} simulated games. Its first touchdown chances haven't been tested on past games yet. ` : ""}The big number is the overall chance. The small one is the fair price, with no profit for anyone, if the player plays. Even the likeliest first scorer usually isn't it.</p>
     <button type="button" class="ftOpen ftAll" ${opener(f)}>All players and details</button>${both ? `<p class="ftAsOf">Model as of ${esc(time(f.meta.as_of))} · Sim as of ${esc(time(sim.meta.as_of))}</p>` : asOf(f, true)}`;
   }
   document.addEventListener("click", e => {
