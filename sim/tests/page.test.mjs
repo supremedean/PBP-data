@@ -175,6 +175,6 @@ test("odds next to the simulator: no-vig chance, edge and value", () => {
   // Lines without prices, and no odds at all.
   assert.ok(P.edges(made(), { spread: -3, total: 44.5 }).bets.every(b => b.edge === null && b.value === null && b.sim > 0));
   assert.match(P.oddsHtml(made(), {}, {}, null), /No prices are listed/);
-  const said = P.oddsHtml(made(), all, { book: "DraftKings" }, { games: 1200, from: 2021, to: 2026, markets: { spread: { n: 9, got: -.081 }, total: { n: 0 }, win: { n: 5, got: .02 } } });
-  assert.match(said, /data-sim-game="g"/); assert.match(said, /<b>Under 44.5<\/b> \(\+100\) would pay/); assert.match(said, /returned −8.1¢ on spreads and \+2.0¢ on picking winners/);
+  const said = P.oddsHtml(made(), all, { book: "DraftKings" }, { games: 1200, from: 2021, to: 2026, markets: { spread: { n: 9, got: -.081 }, total: { n: 0 }, win: { n: 5, got: .02, range: [-.1, .14] } } });
+  assert.match(said, /data-sim-game="g"/); assert.match(said, /<b>Under 44.5<\/b> \(\+100\) would pay/); assert.match(said, /returned −8.1¢ on spreads and \+2.0¢ on picking winners\. A gain that small could be luck/);
 });

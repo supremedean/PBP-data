@@ -117,7 +117,7 @@ Its games never leave the page. Files are written by `sim/export/rerun.py`.
 `engine.json` holds the league's tables: `curves` (quantile tables, as `at`, the row each situation uses, and `rows` of `[value, how many, ...]`), `rates`, `logits`, `events` (real kicks and penalties, `[..., how many]`), `usage` (snap share tables), `settings` and `edges`.
 The first run of a week writes it and later runs keep it, because the tables hardly move within a week. Raise `FORMAT` in both `rerun.py` and `sim-engine.js` when its contents change, and the next run writes it again.
 
-`setup` in a game file: `engine` (that file's path), `playoff`, `shifts` (`name: [home offense, away offense]`), `weather` (null, or 100 versions of how the weather moves those shifts), `sides` (each team's `players`, quarterbacks first, and `kicker`), and `win` (weights of the win probability model per slice of time left).
+`setup` in a game file: `engine` (that file's path), `playoff`, `pull` (fourth quarter only: what each point of lead, up to `cap`, takes off an offense's shifts; missing in older files, which had none), `shifts` (`name: [home offense, away offense]`), `weather` (null, or 100 versions of how the weather moves those shifts), `sides` (each team's `players`, quarterbacks first, and `kicker`), and `win` (weights of the win probability model per slice of time left).
 A game file without `setup` comes from before this existed, and the page hides the button.
 Player numbers from these games are the simulator's own, before the pull toward the book's line.
 

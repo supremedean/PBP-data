@@ -26,6 +26,12 @@ NOBODY = -1  # in the passer and player columns of the log
 # How far an offense strays from its expected level in a single game, beyond luck on each play (standard deviation of the
 # shift). Game plans, matchups and form are not known in advance. Measured on 2021 to 2023 by sim.backtest.tune.
 WOBBLE = {"passes": 0.32, "sack": 0.33, "scramble": 0.50, "air": 0.18, "intercept": 0.31, "complete": 0.19, "after_catch": 0.14, "run_yards": 0.13, "go": 0.69, "pace": 0.38, "flag": 0.14}
+# In the fourth quarter a team that is ahead plays below its level and a team that is behind plays above it, beyond what the
+# play-calling and clock tables already carry. Each point of lead takes this much quality off the offense, in the mix that
+# separates good offenses from bad ones, up to a two-score lead: real games show no more than that beyond it. Fitted on 2021 to
+# 2023 by sim.backtest.leads.
+PULL, PULL_CAP = 0.44, 16
+QUALITY = {"sack": -0.030, "intercept": -0.036, "complete": 0.020, "after_catch": 0.016, "run_yards": 0.0165, "air": 0.007}  # shift per point of quality, from sim.backtest.tune
 MAX_STEPS = 400
 LAST_SNAP = 3  # seconds usually left when a timeout sets up the last play of a half
 
@@ -69,8 +75,12 @@ class Game:
         return {k: np.concatenate([r[k] for r in self.log]) for k in FIELDS}
 
     def shift(self, name, offense, sims):
-        s = self.shifts.get(name)
-        return 0 if s is None else s[offense] if s.ndim == 1 else s[offense, sims]
+        s, pull = self.shifts.get(name), PULL * QUALITY.get(name, 0)
+        level = 0 if s is None else s[offense] if s.ndim == 1 else s[offense, sims]
+        return level - pull * self.lead(offense, sims) if pull else level
+
+    def lead(self, offense, sims):
+        return np.where(self.qtr[sims] >= 4, np.clip(self.score[offense, sims] - self.score[1 - offense, sims], -PULL_CAP, PULL_CAP), 0)
 
     # -- helpers -------------------------------------------------------------------------------------------------
 
