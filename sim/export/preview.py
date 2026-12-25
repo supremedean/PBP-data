@@ -5,11 +5,23 @@
 import argparse
 import json
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .sample import OUT
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def lists(files):
+    """The saved lists of the Best plays page for the sample games, made the way the live runs make them."""
+    from picks import save
+    days = {}
+    for d in files.values():
+        if "players" in d and "margin" in d:
+            days.setdefault(save.day_of(d["meta"]["kickoff"]), []).extend(save.listed(d, save.prop_rows(d, {})))
+    start = datetime(2000, 1, 1, tzinfo=timezone.utc)
+    return {f"../picks/nfl/days/{day}.json": {"schema": 1, "sample": True, "rows": save.day_list([], rows, start)} for day, rows in days.items()}
 
 
 def build(data):
@@ -20,6 +32,7 @@ def build(data):
     files = {str(p.relative_to(data)).replace("\\", "/"): json.loads(p.read_text(encoding="utf-8")) for p in sorted(data.rglob("*.json"))}
     if not all(f.get("sample") for f in files.values()):
         raise ValueError("the preview is for sample data only")
+    files |= lists(files)
     text = json.dumps(files, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Game simulator preview</title>
