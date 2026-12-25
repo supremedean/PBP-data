@@ -66,17 +66,19 @@ def main(out=export.OUT):
     season = json.loads(index.read_text())["season"]
     first = {r["game_id"]: r for r in st.table("first").filter(pl.col("game_id").str.starts_with(str(season))).iter_rows(named=True)}
     tds, snaps = st.table("touchdowns").filter((pl.col("unit") == "offense") & (pl.col("season") == season)), st.table("snaps").filter((pl.col("season") == season) & (pl.col("offense_snaps") > 0))
-    graded = []
+    kick, graded, late = dict(st.table("schedule").select("game_id", "kickoff").iter_rows()), [], []
     for f in files(season, Path(out)):
         m = f["meta"]
-        if utc(m["as_of"]) >= utc(m["kickoff"]):
-            raise ValueError(f"{m['game_id']} was projected after kickoff")
+        # A game can be moved earlier after its file was written, so the schedule's own time counts too.
+        if utc(m["as_of"]) >= min(utc(m["kickoff"]), kick.get(m["game_id"]) or utc(m["kickoff"])):
+            late.append(m["game_id"])
+            continue
         played = set(snaps.filter(pl.col("game_id") == m["game_id"])["gsis_id"])
         # Snap counts arrive a day or so after the play-by-play. Until then a game is not graded, because void bets are unknown.
         if m["game_id"] in first and played and now > utc(m["kickoff"]):
             graded.append(grade(f, first[m["game_id"]], set(tds.filter(pl.col("game_id") == m["game_id"])["gsis_id"]), played))
     backtest.save_part("live", summary(graded))
-    print(f"{len(graded)} games graded")
+    print(f"{len(graded)} games graded" + (f"; left out because the file was written after kickoff: {', '.join(late)}" if late else ""))
 
 
 if __name__ == "__main__":

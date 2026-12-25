@@ -80,6 +80,17 @@ def test_inactives_are_unknown_until_ninety_minutes_before_kickoff(st):
 
 
 @real
+def test_ruled_out_players_are_invisible_before_and_gone_after(st):
+    """Every club game of 2026: nobody on the inactive list shows as active at T-90, and nothing marks him earlier."""
+    r = st.table("rosters").filter(pl.col("season") == 2026).join(st.table("schedule").select("game_id", "kickoff"), on="game_id")
+    out = r.filter(pl.col("status") == "INA")
+    assert len(out) > 2000 and out.filter(pl.col("as_of") < pl.col("kickoff") - pl.duration(minutes=90)).is_empty()
+    late = r.filter(pl.col("as_of") >= pl.col("kickoff") - pl.duration(minutes=90)).join(out.select("game_id", "gsis_id"), on=["game_id", "gsis_id"], how="semi")
+    assert set(late["status"]) == {"INA"}
+    assert st.table("snaps").join(out.select("game_id", "gsis_id"), on=["game_id", "gsis_id"], how="semi").is_empty()
+
+
+@real
 def test_projection_after_kickoff_is_refused(st):
     with pytest.raises(ValueError):
         run(st, game(st, GAMES[-1])["kickoff"], GAMES[-1])
@@ -126,8 +137,8 @@ def test_a_started_game_is_never_rewritten(tmp_path):
 
 
 def test_live_inactives_only_from_a_full_list():
-    entry = lambda i, valid: {"playerId": i, "valid": valid, "didNotPlay": False}
-    full = {"entries": [entry(i, i >= 7) for i in range(55)]}
+    entry = lambda i, valid: {"playerId": i, "valid": valid, "didNotPlay": not valid}
+    full = {"entries": [entry(i, i >= 7) for i in range(55)] + [{"playerId": 99, "valid": False, "didNotPlay": False}]}
     assert export.parse_inactives(full) == {str(i) for i in range(7)}
     assert export.parse_inactives({"entries": [entry(i, False) for i in range(55)]}) == set() and export.parse_inactives({"entries": full["entries"][:20]}) == set() and export.parse_inactives({}) == set()
 
@@ -166,8 +177,8 @@ def test_only_prices_seen_by_then_are_used():
     kick, saved = datetime(2026, 12, 27, 18, tzinfo=timezone.utc), {}
     for hours, a in ((5, 700), (1, 500)):
         odds.add(saved, "G", kick, "book", "first", {"a": a, "b": 900, "DST:LA": 2000}, kick - timedelta(hours=hours))
-    early, late = (export.board(saved, "G", kick - timedelta(hours=h), 45, .5)["a"]["book"]["game_first"] for h in (3, .5))
+    early, late = (export.board(saved, "G", kick - timedelta(hours=h), 45, {"a": .2, "b": .1}, .5)["a"]["book"]["game_first"] for h in (3, .5))
     assert (early["price"], late["price"]) == (700, 500) and early["novig"] < late["novig"]
-    p = export.priced({"book": {"game_first": late}}, {"game_first": .2})["book"]["game_first"]
+    p = export.priced({"book": {"game_first": late}}, {"game_first": .2, "p_active": 1.0})["book"]["game_first"]
     assert p["ev"] == pytest.approx(.2) and p["edge"] == pytest.approx(.2 - late["novig"], abs=1e-4)
-    assert export.board({}, "G", kick, 45, .5) == {}
+    assert export.board({}, "G", kick, 45, {}) == {}

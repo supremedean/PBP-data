@@ -27,15 +27,22 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      # Steps run with -e and pipefail (shell: bash), so a broken schedule file fails here instead of passing for a quiet day.
       # 105 minutes covers a run on each side of the 90-minute inactives deadline and one about 30 minutes out, even when GitHub starts late.
       - id: gate
+        shell: bash
         run: |
           if [ "${{ github.event.schedule }}" = "$PREGAME" ]; then
             echo "within=--within 1.75" >> "$GITHUB_OUTPUT"
             python3 firsttd/schedule_check.py --within 1.75 | tee -a "$GITHUB_OUTPUT"
           else
             echo "full=true" >> "$GITHUB_OUTPUT"
-            echo "run=true" >> "$GITHUB_OUTPUT"
+            # In the offseason there is nothing to project or grade. A run started by hand always goes ahead.
+            if [ "${{ github.event_name }}" = "schedule" ]; then
+              python3 firsttd/schedule_check.py --season | tee -a "$GITHUB_OUTPUT"
+            else
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            fi
           fi
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.run == 'true'
@@ -45,19 +52,23 @@ jobs:
           cache-dependency-path: firsttd/requirements.txt
       - if: steps.gate.outputs.run == 'true'
         run: pip install -r firsttd/requirements.txt
-      - id: hour
+      # One saved copy a day (about 300 MB). Later runs that day start from it and fetch only the current season again.
+      - id: day
         if: steps.gate.outputs.run == 'true'
-        run: echo "now=$(date -u +%F-%H)" >> "$GITHUB_OUTPUT"
+        run: echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         if: steps.gate.outputs.run == 'true'
         with:
           path: |
             sim/cache/raw
             firsttd/cache/espn
-          key: firsttd-raw-${{ steps.hour.outputs.now }}
+          key: firsttd-raw-${{ steps.day.outputs.today }}
           restore-keys: firsttd-raw-
-      - name: Check who scored first in finished games
-        if: steps.gate.outputs.full == 'true'
+      # If this fails the projections still go out, and the last step reports it.
+      - id: labels
+        name: Check who scored first in finished games
+        if: steps.gate.outputs.run == 'true' && steps.gate.outputs.full == 'true'
+        continue-on-error: true
         run: python -m firsttd.labels
       - name: Build the point-in-time store
         if: steps.gate.outputs.run == 'true'
@@ -73,7 +84,7 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: python -m firsttd.export ${{ steps.gate.outputs.within }}
       - name: Grade finished games
-        if: steps.gate.outputs.full == 'true'
+        if: steps.gate.outputs.run == 'true' && steps.gate.outputs.full == 'true'
         run: python -m firsttd.grade
       - name: Commit and push if changed
         if: steps.gate.outputs.run == 'true'
@@ -86,6 +97,12 @@ jobs:
           for wait in 5 15 30 60; do
             git push && exit 0
             sleep "$wait"
-            git pull --rebase
+            # Only this workflow writes these files, so if two runs ever overlap the newer files win. A failed attempt is undone and tried again.
+            git pull --rebase -X theirs || git rebase --abort || true
           done
           git push
+      - name: Report label problems
+        if: steps.gate.outputs.full == 'true' && steps.gate.outputs.run == 'true'
+        run: |
+          grep -h ',OPEN$' data/firsttd/labels/disagreements.csv | while read -r row; do echo "::warning title=First touchdown to settle by hand::$row"; done || true
+          [ "${{ steps.labels.outcome }}" != "failure" ]

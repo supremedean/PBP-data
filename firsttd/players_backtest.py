@@ -27,6 +27,7 @@ from .fit import paired
 OUT = Path(__file__).resolve().parent / "cache" / "backtest"
 FIT, TEST = (2017, 2020), (2021, 2026)
 KINDS = ("rush", "pass")
+P_REST = 0.97               # a day off as the only reason: all 27 such players to 2020 played, too few to fit, so set by hand
 START = {"snap_half_life": 3.0, "rate_half_life": 8.0, "total_half_life": 6.0, "last_season": 0.6, "partial_weight": 0.25, "old_team": 0.2, "new_team": 0.3, "snap_games": 0.7, "bench": 0.3, "refill": 0.8, "inherit": 0.5, "prior_snaps": [150.0] * 4,
          "group_total": [1.0, 1.05, 2.6, 1.25], "recent_games": 4, "lean_half_life": 8.0, "lean_prior": 8.0, "lean_mean": 0.367, "p_limited": 0.04, "snap_spread": 0.3}
 
@@ -129,23 +130,59 @@ def priors(rows, store, params):
 def availability(store):
     """How often players with each final status and last practice report played, 2016 to 2020."""
     s = store.table("snaps").select("game_id", "gsis_id").unique().with_columns(pl.lit(1.0).alias("played"))
-    i = store.table("injuries").filter((pl.col("season") <= 2020) & pl.col("position").is_in(list(sc.GROUPS))).join(store.table("rosters").filter(pl.col("status").is_in(["ACT", "INA"])).select("game_id", "gsis_id").unique(), on=["game_id", "gsis_id"], how="semi")
+    i = store.table("injuries").filter((pl.col("season") <= 2020) & ~pl.col("rest") & pl.col("position").is_in(list(sc.GROUPS))).join(store.table("rosters").filter(pl.col("status").is_in(["ACT", "INA"])).select("game_id", "gsis_id").unique(), on=["game_id", "gsis_id"], how="semi")
     i = i.join(s, on=["game_id", "gsis_id"], how="left").with_columns(pl.col("played").fill_null(0), pl.col("report_status").fill_null("none"), pl.col("practice_status").str.strip_chars().str.slice(0, 1).replace_strict({"D": "dnp", "L": "limited", "F": "full"}, default="none").alias("mark"))
     out = {a: round((x + 1) / (n + 2), 3) for a, x, n in i.group_by("report_status").agg(pl.col("played").sum(), pl.len()).iter_rows()}
     for a, b, x, n in i.group_by("report_status", "mark").agg(pl.col("played").sum(), pl.len().alias("n")).iter_rows():
         out[f"{a}|{b}"] = round((x + 10 * out[a]) / (n + 10), 3)
-    return dict(sorted(out.items()))
+    # Before the final report a missed practice can still turn into a cleared player or a scratch, and no source keeps the
+    # midweek reports of past weeks. This takes the middle between "cleared" and the average of every final status.
+    pending = {b: round((out[f"none|{b}"] + x / n) / 2, 3) for b, x, n in i.group_by("mark").agg(pl.col("played").sum(), pl.len().alias("n")).iter_rows() if b != "none"}
+    return dict(sorted(out.items())), dict(sorted(pending.items()))
+
+
+def next_week(store):
+    """How often a player still on the roster played the next game, by the final status for the last one. 2016 to 2020."""
+    r = store.table("rosters").filter(pl.col("status").is_in(["ACT", "INA"]) & (pl.col("season") <= 2020)).select("game_id", "season", "team", "gsis_id").unique(["game_id", "gsis_id"]).join(store.table("schedule").select("game_id", "kickoff"), on="game_id")
+    club = r.select("season", "team", "game_id", "kickoff").unique().sort("kickoff").with_columns(pl.col("game_id").shift(-1).over("season", "team").alias("next")).drop_nulls("next")
+    i = store.table("injuries").filter(pl.col("position").is_in(list(sc.GROUPS)) & pl.col("report_status").is_in(["Out", "Doubtful", "Questionable"])).unique(["game_id", "gsis_id"], keep="last", maintain_order=True).select("game_id", "team", "gsis_id", "report_status")
+    i = i.join(club.select("game_id", "team", "next"), on=["game_id", "team"]).join(r.select(pl.col("game_id").alias("next"), "gsis_id"), on=["next", "gsis_id"], how="semi")
+    played = store.table("snaps").select(pl.col("game_id").alias("next"), "gsis_id").unique().with_columns(pl.lit(1.0).alias("played"))
+    return dict(sorted((a, round(x, 3)) for a, x in i.join(played, on=["next", "gsis_id"], how="left").group_by("report_status").agg(pl.col("played").fill_null(0).mean()).iter_rows()))
 
 
 def unlisted(rows):
-    """How often an unlisted player on the 53 plays, by depth-chart order. From 2020, the first season with inactives."""
-    n = np.full((4, sc.SLOTS, 2), 0.0)
+    """How often an unlisted player on the 53 is active, by depth-chart order: (small recent role, regular role). From 2020,
+    the first full season with inactives. Thin cells lean on the average over both."""
+    n = np.zeros((2, 4, sc.SLOTS, 2))
     for r in rows:
         raw = r["raw"]
         for i in range(len(raw["ids"])):
-            if raw["status"][i] in ("ACT", "INA") and raw["report"][i] is None:
-                n[raw["group"][i], raw["order"][i]] += (raw["status"][i] == "ACT", 1)
-    return {g: np.round((n[k, :, 0] + 4.5) / (n[k, :, 1] + 5), 3).tolist() for k, g in enumerate(sc.NAMES)}
+            share = raw["share"][i] / max(raw["weight"][i], 1e-9)
+            if raw["status"][i] in ("ACT", "INA") and raw["report"][i] is None and share <= 0.5:
+                n[int(share > 0.15), raw["group"][i], raw["order"][i]] += (raw["status"][i] == "ACT", 1)
+    both = (n.sum(0)[..., 0] + 4.5) / (n.sum(0)[..., 1] + 5)
+    p = np.round((n[..., 0] + 20 * both) / (n[..., 1] + 20), 3)
+    return tuple({g: p[j, k].tolist() for k, g in enumerate(sc.NAMES)} for j in (0, 1))
+
+
+def absent(rows, store, params):
+    """Real over projected snap share by club games missed since the last snap, relative to someone who missed none."""
+    pct = {(g, p): x for g, p, x in store.table("snaps").select("game_id", "gsis_id", "offense_pct").iter_rows()}
+    got = np.zeros((len(sc.ABSENT), 2))
+    for r in rows:
+        raw = {**r["raw"], "fresh": 1.0}
+        own, _ = sc.project_snaps(raw, (raw["p_active"] > 0.5).astype(float), params)
+        for i in np.flatnonzero((raw["p_active"] > 0.5) & (raw["group"] > 0)):
+            got[np.searchsorted(sc.ABSENT, raw["missed"][i], side="right") - 1] += (pct.get((r["game_id"], raw["ids"][i]), 0.0), own[i])
+    ratio = got[:, 0] / got[:, 1]
+    return np.round(np.minimum(ratio / ratio[0], 1), 3).tolist()
+
+
+def with_absent(rows, table):
+    for r in rows:
+        raw = r["raw"]
+        raw["fresh"] = np.where(raw["group"] > 0, np.asarray(table)[np.searchsorted(sc.ABSENT, raw["missed"], side="right") - 1], 1.0)
 
 
 def expectations(rows, params):
@@ -242,16 +279,26 @@ def fit():
     store, params = fs.load(), dict(START)
     seasons = range(FIT[0], FIT[1] + 1)
     truth = scored(store)
-    params["p_active"] = availability(store)
-    params["p_unlisted"] = {g: [0.95] * sc.SLOTS for g in sc.NAMES}
+    params["p_active"], params["p_pending"] = availability(store)
+    params["p_next"], params["p_rest"], params["absent"] = next_week(store), P_REST, [1.0] * len(sc.ABSENT)
+    params["p_unlisted"] = params["p_regular"] = {g: [0.95] * sc.SLOTS for g in sc.NAMES}
     params["snap_prior"] = np.zeros((4, sc.SLOTS)).tolist()
     params["rate_prior"] = np.zeros((4, sc.SLOTS, len(sc.RATES))).tolist()
     rows = run(params, seasons)
-    params["p_unlisted"] = unlisted([r for r in rows if r["season"] == 2020])
+    known = [r for r in rows if r["season"] == 2020]
+    params["p_unlisted"], params["p_regular"] = unlisted(known)
     priors(rows, store, params)
     best = float(cross_loss(rows, params, truth))
     print(f"start {best:.5f}")
     log = [["start", None, best]]
+    table = absent(rows, store, params)
+    with_absent(rows, table)
+    log.append(["absent", table, float(cross_loss(rows, params, truth))])
+    print(log[-1])
+    if log[-1][2] < best:
+        best, params["absent"] = log[-1][2], table
+    else:
+        with_absent(rows, params["absent"])
     # Settings that need no new summary first, then the decay rates, then the first group once more.
     inner = {"snap_games": [0.05, 0.15, 0.3, 0.7, 1.5], "bench": [0.0, 0.1, 0.3, 0.8], "refill": [0.0, 0.5, 0.8, 1.0], "inherit": [0.0, 0.5, 1.0]}
     outer = {"rate_half_life": [5.0, 8.0, 12.0, 20.0, 40.0], "snap_half_life": [0.7, 1.0, 1.5, 3.0, 5.0], "last_season": [0.35, 0.6, 1.0], "partial_weight": [0.1, 0.25, 1.0]}
@@ -355,12 +402,13 @@ def spread(rows, store, params):
 class Simple:
     """The two simple rules the model has to beat, counted from the same past games."""
 
-    def __init__(self, store):
-        o = store.table("opps").join(store.table("schedule").select("game_id", "season"), on="game_id").sort("kickoff")
+    def __init__(self, read):
+        """read: store.table, or view.read to see only what was known at the time."""
+        o = read("opps").join(read("schedule").select("game_id", "season"), on="game_id").sort("kickoff")
         self.club = {}
         for (t, s), g in o.group_by("team", "season", maintain_order=True):
             self.club[(t, s)] = g.select("game_id", "kickoff", "gsis_id", "carries", "targets", "rush_tds", "rec_tds")
-        self.kick = dict(store.table("schedule").select("game_id", "kickoff").iter_rows())
+        self.kick = dict(read("schedule").select("game_id", "kickoff").iter_rows())
 
     def shares(self, r):
         """(share of the club's touchdowns this season, smoothed by position; share of its last five games' carries or targets)."""
@@ -388,7 +436,7 @@ class Simple:
 def forward(args):
     season, params = args
     store = fs.load()
-    simple, rows, out = Simple(store), collect((season, params)), []
+    simple, rows, out = Simple(store.table), collect((season, params)), []
     c = {(a, b): (t, l, x, y) for a, b, t, l, x, y in counts_table(store, rows).select("game_id", "team", "total", "lean", *KINDS).iter_rows()}
     counts = []
     for r in rows:

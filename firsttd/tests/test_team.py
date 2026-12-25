@@ -12,12 +12,16 @@ from sim.timeutil import pregame
 NS = len(tm.STARTS)
 
 
-def made_up(seed=3, kick_td=0.03):
-    """A small league with every kind of ending, common enough for random sims to measure."""
+def made_up(seed=3, kick_td=0.12):
+    """A small league with every kind of ending, common enough for random sims to measure. The sides, and a side's first drive
+    and later ones, are far apart, so mixing them up shows."""
     rng = np.random.default_rng(seed)
     t = tm.DriveTables(seconds=np.zeros((2, len(ENDS), 3, tm.LONGEST)), after=rng.dirichlet(np.ones(NS), (len(ENDS), NS)), kickoff=rng.dirichlet(np.ones(NS)), kick_td=kick_td)
     t.seconds[..., :28] = rng.dirichlet([0.1] + [1.0] * 27, (2, len(ENDS), 3))
     chance = rng.dirichlet([1.0, 1.4, 0.4, 1.8, 3.5, 1.5, 0.2], (1, 2, 2, tm.BINS, NS))
+    for side, fresh, more in ((0, 0, 0.1), (0, 1, 1.6), (1, 0, 1.6), (1, 1, 0.1)):
+        chance[:, side, fresh, ..., [RUSH_TD, PASS_TD]] *= more
+    chance /= chance.sum(-1, keepdims=True)
     return t, chance
 
 
@@ -102,6 +106,18 @@ def test_second_half_kickoff_goes_to_the_other_side():
     chance[:, :, 1, ..., RUSH_TD] = 1
     w = tm.walk(chance, t, [1.0])
     assert w["score"][0, 1, 0] == pytest.approx(1) and w["score"][0, 0].sum() == 0
+
+
+@pytest.mark.parametrize("length,inside", [(15, 1), (16, 0)])
+def test_first_quarter_ends_at_fifteen_minutes(length, inside):
+    """The first drive is a field goal and the second a touchdown, each taking exactly `length` half-minutes."""
+    t, _ = made_up(kick_td=0.0)
+    t.seconds = np.full_like(t.seconds, 1e-12)               # a drive that cannot fit in the time left still needs some length
+    t.seconds[..., length] = 1
+    chance = np.zeros((1, 2, 2, tm.BINS, NS, len(ENDS)))
+    chance[:, 0, ..., FIELD_GOAL] = chance[:, 1, ..., RUSH_TD] = 1
+    w = tm.walk(chance, t, [1.0])
+    assert w["score"][0, 1, 0] == pytest.approx(1) and w["q1"][0] == pytest.approx(inside, abs=1e-6) and w["drive"][0, 1] == pytest.approx(1)
 
 
 def test_softmax_recovers_probabilities_and_blend_sums():

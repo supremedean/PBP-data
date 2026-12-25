@@ -44,6 +44,7 @@ def test_odd_books_still_solve(method):
     assert mk.devig([0.9, 0.9, 0.9], 1, method) == pytest.approx([1 / 3] * 3)
     assert mk.devig(np.full(60, 0.05), 1, method).sum() == pytest.approx(1)
     assert len(mk.devig([], 1, method)) == 0
+    assert mk.devig([0.97, 0.3], 0.9, method).sum() == pytest.approx(0.9)
 
 
 def test_shin_recovers_known_probabilities():
@@ -59,6 +60,18 @@ def test_unlisted_outcomes_get_the_leftover():
     some = mk.devig_first({k: v for k, v in BOARD.items() if k != "NO_TD" and not k.startswith("DST")}, unlisted=0.02, no_td=0.005, dst=0.05)
     assert some["leftover"] == pytest.approx(0.075) and set(some["assumed"]) == {"unlisted", "no_td", "dst"}
     assert "d" not in mk.devig_first({**BOARD, "d": None})["p"]
+
+
+def test_what_the_book_leaves_out_comes_from_the_model():
+    left = mk.unpriced({"a": 500, "DST:KC": 2000, "b": None}, {"a": .2, "b": .1, "c": .05}, .02, {"KC": .03, "BUF": .025}, .006)
+    assert left == pytest.approx({"unlisted": .1 + .05 + .02 + .025, "no_td": .006, "dst": .055})
+    board = mk.devig_first({"a": 500, "DST:KC": 2000}, **left)
+    assert board["leftover"] == pytest.approx(.195 + .006)                          # a defense is priced, so dst is not added again
+    assert mk.unpriced({"a": 500}, {"a": .2}, .02, {"KC": .03, "BUF": .025}, .006)["unlisted"] == pytest.approx(.02)
+
+
+def test_closing_value():
+    assert mk.closing_value(1000, 1 / 11) == pytest.approx(0) and mk.closing_value(1200, .1) == pytest.approx(.3)
 
 
 def test_anytime_is_marked_as_assumed():

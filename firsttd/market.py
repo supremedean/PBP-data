@@ -76,6 +76,8 @@ def devig(q, total=1.0, method="power"):
     if book <= 1:                                                 # no margin to explain, so Shin's model has no answer
         return q * total / s
     r = q / total                                                 # solve on a full book, then scale back
+    if (r * r).sum() >= book:                                     # a near-certain favorite in a short list: no share of insiders explains it
+        return devig(q, total, "power")
     solve = lambda z: (np.sqrt(z * z + 4 * (1 - z) * r * r / book) - z) / (2 * (1 - z))
     p = solve(brentq(lambda z: solve(z).sum() - 1, 0.0, 1 - 1e-9, xtol=1e-14))
     return p / p.sum() * total
@@ -98,6 +100,21 @@ def devig_first(prices, method="power", unlisted=UNLISTED, no_td=NO_TD_RATE, dst
     q = np.array([implied(prices[n]) for n in names])
     p = devig(q, 1 - left, method)
     return {"p": dict(zip(names, map(float, p))), "assumed": assumed, "leftover": float(left), "hold": float(1 - (1 - left) / q.sum()) if len(q) else None, "book_sum": float(q.sum()), "method": method}
+
+
+def unpriced(prices, chances, other, dst, none):
+    """What a book's board leaves out, by our own numbers: the unlisted, no_td and dst arguments of devig_first.
+
+    chances  {gsis_id: chance of scoring the game's first touchdown} for every player the model lists
+    other    the model's chance for everyone it does not list
+    dst      {club: chance} of a defense or return touchdown first
+    none     chance of no touchdown
+    """
+    priced = {k for k, v in prices.items() if v is not None}
+    left = other + sum(p for who, p in chances.items() if who not in priced)
+    if any(k.startswith(DST) for k in priced):                    # one defense priced and the other not
+        left += sum(p for club, p in dst.items() if DST + club not in priced)
+    return {"unlisted": float(min(max(left, 0.0), 0.5)), "no_td": float(none), "dst": float(sum(dst.values()))}
 
 
 def expected_scorers(total):
@@ -170,6 +187,11 @@ def settle_first(book, p_offense, p_return=0.0, p_void=0.0, p_late=0.0, table=No
 def value(american, win, void=0.0):
     """Expected profit per $1 staked. A void returns the stake."""
     return win * (decimal(american) - 1) - max(0.0, 1 - win - void)
+
+
+def closing_value(american, closing_novig):
+    """Closing line value per $1: what the price taken was worth at the no-vig chance the market closed at. Above 0 beats the close."""
+    return decimal(american) * closing_novig - 1
 
 
 def quote(american, settled, novig=None, at=None):

@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from ..timeutil import final_injury_report
 from .player import PARTIAL
 
 PATH = Path(__file__).resolve().parents[1] / "params" / "scoring.json"
@@ -34,9 +35,11 @@ NAMES = ["QB", "RB", "WR", "TE"]
 # What is counted per snap. The first block feeds the rushing model, the second the receiving model.
 RATES = ["x_rush", "carries", "carries_5", "x_rec", "targets", "targets_end_zone", "rush_tds", "rec_tds"]
 SLOTS = 5                 # depth-chart order within the position; the last slot is everyone after that
+ABSENT = [0, 1, 2, 4, 8]  # club games missed, lower edge of each group
 LOOKBACK_DAYS = 550       # this season and last
 MOST_DOUBTFUL = 5         # exact combinations for this many uncertain players; the rest count at their average
 OTHER = "Other players"
+SPECIAL = ["KR", "PR", "KOR", "H", "P", "K", "PK", "LS"]   # depth-chart lines that say nothing about the offense
 RESERVE = ["RES", "PUP", "SUS", "NWT", "EXE", "RSN", "RSR"]
 
 
@@ -84,7 +87,7 @@ def project_snaps(raw, active, params):
     g, order = raw["group"], raw["order"]
     prior = np.asarray(params["snap_prior"])[g, order]
     n0 = params["snap_games"]
-    base = (raw["share"] + n0 * prior) / (raw["weight"] + n0)
+    base = (raw["share"] + n0 * prior) / (raw["weight"] + n0) * raw["fresh"]
     a = np.asarray(active, float)
     own, added = np.broadcast_to(base, a.shape) * a, np.zeros(a.shape)
     qb = g == 0
@@ -192,11 +195,19 @@ def shares(raw, params):
     return out
 
 
-def listed_chance(report, practice, params):
-    """Chance of playing from the final game status and the last practice report."""
+def listed_chance(report, practice, params, rest=False, pending=False):
+    """Chance of playing from the final game status and the last practice report.
+
+    `rest` means the only reason given for missed practice was a day off. `pending` means the club has not given its
+    game statuses yet, so having none is not the same as being cleared.
+    """
     t = params["p_active"]
     status = report or "none"
+    if status == "none" and rest:
+        return params["p_rest"]
     mark = {"D": "dnp", "L": "limited", "F": "full"}.get((practice or "").strip()[:1], "none")
+    if status == "none" and pending and mark in params["p_pending"]:
+        return params["p_pending"][mark]
     return t.get(f"{status}|{mark}", t.get(status, 0.9 if status == "none" else 0.5))
 
 
@@ -218,8 +229,10 @@ class Usage:
         self.rates = s.select(RATES).to_numpy()
         self._lean = None
         self.last_seen = dict(self.log.group_by("gsis_id").agg(pl.col("game_id").last()).iter_rows())
+        self.last_kick = dict(self.log.group_by("gsis_id").agg(pl.col("kickoff").last()).iter_rows())
         order = self.log.select("team", "game_id", "kickoff").unique().sort("kickoff")
         self.club_games = {t: g["game_id"].to_list() for (t,), g in order.group_by("team", maintain_order=True)}
+        self.club_kicks = {t: g["kickoff"].to_list() for (t,), g in order.filter(pl.col("game_id").str.starts_with(str(self.season))).group_by("team", maintain_order=True)}
         pos = view.read("rosters").filter(pl.col("position").is_in(list(GROUPS))).unique("gsis_id", keep="last", maintain_order=True)
         self.positions = pos.select("gsis_id", pl.col("position").replace_strict(GROUPS, return_dtype=pl.Int64).alias("g"))
         self.totals = group_totals(self.log, self.positions, self.season, self.params)
@@ -235,14 +248,21 @@ class Usage:
             last = r.sort("as_of", maintain_order=True)["game_id"][-1]
             now = r.filter(pl.col("game_id") == last).with_columns(pl.col("status").replace("INA", "ACT"))
         kick = v.read("schedule").filter(pl.col("game_id") == game_id)["kickoff"]
-        # Inactives are named 90 minutes before kickoff and carry that time.
-        named = len(kick) > 0 and len(now) > 0 and (now["as_of"].max() >= kick[0] - timedelta(minutes=90))
+        # Inactives are named 90 minutes before kickoff and carry that time. A roster fetched after that but before the source
+        # has the list shows everyone as active, so at least one player must be marked inactive.
+        named = len(kick) > 0 and len(now.filter((pl.col("status") == "INA") & (pl.col("as_of") >= kick[0] - timedelta(minutes=90)))) > 0
         now = now.sort("as_of", maintain_order=True).unique("gsis_id", keep="last", maintain_order=True)
         # Players on reserve cannot play, but a role they held until recently has to go to someone.
         now = now.filter(pl.col("status").is_in(["ACT", "INA", *RESERVE]) & pl.col("position").is_in(list(GROUPS))).select("gsis_id", "full_name", "position", "status")
-        d = v.read("depth").filter(pl.col("team") == team)
+        d = v.read("depth").filter((pl.col("team") == team) & ~pl.col("slot").is_in(SPECIAL))
         d = d.filter(pl.col("as_of") == pl.col("as_of").max()).group_by("gsis_id").agg(pl.col("rank").min())
-        h = v.read("injuries").filter((pl.col("game_id") == game_id) & (pl.col("team") == team)).sort("as_of", maintain_order=True).unique("gsis_id", keep="last", maintain_order=True).select("gsis_id", "report_status", "practice_status", "report_primary_injury")
+        h = v.read("injuries").filter(pl.col("team") == team).sort("as_of", maintain_order=True)
+        this = h.filter(pl.col("game_id") == game_id)
+        # Until the club's first report of the week, last week's final status is the best guide there is.
+        old = not len(this) and len(h) > 0 and len(kick) > 0 and h["season"][-1] == int(game_id[:4])
+        h = (h.filter(pl.col("game_id") == h["game_id"][-1]) if old else this).unique("gsis_id", keep="last", maintain_order=True)
+        pending = len(kick) > 0 and (v.at < final_injury_report(kick[0]) or h["report_status"].null_count() == len(h))
+        h = h.select("gsis_id", "report_status", "practice_status", "report_primary_injury", "rest", pl.lit(old).alias("old"), pl.lit(bool(pending)).alias("pending"))
         start = v.read("gameday").filter(pl.col("game_id") == game_id)
         home = v.read("schedule").filter(pl.col("game_id") == game_id)
         qb = start["home_qb_id" if home["home_team"][0] == team else "away_qb_id"][0] if len(start) and len(home) else None
@@ -272,19 +292,25 @@ class Usage:
                 line = sorted(line, key=lambda i: ids[i] != qb)
                 qb_rank[line] = np.arange(len(m))
         chance = []
-        for i, (gid, st, rep, prac) in enumerate(r.select("gsis_id", "status", "report_status", "practice_status").iter_rows()):
+        for i, (gid, st, rep, prac, rest, old, pending) in enumerate(r.select("gsis_id", "status", "report_status", "practice_status", "rest", "old", "pending").iter_rows()):
             if st != "ACT" or gid in sitting:
                 chance.append(0.0)
             elif named:
                 chance.append(1.0)
-            elif rep is None and not prac:
-                chance.append(1.0 if share[i] > 0.15 else p["p_unlisted"][NAMES[group[i]]][order[i]])
+            elif (rep is None and not prac) or (old and rep not in p["p_next"]):
+                table = "p_unlisted" if share[i] <= 0.15 else "p_regular"
+                sure = share[i] > 0.5 and order[i] < (3 if group[i] else 1)
+                chance.append(1.0 if sure else p[table][NAMES[group[i]]][order[i]])
             else:
-                chance.append(listed_chance(rep, prac, p))
+                chance.append(p["p_next"][rep] if old else listed_chance(rep, prac, p, bool(rest), bool(pending)))
         club = set(self.club_games.get(team, [])[-p["recent_games"]:])
+        # Club games this season since he last had an offensive snap. A long absence means a smaller role on return.
+        kicks, never = self.club_kicks.get(team, []), self.view.at - timedelta(days=9999)
+        missed = np.array([sum(k > self.last_kick.get(i, never) for k in kicks) for i in ids], dtype=int)
+        fresh = np.where(group > 0, np.asarray(p["absent"])[np.searchsorted(ABSENT, missed, side="right") - 1], 1.0)
         recent = np.array([self.last_seen.get(i) in club for i in ids], dtype=bool)
-        return {"ids": ids, "names": r["full_name"].to_list(), "position": r["position"].to_list(), "status": status, "report": r["report_status"].to_list(), "injury": r["report_primary_injury"].to_list(), "named": named, "moved": moved, "partial": np.array([k and self.partial[a] for a, k in zip(at, known)], dtype=bool),
-                "group": group, "order": order, "qb_rank": qb_rank, "weight": num[:, 0], "share": num[:, 1], "snaps": num[:, 2], "games": num[:, 3], "rates": rates, "p_active": np.array(chance), "recent": recent, "total": np.array(self.totals.get(team, p["group_total"]))}
+        return {"ids": ids, "names": r["full_name"].to_list(), "position": r["position"].to_list(), "status": status, "report": r["report_status"].to_list(), "old": r["old"].fill_null(False).to_list(), "injury": r["report_primary_injury"].to_list(), "named": named, "moved": moved, "partial": np.array([k and self.partial[a] for a, k in zip(at, known)], dtype=bool),
+                "group": group, "order": order, "qb_rank": qb_rank, "weight": num[:, 0], "share": num[:, 1], "snaps": num[:, 2], "games": num[:, 3], "rates": rates, "p_active": np.array(chance), "recent": recent, "missed": missed, "fresh": fresh, "total": np.array(self.totals.get(team, p["group_total"]))}
 
     # -- answers -----------------------------------------------------------------------------------------------------
 
@@ -311,7 +337,7 @@ class Usage:
         if raw["p_active"][i] == 0:
             out.append("inactive")
         if raw["report"][i]:
-            out.append(f"listed {raw['report'][i].lower()}" + (f" ({raw['injury'][i].lower()})" if raw["injury"][i] else ""))
+            out.append(f"listed {raw['report'][i].lower()}" + (f" ({raw['injury'][i].lower()})" if raw["injury"][i] else "") + (" last week" if raw["old"][i] else ""))
         if raw["games"][i] == 0:
             out.append("no recent NFL snaps")
         elif raw["moved"][i]:
@@ -319,7 +345,7 @@ class Usage:
         if raw["partial"][i]:
             out.append("short last game, so his earlier role counts more")
         if raw["p_active"][i] > 0 and snaps - healthy > 0.04:
-            gone = [(raw["share"][j] / max(raw["weight"][j], 1e-9), raw["names"][j]) for j in range(len(raw["ids"])) if raw["group"][j] == raw["group"][i] and raw["p_active"][j] < 0.6 and raw["recent"][j]]
+            gone = [(raw["share"][j] / max(raw["weight"][j], 1e-9), raw["names"][j]) for j in range(len(raw["ids"])) if j != i and raw["group"][j] == raw["group"][i] and raw["p_active"][j] < 0.6 and raw["recent"][j]]
             if gone:
                 out.append(f"more snaps with {max(gone)[1]} " + ("out" if raw["p_active"][raw["names"].index(max(gone)[1])] == 0 else "doubtful"))
         return out

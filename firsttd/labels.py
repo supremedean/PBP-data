@@ -16,9 +16,9 @@ from pathlib import Path
 
 import polars as pl
 
-from sim.ingest import nflverse
 
 from . import espn
+from .seasons import default_seasons, download
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "data" / "firsttd" / "labels"
@@ -140,6 +140,12 @@ def read_settled(path=SETTLED):
         return {(r["game_id"], r["source"]): r for r in csv.DictReader(f)}
 
 
+def unsettled(out=None):
+    """Games whose saved label is still open: the sources disagree and nobody has ruled on it."""
+    rows = [r for f in sorted((out or OUT).glob("20*.csv")) for r in csv.DictReader(f.open(encoding="utf-8"))]
+    return [r["game_id"] for r in rows if r["status"] == "open"]
+
+
 def build(seasons):
     games = nflverse.read("games").filter(pl.col("season").is_in(list(seasons)) & pl.col("home_score").is_not_null()).select("game_id", "season", "week", "game_type", "espn", "gameday")
     plays = pl.concat([nflverse.read("pbp", s, COLUMNS) for s in seasons], how="vertical_relaxed")
@@ -183,9 +189,9 @@ def write(lab, bad):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seasons", default="2016-2026")
+    ap.add_argument("--seasons", default=default_seasons())
     lo, hi = (int(x) for x in ap.parse_args().seasons.split("-"))
-    nflverse.download(range(lo, hi + 1), hi)
+    download(lo, hi)
     lab, bad = build(range(lo, hi + 1))
     write(lab, bad)
     print(lab.group_by("season", "status").len().sort("season", "status"))

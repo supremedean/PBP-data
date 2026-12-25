@@ -7,20 +7,28 @@ sim/params/backtest.json with {"passed": true}.
 
 What is read from a play log (sim/engine/game.py, Game.play): sim, step, off, kind, scored, end_clock and qtr. If a later
 version adds a `scorer` column of player IDs, the scorers are read too.
+
+The simulator hands over one file per game with `publish`; export.py picks it up with `published`. See SCHEMA.md.
 """
 import argparse
 import csv
 import json
+import os
+from datetime import timedelta
 from pathlib import Path
 
 import numpy as np
 
 from sim.engine import game as gm
+from sim.timeutil import iso, utc
 
 REPO = Path(__file__).resolve().parents[1]
 GATE = REPO / "sim" / "params" / "backtest.json"
 OUTCOMES = ["home_rush", "home_pass", "away_rush", "away_pass", "home_dst", "away_dst", "none"]     # same order as team.OUTCOMES
 TEAM_GAP, PLAYER_GAP, PLAYER_SHARE, ANYTIME_GAP = 0.02, 0.01, 0.20, 0.01
+PUBLISHED = REPO / "data" / "sim" / "firsttd"
+FRESH = timedelta(hours=24)
+UNLISTED = ("other:home", "other:away", "dst:home", "dst:away")            # stand-ins for scorers without a player ID
 KICKS = (gm.KICKOFF, gm.FREE_KICK, gm.ONSIDE)
 
 
@@ -105,6 +113,55 @@ def scorers(log, sims):
 
 def as_prediction(game_id, freq):
     return {"game_id": game_id, **{k: freq[k] for k in ("game", "team", "opening", "drives", "q1", "receives")}, "error": freq["error"], "source": "simulator", "sims": freq["sims"]}
+
+
+def results(log, sims):
+    """Everything a published file says about one game. Without a `scorer` column there are no players, only clubs.
+
+    A touchdown whose scorer is empty belongs to the club's unlisted players, or to its defense and special teams if it was a return.
+    """
+    out = {**frequencies(log, sims), "players": {}, "other": {}, "dst": {}}
+    if "scorer" not in log:
+        return out
+    own = np.asarray(log["scored"]) == gm.TOUCHDOWN
+    side = np.where(own, log["off"], 1 - np.asarray(log["off"])).astype(int)
+    back = ~own | np.isin(log["kind"], KICKS)
+    name = [str(w) if w else UNLISTED[2 * b + s] for w, b, s in zip(log["scorer"], back, side)]
+    who = scorers({**log, "scorer": np.array(name, dtype=object)}, sims)
+    part = {k: list(who.pop(k, (0.0, 0.0, 0.0))) for k in UNLISTED}
+    return {**out, "players": {k: list(v) for k, v in who.items()}, "other": {s: part[f"other:{s}"] for s in ("home", "away")}, "dst": {s: part[f"dst:{s}"][0] for s in ("home", "away")}}
+
+
+def publish(game, found, as_of, inactives_known, folder=PUBLISHED):
+    """Writes one game for the first touchdown model. `game` needs game_id, season, week and kickoff; `found` comes from `results`."""
+    if utc(as_of) >= utc(game["kickoff"]):
+        raise ValueError(f"{game['game_id']}: {iso(as_of)} is not before kickoff")
+    path = Path(folder) / f"{game['season']}-wk{game['week']:02d}" / f"{game['game_id']}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = {**as_prediction(game["game_id"], found), **{k: found[k] for k in ("players", "other", "dst")}, "as_of": iso(as_of), "inactives_known": bool(inactives_known)}
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    os.replace(tmp, path)
+    return path
+
+
+def published(game, at, folder=PUBLISHED):
+    """The simulator's file for a game if it can be used at `at`: made by then, before kickoff and within a day. Otherwise None."""
+    path = Path(folder) / f"{game['season']}-wk{game['week']:02d}" / f"{game['game_id']}.json"
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+        made = utc(d["as_of"])
+        good = d["game_id"] == game["game_id"] and len(d["game"]) == 7 and d["sims"] > 0 and {"team", "opening", "drives", "q1", "receives", "error", "inactives_known"} <= set(d)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError, KeyError, TypeError) as err:
+        print(f"{game['game_id']}: simulator file not usable: {err!r}")
+        return None
+    return d if good and made <= at and made < game["kickoff"] and at - made <= FRESH else None
+
+
+def standard_error(p, sims):
+    return float(np.sqrt(p * (1 - p) / sims))
 
 
 def club_chances(game):

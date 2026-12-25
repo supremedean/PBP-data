@@ -75,6 +75,18 @@ def test_table():
     assert jt.given_active(.1, .5) == .2 and jt.given_active(.1, 1) == .1
 
 
+def test_doubtful_player_is_his_playing_chance_times_what_he_does_if_he_plays():
+    """All three chances, divided by his chance of playing, are what they would be if he were sure to play."""
+    game, team = np.array([[.2, .25, .2, .2, .02, .03, .1]]), np.array([[[.35, .5, .05, .1], [.4, .4, .05, .15]]])
+    mu, row = np.array([[[1.1, 1.6], [1, 1.2]]]), np.array([.4, .1, .3, .15, 0.])
+    run = lambda share, active: np.array(jt.players(game, team, mu, np.array([0]), np.array([0]), *share[:, None], active=np.array([active]))).ravel()
+    sure = run(row, 1.0)
+    for p in (.25, .5, .9):
+        assert run(row * p, p) / p == pytest.approx(sure)
+    assert run(row * .5, 1.0)[2] / .5 > sure[2] + .02                               # ignoring the doubt would overstate him
+    assert run(row * 0, 0.0) == pytest.approx(0)
+
+
 def test_calibration_keeps_the_rules():
     a = random_games(9)
     group = a[3] * 2 + a[4]

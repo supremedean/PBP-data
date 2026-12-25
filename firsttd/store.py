@@ -20,11 +20,11 @@ from sim.ingest.store import AS_OF, Store
 from sim.timeutil import UTC
 
 from . import labels
+from .seasons import default_seasons, download
 
 ROOT = Path(__file__).resolve().parent / "cache" / "store"
 MOVED = {"OAK": "LV", "SD": "LAC", "STL": "LA"}  # one code per club across seasons
 AFTER = sb.LAG["plays"]
-FIRST_SEASON = 2016
 PLAYS = sorted({*labels.COLUMNS, "game_id", "play_id", "season", "week", "season_type", "home_team", "away_team", "posteam", "defteam", "qtr", "down", "ydstogo", "yardline_100", "play_type", "pass", "rush", "qb_kneel", "qb_spike", "qb_scramble",
                 "epa", "success", "air_yards", "goal_to_go", "two_point_attempt", "rusher_player_id", "receiver_player_id", "passer_player_id", "half_seconds_remaining", "fixed_drive", "sack"})
 # How a drive ends. GIVE is any other way the ball changes hands: interception, fumble, downs, missed field goal, safety.
@@ -116,7 +116,8 @@ def build(seasons, now):
     seasons = list(seasons)
     raw = moved(nflverse.read("games").filter(pl.col("season").is_in(seasons)), "home_team", "away_team")
     schedule, lines, results, gameday = sb.games_tables(raw, now)
-    coaches = raw.select("game_id", "home_coach", "away_coach").join(schedule.select("game_id", "as_of", "kickoff"), on="game_id")
+    # The source names who coached the game, so a mid-season change must not show up before the week of the game.
+    coaches = raw.select("game_id", "home_coach", "away_coach").join(schedule.select("game_id", "as_of", "kickoff"), on="game_id").with_columns(pl.max_horizontal("as_of", pl.col("kickoff") - pl.duration(days=5)).alias("as_of"))
     kicks, kick = sb.team_kickoffs(schedule), schedule.select("game_id", "kickoff")
     ids = IdMap(nflverse.read("players"))
     after = lambda df: sb.stamp(df.join(kick, on="game_id", how="inner"), pl.col("kickoff") + AFTER)
@@ -137,8 +138,19 @@ def build(seasons, now):
         inj = tables["injuries"]
         who = inj.select("game_id", "season", "week", "team", "gsis_id", "position", "full_name").unique(["game_id", "gsis_id"])
         tables["injuries"] = pl.concat([inj, seen.join(who, on=["season", "week", "gsis_id"], how="inner").with_columns(pl.lit(False).alias("as_of_estimated")).select(inj.columns)])
+    tables["injuries"] = with_rest(tables["injuries"], seasons)
+    held = labels.unsettled()
+    tables.update({n: tables[n].filter(~pl.col("game_id").is_in(held)) for n in ("first", "touchdowns", "drives")})
     # A row we already hold cannot have become public later than now.
     return Store({n: t.with_columns(pl.min_horizontal("as_of", pl.lit(now).cast(AS_OF)).alias("as_of")) for n, t in tables.items()}, ROOT)
+
+
+def with_rest(injuries, seasons):
+    """Marks players whose only listed reason for missing practice is a day off. They nearly always play."""
+    raw = pl.concat([moved(nflverse.read("injuries", s), "team").select(pl.col("season", "week").cast(pl.Int32), "team", "gsis_id", pl.col("practice_primary_injury").str.contains("(?i)resting").fill_null(False).alias("rest")) for s in seasons])
+    raw = raw.unique(["season", "week", "team", "gsis_id"], keep="last", maintain_order=True)
+    same = [pl.col("season").cast(pl.Int32), pl.col("week").cast(pl.Int32), "team", "gsis_id"]
+    return injuries.join(raw, left_on=same, right_on=["season", "week", "team", "gsis_id"], how="left").with_columns(pl.col("rest").fill_null(False)).select(*injuries.columns, "rest")
 
 
 def load():
@@ -147,12 +159,12 @@ def load():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--seasons", default=f"{FIRST_SEASON}-2026")
+    ap.add_argument("--seasons", default=default_seasons())
     ap.add_argument("--fit-spots", action="store_true")
     a = ap.parse_args()
     lo, hi = (int(x) for x in a.seasons.split("-"))
     now = datetime.now(UTC).replace(microsecond=0)
-    versions = nflverse.download(range(lo, hi + 1), hi)
+    versions = download(lo, hi)
     if a.fit_spots:
         SPOTS.parent.mkdir(exist_ok=True)
         SPOTS.write_text(json.dumps(fit_spots(pl.concat([nflverse.read("pbp", s, [c for c in PLAYS]) for s in range(2016, 2020)], how="vertical_relaxed"))))

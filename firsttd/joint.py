@@ -35,6 +35,9 @@ def club_first(game, team):
 CHANCES = load_params()["count_chances"]     # a club's touchdowns are a binomial over this many chances, as in the shared usage module
 
 
+LEAST_ACTIVE = 0.02                          # below this a player is as good as out and nothing is divided by his chance of playing
+
+
 def chance_each(mean, n=CHANCES):
     """Chance per try of a binomial count whose average, given at least one, is `mean`. Bisection, because the average only rises with it."""
     m = np.clip(np.asarray(mean, float), 1 + 1e-9, 0.95 * n)
@@ -62,7 +65,7 @@ def sharpen(share, group, power):
     return x * (np.bincount(group, share) / np.maximum(np.bincount(group, x), 1e-12))[group]
 
 
-def players(game, team, expected, index, side, rush, pass_, rush_full, pass_full, ret, later=1.0):
+def players(game, team, expected, index, side, rush, pass_, rush_full, pass_full, ret, later=1.0, active=1.0):
     """Probabilities for many players in many games at once.
 
     game      [games, 7]     the game's first touchdown, team.OUTCOMES order
@@ -70,6 +73,7 @@ def players(game, team, expected, index, side, rush, pass_, rush_full, pass_full
     expected  [games, 2, 2]  each club's expected rushing and receiving touchdowns
     index, side              which game and which club (0 home, 1 away) each row belongs to
     later                    calibration of the chance of scoring after the club's first touchdown; 1 leaves it alone
+    active                   each row's chance of playing. Shares are averages over playing (with it) and not playing (zero)
     the rest                 each row's shares; over a club's rows they add to 1
     """
     g, t = split_game(game), club_first(game, team)
@@ -77,13 +81,16 @@ def players(game, team, expected, index, side, rush, pass_, rush_full, pass_full
     share = np.stack([rush, pass_, ret], axis=-1)
     game_first, team_first = (a * share).sum(-1), (b[:, :3] * share).sum(-1)
     any_td = np.maximum(1 - b[:, NONE], 1e-12)
+    # Later touchdowns do not grow in step with a share, so they are worked out as if he plays and then weighted by the
+    # chance that he does. Using his averaged share would overstate a doubtful player's anytime chance.
+    plays = np.clip(np.broadcast_to(np.asarray(active, float), any_td.shape), LEAST_ACTIVE, 1)
     returns = b[:, RETURN] / any_td                                        # part of a club's touchdowns that are not by the offense
     mu = np.maximum(np.asarray(expected, float).reshape(-1, 2, 2)[index, side], 1e-6)
     offense = mu.sum(-1)
     each = chance_each(offense / (1 - np.minimum(returns, 0.9)) / any_td)
     full = (1 - returns) * (mu[:, 0] * rush_full + mu[:, 1] * pass_full) / offense + returns * ret
-    early = np.minimum(team_first / any_td, 1)
-    anytime = team_first + later * any_td * (1 - early) * (1 - later_miss(np.clip(full, 0, 1), each))
+    early = np.minimum(team_first / plays / any_td, 1)
+    anytime = team_first + plays * later * any_td * (1 - early) * (1 - later_miss(np.clip(full / plays, 0, 1), each))
     return game_first, team_first, np.clip(np.maximum(anytime, team_first), 0, 1)
 
 
@@ -98,7 +105,7 @@ def check(game_first, team_first, anytime, dst, none, tol=1e-6):
 
 def given_active(p, p_active):
     """Chance if he plays. Books void a bet on a player who does not take a snap, so this is what a price is compared with."""
-    return min(1.0, p / p_active) if p_active and p_active > 0.02 else p
+    return min(1.0, p / p_active) if p_active and p_active > LEAST_ACTIVE else p
 
 
 def table(prediction, shares, expected, calibration=None):
@@ -114,7 +121,7 @@ def table(prediction, shares, expected, calibration=None):
     cal = {"power": 1.0, "later": 1.0, **(calibration or {})}
     game, team = np.array([prediction["game"]]), np.array([[prediction["team"]["home"], prediction["team"]["away"]]])
     g, t, a = players(game, team, np.array([[expected["home"], expected["away"]]]), np.zeros(len(rows), int), side,
-                      *(sharpen(col(k), side, cal["power"]) for k in ("rush", "pass", "rush_full", "pass_full")), ret, cal["later"])
+                      *(sharpen(col(k), side, cal["power"]) for k in ("rush", "pass", "rush_full", "pass_full")), ret, cal["later"], np.array([float(r.get("p_active", 1.0)) for r in rows]))
     dst = {s: float(prediction["game"][4 + i] * (1 - ret[side == i].sum())) for i, s in enumerate(("home", "away"))}
     check(g, t, a, list(dst.values()), prediction["game"][6])
     for r, x, y, z in zip(rows, g, t, a):

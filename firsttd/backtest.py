@@ -8,7 +8,7 @@ Every prediction there was made from data public before that game's kickoff. Thi
 import argparse
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -26,7 +26,10 @@ RECORD = HERE.parent / "data" / "firsttd" / "record.json"
 CALIBRATION = HERE / "params" / "calibration.json"
 FIT, HOLDOUT, FINAL = (2021, 2022, 2023, 2024), 2025, 2026
 FIRST_BUCKETS, ANY_BUCKETS = [0, .03, .06, .10, .15, 1], [0, .03, .06, .10, .15, .25, .40, 1]
-SHARES = ["rush", "pass", "rush_full", "pass_full", "ret", "base_rush", "base_pass"]
+SHARES = ["rush", "pass", "rush_full", "pass_full", "ret", "base_rush_td", "base_pass_td", "base_rush_volume", "base_pass_volume", "base_rush", "base_pass"]
+# The yardstick: the closing line's team chances times the average of a player's season touchdown share and his share of the last
+# five games' carries or targets. The average beat both of its parts on 2018 to 2020, before the test seasons.
+BASELINE = "Closing-line totals with average touchdown and recent usage shares"
 
 
 def load():
@@ -39,6 +42,7 @@ def load():
         c = counts.select("game_id", pl.col("team").alias(f"{side}_team"), pl.col("mu_rush").alias(f"{side}_mu_rush"), pl.col("mu_pass").alias(f"{side}_mu_pass"))
         games = games.join(c, on=["game_id", f"{side}_team"], how="inner")
     games = games.with_row_index("g")
+    rows = rows.with_columns(((pl.col(f"base_{k}_td") + pl.col(f"base_{k}_volume")) / 2).alias(f"base_{k}") for k in ("rush", "pass"))
     listed = rows.filter(pl.col("gsis_id").is_not_null()).select("game_id", "team", "gsis_id", "pos", "p_active", "played", *[pl.col(c).fill_null(0).cast(pl.Float64) for c in SHARES])
     # Whatever the listed players leave belongs to "Other".
     other = listed.group_by("game_id", "team").agg(((1 - pl.col(c).sum()).clip(0, 1) if c != "ret" else pl.lit(0.0)).alias(c) for c in SHARES)
@@ -57,20 +61,26 @@ def load():
     return games, rows.with_columns(pl.col("hit_game", "hit_team", "hit_any").fill_null(False)).sort("g", "side", "gsis_id")
 
 
-def forecast(games, rows, power=1.0, later=1.0, baseline=False):
-    """Adds game_first, team_first and anytime to every row; returns them with each game's leftover defense and special teams."""
+def forecast(games, rows, power=1.0, later=1.0, baseline=False, line=None, shares=None):
+    """Adds game_first, team_first and anytime to every row; returns them with each game's leftover defense and special teams.
+
+    baseline  uses the simple rule for both parts. To swap one part at a time: line=True takes the closing line's team chances in
+              place of the team model's, and shares names the player shares ("base", "base_td" or "base_volume" columns, or "model").
+    """
+    line, shares = baseline if line is None else line, shares or ("base" if baseline else "model")
     a = lambda *c: games.select(c).to_numpy()
-    game = a(*[f"{'b' if baseline else 'g'}{i}" for i in range(7)])
+    game = a(*[f"{'b' if line else 'g'}{i}" for i in range(7)])
     team = np.stack([a(*[f"{t}_{k}" for k in ("rush", "pass", "ret", "none")]) for t in ("th", "ta")], 1)
     mu = np.stack([a(f"{s}_mu_rush", f"{s}_mu_pass") for s in ("home", "away")], 1)
     g, side = rows["g"].to_numpy(), rows["side"].to_numpy()
-    if baseline:
-        r, p = rows["base_rush"].to_numpy(), rows["base_pass"].to_numpy()
-        shares = [r, p, r, p]
+    if shares != "model":
+        name = shares.split("_")
+        r, p = (rows["_".join([name[0], k, *name[1:]])].to_numpy() for k in ("rush", "pass"))
+        shares_ = [r, p, r, p]
     else:
-        shares = [joint.sharpen(rows[c].to_numpy(), g * 2 + side, power) for c in SHARES[:4]]
+        shares_ = [joint.sharpen(rows[c].to_numpy(), g * 2 + side, power) for c in SHARES[:4]]
     ret = rows["ret"].to_numpy()
-    gf, tf, at = joint.players(game, team, mu, g, side, *shares, ret, later)
+    gf, tf, at = joint.players(game, team, mu, g, side, *shares_, ret, later, rows["p_active"].to_numpy())
     dst = game[:, [4, 5]] * (1 - np.bincount(g * 2 + side, ret, 2 * len(game)).reshape(-1, 2))
     total = np.bincount(g, gf, len(game)) + dst.sum(1) + game[:, 6]
     if np.abs(total - 1).max() > 1e-6 or (gf > tf + 1e-9).any() or (tf > at + 1e-9).any():
@@ -155,6 +165,21 @@ def compare(games, rows, model, base, keep):
     return out
 
 
+LADDER = [("Closing line, touchdown shares", True, "base_td"), ("Closing line, recent usage shares", True, "base_volume"), ("Closing line, average of both (the baseline)", True, "base"),
+          ("Team model, baseline shares", False, "base"), ("Closing line, model shares", True, "model")]
+
+
+def ladder(games, rows, model, keep):
+    """Where the gain comes from: each simpler version's scorer log loss and anytime Brier, and the model's lead over it."""
+    a, out = scores(games, rows, model, keep), []
+    block = rows["g"].to_numpy()[a["real"]]
+    for name, line, shares in LADDER:
+        b = scores(games, rows, forecast(games, rows, line=line, shares=shares), keep)
+        d, e = paired(a["player_ll"] - b["player_ll"]), paired(a["any_brier"] - b["any_brier"], block=block)
+        out.append({"name": name, "log_loss": round(float(b["player_ll"].mean()), 4), "lead": [round(x, 4) for x in d], "anytime_brier": round(float(b["any_brier"].mean()), 5), "anytime_lead": [round(x, 5) for x in e], "top3": round(float(b["top3"].mean()), 3)})
+    return out
+
+
 def worst_gap(cal, least=300):
     gaps = [abs(b["predicted"] - b["actual"]) for b in cal if b["n"] >= least]
     return max(gaps) if gaps else 0.0
@@ -193,41 +218,100 @@ def fit_calibration(games, rows):
             "tried": {"power": {"fitted": round(power, 3), "change_2025": [round(x, 5) for x in d_power]}, "later": {"fitted": round(later, 3), "change_2025": [round(x, 5) for x in d_later]}}}
 
 
-def closing_prices(games):
-    """Last first-touchdown price seen before each kickoff, one row per game, book and player. None when nothing has been saved."""
-    rows = []
-    for f in sorted(odds.OUT.glob("*.json")):
-        saved = odds.read(f)
-        for gid in set(saved) & set(games["game_id"]):
-            for book, b in odds.latest(saved, gid, utc(saved[gid]["ko"])).items():
-                novig = market.devig_first(b["prices"])["p"]
-                rows += [{"game_id": gid, "book": book, "gsis_id": who, "price": float(price), "novig": novig[who]} for who, price in b["prices"].items()]
-    return pl.DataFrame(rows) if rows else None
+def saved_prices(games, rows, f, hours=1.0, root=None):
+    """First-touchdown prices seen by `hours` before each kickoff, with the last ones before kickoff beside them.
+
+    One row per game, book and selection: game_id, book, gsis_id (or "DST:KC", "NO_TD"), price, novig, close, close_novig.
+    None when nothing has been saved. An hour out the inactives are known, as the backtest's own forecasts assume.
+    """
+    index = {gid: i for i, gid in enumerate(games["game_id"])}
+    clubs, out = games.select("home_team", "away_team").rows(), []
+    who_, g, p = rows["gsis_id"].to_list(), rows["g"].to_numpy(), f["game"]
+    for file in sorted(Path(root or odds.OUT).glob("*.json")):
+        saved = odds.read(file)
+        for gid in sorted(set(saved) & set(index)):
+            i, ko = index[gid], utc(saved[gid]["ko"])
+            mine = np.flatnonzero(g == i)
+            chances = {who_[k]: float(p[k]) for k in mine if who_[k]}
+            other = float(sum(p[k] for k in mine if not who_[k]))
+            dst = dict(zip(clubs[i], map(float, f["dst"][i])))
+            clean = lambda prices: market.devig_first(prices, **market.unpriced(prices, chances, other, dst, f["none"][i]))["p"]
+            last = odds.latest(saved, gid, ko)
+            for book, b in odds.latest(saved, gid, ko - timedelta(hours=hours)).items():
+                end = last.get(book, {}).get("prices") or {}
+                novig, close = clean(b["prices"]), clean(end) if end else {}
+                out += [{"game_id": gid, "book": book, "gsis_id": who, "price": float(price), "novig": novig[who], "close": None if who not in end else float(end[who]), "close_novig": close.get(who)} for who, price in b["prices"].items()]
+    return pl.DataFrame(out, infer_schema_length=None) if out else None
 
 
-def bet(games, rows, f, prices, seed=0):
-    """Flat one-unit bets on first-touchdown prices. The edge threshold is chosen on earlier seasons only.
+THRESHOLDS = (0, .005, .01, .015, .02, .03)
 
-    prices: game_id, gsis_id, price (American, taken before kickoff), novig. Returns None without prices.
+
+def bet(games, rows, f, prices, seed=0, least=100):
+    """Flat one-unit bets on players to score first. The edge threshold is chosen on earlier seasons only.
+
+    prices: game_id, gsis_id, price (American, seen before kickoff), novig, and optionally book, close and close_novig. A player is bet
+    once a game, at the best price shown. A player without a snap is refunded, so he is not a bet. Defenses and "no touchdown"
+    are not bet. Returns None without prices, and {"bets": 0} when no earlier season has `least` bets to choose a threshold from.
     """
     if prices is None or not len(prices):
         return None
     r = rows.select("game_id", "g", "season", "gsis_id", "hit_game", "played").with_columns(pl.Series("p", conditional(f["game"], rows)))
-    r = r.join(prices, on=["game_id", "gsis_id"], how="inner").filter("played")
-    pay = np.where(r["price"].to_numpy() > 0, r["price"].to_numpy() / 100, 100 / np.abs(r["price"].to_numpy()))
-    profit = np.where(r["hit_game"].to_numpy(), pay, -1.0)
+    r = r.join(prices, on=["game_id", "gsis_id"], how="inner").with_columns(pl.col("price").map_elements(market.decimal, return_dtype=pl.Float64).alias("pays"))
+    void = r.filter(~pl.col("played")).select("game_id", "gsis_id").n_unique()
+    r = r.filter("played").sort(["g", "gsis_id", "pays", "novig"], descending=[False, False, True, False]).unique(["g", "gsis_id"], keep="first", maintain_order=True)
+    profit = np.where(r["hit_game"].to_numpy(), r["pays"].to_numpy() - 1, -1.0)
     edge, season = r["p"].to_numpy() - r["novig"].to_numpy(), r["season"].to_numpy()
-    chosen = np.zeros(len(r), bool)
+    chosen, used = np.zeros(len(r), bool), {}
     for s in np.unique(season)[1:]:
         past = season < s
-        grid = [t for t in (0, .005, .01, .015, .02, .03) if (past & (edge >= t)).sum() >= 100]
+        grid = [t for t in THRESHOLDS if (past & (edge >= t)).sum() >= least]
         if grid:
-            best = max(grid, key=lambda t: profit[past & (edge >= t)].mean())
-            chosen |= (season == s) & (edge >= best)
+            used[int(s)] = max(grid, key=lambda t: profit[past & (edge >= t)].mean())
+            chosen |= (season == s) & (edge >= used[int(s)])
     if not chosen.any():
+        return {"bets": 0, "void": void, "thresholds": used}
+    g = r["g"].to_numpy()
+    roi, lo, hi = paired(profit[chosen], seed, block=g[chosen])
+    out = {"bets": int(chosen.sum()), "void": void, "thresholds": used, "roi": round(roi, 4), "roi_low": round(lo, 4), "roi_high": round(hi, 4)}
+    if "close_novig" in r.columns:
+        there = chosen & r["close_novig"].is_not_null().to_numpy()    # a player taken off the board before kickoff has no close
+        if there.any():
+            clv = r["pays"].to_numpy()[there] * r["close_novig"].to_numpy()[there].astype(float) - 1
+            c, lo, hi = paired(clv, seed, block=g[there])
+            better = r["pays"].to_numpy()[there] > np.array([market.decimal(x) for x in r["close"].to_numpy()[there]])
+            out |= {"clv": round(c, 4), "clv_low": round(lo, 4), "clv_high": round(hi, 4), "clv_bets": int(there.sum()), "beat_close": round(float(better.mean()), 4)}
+    return out
+
+
+def versus_market(games, rows, f, prices):
+    """Model against the no-vig market on the same outcomes: each priced selection, and everything else as one.
+
+    One board per game: the book that lists the most selections. None without prices.
+    """
+    if prices is None or not len(prices):
         return None
-    roi, lo, hi = paired(profit[chosen], seed, block=r["g"].to_numpy()[chosen])
-    return {"bets": int(chosen.sum()), "roi": round(roi, 4), "roi_low": round(lo, 4), "roi_high": round(hi, 4)}
+    y, index = games["y"].to_numpy(), {gid: i for i, gid in enumerate(games["game_id"])}
+    clubs = games.select("home_team", "away_team").rows()
+    model = {(gid, who): p for gid, who, p in zip(rows["game_id"], rows["gsis_id"], f["game"]) if who}
+    won = dict(rows.filter(pl.col("hit_game") & pl.col("gsis_id").is_not_null()).select("game_id", "gsis_id").iter_rows())
+    ours, theirs, pairs = [], [], []
+    for (gid,), board in prices.group_by(["game_id"], maintain_order=True):
+        i = index[gid]
+        size = board.group_by("book").len().sort(["len", "book"], descending=[True, False])["book"][0]
+        board = board.filter(pl.col("book") == size)
+        extra = {market.NO_TD: float(f["none"][i]), **{market.DST + c: float(d) for c, d in zip(clubs[i], f["dst"][i])}}
+        names = board["gsis_id"].to_list()
+        a = np.array([model.get((gid, n), extra.get(n, 0.0)) for n in names])
+        b = board["novig"].to_numpy()
+        a, b = np.r_[a, max(1 - a.sum(), 0)], np.r_[b, max(1 - b.sum(), 0)]
+        what = market.NO_TD if y[i] == 6 else market.DST + clubs[i][y[i] - 4] if y[i] >= 4 else won.get(gid)
+        k = names.index(what) if what in names else len(names)
+        ours.append(-np.log(max(a[k], 1e-6)))
+        theirs.append(-np.log(max(b[k], 1e-6)))
+        pairs.append((a, b, k))
+    d = paired(np.array(ours) - np.array(theirs))
+    return {"games": len(ours), "log_loss_model": round(float(np.mean(ours)), 4), "log_loss_market": round(float(np.mean(theirs)), 4), "difference": [round(x, 4) for x in d], "blend_weight": market.learn_weight(pairs)["w"]}
 
 
 def markdown(head, rows):
@@ -237,6 +321,8 @@ def markdown(head, rows):
 def save_part(name, part):
     """Replaces one part of record.json and leaves the other alone."""
     old = json.loads(RECORD.read_text()) if RECORD.exists() else {}
+    if old.get(name) == json.loads(json.dumps(part)):
+        return
     old.update({"updated": iso(datetime.now(UTC)), name: part})
     RECORD.parent.mkdir(parents=True, exist_ok=True)
     tmp = RECORD.with_suffix(".tmp")
@@ -266,19 +352,25 @@ def main():
         for kind, b in c.items():
             print(f"\nCalibration {when}, {kind}: largest gap with 300 or more {worst_gap(b):.4f}\n")
             print(markdown(["Bucket", "Player-games", "Predicted", "Happened", "95% range"], [[x["bucket"], x["n"], f"{x['predicted']:.1%}", f"{x['actual']:.1%}", f"{x['low']:.1%} to {x['high']:.1%}"] for x in b]))
-    prices = closing_prices(games)
-    bets = bet(games, rows, model, prices)
-    print("\nBetting simulation:", bets or "not run, no prices are stored")
+    steps = {k: ladder(games, rows, model, m) for k, m in (("2021 to 2025", main_set), ("2026", final))}
+    span = lambda v, n: f"{v[0]:+.{n}f} ({v[1]:+.{n}f} to {v[2]:+.{n}f})"
+    for label, rungs in steps.items():
+        print(f"\nWhere the gain comes from, {label}\n")
+        print(markdown(["Simpler version", "Scorer log loss", "Model's lead", "Anytime Brier", "Model's lead", "Top 3"], [[x["name"], f"{x['log_loss']:.4f}", span(x["lead"], 4), f"{x['anytime_brier']:.4f}", span(x["anytime_lead"], 4), f"{x['top3']:.1%}"] for x in rungs]))
+    prices = saved_prices(games, rows, model)
+    versus, bets = versus_market(games, rows, model, prices), bet(games, rows, model, prices)
+    result = None if versus is None else {**versus, "roi": None, "roi_low": None, "roi_high": None, **bets}
+    print("\nMarket comparison and betting simulation:", result or "not run, no prices are stored")
     if a.no_write:
         return
     CALIBRATION.write_text(json.dumps(cal, indent=1))
-    show = lambda t: [{"name": m["name"], "model": m["model"], "baseline": m["baseline"], "baseline_name": "Closing-line totals with simple usage shares", "note": f"difference {m['difference']:+.4f}, 95% range {m['low']:+.4f} to {m['high']:+.4f}"} for m in t]
+    show = lambda t: [{"name": m["name"], "model": m["model"], "baseline": m["baseline"], "baseline_name": BASELINE, "note": f"difference {m['difference']:+.4f}, 95% range {m['low']:+.4f} to {m['high']:+.4f}"} for m in t]
     notes = ["Every prediction used only data public before that game's kickoff.", f"2026 was kept apart: {int(final.sum())} games, shown separately.",
              "About 285 games a season is a small sample. Differences whose range crosses zero may be luck."]
-    if bets is None:
+    if prices is None:
         notes.append("No sportsbook prices for touchdown scorers are available in the free data, so the model has not been compared with the market.")
     save_part("backtest", {"seasons": sorted({int(s) for s in season[main_set]}), "games": int(main_set.sum()), "metrics": show(tables["2021 to 2025"]), "metrics_2026": show(tables["2026"]), "games_2026": int(final.sum()),
-                           "calibration": cals["after"], "calibration_2026": cals["2026"], "market": bets, "notes": notes})
+                           "calibration": cals["after"], "calibration_2026": cals["2026"], "market": result, "ladder": steps["2021 to 2025"], "ladder_2026": steps["2026"], "notes": notes})
 
 
 if __name__ == "__main__":
