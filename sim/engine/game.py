@@ -27,6 +27,7 @@ NOBODY = -1  # in the passer and player columns of the log
 # shift). Game plans, matchups and form are not known in advance. Measured on 2021 to 2023 by sim.backtest.tune.
 WOBBLE = {"passes": 0.32, "sack": 0.33, "scramble": 0.50, "air": 0.18, "intercept": 0.31, "complete": 0.19, "after_catch": 0.14, "run_yards": 0.13, "go": 0.69, "pace": 0.38, "flag": 0.14}
 MAX_STEPS = 400
+LAST_SNAP = 3  # seconds usually left when a timeout sets up the last play of a half
 
 
 class Game:
@@ -173,10 +174,12 @@ class Game:
         g = sit.group(ctx)
         dd = sit.down_distance(d, t)
         kind = np.where(u[0] < p.passes.predict(ctx, dd, sit.field(y), g * sit.N_DOWN_DISTANCE + dd, shift=self.shift("passes", o, i)), PASS, RUN)
+        win = sit.sudden(q, diff, self.drives[i], d, y)  # a field goal wins it, so play it safe and kick early
+        kind = np.where(win > 0, np.where(u[0] < p.sudden_pass[win], PASS, RUN), kind)
         early = d < 4
+        kind[early & (u[2] < np.maximum(p.quick_kick[sit.quick_kick(q, c, diff, y)], p.sudden_kick[win]))] = FIELD_GOAL
         kind[early & self.moving[i] & (u[1] < p.spike[ctx])] = SPIKE
-        kind[early & (u[2] < p.quick_kick[sit.quick_kick(q, c, diff, y)])] = FIELD_GOAL
-        kind[early & (u[3] < p.kneel[sit.kneel(q, c, diff, d, y, self.timeouts[1 - o, i])])] = KNEEL
+        kind[early & (kind != FIELD_GOAL) & (u[3] < np.maximum(p.kneel[sit.kneel(q, c, diff, d, y, self.timeouts[1 - o, i])], p.sudden_kneel[win]))] = KNEEL
         code = sit.fourth(q, c, diff, t, y)
         boot, three = p.fourth_punt[code], p.fourth_field_goal[code]
         go = np.clip(1 - boot - three, 1e-3, 1 - 1e-3)
@@ -192,7 +195,7 @@ class Game:
 
     def snap(self, i):
         p, n = self.p, len(i)
-        u, row = self.rng.random((24, n)), self.before(i)
+        u, row = self.rng.random((25, n)), self.before(i)
         o = self.off[i]
         d = 1 - o
         down, togo, yl = self.down[i], self.togo[i], self.yl[i]
@@ -206,7 +209,8 @@ class Game:
 
         gain, air = np.zeros(n, np.int64), np.zeros(n, np.int64)
         result = np.zeros(n, np.int64)
-        self.passes(i, kind, result, gain, air, o, g, dd, down, togo, yl, u[5:12], passer, player)
+        stuck = sit.stuck(self.qtr[i], self.clock[i], self.score[o, i] - self.score[d, i], self.timeouts[o, i])
+        self.passes(i, kind, result, gain, air, o, g, dd, down, togo, yl, u[5:12], passer, player, sit.last_shots(self.qtr[i], self.clock[i], self.score[o, i] - self.score[d, i]), stuck)
         m = kind == RUN
         lift = self.shift("run_yards", o[m], i[m])
         if self.cast:
@@ -228,7 +232,8 @@ class Game:
         tacked = play & (kind <= SCRAMBLE) & ~td & ~safety & (result < INTERCEPTED) & (u[13] < p.extra[0])
         event = p.extra_events[(u[14] * len(p.extra_events)).astype(int)]
         move = np.where(tacked, event[:, 0], 0)
-        event_flag = p.flag_events[(u[14] * len(p.flag_events)).astype(int)]
+        late = sit.dying(self.qtr[i], self.clock[i]).astype(int)
+        event_flag = p.flag_events[p.flag_start[late] + (u[14] * (p.flag_start[late + 1] - p.flag_start[late])).astype(int)]
         move = np.where(flag, event_flag[:, 0], move)
         spot = np.clip(after, 1, 99)
         # Never more than half the distance to either goal line.
@@ -263,14 +268,17 @@ class Game:
         incomplete = np.isin(result, [INCOMPLETE, THROWAWAY])
         runs = play & ~incomplete & ~td & ~safety & ~turned & ~downs
         type_ = np.select([kind == PASS, kind == SCRAMBLE], [1, 2], 0)
-        out = runs & np.isin(kind, [RUN, SCRAMBLE, PASS]) & (u[16] < p.out[ctx * 3 + type_])
-        used = self.call_timeout(i, o, ctx, runs & ~out, incomplete & ~downs, u[17:19])
+        out = runs & np.isin(kind, [RUN, SCRAMBLE, PASS]) & (u[16] < p.out[np.where(stuck, len(p.out) - 3, ctx * 3) + type_])
+        used, mine = self.call_timeout(i, o, ctx, runs & ~out, (incomplete & ~downs) | out, u[17:19])
         live = draw(p.dt_live, 0, u[19])
         seconds = np.where(incomplete, draw(p.dt_incomplete, 0, u[20]), live)
-        kept = runs & ~used
+        kept = runs & (out | ~used)
         seconds[kept] = draw(p.dt, lg.clock_code(ctx, np.where(np.isin(kind, [RUN, SCRAMBLE]), lg.RUN, lg.CATCH), out), tilt(u[20], self.shift("pace", o, i)))[kept]
-        stop = runs & used
-        seconds[stop] = draw(p.dt_timeout, ctx, u[20])[stop]
+        stop = runs & used & ~out
+        # Nobody lets the half run out and then calls timeout: a few seconds are left for one more snap.
+        seconds[stop] = np.minimum(draw(p.dt_timeout, ctx, u[20]), np.maximum(self.clock[i] - LAST_SNAP, live))[stop]
+        wait = stop & mine & (u[24] < p.wait[sit.last_kick(self.qtr[i], self.clock[i], self.score[o, i] - self.score[d, i], np.clip(after, 1, 99))])
+        seconds[wait] = np.maximum(self.clock[i] - LAST_SNAP, live)[wait]
         kneel = (kind == KNEEL) & kept
         seconds[kneel] = draw(p.dt_kneel, 0, u[20])[kneel]
         seconds[kind == SPIKE] = 1
@@ -305,7 +313,7 @@ class Game:
         self.write(i, row, kind=kind, result=result, end_clock=end, yards=np.where(flag, move, gain), air=air,
                    first_down=fresh & ball & ~turned & ~downs, scored=scored, try_points=got, passer=np.where((kind == PASS) | (kind == SACK) | (kind == SPIKE), passer, NOBODY), player=np.where(kind == KNEEL, passer, player))
 
-    def passes(self, i, kind, result, gain, air, o, g, dd, down, togo, yl, u, passer, player):
+    def passes(self, i, kind, result, gain, air, o, g, dd, down, togo, yl, u, passer, player, last, stuck):
         """Works through a dropback: sack, scramble, throwaway, depth, interception, catch, yards after catch."""
         p, f = self.p, sit.field(yl)
         drop = kind == PASS
@@ -322,8 +330,8 @@ class Game:
         if self.cast:
             player[t] = self.cast.pick("targets", i[t], o[t], yl[t])
             player[run] = passer[run]
-        depth = draw(p.air, f[t] * 8 + lg.togo_code(down[t], togo[t]), tilt(u[3, t], qb("air", t) + extra("air"))).astype(np.int64)
-        keys = [lg.air_code(depth), f[t] * 2 + (depth >= yl[t]), g[t] * 2 + (down[t] >= 3)]
+        depth = draw(p.air, lg.depth_code(f[t], down[t], togo[t], last[t]), tilt(u[3, t], p.air_quarter[np.minimum(self.qtr[i[t]], 4) - 1] + qb("air", t) + extra("air"))).astype(np.int64)
+        keys = [lg.air_code(depth), f[t] * 2 + (depth >= yl[t]), lg.throw_code(g[t], down[t], last[t], stuck[t])]
         air[t] = depth
         picked = u[4, t] < p.intercept.predict(*keys, shift=qb("intercept", t))
         caught = ~picked & (u[5, t] < p.complete.predict(*keys, shift=qb("complete", t) + extra("complete")))
@@ -333,12 +341,17 @@ class Game:
         gain[t] = np.where(caught, depth + after, 0)
 
     def call_timeout(self, i, o, ctx, moving, still, u):
-        """Marks plays followed by a timeout and charges it."""
+        """Marks plays followed by a timeout, and those where the offense called it. Charges the timeout."""
         p, used = self.p, np.zeros(len(i), bool)
+        asked = np.zeros(len(i))  # the defense's chance, so that the offense's own rate still holds after it
         for who, team, r in (("def", 1 - o, u[0]), ("off", o, u[1])):
-            chance = np.where(moving, getattr(p, f"timeout_{who}_moving")[ctx], np.where(still, getattr(p, f"timeout_{who}_still")[ctx], 0))
-            call = ~used & (self.timeouts[team, i] > 0) & (r < chance)
+            code = ctx + sit.N_CONTEXT * (self.timeouts[team, i] == 1)
+            chance = np.where(moving, getattr(p, f"timeout_{who}_moving")[code], np.where(still, getattr(p, f"timeout_{who}_still")[code], 0))
+            chance = np.where(self.timeouts[team, i] > 0, np.minimum(chance / (1 - asked), 1), 0)
+            asked = chance if who == "def" else asked
+            call = ~used & (r < chance)
             self.timeouts[team[call], i[call]] -= 1
             self.timeouts_used += call.sum()
             used |= call
-        return used
+            mine = call  # the offense comes second
+        return used, mine

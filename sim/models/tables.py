@@ -51,6 +51,15 @@ def censored_table(code, values, ended, n, least=60):
     return out
 
 
+def rank(tab, code, value):
+    """Where each value sits in its league distribution, 0 to 1, taking the middle of ties."""
+    out = np.empty(len(value))
+    for c in np.unique(code):
+        m = code == c
+        out[m] = (np.searchsorted(tab[c], value[m], "left") + np.searchsorted(tab[c], value[m], "right")) / (2 * Q)
+    return out
+
+
 def tilt(p, shift):
     """Move a probability by a shift on the logit scale. On a quantile, a positive shift means larger values."""
     if np.ndim(shift) == 0 and shift == 0:
