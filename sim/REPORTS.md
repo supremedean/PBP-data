@@ -926,7 +926,7 @@ Built 2026-12-25 on made-up sample games, while Phases 4 and 5 were in progress.
 
 ## Phase 7, part: scheduled runs and weekly grading
 
-Finished 2026-12-25 and switched on the same day, once the full Phase 5 test and the visuals were in. It leaves out moving the Player Props tab to the simulator.
+Finished 2026-12-25 and switched on the same day, once the full Phase 5 test and the visuals were in. Moving the Player Props tab to the simulator is covered in its own section below.
 
 ### Turning it on
 
@@ -991,3 +991,36 @@ python -m sim.live --all                  # simulate the coming week into sim/ca
 python -m sim.live --games 2026_16_GB_CHI
 python -m sim.grade --folder some/folder  # grade files published there
 ```
+
+## Phase 7, part: Player Props tab uses the simulator
+
+Built 2026-12-25. It changes only the NFL side of the tab.
+
+### What changes
+
+| Part of the tab | With a simulation | Without one |
+|---|---|---|
+| Projection, chance, fair price, alternate lines | From the game file's counts, pushes left out | `props-model.js`, as before |
+| How we got it | The simulator's steps, middle half of results, expected snaps, reasons, who is out | As before |
+| Track record, NFL | `data/sim/record.json` | The older model's scorecard |
+| Hit rates, past results, matchups, injuries, NBA | Unchanged | Unchanged |
+
+### When the older model is used
+
+- The game has no file, or the file is broken, made up, in an unknown format, or more than 36 hours old.
+- The simulator doesn't have a player DraftKings has a line for. If it left him out as injured, he gets no projection.
+
+The board marks such players "season average" when other games are simulated.
+
+### Choices
+
+- The files already include the correction toward the book's line, so the tab doesn't correct again.
+- If the simulation read a newer DraftKings line than the tab has saved, the tab uses the newer one. If DraftKings moves a line after the run, the chance is worked out at the new line from the same counts, which were pulled toward the old one. The page then shows the old line and says to trust the chance less until the next run.
+- "Check news" appears when the simulator alone gave one side 85% or more at the book's line. In the 2026 replay it was right on about half of those 83 props.
+- The board loads about 16 game files, roughly 0.5 MB compressed, only when someone picks NFL.
+
+### Checked
+
+- `node --test sim/tests/props.test.mjs` runs in GitHub Actions: chances, pushes, steps, old files and name matching.
+- `sim/tests/props-phone.mjs` runs by hand with real simulations of week 16, at 320, 390 and 1200 pixels: board, player, typed line, track record, links, two broken games, and no simulations at all.
+- The first published run has a simulated player for all 572 saved DraftKings lines in week 16.
