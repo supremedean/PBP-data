@@ -49,3 +49,10 @@ test("replays rebuild to the stored score, clock and box", () => {
     for (let i = 0; i < plays.length; i += 7) assert.ok(!/NaN|undefined/.test(P.court(340, plays, i, [g.home, g.away], 500)));
   }
 });
+
+test("the game page says how NBA edges did on past prices, and shows none", () => {
+  const d = games[0], odds = { spread: -3, total: 220, homeSpread: -110, awaySpread: -110, over: -110, under: -110, homeWin: -150, awayWin: 130 }, tested = JSON.parse(readFileSync(new URL("../../data/sim-nba/edges.json", import.meta.url), "utf8"));
+  const said = P.oddsHtml(d, odds, { book: "DraftKings" }, tested);
+  assert.match(said, /2,205 games from 2023-24 to 2026-27: betting on them lost 5\.0¢ on spreads, 2\.9¢ on totals and 11\.9¢ on picking winners per \$1\. So we don't show an edge/);
+  assert.doesNotMatch(said, /<th scope="col">Edge/); assert.match(P.oddsHtml(d, odds, {}, null), /mostly noise\. So we don't show an edge/);
+});
