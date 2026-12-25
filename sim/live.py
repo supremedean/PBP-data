@@ -111,6 +111,7 @@ def build_store():
     soon = store.table("schedule").filter((pl.col("kickoff") > at) & (pl.col("kickoff") < at + timedelta(minutes=100)))
     ids = IdMap(nflverse.read("players"), nflverse.read("rosters", season)).espn
     found = live.add_sheets(store, live.sheets(soon["espn"].to_list()), ids, at)
+    news = live.add_news(store, live.read_news(DATA / "injuries"), ids, at)
     listed = ROOT / "data" / "props.json"
     week = store.table("schedule").filter((pl.col("kickoff") > at) & (pl.col("kickoff") < at + plan.AHEAD + timedelta(days=1)) & ~pl.col("game_id").is_in(list(found)))
     lost = live.add_passers(store, live.listed_passers(json.loads(listed.read_text(encoding="utf-8")) if listed.exists() else {}, week["espn"].to_list()), ids, at)
@@ -118,7 +119,7 @@ def build_store():
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     # The exporter reads this for the versions in each game file.
     (store.root / "meta.json").write_text(json.dumps({"built": at.isoformat(), "seasons": f"{seasons[0]}-{season}", "sources": versions}, indent=1, sort_keys=True))
-    print(f"store built in {(now() - at).seconds}s, {filled} rosters carried forward, inactives known for {sorted(found) or 'no games'}", flush=True)
+    print(f"store built in {(now() - at).seconds}s, {filled} rosters carried forward, {news} injury reports newer at ESPN, inactives known for {sorted(found) or 'no games'}", flush=True)
     return at, season, {"code": commit}, found, lost
 
 

@@ -1,18 +1,20 @@
 """Inputs that exist only for games not played yet. Backtests never use this file.
 
-Three things differ from a finished week in the nflverse files:
+Four things differ from a finished week in the nflverse files:
     rosters     the weekly file has no rows for a week until that week starts, so the newest roster is carried forward
     inactives   nflverse adds them after the game; ESPN lists who is out and who starts at quarterback before it
     quarterback until that list is out, the starter is the only quarterback DraftKings has passing lines for. The roster
                 file can still have him on the practice squad or behind someone else
+    injuries    nflverse's file can miss a day's report until the next morning; ESPN's feed has a time on every entry
 """
 import json
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 
 import polars as pl
 
 from ..snapshot import CORE, get
-from ..timeutil import iso
+from ..timeutil import final_injury_report, iso, utc
 from .ids import team as nflverse_team
 from .store import AS_OF
 
@@ -135,3 +137,54 @@ def add_passers(store, listed, espn_to_gsis, now):
     if starters:
         store.put("gameday", pl.concat([store.table("gameday"), pl.DataFrame(starters, schema=store.table("gameday").schema)]))
     return lost
+
+
+NEWS = {"Out": "Out", "Doubtful": "Doubtful", "Injured Reserve": "Out", "Questionable": "Questionable"}
+SETTLED = timedelta(hours=12)      # entries from a game and the hours after it are about that game
+FILE_LAG = timedelta(hours=16)     # by then nflverse's file has the final report; it was up to 11 hours behind on 2026-12-25
+OVERRULED = timedelta(hours=24)    # nflverse needs to be this much newer to overrule ESPN, because it is late itself
+
+
+def read_news(folder):
+    """ESPN's newest entry for each player, from the changes sim.snapshot saved: {ESPN id: (status, injury, source time)}."""
+    out = {}
+    for f in sorted(folder.glob("*.jsonl")):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            _, source, player, _, status, _, injury, at, *_ = json.loads(line)
+            if source == "espn" and at:
+                out[player] = (status, injury, utc(at))
+    return out
+
+
+def add_news(store, news, espn_to_gsis, now):
+    """Puts ESPN's newer injury news into the store as seen now, for each player's next game only. Returns how many reports changed.
+
+    Out, doubtful and injured reserve count at once. ESPN also calls a player questionable long before his club does, so that
+    counts only while the club's final report can still be missing. An entry from before the last game is about that game.
+    """
+    schedule, injuries = store.table("schedule"), store.table("injuries")
+    sides = pl.concat([schedule.select("game_id", "season", "week", "kickoff", pl.col(s).alias("team")) for s in ("home_team", "away_team")])
+    coming = sides.filter(pl.col("kickoff") > now).sort("kickoff").unique("team", keep="first", maintain_order=True)
+    before = dict(sides.filter(pl.col("kickoff") <= now).group_by("team").agg(pl.col("kickoff").max()).iter_rows())
+    who = store.table("rosters").join(coming.select("game_id", "team", "kickoff"), on=["game_id", "team"]).sort("as_of")
+    who = {r["gsis_id"]: r for r in who.unique("gsis_id", keep="last", maintain_order=True).iter_rows(named=True)}
+    known = injuries.filter(pl.col("as_of") <= now).join(coming.select("game_id", "team"), on=["game_id", "team"], how="semi")
+    known = {r["gsis_id"]: r for r in known.sort("as_of", maintain_order=True).unique("gsis_id", keep="last", maintain_order=True).iter_rows(named=True)}
+    # When each status was first seen. The file's own rows for coming games only say "now".
+    first = {(g, p, s): t for g, p, s, t in injuries.filter(~pl.col("as_of_estimated")).group_by("game_id", "gsis_id", "report_status").agg(pl.col("as_of").min()).iter_rows()}
+    rows = []
+    for espn, (status, injury, at) in news.items():
+        r = who.get(espn_to_gsis.get(espn))
+        if status not in NEWS or not r or r["status"] != "ACT" or at > now or r["team"] in before and at < before[r["team"]] + SETTLED:
+            continue
+        old, new = known.get(r["gsis_id"], {}), NEWS[status]
+        said = old.get("report_status")
+        if said == new or new == "Questionable" and (said or now >= final_injury_report(r["kickoff"]) + FILE_LAG):
+            continue
+        if said and first.get((r["game_id"], r["gsis_id"], said), at) > at + OVERRULED:
+            continue
+        rows.append({**{k: r[k] for k in ("season", "week", "game_id", "team", "gsis_id", "position", "full_name")}, "report_status": new, "report_primary_injury": old.get("report_primary_injury") or injury,
+                     "practice_status": old.get("practice_status"), "as_of_estimated": False, "as_of": now})
+    if rows:
+        store.put("injuries", pl.concat([injuries, pl.DataFrame(rows, schema=injuries.schema)]))
+    return len(rows)

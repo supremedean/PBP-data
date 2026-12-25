@@ -9,6 +9,7 @@ data/sim/lines/<season>-wk<week>.json   {game: {ko, props: {"espnId|STAT": {o, m
     o opening line, m [[UTC minute, line], ...] seen before kickoff, l and u ESPN's last line and its
     update time once the game is final (u can be after kickoff, so l is not proven to be the closing line)
 data/sim/injuries/<season>-<month>.jsonl   one row per change: [seen, source, player, week, status, practice, injury, source time]
+    ESPN rows saved from 2026-12-26 on end with its expected return date
 """
 import csv
 import io
@@ -150,7 +151,7 @@ def espn_injuries():
         for i in team.get("injuries") or []:
             who = re.search(r"/id/(\d+)", json.dumps((i.get("athlete") or {}).get("links") or [])) or re.search(r"(\d+)", str((i.get("athlete") or {}).get("id") or ""))
             if who and i.get("status"):
-                yield ["espn", who[1], None, i["status"], None, (i.get("details") or {}).get("type"), i.get("date")]
+                yield ["espn", who[1], None, i["status"], None, (i.get("details") or {}).get("type"), i.get("date"), (i.get("details") or {}).get("returnDate")]
 
 
 def nflverse_injuries(season):
