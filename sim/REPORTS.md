@@ -679,7 +679,7 @@ python -m sim.backtest.record --props new.parquet --games ...   # the site's Tra
 
 ## Phase 7, part: scheduled runs and weekly grading
 
-Finished 2026-12-25, ahead of the Phase 5 review, and switched off. It leaves out moving the Player Props tab to the simulator.
+Finished 2026-12-25 and switched off until the full Phase 5 test and the visuals are in. It leaves out moving the Player Props tab to the simulator.
 
 ### Turning it on
 
