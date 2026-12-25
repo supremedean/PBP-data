@@ -30,12 +30,12 @@ def sides(home, away, real_home, real_away, prices):
             continue
         x, real = (home + away, real_home + real_away) if market == "total" else (home - away, real_home - real_away)
         cut = float(chance(costs[0]) + chance(costs[1]))
-        for sign, cost in zip((1, -1), costs):
+        for side, (sign, cost) in enumerate(zip((1, -1), costs)):
             won, lost = float((sign * (x - at) > 0).mean()), float((sign * (x - at) < 0).mean())
             if won + lost == 0:
                 continue
             sim, pay, end = won / (won + lost), payout(cost), sign * (real - at)
-            out.append({"market": market, "sim": sim, "book": float(chance(cost)) / cut, "said": won * pay - lost, "luck": 2 * (1 + pay) * (sim * (1 - sim) / len(x)) ** 0.5, "got": pay if end > 0 else -1.0 if end < 0 else 0.0})
+            out.append({"market": market, "side": side, "line": at, "price": cost, "sim": sim, "book": float(chance(cost)) / cut, "said": won * pay - lost, "luck": 2 * (1 + pay) * (sim * (1 - sim) / len(x)) ** 0.5, "got": pay if end > 0 else -1.0 if end < 0 else 0.0})
     return out
 
 

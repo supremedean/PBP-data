@@ -124,6 +124,15 @@ def season(f):
     return {"games": n, **{s: r(actual(total, s) / n, 2) for s in PROPS}} if n else None
 
 
+def liked(game, score):
+    """Every bet at the book's price the simulator gives an average gain. Kept from before the tip, to see whether such bets pay."""
+    from sim.backtest.edges import sides
+    if not game.get("prices"):
+        return None
+    rows = sides(score[:, 0], score[:, 1], 0, 0, game["prices"] | {"spread_line": -game["spread"], "total_line": game["total"]})
+    return [{k: b[k] if k in ("market", "side", "line", "price") else r(float(b[k]), 4) for k in ("market", "side", "line", "price", "sim", "book", "said")} for b in rows if b["said"] > 0]
+
+
 def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=None):
     """(game file, index entry, replay file, record of every prop for grading). x is (game, sides, context), as nba.features.walk yields it."""
     game, sides, _ = x
@@ -191,7 +200,7 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
         "factors": {"labels": [s[0] for s in STEPS] + [LAST[0]], "notes": [s[1] for s in STEPS] + [LAST[1]], "margin": change(0), "total": change(1), "from": 0, "players": moves}}
     row = {"game": key, "league": "nba", "espn": meta["espn"], "season": game["season"], "kickoff": meta["kickoff"], "as_of": at, "sims": sims, "home": meta["home"], "away": meta["away"], "sample": False,
            "file": f"games/{key}.json", "replay": f"games/{key}.replay.json", "win": main["win"], "home_by": r(margin.mean(), 1), "total": r(total.mean(), 1), "score": [r(v, 1) for v in score.mean(0)], "lineups": named}
-    return main, row, replay.build(sim, who, meta), {"as_of": at, "lineups": named, "home_by": home_by, "total": game["total"], "win": main["win"]["home"], "props": record}
+    return main, row, replay.build(sim, who, meta), {"as_of": at, "lineups": named, "home_by": home_by, "total": game["total"], "win": main["win"]["home"], "bets": liked(game, score), "props": record}
 
 
 def load_trust():

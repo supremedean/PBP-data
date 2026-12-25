@@ -68,8 +68,31 @@ def scores(rows):
             "win": sum((g["win"] - (g["m"] > 0)) ** 2 for g in rows)}
 
 
-def record(blocks, at):
-    """The page's record.json from [{week, live, from, to, props, games}]."""
+FAVORITE = .6  # a clear favorite: the book gives the team at least this chance
+
+
+def settle(bets, final):
+    """What each logged bet of 1 returned, given the (home, away) score."""
+    from sim.backtest.edges import payout
+    out = []
+    for b in bets or []:
+        real = sum(final) if b["market"] == "total" else final[0] - final[1]
+        end = (real - b["line"]) * (-1 if b["side"] else 1)
+        out.append({k: b[k] for k in ("market", "sim", "book", "said")} | {"got": round(payout(b["price"]) if end > 0 else -1. if end < 0 else 0., 4)})
+    return out
+
+
+def followed(rows):
+    """How the bets the simulator liked did: all of them, each market, and clear favorites to win. These groups were fixed on
+    2026-12-25, before any live game was graded, so don't add groups after seeing results."""
+    import polars as pl
+    from sim.backtest.edges import summary
+    d = pl.DataFrame(rows, schema={"market": pl.String, "sim": pl.Float64, "book": pl.Float64, "said": pl.Float64, "got": pl.Float64})
+    return {"all": summary(d), **{m: summary(d.filter(pl.col("market") == m)) for m in ("spread", "total", "win")}, "favorites": summary(d.filter(pl.col("market") == "win", pl.col("book") >= FAVORITE))}
+
+
+def record(blocks, at, tested=None):
+    """The page's record.json from [{week, live, from, to, props, games, bets}]. `tested` is edges.json, the same bets on past games."""
     blocks = sorted(blocks, key=lambda b: (b["from"], b["live"]))
     props, games = {}, None
     for b in blocks:
@@ -83,10 +106,12 @@ def record(blocks, at):
     stat = lambda k, t: {"stat": k, "n": t["n"], "brier": {m: share(t, m) for m in ("sim", "old", "book")}, "crps": None, "inside": {"50": share(t, "in50"), "80": share(t, "in80")},
                          "calibration": [[round(p / n, 4), round(h / n, 4), n] for p, h, n in t["bins"] if n],
                          "clv": {"n": sum(t["moves"]), "toward": t["moves"][0], "away": t["moves"][1]} if sum(t["moves"]) else None}
-    n = games["n"]
+    n, logged = games["n"], [b for b in blocks if b.get("bets") is not None]
+    bets = {"from": min((b["from"] for b in logged), default=None), "games": len(logged), "live": followed([x for b in logged for x in b["bets"]]),
+            "past": tested and {"from": tested["from"], "to": tested["to"], "games": tested["games"], **tested["markets"], **tested["groups"]}}
     return {"schema": 1, "sample": False, "league": "nba", "updated": at, "from": blocks[0]["from"], "to": max(b["to"] for b in blocks), "stats": [stat(k, props[k]) for k in ("all", *STATS) if k in props],
             "games": {"n": n, "margin": {"sim": round(games["margin"][0] / n, 2), "line": round(games["margin"][1] / n, 2)}, "total": {"sim": round(games["total"][0] / n, 2), "line": round(games["total"][1] / n, 2)},
-                      "win_brier": {"sim": round(games["win"] / n, 4), "line": None}},
+                      "win_brier": {"sim": round(games["win"] / n, 4), "line": None}}, "bets": bets,
             "weeks": [{"season": 2027, "week": k, "n": w["sum"]["n"], "brier": {m: share(w["sum"], m) for m in ("sim", "old")}, "live": w["live"]} for k, w in sorted(weeks.items()) if w["sum"].get("n")]}
 
 
@@ -152,7 +177,7 @@ def grade_live(folder, done, boxes, old):
         m = main["meta"]["market"]
         game = {"margin": main["margin"]["mean"], "total": main["total"]["mean"], "home_by": m["home_by"], "line_total": m["total"], "m": final[0] - final[1], "t": sum(final), "win": main["win"]["home"]}
         day = utc(row["kickoff"])
-        out[row["espn"]] = tidy({"week": week_of(day), "live": True, "from": day.date().isoformat(), "to": day.date().isoformat(), "props": sums(rows), "games": scores([game])})
+        out[row["espn"]] = tidy({"week": week_of(day), "live": True, "from": day.date().isoformat(), "to": day.date().isoformat(), "props": sums(rows), "games": scores([game]), "bets": None if past.get("bets") is None else settle(past["bets"], final)})
     return out
 
 
@@ -182,8 +207,10 @@ def update(folder=DATA):
         done |= grade_live(folder, done, boxes, older_model())
         file.write_text("{\n" + ",\n".join(f"{json.dumps(k)}:{json.dumps(v, separators=(',', ':'))}" for k, v in sorted(done.items())) + "\n}\n", encoding="utf-8")
     blocks = json.loads(BACKTEST.read_text()) + list(done.values())
+    edges = folder / "edges.json"
+    tested = json.loads(edges.read_text(encoding="utf-8")) if edges.exists() else None
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "record.json").write_text(json.dumps(record(blocks, iso(now())), separators=(",", ":")), encoding="utf-8")
+    (folder / "record.json").write_text(json.dumps(record(blocks, iso(now()), tested), separators=(",", ":")), encoding="utf-8")
     print(f"{len(boxes)} games graded now, {len(done)} live games in all")
 
 

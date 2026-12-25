@@ -112,6 +112,7 @@
 .smNight .pvPlayer{overflow-wrap:anywhere}.smNight{table-layout:fixed;font-variant-numeric:tabular-nums}.smNight th:first-child{width:34%}.smNight small{display:block;font-weight:500;color:var(--pp-text-muted);white-space:nowrap}#previewView .smNight :is(th,td){padding-left:3px;padding-right:3px}
 @media(max-width:480px){.smNight th:first-child{width:30%}#previewView .smNight :is(th,td){padding-left:1px;padding-right:1px}}
 @media(max-width:360px){#previewView .smNight :is(td,small,.pvPlayer){font-size:12px}#previewView .smNight small{font-size:11px;letter-spacing:-.02em}}
+.smCard td small{display:block;font-size:12px;color:var(--pp-text-muted)}
 /* The live card on game pages: field, court or rink, then the last play and win chance */
 .sim.liveCard{max-width:none;margin:0;padding:14px 16px 16px;flex:none;border-radius:var(--radius);background:var(--pp-surface);border:1px solid var(--pp-border)}.sim.liveCard[hidden]{display:none}
 .lcHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 22px;margin-bottom:10px}.lcHead h2{display:flex;align-items:center;gap:8px;margin:0;font-size:16px;font-weight:700}.lcHead h2 span{font-weight:500;margin-left:-3px}.lcHead dl{display:flex;flex-wrap:wrap;gap:4px 22px;margin:0}
