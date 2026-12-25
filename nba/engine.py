@@ -189,7 +189,7 @@ class Sim:
         made = (hit & taken).sum(1)
         self.add(rows, side, who, FTA=shots, FTM=made)
         self.points(rows, side, who, made)
-        self.note(rows, side, who, "FT", made)
+        self.note(rows, side, who, "FT", made + 10 * shots)
         return ~hit[np.arange(len(rows)), shots - 1]
 
     def rebound(self, rows, base):

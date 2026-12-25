@@ -10,6 +10,7 @@ import numpy as np
 from sim.calibrate.distribution import Recalibration, from_sims, logit, over, sigmoid
 from sim.export.game import SCHEMA, correlations, dist, r
 
+from . import replay
 from .engine import B
 from .project import PROPS, simulate
 
@@ -117,9 +118,9 @@ def reasons(f, change, gone):
 
 
 def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=None):
-    """(game file, index entry, record of every prop for grading). x is (game, sides, context), as nba.features.walk yields it."""
+    """(game file, index entry, replay file, record of every prop for grading). x is (game, sides, context), as nba.features.walk yields it."""
     game, sides, _ = x
-    sim, who = simulate([x], p, seed, sims, trials=(250, 250, 500, 5000))
+    sim, who = simulate([x], p, seed, sims, trials=(250, 250, 500, 5000), log=True)
     score = sim.score.astype(int)
     margin, total = score[:, 0] - score[:, 1], score.sum(1)
     before = [averages(*simulate([y], q, seed, SHORT)) for y, q in variants(x, p)] + [averages(sim, who)]
@@ -187,8 +188,8 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
         "factors": {"labels": [s[0] for s in STEPS] + [LAST[0]], "notes": [s[1] for s in STEPS] + [LAST[1]], "margin": change(0), "total": change(1), "from": 0, "players": moves},
         "correlations": correlations(players, stats, priced, margin, total, np.array(played), PAIRS)}
     row = {"game": key, "league": "nba", "espn": meta["espn"], "season": game["season"], "kickoff": meta["kickoff"], "as_of": at, "sims": sims, "home": meta["home"], "away": meta["away"], "sample": False,
-           "file": f"games/{key}.json", "replay": None, "win": main["win"], "home_by": r(margin.mean(), 1), "total": r(total.mean(), 1), "score": [r(v, 1) for v in score.mean(0)], "lineups": named}
-    return main, row, {"as_of": at, "lineups": named, "home_by": home_by, "total": game["total"], "win": main["win"]["home"], "props": record}
+           "file": f"games/{key}.json", "replay": f"games/{key}.replay.json", "win": main["win"], "home_by": r(margin.mean(), 1), "total": r(total.mean(), 1), "score": [r(v, 1) for v in score.mean(0)], "lineups": named}
+    return main, row, replay.build(sim, who, meta), {"as_of": at, "lineups": named, "home_by": home_by, "total": game["total"], "win": main["win"]["home"], "props": record}
 
 
 def load_trust():

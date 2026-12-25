@@ -156,7 +156,8 @@ Written by hand with `python -m sim.backtest.edges <score files> --out data/sim/
 `data/sim-nba/` has the same layout, written by `nba/export.py`, and the page tells the two apart by `meta.league` (`"nba"`) and by game ids that start with `nba-`. What differs:
 
 - `kickoff` is the tip. `meta.lineups` (and `lineups` in the list) is true when the run used both announced starting fives. `meta.out[]` adds `injury` and `minutes`, his average over the team's last five games.
-- No weather, snaps, first touchdown, replay or `setup`. `replay` is null in the list.
+- No weather, snaps, first touchdown or `setup`.
+- Replay files hold 24 sims. `kinds` names the events and `codes[]` is `[side, kind, n]`: n is the points of a basket or a missed shot, and made + 10 x shots for free throws. Per sim, `k` is the code, `c` the seconds since the event before (or the start of the period), `a` the player's place in `names` and `w` the home team's chance of winning after it, in 90ths. The simulator has no shot locations, so the page makes them up and says so.
 - Player stats are MIN, PTS, REB, AST, 3PM, PRA, P+R, P+A, R+A, STL, BLK and TOV. `players[].minutes` is `{projected, recent}`.
 - `line.price` is `[over, under]` in American odds, `line.book_over` the chance in that price without the book's cut, and `line.raw` the simulator's own chance. When only "20 or more" prices exist, the line is the one nearest even and the under price is null. `alts` are `[line, over, push, price of the over]`.
 - `joint.from` is where the first band starts. Lower scores are counted in it.

@@ -33,3 +33,19 @@ test("NBA links keep the league", () => {
 test("every explained step has a label", () => {
   for (const d of games) for (const moves of [d.factors.margin, d.factors.total, ...Object.values(d.factors.players).flatMap(p => Object.values(p))]) assert.ok(moves.length <= d.factors.labels.length && moves.length >= 4);
 });
+
+test("replays rebuild to the stored score, clock and box", () => {
+  for (const g of index.games) {
+    const r = read(g.replay), name = n => r.names[n][0];
+    for (const s of r.sims) {
+      const plays = P.hoopPlays(s, r.codes, r.kinds), last = plays.at(-1), box = P.hoopBox(plays);
+      assert.deepEqual(last.score, [s.home, s.away]);
+      assert.equal([...box.values()].reduce((a, b) => a + b.PTS, 0), s.home + s.away);
+      assert.deepEqual(P.stretches(plays).at(-1).score, [s.home, s.away]);
+      assert.ok(plays.every((p, i) => p.end >= 0 && p.end <= p.clock && (!i || p.quarter > plays[i - 1].quarter || p.end <= plays[i - 1].end)));
+      for (const p of plays) assert.ok(!/undefined|NaN/.test(P.hoopText(p, name)));
+    }
+    const plays = P.hoopPlays(r.sims[0], r.codes, r.kinds);
+    for (let i = 0; i < plays.length; i += 7) assert.ok(!/NaN|undefined/.test(P.court(340, plays, i, [g.home, g.away], 500)));
+  }
+});
