@@ -816,12 +816,14 @@ The waiting uses GitHub's free minutes for public repositories. On a Sunday it h
 - Runs commit only files under `data/sim`. If the site's own update job pushes first, the commit is redone on top of it.
 - Within 10 minutes of kickoff a run uses 1,000 sims instead of 10,000.
 
-### Two gaps that backtests could not show
+### Three gaps that backtests could not show
 
-Both affect only games that have not been played, and both are fixed in `sim/ingest/live.py`.
+They affect only games that have not been played, and are fixed in `sim/ingest/live.py`.
 
 - **Next week's rosters.** nflverse has no roster rows for a week until it begins. Games in week 17 came out with no players at all. The newest roster is now carried forward.
 - **Inactives.** nflverse adds them after the game. ESPN lists them with the starting quarterback. In six week 15 games its list included every player nflverse later marked inactive. **Not yet checked:** when ESPN fills the list in before kickoff. Until it does, the run uses injury reports alone.
+
+- **Starting quarterbacks.** Until the inactive list is out, the roster file can point at the wrong starter. For week 16 it had Andy Dalton instead of Daniel Jones for Atlanta and Tyler Shough instead of Spencer Rattler for New Orleans. DraftKings lists passing lines for one quarterback per team, so he is now treated as the starter unless he is ruled out. If he can't be matched to a player on that team, the game is not simulated. This rule was added after looking at week 16 and has no backtest.
 
 ### Size
 

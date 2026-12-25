@@ -104,13 +104,17 @@ def build_store():
     store = build.build(seasons, at, True, season)
     filled = live.carry_rosters(store, at)
     soon = store.table("schedule").filter((pl.col("kickoff") > at) & (pl.col("kickoff") < at + timedelta(minutes=100)))
-    found = live.add_sheets(store, live.sheets(soon["espn"].to_list()), IdMap(nflverse.read("players"), nflverse.read("rosters", season)).espn, at)
+    ids = IdMap(nflverse.read("players"), nflverse.read("rosters", season)).espn
+    found = live.add_sheets(store, live.sheets(soon["espn"].to_list()), ids, at)
+    listed = ROOT / "data" / "props.json"
+    week = store.table("schedule").filter((pl.col("kickoff") > at) & (pl.col("kickoff") < at + plan.AHEAD + timedelta(days=1)) & ~pl.col("game_id").is_in(list(found)))
+    lost = live.add_passers(store, live.listed_passers(json.loads(listed.read_text(encoding="utf-8")) if listed.exists() else {}, week["espn"].to_list()), ids, at)
     store.save()
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     # The exporter reads this for the versions in each game file.
     (store.root / "meta.json").write_text(json.dumps({"built": at.isoformat(), "seasons": f"{seasons[0]}-{season}", "sources": versions}, indent=1, sort_keys=True))
     print(f"store built in {(now() - at).seconds}s, {filled} rosters carried forward, inactives known for {sorted(found) or 'no games'}", flush=True)
-    return at, season, {"code": commit}, found
+    return at, season, {"code": commit}, found, lost
 
 
 def plan_season(at):
@@ -127,7 +131,7 @@ def ids_of(espn):
 
 def simulate(jobs, out=OUT, workers=None):
     """Runs the jobs and updates `out`. Returns {espn: list entry} for the ones that worked."""
-    at, season, versions, found = build_store()
+    at, season, versions, found, lost = build_store()
     known, scratch, done = ids_of(j.espn for j in jobs), out.with_name("scratch"), {}
     shutil.rmtree(scratch, ignore_errors=True)
     scratch.mkdir(parents=True)
@@ -136,6 +140,9 @@ def simulate(jobs, out=OUT, workers=None):
         game_id, kickoff = known.get(j.espn, (None, None))
         if not game_id or at >= min(kickoff, j.kickoff):
             print(f"{j.espn}: not on the nflverse schedule, or already started")
+            continue
+        if game_id in lost:
+            print(f"{game_id}: not simulated, because DraftKings expects a quarterback we can't place: {', '.join(lost[game_id])}")
             continue
         back[game_id] = (j, min(kickoff, j.kickoff))
         tasks.append((game_id, j.sims, j.replay, {"versions": versions, "inactives": found.get(game_id)}, scratch))

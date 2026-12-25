@@ -244,6 +244,22 @@ def test_inactives_and_starters_reach_the_projection_only_once_seen(store):
     assert full.view(seen).read("gameday").filter(pl.col("game_id") == g["game_id"])["home_qb_id"].to_list() == [qbs["home"][-1]]
 
 
+def test_the_only_listed_passer_starts_even_from_the_practice_squad(store):
+    lines = lambda *who: {"games": {"9": {"lines": [{"stat": "PASSY", "team": t, "id": i, "name": n} for t, i, n in who]}}}
+    assert inputs.listed_passers(lines(("ATL", 1, "A"), ("TB", 2, "B"), ("TB", 3, "C")), ["9", "8"]) == {"9": {"ATL": ("1", "A")}}
+    early, at, games = without_week(store, 2025, 10)
+    early.put("injuries", store.table("injuries").filter(pl.col("as_of") <= at))
+    inputs.carry_rosters(early, at)
+    g = games.sort("game_id").row(0, named=True)
+    qbs = early.table("rosters").filter((pl.col("game_id") == g["game_id"]) & (pl.col("team") == g["home_team"]) & (pl.col("position") == "QB")).sort("gsis_id")
+    who = qbs["gsis_id"][-1]
+    early.put("rosters", early.table("rosters").with_columns(pl.when(pl.col("gsis_id") == who).then(pl.lit("DEV")).otherwise("status").alias("status")))
+    lost = inputs.add_passers(early, {g["espn"]: {g["home_team"]: ("7", "Him"), g["away_team"]: ("8", "Stranger")}}, {"7": who}, at)
+    assert lost == {g["game_id"]: ["Stranger"]}
+    assert early.view(at).latest("rosters", ["game_id", "gsis_id"]).filter((pl.col("game_id") == g["game_id"]) & (pl.col("gsis_id") == who))["status"].to_list() == ["ACT"]
+    assert early.view(at).read("gameday").filter(pl.col("game_id") == g["game_id"]).select("home_qb_id", "away_qb_id").rows() == [(who, None)]
+
+
 # ---- grading
 
 def test_published_counts_come_back_exactly(tmp_path):
