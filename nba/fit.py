@@ -30,16 +30,22 @@ def fit(d):
     d = d.filter(pl.col("minutes") > 0)
     x = np.array([players.minute_inputs(r) for r in d.iter_rows(named=True)])
     y = d["minutes"].to_numpy()
-    w = np.linalg.lstsq(x, y, rcond=None)[0]
-    pred = np.clip(x @ w, .3, 40)
     at = np.arange(2, 40, 4.)
-    # A quarter wider than the misses themselves, because making every side add up to 240 minutes narrows them again.
-    spread = [1.25 * float((y - pred)[abs(pred - a) < 2].std()) for a in at]
+
+    def line(x):
+        w = np.linalg.lstsq(x, y, rcond=None)[0]
+        pred = np.clip(x @ w, .3, 40)
+        # A quarter wider than the misses themselves, because making every side add up to 240 minutes narrows them again.
+        return w.round(5).tolist(), [round(1.25 * float((y - pred)[abs(pred - a) < 2].std()), 3) for a in at]
+
+    minutes, spread = line(x)
+    named = d.with_columns(first=pl.col("starter").cast(pl.Float64))
+    lineup, lineup_spread = line(np.array([players.lineup_inputs(r) for r in named.iter_rows(named=True)]))
     # What five average men add up to, weighted by the minutes they play.
     r = np.array([players.rates(f) for f in d.sample(20000, seed=1).iter_rows(named=True)])
     m = d.sample(20000, seed=1)["minutes"].to_numpy()
     average = 5 * (r * m[:, None]).sum(0) / m.sum()
-    return {"seasons": sorted(d["season"].unique().to_list()), "rows": len(d), "minutes": w.round(5).tolist(), "play": play.round(5).tolist(), "spread_at": at.tolist(), "spread": np.round(spread, 3).tolist(),
+    return {"seasons": sorted(d["season"].unique().to_list()), "rows": len(d), "minutes": minutes, "lineup": lineup, "play": play.round(5).tolist(), "spread_at": at.tolist(), "spread": spread, "lineup_spread": lineup_spread,
             "average": average.round(5).tolist(), "rates": list(RATES), "pace": .7, "pace_share": .4, "opponent": {"tov": .7, "fta": .7, "three_a": .7, "ast": .7, "orb": .7}}
 
 

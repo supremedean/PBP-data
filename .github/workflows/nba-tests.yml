@@ -2,7 +2,7 @@ name: NBA simulator tests
 
 on:
   pull_request:
-    paths: ['nba/**', 'sim/calibrate/distribution.py', 'sim/requirements.txt', '.github/workflows/nba-tests.yml']
+    paths: ['nba/**', 'sim-page.js', 'sim-page.css', 'sim/calibrate/distribution.py', 'sim/export/game.py', 'sim/requirements.txt', '.github/workflows/nba-tests.yml']
   workflow_dispatch:
 
 permissions:
@@ -22,3 +22,7 @@ jobs:
       - run: pip install -r sim/requirements.txt
       # These need no downloads: the fitted settings are in nba/params.
       - run: python -m pytest -q nba/tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m nba.sample && node --test nba/tests/page.test.mjs

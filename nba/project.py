@@ -33,12 +33,16 @@ def share_out(t, aim, aim_minutes, box, sims):
         t.rates[..., R[name]] *= np.clip((want + 20) / (got + 20), .5, 2)
 
 
-def anchor(t, spread, total, seed, sims=250, rounds=3, rules={}, noise=Noise(), pace_share=0.):
-    """Shifts both teams' shooting until the average score matches the closing line. Games without a line stay as they are."""
+def anchor(t, spread, total, seed, trials=(250, 250, 250), rules={}, noise=Noise(), pace_share=0.):
+    """Shifts both teams' shooting until the average score matches the closing line. Games without a line stay as they are.
+
+    `trials` is how many sims each round of corrections uses. What is left of the last one's luck stays in the result: 250 sims miss
+    the line by about a point, which averages out over a season but would show on one game's page.
+    """
     aim, aim_minutes = t.rates.copy(), t.minutes.copy()
     known = np.isfinite(spread) & np.isfinite(total)
     want = np.stack([(total - spread) / 2, (total + spread) / 2], 1)
-    for k in range(rounds):
+    for k, sims in enumerate(trials):
         s = Sim(t, sims, seed + k, noise, rules).run()
         miss = np.where(known[:, None], want - s.score.reshape(-1, sims, 2).mean(1), 0)
         both = miss.mean(1)

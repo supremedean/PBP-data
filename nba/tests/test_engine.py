@@ -95,7 +95,7 @@ def test_stars_get_their_own_rate():
     t.rates[0, 0, :5, [R["two"], R["three"], R["ast"]]] *= 1.3
     t.rates[0, 0, 5:, [R["two"], R["three"], R["ast"]]] *= .7
     aim = t.rates[0, 0, 0, R["two"]] / t.rates[0, 0, 6, R["two"]]
-    t = anchor(t, np.array([-6.]), np.array([228.]), seed=2, sims=600)
+    t = anchor(t, np.array([-6.]), np.array([228.]), seed=2, trials=(600, 600, 600))
     s = Sim(t, 3000, seed=9).run()
     b = s.box[:, 0, :11].sum(0)
     rate = (b[:, B["FGA"]] - b[:, B["3PA"]]) / b[:, B["SEC"]]

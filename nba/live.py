@@ -1,0 +1,261 @@
+"""Simulates coming NBA games when they are due, and publishes the results to data/sim-nba. The scheduled workflow runs this.
+
+    python -m nba.live                          simulate what is due into nba/cache/out and stop
+    python -m nba.live --all                    every game with a line in the next day and a half, due or not
+    python -m nba.live --minutes 320 --publish  stay for the games in the next 320 minutes, and push each result
+
+A game is simulated once its betting line is out, again on the day, and a last time when both starting lineups are announced. Only
+--publish touches git, and only inside GitHub Actions. The NFL runs in sim/live.py use other files and another queue.
+"""
+import argparse
+import json
+import os
+import sys
+import time
+import traceback
+from collections import namedtuple
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA, OUT = ROOT / "data" / "sim-nba", ROOT / "nba" / "cache" / "out"
+LIVE = True  # set to False to stop publishing; the repository variable SIM_LIVE "false" stops it at once
+SIMS = 10_000
+SLOTS = tuple(timedelta(hours=h) for h in (36, 10, 3))  # before the tip
+LINEUPS, LATEST = timedelta(minutes=34), timedelta(minutes=4)  # when to look for lineups, and when it is too late to publish
+GIVE_UP = timedelta(minutes=12)  # without lineups by now, run once more on the latest news
+LOOK = timedelta(minutes=4)
+REACH = timedelta(hours=6)  # stay for games this far ahead
+KEEP = timedelta(days=3)  # long enough to be graded the next day
+EMPTY = {"schema": 1, "sample": False, "games": []}
+Job = namedtuple("Job", "game kind")
+
+
+def now():
+    return datetime.now(timezone.utc).replace(microsecond=0)
+
+
+def iso(t):
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def utc(text):
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def read_index(folder):
+    f = folder / "index.json"
+    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {**EMPTY, "games": []}
+
+
+# ---- what is due
+
+def due(games, index, at, lineups_out):
+    """The games to simulate now. `lineups_out(game)` is only asked close to the tip."""
+    done, jobs = {int(g["espn"]): g for g in index["games"]}, []
+    for g in games:
+        left, old = g["tip"] - at, done.get(g["game_id"])
+        if g["spread"] is None or left <= LATEST:
+            continue
+        last = utc(old["as_of"]) if old else None
+        if left <= LINEUPS and not (old and old["lineups"]):
+            if lineups_out(g):
+                jobs.append(Job(g, "lineups"))
+                continue
+            if left <= GIVE_UP and (last is None or last < g["tip"] - LINEUPS):
+                jobs.append(Job(g, "late"))
+                continue
+        slots = [g["tip"] - s for s in SLOTS if g["tip"] - s <= at]
+        if slots and (last is None or last < max(slots)):
+            jobs.append(Job(g, "planned"))
+    return jobs
+
+
+def next_look(games, index, at):
+    """When something may next be due, or None if no game is close."""
+    done, times = {int(g["espn"]): g for g in index["games"]}, []
+    for g in games:
+        old = done.get(g["game_id"])
+        if g["tip"] - at <= LATEST or old and old["lineups"]:
+            continue
+        times.append(max(g["tip"] - LINEUPS, at + LOOK))
+        times += [t for t in (g["tip"] - s for s in SLOTS) if t > at]
+    return min(times, default=None)
+
+
+# ---- simulating
+
+def problems(main):
+    """Why a result must not be published, or an empty list."""
+    out, m = [], main["meta"]
+    for w in ("home", "away"):
+        if (n := sum(p["team"] == w for p in main["players"])) < 7:
+            out.append(f"only {n} players for {m[w]['abbr']}")
+    if abs(main["margin"]["mean"] - m["market"]["home_by"]) > 2.5 or abs(main["total"]["mean"] - m["market"]["total"]) > 4:
+        out.append(f"margin {main['margin']['mean']} and total {main['total']['mean']} are far from the line")
+    if utc(m["as_of"]) >= utc(m["kickoff"]):
+        out.append("not from before the tip")
+    return out
+
+
+def one(task):
+    from . import export
+    x, kw = task
+    try:
+        began = time.time()
+        main, row, record = export.build(x, **kw)
+        bad = problems(main)
+        return x[0]["game_id"], None if bad else (main, row, record), "; ".join(bad) or f"{main['meta']['sims']:,} sims in {time.time() - began:.0f}s"
+    except Exception:
+        return x[0]["game_id"], None, traceback.format_exc(limit=4)
+
+
+def prepare(games, at):
+    """Everything known about each game right now: [(game, sides, context), extra facts, who is out, prop lines]."""
+    from . import feed, features, ingest
+    seasons = range(ingest.CURRENT - 2, ingest.CURRENT + 1)
+    ingest.download(seasons, names=("players", "schedule"))
+    known = features.load([ingest.CURRENT])[0]["game_id"].to_list()
+    extra = feed.finished(at, set(known))
+    state, _ = features.latest(seasons, extra)
+    hurt, (props_at, board) = feed.injuries(), feed.board()
+    out = []
+    for g in games:
+        lines, sides, facts, missing = board.get(g["game_id"], {}), [], {}, {}
+        for w in ("home", "away"):
+            team = g[w + "_id"]
+            rows, more, gone = feed.available(g, team, hurt, lines)
+            feats = [f | {k: v for k, v in more[f["player"]].items() if k != "status"} for f in state.before(g, team, rows)]
+            usual = state.regulars(team)
+            missing[w] = sorted(({**o, "usual": usual.get(o["player"], 0.)} for o in gone), key=lambda o: -o["usual"])
+            sides.append((team, rows, feats)); facts |= more
+        context = [(t, state.team(state.made, t), state.team(state.allowed, t)) for t, _, _ in sides]
+        out.append(((g, sides, context), facts, missing, lines))
+    print(f"{len(known)} games in the release files, {len(extra)} newer ones from ESPN", flush=True)
+    return out, props_at
+
+
+def simulate(jobs, folder, sims=SIMS, workers=None):
+    """Simulates the jobs into `folder` and returns the index entries that worked."""
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+    from . import export, players
+    at = now()
+    ready, props_at = prepare([j.game for j in jobs], at)
+    p, trust = players.params(), export.load_trust()
+    tasks = [(x, dict(p=p, facts=facts, outs=outs, lines=lines, at=iso(at), sims=sims, seed=x[0]["game_id"] % 2 ** 31, trust=trust, props_at=props_at, versions={"code": os.environ.get("GITHUB_SHA", "")[:7]})) for x, facts, outs, lines in ready]
+    done = []
+    with ProcessPoolExecutor(min(workers or os.cpu_count(), len(tasks)), mp_context=get_context("spawn")) as pool:
+        for (game, result, note), job in zip(pool.map(one, tasks), jobs):
+            print(f"{job.game['away']['abbr']} at {job.game['home']['abbr']} ({job.kind}): {note}", flush=True)
+            if result and now() < job.game["tip"]:
+                main, row, record = result
+                save(folder, main, row, record)
+                done.append(row)
+    return done
+
+
+def save(folder, main, row, record):
+    from sim.export.game import write
+    write(folder / row["file"], main)
+    write(folder / "past" / f"{row['espn']}.json", {**record, "game": row["game"], "tip": row["kickoff"], "home": row["home"]["abbr"], "away": row["away"]["abbr"]})
+
+
+# ---- the published folder
+
+def take(rows, source, target, at):
+    """Brings simulated games into the site's folder. Nothing is published after the tip, and finished games drop off the list."""
+    index = read_index(target)
+    for row in rows:
+        if utc(row["kickoff"]) <= at:
+            continue
+        for name in (row["file"], f"past/{row['espn']}.json"):
+            new, old = json.loads((source / name).read_text(encoding="utf-8")), target / name
+            if name.startswith("past"):
+                # The first line and chance we published stay, to see later whether lines moved our way.
+                first = json.loads(old.read_text(encoding="utf-8")).get("first", {}) if old.exists() else {}
+                new["first"] = {k: [new["as_of"], v[0], v[4]] for k, v in new["props"].items()} | first
+            old.parent.mkdir(parents=True, exist_ok=True)
+            old.write_text(json.dumps(new, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+        index["games"] = [g for g in index["games"] if g["game"] != row["game"]] + [row]
+    for g in [g for g in index["games"] if utc(g["kickoff"]) < at - KEEP]:
+        (target / g["file"]).unlink(missing_ok=True)
+        index["games"].remove(g)
+    index["games"].sort(key=lambda g: (g["kickoff"], g["game"]))
+    target.mkdir(parents=True, exist_ok=True)
+    (target / "index.json").write_text(json.dumps(index, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+
+
+# ---- the loop
+
+def anything_due(games, index, at):
+    """Whether a run starting now has something to do or a game to wait for."""
+    look = next_look(games, index, at)
+    return bool(due(games, index, at, lambda g: True)) or bool(look and look - at <= REACH)
+
+
+def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep):
+    """Does what is due, then waits for the next lineups. Returns True when games are still ahead as this run's time ends."""
+    end, failed = clock() + timedelta(minutes=minutes), {}
+    while True:
+        games, index = state(clock())
+        jobs = [j for j in due(games, index, clock(), lineups_out) if failed.get((j.game["game_id"], j.kind), 0) < 2]
+        if jobs:
+            good = {int(r["espn"]) for r in work(jobs)}
+            for j in jobs:
+                if j.game["game_id"] not in good:
+                    failed[j.game["game_id"], j.kind] = failed.get((j.game["game_id"], j.kind), 0) + 1
+            if good:
+                continue
+        look = next_look(games, index, clock())
+        if not minutes or look is None or look - clock() > REACH:
+            return False
+        if max(look, clock() + LOOK) > end:
+            return True
+        print(f"waiting until {iso(max(look, clock() + LOOK))}", flush=True)
+        sleep(max((look - clock()).total_seconds(), LOOK.total_seconds()))
+
+
+def main():
+    from . import feed
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--minutes", type=float, default=0)
+    ap.add_argument("--publish", action="store_true")
+    ap.add_argument("--all", action="store_true")
+    ap.add_argument("--sims", type=int, default=SIMS)
+    ap.add_argument("--anything-due", action="store_true", help="only say whether there is work, for the workflow")
+    a = ap.parse_args()
+    if a.anything_due:
+        return print(f"work={'true' if LIVE and anything_due(feed.upcoming(now()), read_index(DATA), now()) else 'false'}")
+    if a.publish:
+        if os.environ.get("GITHUB_ACTIONS") != "true" or not LIVE:
+            raise SystemExit("--publish throws away uncommitted changes, so it only runs inside GitHub Actions while LIVE is True")
+        from sim.live import optional, publish, sync
+
+    def work(jobs):
+        if a.publish:
+            sync()
+            optional("node", "update_props.mjs")  # fresh prop lines to read; publish() drops these files again
+        rows = simulate(jobs, OUT, a.sims)
+        if rows and a.publish:
+            publish(f"Update NBA simulations for {len(rows)} game{'s' if len(rows) != 1 else ''}", lambda: take(rows, OUT, DATA, now()), ("data/sim-nba",))
+        elif rows:
+            take(rows, OUT, OUT / "site", now())
+        return rows
+
+    def state(at):
+        if a.publish:
+            sync()
+        return feed.upcoming(at), read_index(DATA if a.publish else OUT / "site")
+
+    if a.all:
+        jobs = [Job(g, "by hand") for g in state(now())[0] if g["spread"] is not None]
+        sys.exit(0 if not jobs or len(work(jobs)) == len(jobs) else 1)
+    again = loop(a.minutes, work, state, feed.lineups_out)
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"again={'true' if again else 'false'}\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -53,9 +53,9 @@ def ladder(stat, value):
     return [value + k * step for k in range(-3, 4) if k and value + k * step > 0] if step else []
 
 
-def correlations(players, stats, lines, margin, total, played):
-    """How the main stats move together, across sims."""
-    rows = [(i, s) for i, p in enumerate(players) for s in PAIR_STATS.get(p["pos"], []) if stats[s][i].mean() >= (8 if s.endswith("Y") else 0.15) and stats[s][i].std() > 0]
+def correlations(players, stats, lines, margin, total, played, main=PAIR_STATS):
+    """How the main stats move together, across sims. `main` names the stats to compare for each position."""
+    rows = [(i, s) for i, p in enumerate(players) for s in main.get(p["pos"], []) if stats[s][i].mean() >= (8 if s.endswith("Y") else 0.15) and stats[s][i].std() > 0]
     if not rows:
         return {"pairs": [], "game": []}
     x = np.array([stats[s][i] for i, s in rows], float)

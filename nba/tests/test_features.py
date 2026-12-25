@@ -68,3 +68,21 @@ def test_no_available_man_is_dropped_from_240_minutes():
         s.add(game(k, TIP + timedelta(days=2 * k)), [(1, [man(i) for i in range(10, 20)]), (2, [man(i) for i in range(20, 30)])])
     _, m, play, *_ = players.side(s.before(game(9, TIP + timedelta(days=14)), 1, [man(i) for i in range(10, 20)]), players.params())
     assert (m * play).sum() == pytest.approx(240, abs=1) and np.all((0 < play) & (play < 1))
+
+
+def test_an_announced_lineup_is_used():
+    from nba import players
+
+    s = F.State()
+    for k in range(6):
+        s.add(game(k, TIP + timedelta(days=2 * k)), [(1, [man(i) for i in range(10, 20)]), (2, [man(i) for i in range(20, 30)])])
+    feats = s.before(game(9, TIP + timedelta(days=14)), 1, [man(i) for i in range(10, 20)])
+
+    def run(first):
+        keep, m, play, _, start, _ = players.side([f | ({"first": float(i in first)} if first else {}) for i, f in enumerate(feats)], players.params())
+        return {int(k): (a, b, c) for k, a, b, c in zip(keep, m, play, start)}
+
+    usual, promoted, partial = run(()), run((0, 1, 2, 3, 9)), run((0, 1))
+    assert promoted[9][0] > usual[9][0] + 3 and promoted[9][1] == 1 and promoted[9][2] > .99  # a reserve named to start
+    assert promoted[4][0] < usual[4][0] and promoted[4][2] < .01  # the man he replaces
+    assert partial == usual  # an incomplete lineup is ignored

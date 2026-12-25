@@ -184,6 +184,22 @@ def walk(seasons, first=None, state=None):
         heapq.heappush(queue, (game["tip"] + OVER, i, game, sides))
 
 
+def latest(seasons, extra=()):
+    """The state after every finished game. `extra` holds (game, sides) for games the release files do not have yet."""
+    g, b = load(seasons)
+    by = defaultdict(list)
+    for r in b.iter_rows(named=True):
+        by[r["game_id"], r["team_id"]].append(r)
+    done = [(x, [(t, by[x["game_id"], t]) for t in (x["home_id"], x["away_id"])]) for x in g.iter_rows(named=True)]
+    known, state, season = set(g["game_id"]), State(), None
+    for game, sides in sorted(done + [x for x in extra if x[0]["game_id"] not in known], key=lambda x: (x[0]["tip"], x[0]["game_id"])):
+        if season and season != game["season"]:
+            state.new_season()
+        season = game["season"]
+        state.add(game, sides)
+    return state, known
+
+
 def table(seasons, first):
     rows = []
     for _, sides, _ in walk(seasons, first):
