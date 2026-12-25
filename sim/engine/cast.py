@@ -39,6 +39,8 @@ class Cast:
             here = slice(g * sims, (g + 1) * sims)
             for side, team in enumerate(teams):
                 d, qbs = usage.team(game_id, team)
+                if not qbs or len(d) < 6:
+                    raise ValueError(f"{game_id}: no usable roster for {team} yet")
                 rows = d.to_dicts()
                 self.players[g][side] = rows
                 self.kickers[g][side] = usage.kicker(game_id, team)

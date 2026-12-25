@@ -16,6 +16,7 @@ from .engine.cast import Cast, box_score, distributions
 from .engine.game import Game
 from .features.context import market
 from .ingest.store import Store
+from .models import absent
 from .models.conditions import Model as Conditions
 from .models.league import SEASONS, League, fit
 from .models.players import player_effects
@@ -49,7 +50,7 @@ class Models:
     def prepare(self, view, games, sims, seed=0, use_market=True, steady=None):
         """Everything Game needs for schedule rows `games`, played side by side with `sims` copies of each.
 
-        Our own rating covers strength, then weather and players are added. Where a betting line is public, the engine is then
+        Our own rating covers strength, then weather, missing linemen and defenders, and players are added. Where a betting line is public, the engine is then
         aimed at the line with weather and players already in, because the line contains them too.
         """
         pairs = [(g["home_team"], g["away_team"], g["location"] == "Neutral") for g in games]
@@ -57,9 +58,10 @@ class Models:
         own, targets = self.shifts(pairs, seed + 1)
         lineups, weather = self.lineups(view), Conditions()
         air = [weather.project(view, g, sims, seed + j) for j, g in enumerate(games)]
-        names = sorted(set(own[0]).union(*(c.mean for c in air)))
+        gone = [absent.shifts(view, g) for g in games]  # linemen and defensive starters who are out
+        names = sorted(set(own[0]).union(*(c.mean for c in air), *gone))
         zero = np.zeros(2)
-        base = [{k: s.get(k, zero) + c.mean.get(k, zero) for k in names} for s, c in zip(own, air)]
+        base = [{k: s.get(k, zero) + c.mean.get(k, zero) + a.get(k, zero) for k in names} for s, c, a in zip(own, air, gone)]
         lines = [market(view, g["game_id"]) for g in games]
         priced = [j for j, m in enumerate(lines) if use_market and m["source"] != "none"]
         final = list(base)
@@ -78,7 +80,7 @@ ANCHOR_SIMS = 2000
 @dataclass
 class Setup:
     own: list        # shifts from team strength and style, per game
-    outside: list    # the same with the average weather added
+    outside: list    # the same with the average weather and missing linemen and defenders added
     shifts: dict     # what the final simulation uses, one column per sim
     cast: Cast
     lineups: tuple
@@ -128,7 +130,7 @@ def project(store, game_id, at=None, sims=10_000, seed=0, step_sims=2000, use_ma
     steps = []
     if step_sims:
         few = Cast(*s.lineups, s.named, step_sims, seed)
-        steps = [step("two average teams", {"passes": np.zeros(2)}), step("team strength and style", s.own[0]), step("weather, venue and rest", s.outside[0]), step("today's players", s.outside[0], few)]
+        steps = [step("two average teams", {"passes": np.zeros(2)}), step("team strength and style", s.own[0]), step("weather, rest and missing linemen or defenders", s.outside[0]), step("today's players", s.outside[0], few)]
         if s.lines[0]:
             steps.append(step("the betting line", {k: v.mean(1) for k, v in s.shifts.items()}, few))
     game = Game(models.league, sims, seed, playoff, s.shifts, s.cast)
