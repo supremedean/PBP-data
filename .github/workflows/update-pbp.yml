@@ -33,6 +33,10 @@ jobs:
         continue-on-error: true
         timeout-minutes: 6
         run: node update_props.mjs
+      - name: Keep a dated copy of lines and injury reports for the simulator
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python3 -m sim.snapshot
       - name: Grade the projections
         continue-on-error: true
         run: node test-props.mjs

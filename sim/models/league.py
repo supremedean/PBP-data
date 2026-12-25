@@ -1,0 +1,257 @@
+"""League-average play, clock and kicking models, fitted from plays public at a given moment.
+
+    python -m sim.models.league [--at 2026-12-24T00:00Z]
+
+Writes sim/params/league.npz: every table the engine needs, plus when and on what it was fitted.
+"""
+import argparse
+import json
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+import polars as pl
+
+from ..timeutil import UTC, iso, utc
+from . import situation as sit
+from .sequence import sequence
+from .tables import Logit, censored_table, points, rates, table
+
+PATH = Path(__file__).resolve().parents[1] / "params" / "league.npz"
+SEASONS = 3          # seasons of plays used, counting the current one
+KICKOFF_FROM = 2025  # the 35-yard touchback started this season
+BACKED_UP = 90       # yards to go for a touchdown when a team is pinned near its own goal line
+AIR = np.array([0, 4, 8, 12, 16, 21, 31, 41])
+RUN, CATCH, SACK, SCRAMBLE, INCOMPLETE, KNEEL, PUNT, KICK, FLAG, TURNOVER = range(10)  # what a clock draw depends on
+IN_BOUNDS, OUT_OF_BOUNDS = 0, 1
+LOGITS = ["passes", "sack", "scramble", "no_target", "intercept", "complete", "make"]
+
+
+def air_code(air):
+    return np.searchsorted(AIR, air, side="right")
+
+
+def togo_code(down, togo):
+    return np.searchsorted([4, 8, 11], togo, side="right") + 4 * (np.asarray(down) >= 3)
+
+
+def run_code(yl, togo):
+    """Short-yardage runs behave differently, near the goal line and away from it."""
+    return 3 * sit.field(yl) + np.where(np.asarray(togo) <= 1, 0, np.where(np.asarray(togo) <= 3, 1, 2))
+
+
+def catch_code(air, room):
+    """room is yards from the catch to the end zone."""
+    return 6 * np.searchsorted([0, 5, 10, 20], air, side="right") + np.searchsorted([4, 8, 13, 21, 41], room, side="right")
+
+
+def kick_code(yl):
+    """Three-yard steps, with everything from 60 yards out together."""
+    return np.minimum(np.asarray(yl) // 3, 14)
+
+
+def spot(yl):
+    return np.clip(np.asarray(yl) // 5, 0, 19)
+
+
+def clock_code(ctx, kind, out):
+    return (ctx * 2 + out) * 2 + (np.asarray(kind) != RUN)
+
+
+def arrays(df, *names):
+    return [df[n].to_numpy() for n in names]
+
+
+def fit(plays, at):
+    last = plays["season"].max()
+    s = sequence(plays.filter(pl.col("season") > last - SEASONS))
+    p, note = {}, {}
+    diff = s["score_differential"].fill_null(0).to_numpy()
+    s = s.with_columns(pl.Series("ctx", sit.context(s["qtr"].to_numpy(), s["clock"].to_numpy(), diff, s["yardline_100"].fill_null(50).to_numpy())), pl.Series("diff", diff.astype(int)))
+    s = s.with_columns(pl.col("yardline_100").cast(pl.Int64).alias("yl"), pl.col("ydstogo").cast(pl.Int64).alias("togo"),
+                       (pl.col("receiver_player_id").is_null() & (pl.col("complete_pass") == 0) & (pl.col("interception") == 0)).alias("no_target"))
+    snap = s.filter(~pl.col("is_try") & (pl.col("play_type") != "kickoff"))
+    logit = {}
+
+    # Choosing the play.
+    called = snap.filter(pl.col("play_type").is_in(["pass", "run"]) & ((pl.col("pass") == 1) | (pl.col("rush") == 1)))
+    ctx, down, togo, yl = arrays(called, "ctx", "down", "togo", "yl")
+    dd, fd, g = sit.down_distance(down, togo), sit.field(yl), sit.group(ctx)
+    situation, sizes = [ctx, dd, fd, g * sit.N_DOWN_DISTANCE + dd], [sit.N_CONTEXT, sit.N_DOWN_DISTANCE, sit.N_FIELD, 3 * sit.N_DOWN_DISTANCE]
+    logit["passes"] = Logit.fit(situation, called["pass"].to_numpy(), sizes)
+
+    fourth = snap.filter((pl.col("down") == 4) & (pl.col("play_type") != "no_play"))
+    code = sit.fourth(*arrays(fourth, "qtr", "clock", "diff", "togo", "yl"))
+    n = sit.N_MUST * 66
+    coarse = np.arange(n) // 66 * 24 + np.arange(n) % 66 // 6 // 2 * 4 + np.array([0, 1, 1, 2, 3, 3])[np.arange(n) % 6]
+    for name in ("punt", "field_goal"):
+        p[f"fourth_{name}"] = rates(code, fourth["play_type"] == name, n, k=8, within=[coarse, np.arange(n) // 66])
+
+    early = snap.filter((pl.col("down") < 4) & (pl.col("play_type") != "no_play"))
+    q, c, d, dn, y, to = arrays(early, "qtr", "clock", "diff", "down", "yl", "to_def")
+    p["quick_kick"] = rates(sit.quick_kick(q, c, d, y), early["play_type"] == "field_goal", sit.N_QUICK, k=2)
+    p["kneel"] = rates(sit.kneel(q, c, d, dn, y, to), early["play_type"] == "qb_kneel", sit.N_KNEEL, k=2)
+    p["quick_kick"][0] = p["kneel"][0] = 0
+    running = s.with_columns((pl.col("play_type").is_in(["run", "qb_kneel"]) | (pl.col("complete_pass") == 1) | (pl.col("sack") == 1)).alias("moving"))
+    running = running.with_columns((pl.col("moving") & (pl.col("out_of_bounds") == 0) & pl.col("kept") & ~pl.col("used_off") & ~pl.col("used_def")).shift(1).over("game_id", "half").alias("live"))
+    running = running.filter(pl.col("live") & (pl.col("down") < 4) & (pl.col("play_type") != "no_play"))
+    p["spike"] = rates(running["ctx"].to_numpy(), running["play_type"] == "qb_spike", sit.N_CONTEXT, k=5, within=[sit.parent(np.arange(sit.N_CONTEXT))])
+    p["spike"][:sit.TWO_MIN] = 0
+
+    # Passes.
+    drop = called.filter(pl.col("pass") == 1)
+    ctx, down, togo, yl = arrays(drop, "ctx", "down", "togo", "yl")
+    dd, fd, g = sit.down_distance(down, togo), sit.field(yl), sit.group(ctx)
+    keys, sizes = [dd, fd, g], [sit.N_DOWN_DISTANCE, sit.N_FIELD, 3]
+    logit["sack"] = Logit.fit(keys, drop["sack"].to_numpy(), sizes)
+    up = drop["sack"].to_numpy() == 0
+    logit["scramble"] = Logit.fit([k[up] for k in keys], drop["qb_scramble"].to_numpy()[up], sizes)
+    thrown = up & (drop["qb_scramble"].to_numpy() == 0) & drop["air_yards"].is_not_null().to_numpy()
+    logit["no_target"] = Logit.fit([k[thrown] for k in keys], drop["no_target"].to_numpy()[thrown], sizes)
+    aimed = drop.filter(pl.Series(thrown) & ~pl.col("no_target"))
+    ctx, down, togo, yl, air = arrays(aimed, "ctx", "down", "togo", "yl", "air_yards")
+    p["air"] = table(sit.field(yl) * 8 + togo_code(down, togo), air, sit.N_FIELD * 8, least=80, within=[np.arange(sit.N_FIELD * 8) // 8])
+    keys = [air_code(air), sit.field(yl) * 2 + (air >= yl), sit.group(ctx) * 2 + (down >= 3)]
+    sizes = [len(AIR) + 1, sit.N_FIELD * 2, 6]
+    picked = aimed["interception"].to_numpy() == 1
+    logit["intercept"] = Logit.fit(keys, picked, sizes)
+    logit["complete"] = Logit.fit([k[~picked] for k in keys], aimed["complete_pass"].to_numpy()[~picked], sizes)
+    caught = aimed.filter((pl.col("complete_pass") == 1) & (pl.col("air_yards") < pl.col("yl")) & pl.col("yards_gained").is_not_null())
+    yl, air, gain = arrays(caught, "yl", "air_yards", "yards_gained")
+    p["after_catch"] = censored_table(catch_code(air, yl - air), gain - air, gain < yl, 30)
+    sacked = drop.filter(pl.col("sack") == 1)
+    sacked = sacked.filter(pl.col("yards_gained").is_not_null())
+    p["sack_yards"] = table(sacked["yl"].to_numpy() >= BACKED_UP, sacked["yards_gained"], 2)
+    ran = drop.filter((pl.col("qb_scramble") == 1) & pl.col("yards_gained").is_not_null())
+    yl, gain = arrays(ran, "yl", "yards_gained")
+    p["scramble_yards"] = censored_table(sit.field(yl), gain, gain < yl, sit.N_FIELD)
+
+    # Runs.
+    run = called.filter((pl.col("pass") == 0) & pl.col("yards_gained").is_not_null())
+    yl, togo, gain = arrays(run, "yl", "togo", "yards_gained")
+    p["run_yards"] = censored_table(run_code(yl, togo), gain, gain < yl, sit.N_FIELD * 3)
+
+    # Lost balls. The spot is where the other team starts, from its own side.
+    gone = pl.col("fumble_lost").fill_null(0) == 1
+    p["fumble"] = np.array([f.select(gone.mean()).item() for f in (run, caught, sacked, ran)])
+    lost = called.filter(gone & pl.col("next_yl").is_not_null() & ~pl.col("kept"))
+    defense_td = pl.col("td_team") == pl.col("defteam")
+    p["fumble_td"] = np.array([called.filter(gone).select(defense_td.fill_null(False).mean()).item()])
+    p["fumble_spot"] = points(lost.filter(~pl.col("next_try")).select(pl.col("next_yl") - (100 - pl.col("yl") + pl.col("yards_gained"))).to_series().drop_nulls())[None].astype(np.int16)
+    pick = called.filter(pl.col("interception") == 1)
+    p["pick_td"] = rates(np.minimum(pick["yl"].to_numpy() // 25, 3), pick["td_team"].fill_null("") == pick["defteam"], 4, k=30)
+    pick = pick.filter(pl.col("next_yl").is_not_null() & ~pl.col("kept") & ~pl.col("next_try"))
+    p["pick_spot"] = table(np.minimum(pick["yl"].to_numpy() // 20, 4), pick["next_yl"], 5)
+
+    # Penalties: flags that wipe out the snap, then yardage added to a play that counts.
+    flagged = snap.filter((pl.col("play_type") == "no_play") & (pl.col("penalty") == 1) & pl.col("kept") & pl.col("next_yl").is_not_null() & ~pl.col("next_try"))
+    normal = snap.filter(~pl.col("play_type").is_in(["qb_kneel", "qb_spike"]))
+    code = sit.group(normal["ctx"].to_numpy()) * 4 + normal["down"].to_numpy() - 1
+    p["flag"] = rates(code, (normal["play_type"] == "no_play") & (normal["penalty"] == 1), 12, k=50)
+    move = (flagged["yl"] - flagged["next_yl"]).to_numpy()
+    first = (flagged["next_down"] == 1).to_numpy() & ((flagged["down"] > 1).to_numpy() | (move > 0) & (flagged["next_togo"] == 10).to_numpy() & (flagged["togo"] <= 10).to_numpy() & (move != 5))
+    p["flag_events"] = np.stack([move, first, flagged["dt"].to_numpy()], 1).astype(np.int16)
+    extra = called.filter((pl.col("penalty") == 1) & pl.col("kept") & pl.col("next_yl").is_not_null() & ~pl.col("next_try") & (pl.col("touchdown") == 0))
+    p["extra"] = np.array([len(extra) / len(called)])
+    gain = extra["yards_gained"].fill_null(0).to_numpy()
+    move = (extra["yl"] - extra["next_yl"]).to_numpy() - gain
+    again = (extra["next_down"] == extra["down"]).to_numpy() & (move < 0)
+    first = (extra["next_down"] == 1).to_numpy() & (gain + move < extra["togo"].to_numpy())
+    p["extra_events"] = np.stack([move, np.where(first, 1, np.where(again, -1, 0))], 1).astype(np.int16)
+
+    # Clock. Drawn from real gaps between snaps, leaving out gaps cut short by a quarter break or the two-minute warning.
+    flow = snap.filter((pl.col("penalty") == 0) & pl.col("kept") & pl.col("dt").is_not_null() & (pl.col("dt") >= 0) & (pl.col("qtr") == pl.col("next_qtr")) & ~pl.col("next_try")
+                       & ~(pl.col("qtr").is_in([2, 4]) & (pl.col("clock") > 120) & (pl.col("next_clock") <= 120)))
+    short = flow.filter((pl.col("play_type") == "pass") & (pl.col("complete_pass") == 0) & (pl.col("sack") == 0) & (pl.col("interception") == 0))
+    p["dt_incomplete"] = points(short["dt"])[None].astype(np.int16)
+    moving = flow.filter((pl.col("play_type") == "run") | (pl.col("complete_pass") == 1) | (pl.col("sack") == 1))
+    ctx, out = moving["ctx"].to_numpy(), (moving["out_of_bounds"] == 1).to_numpy().astype(int)
+    code = clock_code(ctx, np.where(moving["play_type"] == "run", RUN, CATCH), out)
+    n = sit.N_CONTEXT * 4
+    all_ctx = np.arange(sit.N_CONTEXT)
+    at_code, kind = np.arange(n) // 4, np.arange(n) % 4
+    wider = [sit.parent(at_code) * 4 + kind, sit.parent(at_code) * 4 + kind // 2, sit.span(at_code) * 2 + kind // 2, sit.group(at_code) * 2 + kind // 2]
+    used = (moving["used_off"] | moving["used_def"]).to_numpy()
+    p["dt"] = table(code[~used], moving["dt"].to_numpy()[~used], n, least=60, within=wider)
+    p["dt_timeout"] = table(ctx[used], moving["dt"].to_numpy()[used], sit.N_CONTEXT, least=30, within=[sit.parent(all_ctx), sit.span(all_ctx), sit.group(all_ctx)])
+    # Time off the clock while the ball is live, seen on plays followed by a quick timeout.
+    p["dt_live"] = points(moving["dt"].to_numpy()[used & (moving["dt"] <= 15).to_numpy()])[None].astype(np.int16)
+    for who in ("off", "def"):
+        for name, f in (("moving", moving), ("still", short)):
+            f = f.filter(pl.col(f"to_{who}") > 0)
+            p[f"timeout_{who}_{name}"] = rates(f["ctx"].to_numpy(), f[f"used_{who}"], sit.N_CONTEXT, k=10, within=[sit.parent(all_ctx), sit.span(all_ctx)])
+    is_out = called.filter((pl.col("touchdown") == 0) & ((pl.col("play_type") == "run") | (pl.col("complete_pass") == 1)))
+    code = is_out["ctx"].to_numpy() * 3 + np.where(is_out["play_type"] == "pass", 1, np.where(is_out["qb_scramble"] == 1, 2, 0))
+    p["out"] = rates(code, is_out["out_of_bounds"] == 1, sit.N_CONTEXT * 3, k=40, within=[np.arange(sit.N_CONTEXT * 3) % 3])
+    p["dt_kneel"] = points(flow.filter((pl.col("play_type") == "qb_kneel") & ~pl.col("used_def") & (pl.col("clock") > 45))["dt"])[None].astype(np.int16)
+    turned = called.filter(((pl.col("interception") == 1) | gone) & pl.col("dt").is_between(0, 30))
+    p["dt_turnover"] = points(turned["dt"])[None].astype(np.int16)
+    scored = called.filter((pl.col("touchdown") == 1) & pl.col("dt").is_between(0, 30))
+    p["dt_score"] = points(scored["dt"])[None].astype(np.int16)
+
+    # Kicks.
+    kick = snap.filter((pl.col("play_type") == "field_goal") & (pl.col("yl") <= 52))
+    logit["make"] = Logit.fit([kick_code(kick["yl"])], kick["field_goal_result"] == "made", [15], ridge=1.0)
+    p["kick_td"] = np.array([kick.filter(pl.col("field_goal_result") != "made").select(defense_td.fill_null(False).mean()).item()])
+    p["dt_kick"] = points(kick.filter(pl.col("dt").is_between(0, 15))["dt"])[None].astype(np.int16)
+    punts = snap.filter((pl.col("play_type") == "punt") & pl.col("next_yl").is_not_null() & (pl.col("dt") >= 0))
+    result = np.select([(punts["td_team"] == punts["defteam"]).fill_null(False).to_numpy(), punts["kept"].to_numpy()], [1, 2], 0)
+    p["punt_events"], p["punt_start"] = events(spot(punts["yl"]), np.stack([punts["next_yl"].to_numpy(), result, np.minimum(punts["dt"].to_numpy(), 20)], 1), 20)
+    ko = s.filter((pl.col("play_type") == "kickoff") & pl.col("next_yl").is_not_null() & (pl.col("dt") >= 0))
+    # On a kickoff the receiving team is listed as having the ball.
+    result = np.select([(ko["td_team"] == ko["posteam"]).fill_null(False).to_numpy(), (~ko["kept"]).to_numpy()], [1, 2], 0)
+    row = np.stack([ko["next_yl"].to_numpy(), result, np.minimum(ko["dt"].to_numpy(), 20)], 1)
+    distance, tee = ko["kick_distance"].fill_null(65).to_numpy(), ko["yl"].to_numpy()
+    p["kickoff_events"] = row[(ko["season"] >= KICKOFF_FROM).to_numpy() & (distance >= 20) & (tee == 35)].astype(np.int16)
+    p["onside_events"] = row[(distance < 20) & (tee == 35)].astype(np.int16)
+    p["free_events"] = row[tee == 20].astype(np.int16)
+    tees = s.filter((pl.col("play_type") == "kickoff") & (pl.col("yardline_100") == 35))
+    p["onside"] = rates(sit.onside(tees["qtr"].to_numpy(), tees["clock"].to_numpy(), -tees["diff"].to_numpy()), (tees["kick_distance"] < 20).fill_null(False), sit.N_ONSIDE, k=2)
+    p["onside"][0] = 0
+
+    # Tries. The score listed on a try already includes the touchdown.
+    tries = s.filter(pl.col("is_try") & (pl.col("play_type") != "no_play"))
+    two = (tries["two_point_attempt"] == 1).to_numpy()
+    late = np.arange(82) // 41 * 3 + np.digitize(np.arange(82) % 41 - 20, [0, 1])
+    p["go_for_two"] = rates(sit.two_point(tries["qtr"].to_numpy(), tries["diff"].to_numpy()), two, 82, k=4, within=[late])
+    p["extra_point"] = np.array([(tries.filter(pl.col("play_type") == "extra_point")["extra_point_result"] == "good").mean()])
+    p["two_good"] = np.array([(tries.filter(pl.Series(two))["two_point_conv_result"] == "success").mean()])
+
+    for name in LOGITS:
+        for i, b in enumerate(logit[name].coefs):
+            p[f"{name}__{i}"] = b.astype(np.float32)
+    note = {"as_of": iso(at), "last_play_public": iso(s["as_of"].max()), "seasons": [int(last - SEASONS + 1), int(last)], "snaps": len(snap), "games": s["game_id"].n_unique(),
+            "counts": {k: len(p[k]) for k in ("flag_events", "extra_events", "punt_events", "kickoff_events", "onside_events", "free_events")}}
+    p["note"] = np.array(json.dumps(note))
+    return p
+
+
+def events(code, rows, n):
+    """Real events sorted by code, with where each code starts, so one can be picked at random."""
+    order = np.argsort(code, kind="stable")
+    return rows[order].astype(np.int16), np.searchsorted(np.asarray(code)[order], np.arange(n + 1))
+
+
+class League:
+    """Loaded parameters. Tables are attributes; the logistic models have predict()."""
+
+    def __init__(self, source=PATH):
+        raw = dict(np.load(source)) if not isinstance(source, dict) else source
+        self.note = json.loads(str(raw.pop("note")))
+        for name in LOGITS:
+            coefs = [raw.pop(k) for k in sorted(k for k in list(raw) if k.startswith(name + "__"))]
+            setattr(self, name, Logit([coefs[0], *coefs[1:]]))
+        self.__dict__.update(raw)
+
+
+if __name__ == "__main__":
+    from ..ingest.store import Store
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--at")
+    ap.add_argument("--out", default=str(PATH))
+    a = ap.parse_args()
+    at = utc(a.at) if a.at else datetime.now(UTC)
+    params = fit(Store().view(at).read("plays"), at)
+    Path(a.out).parent.mkdir(exist_ok=True)
+    np.savez_compressed(a.out, **params)
+    print(json.loads(str(params["note"])), f"{Path(a.out).stat().st_size / 1024:.0f} KB")

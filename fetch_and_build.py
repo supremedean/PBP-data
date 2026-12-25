@@ -2,7 +2,7 @@
 """
 Standalone updater for Play-by-Play Wall-Clock Explorer (GitHub Pages).
 Zero third-party dependencies — uses Python 3 standard library only.
-Refreshes NBA, NFL (Weeks 1-18), and CBB scoreboards + DraftKings odds
+Refreshes NBA, NFL (Weeks 1-18 and playoffs), and CBB scoreboards + DraftKings odds
 (with ESPN core API fallback for live/finished games) and rebuilds index.html.
 """
 import csv
@@ -243,6 +243,31 @@ def refresh_college_calendar(data, today, prev_odds):
     data["cbbDays"] = updated
 
 
+# Playoff rounds follow week 18, numbered the way nflverse numbers them:
+# 19 wild card, 20 divisional, 21 conference championships, 22 Super Bowl.
+NFL_LAST_WEEK, NFL_PLAYOFF_ROUNDS = 18, 4
+
+def nfl_week_query(week):
+    if week <= NFL_LAST_WEEK:
+        return f"seasontype=2&week={week}"
+    return f"seasontype=3&week={week - NFL_LAST_WEEK}"
+
+def parse_nfl_week(events, week, prev_odds):
+    """Games for one week. Playoff games are left out until ESPN names both teams."""
+    games = []
+    for ev in events:
+        parsed = parse_scoreboard_event(ev, prev_odds)
+        if not parsed:
+            continue
+        if week > NFL_LAST_WEEK:
+            ids = [parsed[side]["id"] for side in ("home", "away")]
+            if not all(i.isdigit() for i in ids) or {parsed["home"]["abbr"], parsed["away"]["abbr"]} & {"TBD", "AFC", "NFC"}:
+                continue
+            if ev["competitions"][0].get("timeValid") is False:
+                parsed["timeTbd"] = True
+        games.append(parsed)
+    return sorted(games, key=lambda x: x["startUtc"])
+
 def main():
     data = read_data(SCHEDULE_FILE)
 
@@ -311,21 +336,16 @@ def main():
         except Exception as e:
             print(f"NHL {iso} skipped: {e}")
 
-    # 2. Refresh NFL Weeks 1-18
+    # 2. Refresh NFL Weeks 1-18, then the playoff rounds
     nfl_weeks = data.setdefault("nflWeeks", {})
-    for wk in range(1, 19):
-        url = f"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week={wk}"
+    for wk in range(1, NFL_LAST_WEEK + NFL_PLAYOFF_ROUNDS + 1):
+        url = f"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?{nfl_week_query(wk)}"
         try:
             sb = fetch_json(url)
-            games = []
-            for ev in sb.get("events") or []:
-                parsed = parse_scoreboard_event(ev, prev_odds)
-                if parsed:
-                    games.append(parsed)
-                    if not parsed.get("odds") and wk >= 15:
-                        odds_targets.append(("football", "nfl", parsed))
+            games = parse_nfl_week(sb.get("events") or [], wk, prev_odds)
+            if wk >= 15:
+                odds_targets += [("football", "nfl", g) for g in games if not g.get("odds")]
             if games:
-                games.sort(key=lambda x: x["startUtc"])
                 nfl_weeks[str(wk)] = games
                 print(f"NFL Week {wk}: {len(games)} games")
         except Exception as e:

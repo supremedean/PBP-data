@@ -1467,6 +1467,12 @@ function loadHistory(){
 }
 for(const [week,games] of Object.entries(EMBEDDED_DATA.nflWeeks||{}))for(const g of games)g.week??=Number(week);
 for(const [week,games] of Object.entries(EMBEDDED_DATA.cfbWeeks||{}))for(const g of games)g.week??=week;
+// Playoff rounds are stored as weeks 19 to 22, after the 18 regular-season weeks.
+const nflRounds={19:["WC","Wild Card"],20:["DIV","Divisional Round"],21:["CONF","Conference Championships"],22:["SB","Super Bowl"]};
+function nflWeekShort(n){return nflRounds[n]?.[0]||"Wk "+n;}
+function nflWeekName(n){return nflRounds[n]?.[1]||"Week "+n;}
+function nflWeekQuery(n){return n>18?"seasontype=3&week="+(n-18):"seasontype=2&week="+n;}
+function nflWeekNumbers(){return Array.from({length:22},(_,i)=>i+1).filter(n=>n<=18||EMBEDDED_DATA.nflWeeks?.[n]?.length);}
 // The ball is in the red zone only on the opponent's side of the field. ESPN
 // measures punts from the other end, so its distance alone can't be trusted.
 function redZone(spot,offense,toEndzone){
@@ -4094,7 +4100,7 @@ async function openNflWeekGame(meta, opts = {}) {
     const fcStart = formatWallClock(meta.startUtc);
     const loadedGame = {
       id: meta.id,
-      label: `${meta.week==null?"":Number.isFinite(+meta.week)?"Wk "+meta.week+": ":meta.week+": "}${away.abbr} @ ${home.abbr} — ${fcStart.dateStr} (${meta.seasonTz||fcStart.tz})`,
+      label: `${meta.week==null?"":Number.isFinite(+meta.week)?(nflRounds[meta.week]?.[1]||"Wk "+meta.week)+": ":meta.week+": "}${away.abbr} @ ${home.abbr} — ${fcStart.dateStr} (${meta.seasonTz||fcStart.tz})`,
       seasonTz: meta.seasonTz,
       week: meta.week,
       startUtc: meta.startUtc,
@@ -5125,7 +5131,7 @@ function renderScoreboard() {
     return;
   } else {
     const nflWeeks = EMBEDDED_DATA.nflWeeks || {};
-    const wk = state.nflWeek;
+    const wk = state.nflWeek, weekNumbers = nflWeekNumbers(), lastWeek = weekNumbers.at(-1);
     const weekGames = liveFirst([...(nflWeeks[String(wk)] || [])].sort((a, b) => (a.startUtc || "").localeCompare(b.startUtc || "")),"nfl");
     const preloadedIds = new Set(getLeagueGames().map(g => g.id));
     const latestFinal = getMostRecentFinalNfl();
@@ -5135,25 +5141,24 @@ function renderScoreboard() {
         <div class="leagueRail">
           <button id="wkPrevBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-600 shrink-0 disabled:opacity-30" ${wk <= 1 ? "disabled" : ""}>←</button>
           <div id="nflWeekStrip" class="week-strip flex items-center gap-1.5 overflow-x-auto flex-1 py-0.5">
-            ${Array.from({ length: 18 }, (_, i) => {
-              const n = i + 1;
+            ${weekNumbers.map(n => {
               const cnt = (nflWeeks[String(n)] || []).length;
               const active = n === wk;
               return `<button type="button" data-nfl-wk="${n}" class="nfl-wk-btn px-3 py-1.5 rounded-lg transition shrink-0 flex flex-col items-center leading-tight ${active ? "bg-slate-900 text-white shadow-sm" : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"}">
-                <span class="text-xs font-bold">Wk ${n}</span>
-                <span class="text-[9px] ${active ? "text-slate-300" : "text-slate-400"}">${cnt} gms</span>
+                <span class="text-xs font-bold">${nflWeekShort(n)}</span>
+                <span class="text-[9px] ${active ? "text-slate-300" : "text-slate-400"}">${cnt} ${cnt === 1 ? "gm" : "gms"}</span>
               </button>`;
             }).join("")}
           </div>
-          <button id="wkNextBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-600 shrink-0 disabled:opacity-30" ${wk >= 18 ? "disabled" : ""}>→</button>
+          <button id="wkNextBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-600 shrink-0 disabled:opacity-30" ${wk >= lastWeek ? "disabled" : ""}>→</button>
         </div>
 
         <div class="flex items-end justify-between gap-2 flex-wrap">
           <div>
-            <h2 class="text-lg font-bold text-slate-900 tracking-tight">2026 NFL Season — Week ${wk}</h2>
-            <p class="text-xs text-slate-500">${weekGames.length} games · live games first · click any completed game to open Eastern wall-clock play-by-play</p>
+            <h2 class="text-lg font-bold text-slate-900 tracking-tight">2026 NFL Season — ${nflWeekName(wk)}</h2>
+            <p class="text-xs text-slate-500">${weekGames.length} ${weekGames.length === 1 ? "game" : "games"} · live games first · click any completed game to open Eastern wall-clock play-by-play</p>
           </div>
-          ${latestFinal ? `<span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">Latest Final: Wk ${latestFinal.week} ${latestFinal.away.abbr} @ ${latestFinal.home.abbr}</span>` : ""}
+          ${latestFinal ? `<span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">Latest Final: ${nflWeekShort(latestFinal.week)} ${latestFinal.away.abbr} @ ${latestFinal.home.abbr}</span>` : ""}
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -5169,7 +5174,7 @@ function renderScoreboard() {
     const wkPrev = document.getElementById("wkPrevBtn");
     const wkNext = document.getElementById("wkNextBtn");
     if (wkPrev) wkPrev.addEventListener("click", () => { if (state.nflWeek > 1) { state.nflWeek--; renderScoreboard(); } });
-    if (wkNext) wkNext.addEventListener("click", () => { if (state.nflWeek < 18) { state.nflWeek++; renderScoreboard(); } });
+    if (wkNext) wkNext.addEventListener("click", () => { if (state.nflWeek < lastWeek) { state.nflWeek++; renderScoreboard(); } });
 
     const activePill = container.querySelector(`.nfl-wk-btn[data-nfl-wk="${wk}"]`);
     if (activePill) activePill.scrollIntoView({ behavior: "auto", inline: "center", block: "nearest" });
@@ -7126,7 +7131,7 @@ async function refreshCurrentScoreboardFromEspn() {
       });
       renderScoreboard();
     } else if (state.league === "nfl" && state.nflWeek) {
-      const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${state.nflWeek}`, { cache: "no-store" });
+      const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?${nflWeekQuery(state.nflWeek)}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
       const wkBucket = (EMBEDDED_DATA.nflWeeks || {})[String(state.nflWeek)];
@@ -7688,7 +7693,7 @@ function gameFromBoard(event,lg,code,label,prev){
   timeTbd:comp.timeValid===false||status.shortDetail==="TBD",venue:comp.venue?.fullName||prev?.venue||"",seasonTz:formatWallClock(event.date||comp.date,"auto").tz};
  g.date=dayKey(g.startUtc);
  if(lg==="soccer")Object.assign(g,{leagueCode:code,league:label,goals:prev?.goals||[]});
- if(lg==="nfl"||lg==="cfb")g.week=lg==="cfb"&&event.season?.type===3?"Bowls":event.week?.number||prev?.week;
+ if(lg==="nfl"||lg==="cfb")g.week=lg==="cfb"&&event.season?.type===3?"Bowls":lg==="nfl"&&event.season?.type===3?18+event.week?.number||prev?.week:event.week?.number||prev?.week;
  if(lg==="cfb"&&!g.week&&/bowl|playoff/i.test(comp.notes?.[0]?.headline||""))g.week="Bowls";
  for(const side of ["home","away"]){
   const c=comp.competitors?.find(t=>t.homeAway===side),t=c?.team;
