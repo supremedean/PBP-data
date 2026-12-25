@@ -1,8 +1,8 @@
-// First TD, a section of the Simulator tab. Uses the site's helpers from index.html. The numbers come from data/firsttd, written by firsttd/export.py.
+// First touchdown odds: the section on each game's page, and the First TD tab, which is off (FIRST_TD_TAB in template.html). Uses the site's helpers from index.html. The numbers come from data/firsttd, written by firsttd/export.py.
 const firsttdRoot = document.getElementById("firsttdView"), firsttdButton = document.getElementById("firsttdButton");
 const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, firstTdFor, firstTdSection, firstTdPlayer, simGame } = (() => {
   const root = firsttdRoot, esc = v => escapeHtml(String(v ?? ""));
-  const MARKETS = { game_first: "First TD", team_first: "Team's first TD", anytime: "Anytime TD" }, TABS = [["board", "Board"], ["games", "By game"], ["history", "History"], ["record", "Model record"]];
+  const MARKETS = { game_first: "First TD", team_first: "Team's first TD", anytime: "Anytime TD" }, TABS = [["board", "Board"], ["games", "Games"], ["history", "History"], ["record", "Track record"]];
   const ft = { tab: "board", game: null, player: null, market: "game_first", book: "", at: "all", pos: "all", q: "", limit: 30, filters: false, team: "", bucket: "game_first", span: "past", dir: "", index: null, files: new Map(), record: null, state: "idle", missing: 0, ladder: false, folds: new Map() };
 
   // -- Words and numbers ---------------------------------------------------------------------------------------------
@@ -224,7 +224,7 @@ const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, fi
   function drawFirstTd() {
     if (state.view !== "firsttd") return;
     const active = root.contains(document.activeElement) ? document.activeElement : null, attr = active && [...active.attributes].find(a => a.name.startsWith("data-") && a.name !== "data-tip"), caret = active?.dataset.ft === "q" ? active.selectionStart : null;
-    const one = ft.tab === "game" || ft.tab === "player", head = `<h1>Game simulator</h1><nav class="ppTabs" aria-label="Simulator"><button type="button" data-sim="#sim">Games</button><button type="button" data-sim="here" aria-current="page">First TD</button><button type="button" data-sim="#sim/record">Track record</button></nav><h2 class="ftTitle">First touchdown</h2>`, nav = `<nav class="ppTabs ftNav" aria-label="First touchdown">${TABS.map(([k, n]) => `<button type="button" data-tab="${k}" ${ft.tab === k ? 'aria-current="page"' : ""}>${n}</button>`).join("")}</nav>`;
+    const one = ft.tab === "game" || ft.tab === "player", head = `<h1>First touchdown</h1>`, nav = `<nav class="ppTabs" aria-label="First touchdown">${TABS.map(([k, n]) => `<button type="button" data-tab="${k}" ${ft.tab === k ? 'aria-current="page"' : ""}>${n}</button>`).join("")}</nav>`;
     let html;
     if (ft.tab === "record" && ft.state !== "loading" && ft.state !== "idle") html = head + nav + recordHtml();
     else if (ft.state === "idle" || ft.state === "loading") html = head + `<p class="ppNote" role="status">Loading games…</p>`;
@@ -277,6 +277,7 @@ const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, fi
   // -- Links and events ----------------------------------------------------------------------------------------------
   const firstTdState = () => ({ tab: ft.tab, game: ft.game, player: ft.player });
   const firstTdHash = () => "#firsttd" + (ft.tab === "board" ? "" : ft.tab === "game" ? "/game/" + encodeURIComponent(ft.game) : ft.tab === "player" ? "/player/" + encodeURIComponent(ft.game) + "/" + encodeURIComponent(ft.player) : "/" + ft.tab);
+  const simLink = (game, player) => `#sim/${encodeURIComponent(game)}/${player ? `player/${encodeURIComponent(player)}/TD` : "game"}`;
   function readFirstTdHash(hash) {
     const [tab, game, player] = hash.split("/").slice(1).map(v => { try { return decodeURIComponent(v); } catch { return ""; } });
     if (tab === "player" && game && player) return { tab, game, player };
@@ -284,6 +285,8 @@ const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, fi
     return { tab: ["games", "history", "record"].includes(tab) ? tab : "board" };
   }
   function openFirstTd(restore = false, to = null) {
+    // The tab is off, so old links go to the same game or player in the simulator.
+    if (!FIRST_TD_TAB) { openSim(restore, to?.game ? simLink(to.game, to.player) : "#sim"); return; }
     Object.assign(ft, { tab: "board", game: null, player: null }, to || {});
     state.view = "firsttd";
     if (restore) replaceAppHistory(); else pushAppHistory();
@@ -306,8 +309,7 @@ const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, fi
   root.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     const d = b.dataset;
-    if (d.sim) d.sim === "here" ? go({ tab: "board" }) : openSim(false, d.sim);
-    else if (d.tab) go({ tab: d.tab });
+    if (d.tab) go({ tab: d.tab });
     else if (d.player) { const [game, player] = d.player.split("|"); go({ tab: "player", game, player }); }
     else if (d.openGame) go({ tab: "game", game: d.openGame });
     else if (d.back) go(d.back === "game" ? { tab: "game", game: ft.game } : { tab: d.back });
@@ -323,7 +325,7 @@ const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, fi
     else if ("playerPage" in d) { const f = ft.files.get(ft.game), p = f.players.find(p => p.id === ft.player); pfStart({ lg: "nfl", team: sideName(f, p.team), name: p.name }); }
   });
   // -- The section other pages show --------------------------------------------------------------------------------
-  // The simulator and the page of an upcoming game show the same numbers as this tab, so a player never has two.
+  // The simulator and the page of an upcoming game show the same numbers, so a player never has two.
   const CLUB = { LAR: "LA", WSH: "WAS" }, kept = new Map();
   function keep(file) {
     const old = kept.get(file);
@@ -356,7 +358,6 @@ const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, fi
     const cell = (v, on) => ({ chance: v * on, fair: v > 0 && v < 1 ? american(v) : null });
     return new Map((d?.players || []).map(p => { const t = p.stats.TD, any = t ? t.n.reduce((n, x, i) => n + (t.from + i > 0 ? x : 0), 0) / t.n.reduce((n, x) => n + x, 0) : 0; return [p.id, { first: cell(p.first_td || 0, p.p_play), any: cell(any, p.p_play) }]; }));
   }
-  const opener = (f, p) => `data-first-td="${esc(f.meta.game_id + (p ? "|" + p.id : ""))}"`;
   // sim is the simulator's file for the same game, or null.
   function firstTdSection(f, sim) {
     const counted = simChances(sim), rank = p => counted.get(p.id)?.first.chance || 0, both = counted.size > 0;
@@ -366,17 +367,16 @@ const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, fi
     };
     const cell = (v, fair, cls = "") => `<td${cls && ` class="${cls}"`}>${finite(v) ? `<b>${whole(v)}</b><small>${price(fair)}</small>` : "—"}</td>`;
     const first = (v, fair) => `<td><b>${pct(v)}</b><small>${price(fair)}</small></td>`;
-    const row = p => { const s = counted.get(p.id); return `<tr><th scope="row"><button type="button" class="ftOpen" ${opener(f, p)}>${esc(p.name)}</button>${unsure(p) ? `<small>${whole(p.p_active)} to play</small>` : ""}</th>${first(p.game_first, p.fair?.game_first)}${both ? first(s?.first.chance, s?.first.fair) : ""}${cell(p.anytime, p.fair?.anytime, "ftGap")}${both ? cell(s?.any.chance, s?.any.fair) : ""}</tr>`; };
+    const row = p => { const s = counted.get(p.id); return `<tr><th scope="row">${s ? `<button type="button" class="ftOpen" data-first-td="${esc(simLink(f.meta.game_id, p.id))}">${esc(p.name)}</button>` : `<span class="ftOpen">${esc(p.name)}</span>`}${unsure(p) ? `<small>${whole(p.p_active)} to play</small>` : ""}</th>${first(p.game_first, p.fair?.game_first)}${both ? first(s?.first.chance, s?.first.fair) : ""}${cell(p.anytime, p.fair?.anytime, "ftGap")}${both ? cell(s?.any.chance, s?.any.fair) : ""}</tr>`; };
     const heads = both ? `<tr><th></th><th scope="colgroup" colspan="2">First TD</th><th scope="colgroup" colspan="2" class="ftGap">Anytime TD</th></tr><tr><th scope="col">Player</th><th scope="col">Model</th><th scope="col">Sim</th><th scope="col" class="ftGap">Model</th><th scope="col">Sim</th></tr>` : `<tr><th scope="col">Player</th><th scope="col">First TD</th><th scope="col" class="ftGap">Anytime</th></tr>`;
     return `<h2>First touchdown</h2><p class="ftSub">Who scores first${both ? ", by the First TD model" : ""}</p>${stack(f)}
     <div class="ftTwo${both ? " both" : ""}">${["away", "home"].map(s => `<div><h3>${esc(f.meta[s].name || f.meta[s].abbr)}</h3><table><thead>${heads}</thead><tbody>${list(s).map(row).join("")}</tbody></table></div>`).join("")}</div>
     ${alerts(f)}<p class="ftSub">${both ? `<b>Model</b> is our first touchdown model. <b>Sim</b> counts who scored in ${sim.meta.sims.toLocaleString()} simulated games. Over the 2021 to 2025 regular seasons the two were about equally accurate. Neither has been shown to beat a sportsbook. ` : ""}The big number is the overall chance. The small one is the fair price, with no profit for anyone, if the player plays. Even the likeliest first scorer usually isn't it.</p>
-    <button type="button" class="ftOpen ftAll" ${opener(f)}>All players and details</button>${both ? `<p class="ftAsOf">Model as of ${esc(time(f.meta.as_of))} · Sim as of ${esc(time(sim.meta.as_of))}</p>` : asOf(f, true)}`;
+    ${both ? `<p class="ftAsOf">Model as of ${esc(time(f.meta.as_of))} · Sim as of ${esc(time(sim.meta.as_of))}</p>` : asOf(f, true)}`;
   }
   document.addEventListener("click", e => {
     const b = e.target.closest?.("[data-first-td]"); if (!b) return;
-    const [game, player] = b.dataset.firstTd.split("|");
-    openFirstTd(false, player ? { tab: "player", game, player } : { tab: "game", game });
+    openSim(false, b.dataset.firstTd);
   });
   return { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, firstTdFor, firstTdSection, firstTdPlayer, simGame };
 })();
