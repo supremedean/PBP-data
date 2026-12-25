@@ -472,3 +472,94 @@ python -m sim.backtest.tune                           # how the settings were ch
 ```
 
 100 tests pass. New ones check that the team pipeline, from raw plays to final scores, gives identical results when every later game is replaced with nonsense.
+
+## Phase 5, part: market anchoring and grading
+
+Finished 2026-12-25. This covers the market prior and the grading tools. Weather and matchups are separate, and the full Phase 5 backtest runs once everything is combined.
+
+### Games: aim at the closing line
+
+The engine can now be steered toward any mix of our own team rating and the market. Our rating earned no share next to the closing line, so the target is the line itself.
+
+| Share of our rating that fits best (standard error) | 2021-23 | 2024-26 |
+|---|---|---|
+| Margin | +0.02 (0.14) | -0.21 (0.13) |
+| Total | -0.04 (0.15) | -0.08 (0.15) |
+
+The choice was made on 2021 to 2023. A share is used only when it is more than two standard errors above zero. With no public line, our own rating is used unchanged.
+
+Regular-season games, 2,000 sims each, every week fitted only on what was public before it:
+
+| Average miss | Margin, 2021-23 | Margin, 2024-26 | Total, 2021-23 | Total, 2024-26 | Win Brier, 2021-23 | Win Brier, 2024-26 |
+|---|---|---|---|---|---|---|
+| Aimed at the line | 9.80 | 9.57 | 10.43 | 10.16 | 0.2153 | 0.2083 |
+| Aimed at our rating | 10.14 | 10.08 | 10.81 | 10.51 | 0.2266 | 0.2214 |
+| The closing line itself | 9.81 | 9.56 | 10.47 | 10.15 | 0.2155 | 0.2078 |
+
+- **Margin target met.** The limit was 0.3 points behind the closing line; the gap is 0.01. This comes from copying the line, not from beating it.
+- **No edge on spreads or totals.** Against the closing line in 2024 to 2026 the picks went 391-361-12 on spreads and 371-390-3 on totals. That is what chance gives.
+- **The spread of results is about right.** In 2024 to 2026, 81.0% of margins and 80.3% of totals fell inside the 80% range.
+- **Win chances match the moneyline** to about 2 points on average, though the moneyline is never used.
+- **Player volume gains too.** Team passing yards miss by less when aimed at the line (RMSE 66.97 against 68.96 in 2024 to 2026, z = 5.8), and so do completions. Carries and plays hardly change. Sacks were slightly worse in 2021 to 2023 (z = 2.1).
+- **Games have beaten the total** by 1.3 points on average since 2024. In 2021 to 2023 the simulator was 0.2 too high. No correction is applied, because the tuning seasons do not support one.
+
+Anchor last, after quarterbacks, injuries, weather and matchups. The closing line already includes them. A line from earlier in the week knows less, and our rating might deserve some weight then. That cannot be tested, because the free sources keep only the closing line.
+
+### Players: how grading works
+
+Every model writes the same file: one whole distribution per game, player and stat. The grader refuses files that hold anything from after kickoff.
+
+- **Voids and pushes.** A player with no offensive snap is void. A player who took a snap and recorded nothing counts as zero. Pushes are left out.
+- **Ranges.** A plain "was it inside" check reads too high for small counts such as touchdowns. The grader splits a result that sits on the edge of a range, so a correct forecast scores exactly 50% and 80%.
+- **Significance.** All props from one game count as one draw, because they move together.
+- **Seasons without lines.** 2021 to 2025 use made-up lines at each player's recent median. These are much easier to beat than a bookmaker's.
+
+### The bar: the current model on 2026 DraftKings lines
+
+| | Props | Brier, last line | Brier, opening line | Inside 50% | Inside 80% |
+|---|---|---|---|---|---|
+| `props-model.js` | 5,265 | 0.2645 | 0.2610 | 49.7% | 79.6% |
+| The same, pulled toward the line | 5,265 | 0.2492 | 0.2491 | | |
+| Always saying 50% | 5,265 | 0.2500 | 0.2500 | | |
+
+This matches the 0.265 and 0.261 from Phase 0, which came from separate code. The small gain over 50% comes from overs winning only 46.5% of the time, not from knowing more than the book.
+
+Lines moved toward the current model 1,662 times and away 1,215 times after opening. It knows something the opening line does not, but not enough to be right against it.
+
+### The simulator so far, 2021 to 2023
+
+Graded from the file written by the Phase 4 work, before any market anchoring, on 32,768 made-up lines:
+
+- Brier 0.2226. 50.3% of results were inside the 50% range and 79.9% inside the 80% range.
+- Seven of ten calibration buckets are within 3 points. The other three (10-20%, 70-80%, 80-90%) are off by 3 to 4.
+- Passing stats have ranges that are a little narrow (75% inside the 80% range).
+
+These are the seasons the settings were chosen on, so they flatter it. The test that counts is 2026 against real lines, next to `props-model.js`. It has not been run.
+
+### Two corrections, neither switched on
+
+| Correction | What it does | Evidence so far |
+|---|---|---|
+| Level and width | Bends each stat's distribution using earlier results | Brier 0.2226 to 0.2227, so no gain overall. It fixes the narrow ranges for attempts and completions and leaves one bucket off by more than 3 points |
+| Pull toward the line | Learns how far to believe the model over the book, then slides the distribution | Takes the current model from 0.2645 to 0.2492 |
+
+Both change the whole distribution, so the chart, the ranges and every alternate line stay consistent. Both learn only from weeks already finished.
+
+The second one matters for the 3-point calibration target. At the book's own line, a model is calibrated only if its disagreements with the book are right as often as it says. The current model fails that in six of its seven buckets with 100 or more props, although its ranges are fine. If the simulator has the same problem, this correction fixes it, at the price of most props showing close to 50%.
+
+### Limits
+
+- "Last" lines are probably closing lines, but some were updated after kickoff (see Phase 0). Results are given for opening lines too.
+- One season of lines is thin for a single passing stat, at about 250 props.
+- There are no prices, so the book's own Brier score and profit cannot be computed.
+
+### Commands
+
+```
+python -m sim.calibrate.market                                  # share of our rating against the line
+python -m sim.backtest.market --seasons 2025                    # replay a season, about 5 minutes on 4 cores
+python -m sim.backtest.lines sim/cache/backtest/market/scores_market_*.parquet
+python -m sim.backtest.props --old --trust-lines                # the current model
+python -m sim.backtest.props new.parquet --against old          # a new model on the same props
+python -m sim.backtest.record --props new.parquet --games ...   # the site's Track record file
+```
