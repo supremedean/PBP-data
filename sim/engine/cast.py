@@ -8,10 +8,11 @@ import numpy as np
 import polars as pl
 
 from ..models.players import MIX, SETTINGS, lookup
-from ..models.usage import CLOSE, SLOTS, share_bin
+from ..models.usage import CLOSE, ESTABLISHED, SLOTS, share_row
 
-# How much a player's share of throws and runs moves from game to game beyond chance. Lower is wilder. Chosen on 2021 to 2023.
-STEADY = {"targets": 16.0, "carries": 5.0}
+# How much the split of throws and runs moves from game to game beyond chance. Lower is wilder. The split is drawn so that
+# everyone keeps their expected share. Chosen on 2021 to 2023.
+STEADY = {"targets": 120.0, "carries": 16.0}
 ON_FIELD = 5.08    # backs, receivers and tight ends per snap, 2021 to 2023
 PENALTIES = 1.0175 # official snap counts include plays wiped out by penalties, which the engine does not log as snaps
 WHOLE_GAME = 0.9   # a starting quarterback under this share of the snaps left early
@@ -43,13 +44,17 @@ class Cast:
                 self.kickers[g][side] = usage.kicker(game_id, team)
                 u = rng.random((3, SLOTS, sims))
                 on = u[0] < np.array([r["p_active"] for r in rows] + [0] * (SLOTS - len(rows)))[:, None]
-                luck = {k: rng.gamma(s, 1 / s, (SLOTS, sims)) for k, s in (steady or STEADY).items()}
-                self.quarterbacks(side, here, on[:max(qbs, 1)], usage.table["QB"][0], u[2, 0])
+                luck = {}
+                for k, s in (steady or STEADY).items():
+                    part = np.array([r["snap_share"] * r[f"{k}_per_snap"] * (r["group"] != "QB" or j == 0) for j, r in enumerate(rows)] + [0] * (SLOTS - len(rows)))
+                    shape = np.maximum(s * part / part.sum(), 0.2)[:, None]
+                    luck[k] = rng.gamma(shape, 1 / shape, (SLOTS, sims))
+                self.quarterbacks(side, here, on[:max(qbs, 1)], usage.table["QB"][int(qbs > 0 and (rows[0]["share_usual"] or 0) >= ESTABLISHED)], u[2, 0])
                 shares = np.ones((SLOTS, sims))
                 for j, r in enumerate(rows):
                     if r["group"] != "QB":
                         # The table is for everyone in a band of expected shares, so slide it to this player's own number.
-                        t = usage.table[r["group"]][int(share_bin(r["snap_share"]))] / 1000
+                        t = usage.table[r["group"]][int(share_row(r["snap_share"], r["last_partial"]))] / 1000
                         share = t[(u[1, j] * 1000).astype(int)]
                         shares[j] = np.clip(share + (r["snap_share"] - t.mean()) * (share > 0), 0, 1) * on[j]
                 fill(shares[qbs:len(rows)])
