@@ -1,12 +1,13 @@
 # Simulator output format, version 1
 
-Three kinds of file, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
+Five kinds of file, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
 
 | File | Contents | Loaded |
 |---|---|---|
 | `data/sim/index.json` | One short row per game | When the tab opens |
 | `data/sim/<season>-wk<week>/<game_id>.json` | Distributions, factors, correlations | When a game opens |
 | `data/sim/<season>-wk<week>/<game_id>-replay.json` | 200 stored sims, every play | When the replay opens |
+| `data/sim/<season>-wk<week>/engine.json` | The league tables for playing a game again | When a visitor runs a game |
 | `data/sim/record.json` | Track record | When that page opens |
 
 `game_id` is the nflverse ID. `meta.espn` joins it to the site's schedule. Each file must stay under 300 KB.
@@ -67,6 +68,7 @@ A distribution with a market line also has `line`:
 | `team` | `home` and `away`, each `{stat: dist}` |
 | `players` | Below |
 | `factors` | `margin`, `total` and `players[id][stat]`, each `[start, change, change, ...]` in the order of `labels`. Optional `from`: the step that player lists start at, because the first steps have no players in them |
+| `setup` | Optional. What a visitor's browser needs to play this game again, see "Playing a game again" |
 | `correlations` | `pairs`: `[id, stat, id, stat, r, pA, pB, both]` for two players. `game`: `[id, stat, r with total, r with home margin]` |
 
 `home_by` is points the home team is favored by, as in nflverse. `pA`, `pB` and `both` are chances of going over each player's line, or the median when there is no line.
@@ -105,6 +107,18 @@ One sim is `{"home": 27, "away": 20, "periods": [41, 44, 38, 45], "pass": [[0, p
 Characters stand for numbers in the order of `ALPHABET` in `sim/export/replay.py`. Drives and box scores are rebuilt from the plays, so they cannot disagree with them.
 
 Win probability is fitted to the same game's own sims: how often teams in that spot went on to win.
+
+## Playing a game again
+
+`sim-engine.js` is the engine of `sim/engine/game.py` and `cast.py`, one game at a time, in the visitor's browser. **A change to those two files must be made there too**; `sim/tests/test_rerun.py` compares them.
+Its games never leave the page. Files are written by `sim/export/rerun.py`.
+
+`engine.json` holds the league's tables: `curves` (quantile tables, as `at`, the row each situation uses, and `rows` of `[value, how many, ...]`), `rates`, `logits`, `events` (real kicks and penalties, `[..., how many]`), `usage` (snap share tables), `settings` and `edges`.
+The first run of a week writes it and later runs keep it, because the tables hardly move within a week. Raise `FORMAT` in both `rerun.py` and `sim-engine.js` when its contents change, and the next run writes it again.
+
+`setup` in a game file: `engine` (that file's path), `playoff`, `shifts` (`name: [home offense, away offense]`), `weather` (null, or 100 versions of how the weather moves those shifts), `sides` (each team's `players`, quarterbacks first, and `kicker`), and `win` (weights of the win probability model per slice of time left).
+A game file without `setup` comes from before this existed, and the page hides the button.
+Player numbers from these games are the simulator's own, before the pull toward the book's line.
 
 ## Track record file
 

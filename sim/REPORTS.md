@@ -1104,3 +1104,13 @@ On 2026-12-25 Dean replaced the original target: ranges for short-game players s
 ```
 python -m sim.backtest.partial <players file>    # the test, now with the comparison groups
 ```
+
+## Running a game yourself
+
+Built 2026-12-25. Every game has a **Your run** view: a visitor plays the game once and gets a score, box score and replay of their own, or plays 1,000 games and compares them with the published run. It runs in the browser, so it needs no server and costs nothing.
+
+- `sim-engine.js` is a second copy of the engine, in JavaScript. Drawing from the 200 stored games would have been simpler, but visitors would soon see repeats.
+- **It matches the Python engine.** Packers at Bears, 60,000 browser games against 30,000 engine games with the same inputs: 361 averages (scores, plays by kind, clock, every player's stats) differ by no more than luck (spread of z 0.94, largest 2.6). Average score 25.5 to 21.8 against 25.6 to 22.0.
+- `sim/tests/test_rerun.py` repeats that comparison on made-up teams, in regular season and playoff rules. An engine change that is not copied over should fail it.
+- One game takes under 0.1 s and 1,000 about 0.6 s on the test machine. The extra download is about 48 KB, once, when a visitor first runs a game.
+- Games simulated before this was added show no button until their next run.

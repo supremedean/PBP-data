@@ -182,6 +182,11 @@ def take(row, source, target, index):
         if (source / name).exists():
             (target / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source / name, target / name)
+    from .export.rerun import same_format  # here, because planning runs without NumPy
+    tables = Path(row["file"]).with_name("engine.json")
+    if (source / tables).exists() and not same_format(target / tables):
+        # What the page replays games with. It hardly changes within a week, so the first run's file stays.
+        shutil.copyfile(source / tables, target / tables)
     keep_first(target / row["file"])
     row = {**row, "replay": row["replay"] or old.get("replay")}
     index["games"] = [g for g in index["games"] if g["game"] != row["game"]] + [row]

@@ -197,6 +197,16 @@ def test_a_run_without_a_replay_keeps_the_old_one_and_old_games_leave_the_list(t
     assert live.read_index(site)["games"] == [] and (site / "wk/A.json").exists() and not (site / "wk/A-replay.json").exists()
 
 
+def test_the_tables_for_playing_a_game_again_are_published_once_a_week(tmp_path):
+    out, site = tmp_path / "out", tmp_path / "site"
+    index = {"games": []}
+    for name, text in (("A", '{"format": 1, "n": 1}'), ("B", '{"format": 1, "n": 2}')):
+        row = put(out, result(name))
+        (out / "wk/engine.json").write_text(text)
+        live.take(row, out, site, index)
+    assert json.loads((site / "wk/engine.json").read_text())["n"] == 1
+
+
 def test_the_first_line_we_saw_is_never_overwritten(tmp_path):
     for line, over in ((58.5, 0.48), (61.5, 0.40)):
         row = put(tmp_path, result(line=line, over=over))

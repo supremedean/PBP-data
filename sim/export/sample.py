@@ -8,11 +8,15 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import polars as pl
 
 from ..engine import game as gm
 from ..models.league import League
 from ..models.strength import anchor
-from . import game, replay, stats
+from ..engine.cast import Cast
+from ..models.tables import Q
+from ..models.usage import SHARE_BINS, share_row
+from . import game, replay, rerun, stats
 
 OUT = Path(__file__).resolve().parents[1] / "cache" / "sample"
 AS_OF, SIMS, STAGE_SIMS = "2026-12-25T05:10:00Z", 10_000, 4_000
@@ -133,6 +137,38 @@ def lines(log, sims, players, snaps):
 LADDER_MOVE = {"PASSY": 6, "RUSHY": 3, "RECY": 3}
 
 
+class Lineups:
+    """Stands in for the fitted usage model, so that the real Cast can put the made-up players on the field."""
+
+    def __init__(self, g, seed=4):
+        rng, level = np.random.default_rng(seed), (np.arange(2 * SHARE_BINS) % SHARE_BINS + .5) / SHARE_BINS
+        row = lambda p, wild: np.sort(np.rint(1000 * rng.beta(p * wild, (1 - p) * wild, Q)))
+        self.table = {k: np.stack([row(p, 22) for p in level]).astype(np.int16) for k in ("RB", "WR", "TE")}
+        self.table["QB"] = np.stack([np.r_[np.linspace(0, 990, early), np.full(Q - early, 1000)] for early in (90, 40)]).astype(np.int16)
+        self.g = g
+
+    def team(self, _, abbr):
+        w, rows = "home" if abbr == self.g["home"] else "away", []
+        base = shares(np.random.default_rng(0), 1, self.g["out"][1] if self.g["out"][0] == w else None)[0]
+        for (name, pos, _, targets, carries), share in zip(ROSTER, base.tolist()):
+            if share or pos == "QB":
+                rows.append({"gsis_id": f"{abbr}-{name.replace(' ', '')}", "full_name": f"{TEAMS[abbr][1]} {name}", "group": pos, "p_active": 1.0 if pos == "QB" else .97, "snap_share": .97 if pos == "QB" else share, "share_usual": 1.0 if name == "QB 1" else .1,
+                             "last_partial": False, "targets_per_snap": float(targets), "carries_per_snap": float(carries), "close_targets_factor": 1.2 if pos == "TE" else 1.0, "close_carries_factor": 1.3 if name == "RB 1" else 1.0})
+        return pl.DataFrame(rows), 2
+
+    def kicker(self, _, abbr):
+        return {"gsis_id": f"{abbr}-K1", "full_name": f"{TEAMS[abbr][1]} K 1"}
+
+
+EFFECTS = {("qb", "complete", "HCG-QB1"): .10, ("qb", "scramble", "SFB-QB1"): .30, ("rec", "air", "HCG-WR1"): .25, ("rec", "after_catch", "SFB-TE1"): .15, ("run", "run_yards", "HCG-RB1"): .08}
+
+
+def dressed(g, sims, seed=0):
+    """The made-up lineups as the engine takes them. Returns the usage stand-in too."""
+    usage = Lineups(g)
+    return Cast(usage, EFFECTS, {}, [(g["game"], g["home"], g["away"])], sims, seed), usage
+
+
 def one(league, g, sims=SIMS):
     runs = []
     for label, note, shift, out in stage_runs(league, g):
@@ -146,7 +182,10 @@ def one(league, g, sims=SIMS):
             "home": team(g["home"]), "away": team(g["away"]), "market": {"home_by": g["market"][0], "home_by_open": g["market"][0] - .5, "total": g["market"][1], "total_open": g["market"][1] + 1, "at": "2026-12-25T03:05:09Z", "book": "Sample book"},
             "weather": g["sky"], "out": [{"name": p["name"], "team": p["team"], "pos": p["pos"], "status": p["status"]} for p in who if p["status"]]}
     main = game.build(log, sims, who, meta, lines(log, sims, who, snaps), snaps, runs, sample=True, trust={"lift": -.05, "trust": .25})
-    return main, replay.build(log, sims, who, meta, sample=True)
+    plays, (lineups, usage) = stats.ordered(log), dressed(g, 1)
+    home, betas = replay.fit_win_probability(plays, replay.home_result(stats.period_points(plays, sims).sum(1)))
+    main["setup"] = rerun.setup("2026-wk17/engine.json", False, shift, [rerun.side(lineups, s) for s in (0, 1)], betas)
+    return main, replay.build(log, sims, who, meta, sample=True, home=home), usage
 
 
 def record():
@@ -174,10 +213,11 @@ def index_row(main, folder):
 def make(folder=OUT, sims=SIMS):
     folder, league, rows = Path(folder), League(), []
     for g in GAMES:
-        main, stored = one(league, g, sims)
+        main, stored, usage = one(league, g, sims)
         rows.append(index_row(main, "2026-wk17"))
         sizes = [game.write(folder / rows[-1][k], d) for k, d in (("file", main), ("replay", stored))]
         print(g["game"], "game file {:,} bytes, replay file {:,} bytes".format(*sizes))
+    game.write(folder / "2026-wk17" / "engine.json", rerun.engine_file(league, usage.table, AS_OF, sample=True))
     game.write(folder / "record.json", record())
     game.write(folder / "index.json", {"schema": 1, "sample": True, "updated": AS_OF, "games": rows})
 

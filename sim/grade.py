@@ -34,6 +34,8 @@ def published(folder):
     """The last file published for each game: (player projections, scores, first sightings of each line, chances before the correction)."""
     players, scores, first, raw = [], [], [], []
     for f in sorted(folder.glob("*-wk*/*.json")):
+        if f.name == "engine.json":  # tables for the page, not a projection
+            continue
         d = json.loads(f.read_text(encoding="utf-8"))
         if f.name == "first.json":
             first += [(g, *k.split("|"), line, over, utc(t)) for g, rows in d.items() for k, (t, line, over) in rows.items()]

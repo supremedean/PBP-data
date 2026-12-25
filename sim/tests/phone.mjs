@@ -23,6 +23,12 @@ for (const width of [320, 390]) {
   await tap("[data-game]"); await page.waitForSelector("[data-chart=joint] svg"); await fits("game");
   await tap("[data-chart=margin] .hit:nth-of-type(8)"); assert.match(await text("#smTip"), /%/);
   await tap("[data-fold=margin] summary"); assert.ok(await page.locator("[data-table=margin] tr").count() > 8);
+  // Your own run: one game, another one, then a thousand. The numbers change and the replay works on them.
+  await tap(".smGo"); await page.waitForSelector("[data-live=field] svg"); await fits("your run"); assert.match(await text("[data-live=score]"), /Final/); assert.match(await text(".smCard h2"), /\d+–\d+/);
+  await tap("[data-play]"); await page.waitForFunction(() => { const v = +document.querySelector("[data-seek]").value; return v > 1 && v < 60; }); await tap("[data-play]"); await fits("your run midway");
+  await tap(".smRun [data-run='1']"); await page.waitForFunction(() => /Your 2 single games/.test(document.querySelector(".sim").textContent)); await fits("second run");
+  await tap("[data-run='1000']"); await page.waitForSelector("[data-chart=mine] svg", { timeout: 60000 }); await fits("a thousand runs");
+  assert.equal(await page.locator("[data-run]:disabled").count(), 0);
   await tap("[data-tab=box]"); await fits("box score");
   const median = await text(".smBox td:nth-child(4)"); await tap("[data-mode=range]"); assert.match(await text(".smBox td:nth-child(4)"), /\d–\d/); assert.notEqual(median, await text(".smBox td:nth-child(4)")); await fits("ranges");
   await tap("[data-stat=RECY]"); await page.waitForSelector("[data-chart=player] svg"); await fits("player");
