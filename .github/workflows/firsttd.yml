@@ -1,0 +1,108 @@
+name: First touchdown model
+
+on:
+  schedule:
+    # Every game this week, daily: about 9 am Eastern, or 8 am in winter.
+    - cron: '41 13 * * *'
+    # Again on Wednesday, Thursday and Friday evenings (UTC is already the next day), after the injury reports.
+    - cron: '11 1 * * 4-6'
+    # Twice an hour in season, but only games about to start. The first step stops the run in seconds when there are none.
+    # Reading the schedule instead of listing kickoff times keeps this right for London games, holidays and clock changes.
+    - cron: '7,37 0,1,12-23 * 9-12,1,2 *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Its own group on purpose. GitHub keeps only one waiting run per group, so sharing the site's group could cancel the site's update.
+concurrency:
+  group: firsttd
+
+env:
+  PREGAME: '7,37 0,1,12-23 * 9-12,1,2 *'
+
+jobs:
+  project:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      # Steps run with -e and pipefail (shell: bash), so a broken schedule file fails here instead of passing for a quiet day.
+      # 105 minutes covers a run on each side of the 90-minute inactives deadline and one about 30 minutes out, even when GitHub starts late.
+      - id: gate
+        shell: bash
+        run: |
+          if [ "${{ github.event.schedule }}" = "$PREGAME" ]; then
+            echo "within=--within 1.75" >> "$GITHUB_OUTPUT"
+            python3 firsttd/schedule_check.py --within 1.75 | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            # In the offseason there is nothing to project or grade. A run started by hand always goes ahead.
+            if [ "${{ github.event_name }}" = "schedule" ]; then
+              python3 firsttd/schedule_check.py --season | tee -a "$GITHUB_OUTPUT"
+            else
+              echo "run=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'true'
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: firsttd/requirements.txt
+      - if: steps.gate.outputs.run == 'true'
+        run: pip install -r firsttd/requirements.txt
+      # One saved copy a day (about 300 MB). Later runs that day start from it and fetch only the current season again.
+      - id: day
+        if: steps.gate.outputs.run == 'true'
+        run: echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          path: |
+            sim/cache/raw
+            firsttd/cache/espn
+          key: firsttd-raw-${{ steps.day.outputs.today }}
+          restore-keys: firsttd-raw-
+      # If this fails the projections still go out, and the last step reports it.
+      - id: labels
+        name: Check who scored first in finished games
+        if: steps.gate.outputs.run == 'true' && steps.gate.outputs.full == 'true'
+        continue-on-error: true
+        run: python -m firsttd.labels
+      - name: Build the point-in-time store
+        if: steps.gate.outputs.run == 'true'
+        run: python -m firsttd.store
+      # The optional paid odds source stays off unless firsttd/config.json turns it on and this secret exists.
+      - name: Save sportsbook prices
+        if: steps.gate.outputs.run == 'true'
+        continue-on-error: true
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: python -m firsttd.odds
+      - name: Project upcoming games
+        if: steps.gate.outputs.run == 'true'
+        run: python -m firsttd.export ${{ steps.gate.outputs.within }}
+      - name: Grade finished games
+        if: steps.gate.outputs.run == 'true' && steps.gate.outputs.full == 'true'
+        run: python -m firsttd.grade
+      - name: Commit and push if changed
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/firsttd
+          git diff --staged --quiet && exit 0
+          git commit -m "Auto-update first touchdown projections"
+          for wait in 5 15 30 60; do
+            git push && exit 0
+            sleep "$wait"
+            # Only this workflow writes these files, so if two runs ever overlap the newer files win. A failed attempt is undone and tried again.
+            git pull --rebase -X theirs || git rebase --abort || true
+          done
+          git push
+      - name: Report label problems
+        if: steps.gate.outputs.full == 'true' && steps.gate.outputs.run == 'true'
+        run: |
+          grep -h ',OPEN$' data/firsttd/labels/disagreements.csv | while read -r row; do echo "::warning title=First touchdown to settle by hand::$row"; done || true
+          [ "${{ steps.labels.outcome }}" != "failure" ]
