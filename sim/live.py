@@ -218,6 +218,8 @@ def copy(source, target, rows):
 def only_in_actions():
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise SystemExit("--publish throws away uncommitted changes, so it only runs inside GitHub Actions")
+    if not plan.LIVE:
+        raise SystemExit("publishing is switched off: LIVE is False in sim/plan.py")
 
 
 def sync():
@@ -310,7 +312,7 @@ def main():
     a = ap.parse_args()
     if a.anything_due:
         at = now()
-        return print(f"work={'true' if anything_due(WAIT, plan.games(at, read_index(DATA)), at) else 'false'}")
+        return print(f"work={'true' if plan.LIVE and anything_due(WAIT, plan.games(at, read_index(DATA)), at) else 'false'}")
     if a.publish:
         only_in_actions()
     folder = DATA if a.publish else OUT

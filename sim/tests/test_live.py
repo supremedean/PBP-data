@@ -172,8 +172,17 @@ def test_results_without_players_or_from_after_kickoff_are_refused():
 
 def test_publishing_is_refused_outside_github(monkeypatch):
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit, match="only runs inside"):
         live.only_in_actions()
+
+
+def test_the_switch_stops_publishing(monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setattr(plan, "LIVE", False)
+    with pytest.raises(SystemExit, match="switched off"):
+        live.only_in_actions()
+    monkeypatch.setattr(plan, "LIVE", True)
+    live.only_in_actions()
 
 
 # ---- inputs for coming games

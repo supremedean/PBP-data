@@ -739,7 +739,7 @@ Finished 2026-12-25 and switched off until the full Phase 5 test and the visuals
 
 ### Turning it on
 
-Nothing publishes until the repository variable `SIM_LIVE` is set to `true` (Settings > Secrets and variables > Actions > Variables). Deleting the variable stops it. Until then the scheduled jobs are skipped.
+Nothing publishes while `LIVE` is `False` in `sim/plan.py`. To stop it at once without a code change, set the repository variable `SIM_LIVE` to `false` (Settings > Secrets and variables > Actions > Variables).
 
 ### When games are simulated
 
