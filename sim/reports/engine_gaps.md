@@ -2,7 +2,7 @@
 
 Finished 2026-12-25. Tuned on 2021 to 2023. The 2024 to 2026 columns were looked at once, after the changes were final.
 
-All three gaps from the Phase 2 report were real, and all three are smaller now. Late field goals are only about half fixed.
+All three gaps from the Phase 2 report were real, and all three are smaller now. Only about a third of the missing late field goals are back.
 
 ## Results
 
