@@ -210,7 +210,8 @@ try {
       if (at !== "simulator") await upcoming("401873142", "BUF", "DEN");
       await box.waitFor(); const said = await box.innerText(), model = (await box.locator("tbody td:nth-child(2)").allInnerTexts()).map(parseFloat);
       check(`${label}, ${at}: first touchdown chances for both teams`, model.length === 12 && [0, 6].every(n => model.slice(n, n + 6).every((x, i, l) => !i || x <= l[i - 1])) && /BUF Player 1/.test(said) && /DEN Player 1/.test(said), model.join());
-      check(`${label}, ${at}: fits, says when it was made and has no broken values`, await wide(v.page) <= 0 && /As of/.test(said) && /40 hours old/.test(said) && !/undefined|NaN|null/.test(said));
+      check(`${label}, ${at}: a player the simulator doesn't have shows a dash`, await box.locator("tbody td").count() === 48 && /Sim as of/.test(said) && (await box.locator("tbody tr").first().locator("td").nth(1).innerText()).trim().startsWith("—"));
+      check(`${label}, ${at}: fits, says when it was made and has no broken values`, await wide(v.page) <= 0 && /as of/i.test(said) && /40 hours old/.test(said) && !/undefined|NaN|null/.test(said));
       if (shots) await box.screenshot({ path: path.join(shots, `${label.replace(/\W+/g, "-")}-section-${at.replace(" ", "-")}.png`) });
       if (at === "simulator") { await box.locator("tbody button").first().click(); check(`${label}: a name opens that player`, v.page.url().includes("#firsttd/player/2026_16_BUF_DEN/00-BUF-1"), v.page.url()); await v.page.goBack(); await box.waitFor(); check(`${label}: back returns to the simulator`, v.page.url().includes("#sim/2026_16_BUF_DEN")); }
     }
