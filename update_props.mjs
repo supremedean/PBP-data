@@ -30,7 +30,7 @@ for (const lg of Object.keys(LEAGUES)) {
   const [sport, league, bucket, days] = LEAGUES[lg], all = Object.values(schedule[bucket] || {}).flat(), names = new Map();
   try {
     const d = await get(`${SITE}${sport}/${league}/injuries`);
-    injuries[lg] = (d.injuries || []).flatMap(t => (t.injuries || []).map(i => ({ team: i.athlete?.team?.abbreviation || "", name: i.athlete?.displayName || "", pos: i.athlete?.position?.abbreviation || "", status: i.status || "", injury: [i.details?.side, i.details?.type].filter(x => x && x !== "Not Specified").join(" "), back: i.details?.returnDate || "", date: i.date || "" }))).filter(i => i.team && i.name);
+    injuries[lg] = (d.injuries || []).flatMap(t => (t.injuries || []).map(i => ({ team: i.athlete?.team?.abbreviation || "", name: i.athlete?.displayName || "", pos: i.athlete?.position?.abbreviation || "", status: i.status || "", injury: [i.details?.side, i.details?.type].filter(x => x && x !== "Not Specified").join(" "), back: i.details?.returnDate || "", date: i.date || "" }))).filter(i => i.team && i.name && i.status && i.status !== "Active");
   } catch (err) { failed++; console.log(`${lg} injuries skipped: ${err.message}`); const old = load("data/injuries.json", {}); if (old[lg]) injuries[lg] = old[lg]; }
   const teams = [...new Map(all.flatMap(g => [g.away, g.home]).filter(t => t.id).map(t => [t.id, t.abbr]))];
   await pool(teams.slice(0, 34), 6, async ([id, abbr]) => { try { for (const p of ((await get(`${SITE}${sport}/${league}/teams/${id}/roster`)).athletes || []).flatMap(a => a.items || [a])) if (p.id && p.displayName) names.set(String(p.id), [p.displayName, abbr]); } catch { failed++; } });
