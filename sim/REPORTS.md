@@ -802,11 +802,11 @@ A week of 16 games at 10,000 sims takes under two minutes on GitHub's runner, in
 
 GitHub's documentation says scheduled runs can be delayed or dropped, and one here started about six hours late. So nothing relies on a start being on time:
 
-- The workflow starts every hour, and each start works out which games have missed a planned time. Most starts find nothing and end within seconds.
-- A run that sees a pregame time in the next five hours waits for it, then hands over to a new run if more are coming that day.
-- Pregame runs therefore need one start at some point in the five hours before, not one at the exact minute. They can still be missed if GitHub drops every start in that window.
+- The workflow starts every hour, and also after the site's own update job. Each start works out which games have missed a planned time. Most find nothing and end within seconds.
+- A run that sees a pregame time in the next 11 hours waits for it, handing over to a new run before GitHub's six-hour limit. One start on the morning of a game day is enough, even for the night game.
+- A pregame run is missed only if GitHub drops every start in the 11 hours before it. That risk is real: the site's update job is due every 4 hours, and after 02:07 UTC on 2026-12-25 no scheduled start had come by 07:20.
 
-The waiting uses GitHub's free minutes for public repositories. On a Sunday it holds one machine for about 12 hours, mostly idle.
+The waiting uses GitHub's free minutes for public repositories. On a Sunday it holds one machine for about 16 hours, mostly idle.
 
 ### Safeguards
 

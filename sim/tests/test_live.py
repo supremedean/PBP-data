@@ -101,25 +101,37 @@ def test_a_morning_start_waits_and_hands_over_until_the_night_game():
     games = {"early": SUNDAY, "late": utc("2026-12-27T21:25Z"), "night": utc("2026-12-28T01:20Z")}
     start, last, runs, starts = "2026-12-27T13:37Z", {}, [], 0
     while True:
-        again, new, clock, last = play(start, games, live.WAIT, begun=last)
+        again, new, clock, last = play(start, games, 320, begun=last)
         runs, start, starts = runs + new, clock() + minutes(2), starts + 1
         if not again:
             break
     assert [r for r in runs if r[2] == "pregame"] == [
         ("16:30", "early", "pregame"), ("17:30", "early", "pregame"), ("19:55", "late", "pregame"), ("20:55", "late", "pregame"), ("23:50", "night", "pregame"), ("00:50", "night", "pregame")]
-    assert starts <= 4
+    assert starts <= 5
+
+
+def test_one_morning_start_reaches_a_night_game():
+    kickoff, last, start, starts, runs = utc("2026-12-29T01:15Z"), {}, "2026-12-28T13:05Z", 0, []
+    while True:
+        again, new, clock, last = play(start, {"night": kickoff}, 320, begun=last)
+        # A run that hands over must have waited, or runs would keep starting each other.
+        assert not again or clock() - utc(start) > timedelta(hours=1)
+        runs, start, starts = runs + new, clock() + minutes(2), starts + 1
+        if not again:
+            break
+    assert [r[0] for r in runs if r[2] == "pregame"] == ["23:45", "00:45"] and starts <= 4
 
 
 def test_a_game_that_fails_is_tried_twice_then_left_alone():
-    again, runs, *_ = play("2026-12-26T13:37Z", {"bad": SUNDAY, "good": SUNDAY}, live.WAIT, works=lambda j: j.espn == "good")
+    again, runs, *_ = play("2026-12-26T13:37Z", {"bad": SUNDAY, "good": SUNDAY}, 320, works=lambda j: j.espn == "good")
     assert [r[1] for r in runs] == ["bad", "good", "bad"] and not again
 
 
 def test_a_quiet_start_does_nothing():
     games = [Game("1", SUNDAY, done=utc("2026-12-23T13:05Z"))]
-    assert not live.anything_due(live.WAIT, games, utc("2026-12-23T14:37Z"))
-    assert live.anything_due(live.WAIT, games, utc("2026-12-24T13:00Z"))
-    assert live.anything_due(live.WAIT, [Game("1", SUNDAY, done=utc("2026-12-27T13:05Z"))], utc("2026-12-27T13:37Z"))
+    assert not live.anything_due(games, utc("2026-12-23T14:37Z"))
+    assert live.anything_due(games, utc("2026-12-24T13:00Z"))
+    assert live.anything_due([Game("1", SUNDAY, done=utc("2026-12-27T13:05Z"))], utc("2026-12-27T13:37Z"))
 
 
 # ---- what gets published
