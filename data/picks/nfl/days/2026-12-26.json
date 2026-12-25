@@ -1,4 +1,4 @@
-{"schema":1,"league":"nfl","day":"2026-12-26","saved":"2026-12-25T22:17:26Z","rows":[
+{"schema":1,"league":"nfl","day":"2026-12-26","saved":"2026-12-25T22:18:48Z","rows":[
 {"rank":1,"id":"prop|00-0036442|CMP","game":"2026_16_CIN_IND","kickoff":"2026-12-26T21:30:00Z","as_of":"2026-12-25T15:28:12Z","player":"00-0036442","name":"Joe Burrow","team":"CIN","stat":"CMP","over":false,"line":26.5,"price":null,"sim":0.7416,"book":0.5,"gap":0.2416,"win":0.5771,"lose":0.4229,"p_play":0.995},
 {"rank":2,"id":"prop|00-0041125|RUSH","game":"2026_16_CIN_IND","kickoff":"2026-12-26T21:30:00Z","as_of":"2026-12-25T15:28:12Z","player":"00-0041125","name":"Seth McGowan","team":"IND","stat":"RUSH","over":false,"line":5.5,"price":null,"sim":0.7232,"book":0.5,"gap":0.2232,"win":0.5714,"lose":0.4286,"p_play":0.871},
 {"rank":3,"id":"prop|00-0039164|RUSHY","game":"2026_16_CIN_IND","kickoff":"2026-12-26T21:30:00Z","as_of":"2026-12-25T15:28:12Z","player":"00-0039164","name":"Anthony Richardson","team":"IND","stat":"RUSHY","over":false,"line":49.5,"price":null,"sim":0.723,"book":0.5,"gap":0.223,"win":0.5714,"lose":0.4286,"p_play":0.984},

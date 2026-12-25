@@ -185,10 +185,9 @@ def seen_before(league, site, main, saved):
     if saved:
         return {x["id"]: x["first"] for x in rows_of(saved)}
     m = main["meta"]
-    if league == "nba":
-        old = (load(site / "past" / f"{m['espn']}.json") or {}).get("first", {})
-    else:
-        old = (load(site / f"{m['season']}-wk{m['week']:02d}" / "first.json") or {}).get(m["game"], {})
+    if league == "nba":  # these kept no price, so which side we leaned to can't be told
+        return {f"prop|{k}": [*v, None, None, None] for k, v in (load(site / "past" / f"{m['espn']}.json") or {}).get("first", {}).items()}
+    old = (load(site / f"{m['season']}-wk{m['week']:02d}" / "first.json") or {}).get(m["game"], {})
     # The correction leans a little to the under, so the simulator's own lean flips at its `lift`, not at even.
     even = 1 / (1 + math.exp(-((m.get("trust") or {}).get("lift") or 0)))
     return {f"prop|{k}": [*v, None, None, "over" if v[2] > even else "under"] for k, v in old.items()}

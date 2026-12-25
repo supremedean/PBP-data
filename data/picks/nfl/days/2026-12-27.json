@@ -1,4 +1,4 @@
-{"schema":1,"league":"nfl","day":"2026-12-27","saved":"2026-12-25T22:17:26Z","rows":[
+{"schema":1,"league":"nfl","day":"2026-12-27","saved":"2026-12-25T22:18:48Z","rows":[
 {"rank":1,"id":"prop|00-0038951|RUSH","game":"2026_16_TB_ATL","kickoff":"2026-12-27T18:00:00Z","as_of":"2026-12-25T15:28:12Z","player":"00-0038951","name":"Sean Tucker","team":"TB","stat":"RUSH","over":false,"line":18.5,"price":null,"sim":0.9635,"book":0.5,"gap":0.4635,"win":0.7016,"lose":0.2984,"p_play":0.784},
 {"rank":2,"id":"prop|00-0040429|REC","game":"2026_16_TB_ATL","kickoff":"2026-12-27T18:00:00Z","as_of":"2026-12-25T15:28:12Z","player":"00-0040429","name":"Josh Williams","team":"TB","stat":"REC","over":false,"line":2.5,"price":null,"sim":0.8626,"book":0.5,"gap":0.3626,"win":0.623,"lose":0.377,"p_play":0.867},
 {"rank":3,"id":"prop|00-0031408|REC","game":"2026_16_SF_KC","kickoff":"2026-12-27T21:25:00Z","as_of":"2026-12-25T15:28:12Z","player":"00-0031408","name":"Mike Evans","team":"SF","stat":"REC","over":false,"line":4.5,"price":null,"sim":0.7561,"book":0.5,"gap":0.2561,"win":0.5817,"lose":0.4183,"p_play":0.969},

@@ -1,4 +1,4 @@
-{"schema":1,"league":"nfl","day":"2026-12-25","saved":"2026-12-25T22:17:26Z","rows":[
+{"schema":1,"league":"nfl","day":"2026-12-25","saved":"2026-12-25T22:18:48Z","rows":[
 {"rank":1,"id":"prop|00-0041510|REC","game":"2026_16_LA_SEA","kickoff":"2026-12-26T01:15:00Z","as_of":"2026-12-25T15:28:12Z","player":"00-0041510","name":"Max Klare","team":"LAR","stat":"REC","over":false,"line":1.5,"price":null,"sim":0.7547,"book":0.5,"gap":0.2547,"win":0.5812,"lose":0.4188,"p_play":0.972},
 {"rank":2,"id":"prop|00-0026498|PASSTD","game":"2026_16_LA_SEA","kickoff":"2026-12-26T01:15:00Z","as_of":"2026-12-25T15:28:12Z","player":"00-0026498","name":"Matthew Stafford","team":"LAR","stat":"PASSTD","over":false,"line":1.5,"price":null,"sim":0.7434,"book":0.5,"gap":0.2434,"win":0.5776,"lose":0.4224,"p_play":0.995},
 {"rank":3,"id":"prop|00-0038797|RUSHY","game":"2026_16_LA_SEA","kickoff":"2026-12-26T01:15:00Z","as_of":"2026-12-25T15:28:12Z","player":"00-0038797","name":"Emanuel Wilson","team":"SEA","stat":"RUSHY","over":true,"line":62.5,"price":null,"sim":0.7266,"book":0.5,"gap":0.2266,"win":0.5467,"lose":0.4533,"p_play":0.932},
