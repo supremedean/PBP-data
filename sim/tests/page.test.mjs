@@ -95,6 +95,21 @@ test("the track record says which weeks are a backtest and what overs alone woul
   assert.equal(P.overNote({ calibration: [] }), "");
 });
 
+test("every score in a replay gets its own animation, and nothing else does", () => {
+  const seen = new Set();
+  for (const [d, r] of games) for (const s of r.sims.slice(0, 60)) {
+    const plays = P.decode(s, r.codes), all = P.drives(plays), teams = [d.meta.home, d.meta.away];
+    plays.forEach((p, i) => {
+      const html = P.cheer(340, plays, all.find(x => x.plays.includes(p)), i, teams, n => r.names[n]?.[0] || "Reserve");
+      assert.doesNotMatch(html, /NaN|undefined|Infinity/);
+      if (!p.points) return assert.equal(html, "");
+      seen.add(html.match(/<b>(.*?)<\/b>/)[1]);
+      assert.ok(html.includes(`${teams[p.to].abbr} +${p.points}`));
+    });
+  }
+  assert.deepEqual([...seen].sort(), ["Field goal", "Safety", "Touchdown"]);
+});
+
 test("names from the data cannot inject markup", () => {
   const bad = '<img src=x onerror=1>"', c = P.waterfall(300, { labels: [bad, "b"], notes: [bad, bad] }, [1, 2], { title: bad });
   assert.ok(!c.svg.includes("<img"));
