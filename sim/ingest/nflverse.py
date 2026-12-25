@@ -30,8 +30,9 @@ def get(url, tries=3, timeout=90):
                 return r.read(), dict(r.headers)
         except Exception as err:
             if i == tries - 1:
-                raise
-            time.sleep(20 if getattr(err, "code", 0) == 429 else 1.5 * (i + 1))
+                raise RuntimeError(f"could not download {url}: {err}") from err
+            # nflverse replaces files in place, so one can be missing for a moment.
+            time.sleep(20 if getattr(err, "code", 0) in (404, 429) else 1.5 * (i + 1))
 
 
 def path(name, season=None):
