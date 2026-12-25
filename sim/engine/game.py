@@ -12,7 +12,7 @@ import numpy as np
 
 from ..models import league as lg
 from ..models import situation as sit
-from ..models.tables import draw, tilt
+from ..models.tables import draw, scale, tilt
 
 RUN, PASS, SACK, SCRAMBLE, KNEEL, SPIKE, PUNT, FIELD_GOAL, KICKOFF, FREE_KICK, ONSIDE, PENALTY = range(12)
 KINDS = ["run", "pass", "sack", "scramble", "kneel", "spike", "punt", "field_goal", "kickoff", "free_kick", "onside_kick", "penalty"]
@@ -311,8 +311,8 @@ class Game:
         drop = kind == PASS
         qb = lambda name, m=slice(None): self.shift(name, o[m], i[m]) + (self.cast.shift("qb", name, i[m], o[m], passer[m]) if self.cast else 0)
         extra = lambda name: self.cast.shift("rec", name, i[t], o[t], player[t]) if self.cast else 0
-        sack = drop & (u[0] < p.sack.predict(dd, f, g, shift=qb("sack")))
-        run = drop & ~sack & (u[1] < p.scramble.predict(dd, f, g, shift=qb("scramble")))
+        sack = drop & (u[0] < scale(p.sack.predict(dd, f, g), qb("sack")))
+        run = drop & ~sack & (u[1] < scale(p.scramble.predict(dd, f, g), qb("scramble")))
         kind[sack], kind[run] = SACK, SCRAMBLE
         gain[sack] = draw(p.sack_yards, (yl >= lg.BACKED_UP).astype(int), u[2])[sack]
         gain[run] = draw(p.scramble_yards, f, u[2])[run]
@@ -325,7 +325,7 @@ class Game:
         depth = draw(p.air, f[t] * 8 + lg.togo_code(down[t], togo[t]), tilt(u[3, t], qb("air", t) + extra("air"))).astype(np.int64)
         keys = [lg.air_code(depth), f[t] * 2 + (depth >= yl[t]), g[t] * 2 + (down[t] >= 3)]
         air[t] = depth
-        picked = u[4, t] < p.intercept.predict(*keys, shift=qb("intercept", t))
+        picked = u[4, t] < scale(p.intercept.predict(*keys), qb("intercept", t))
         caught = ~picked & (u[5, t] < p.complete.predict(*keys, shift=qb("complete", t) + extra("complete")))
         result[t] = np.select([picked, caught], [INTERCEPTED, COMPLETE], INCOMPLETE)
         room = yl[t] - depth

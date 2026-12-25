@@ -258,5 +258,13 @@ def test_late_choices_make_sense(league):
     assert np.mean(choose() <= gm.PASS) > 0.95
 
 
+def test_uneven_teams_do_not_raise_how_often_rare_things_happen():
+    """Shifts that average to zero must leave the average rate of scrambles, sacks and interceptions where it was."""
+    from sim.models.tables import scale
+    p, shift = np.full(400_000, 0.05), np.random.default_rng(1).normal(0, 0.35, 400_000)
+    assert abs(scale(p, shift).mean() - 0.05) < 0.0002 and np.array_equal(scale(p, 0), p)
+    assert abs(scale(0.05, 1.0) - 0.0975) < 1e-9 and scale(0.05, -5.0) == 0.01
+
+
 if __name__ == "__main__":
     GOLDEN.write_text(json.dumps({"params": hashlib.sha256(PATH.read_bytes()).hexdigest(), "plays": digest(League())}, indent=1) + "\n")

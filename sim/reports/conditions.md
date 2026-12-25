@@ -8,18 +8,39 @@ Every regular-season game from 2024 to 2026 with play data (768), simulated with
 
 | Per team per game | Real | Without | With | Miss (RMSE) without | With | z |
 |---|---|---|---|---|---|---|
-| Points, all games | 23.01 | 22.70 | 22.74 | 9.302 | 9.256 | +2.4 |
-| Points, 137 bad-weather games | 20.92 | 22.57 | 21.67 | 8.888 | 8.731 | +2.3 |
-| Passing yards, all games | 230.7 | 228.4 | 228.7 | 69.01 | 68.65 | +1.8 |
-| Passing yards, bad weather | 215.4 | 225.3 | 216.0 | 69.31 | 68.81 | +0.7 |
-| Completions, bad weather | 19.9 | 20.5 | 19.8 | 5.36 | 5.35 | +0.3 |
-| Rushing yards, bad weather | 115.2 | 122.6 | 124.8 | 44.32 | 44.65 | -1.7 |
+| Points, all games | 23.01 | 22.73 | 22.76 | 9.299 | 9.247 | +2.7 |
+| Points, 137 bad-weather games | 20.92 | 22.55 | 21.67 | 8.870 | 8.727 | +2.2 |
+| Passing yards, all games | 230.7 | 231.5 | 231.8 | 69.02 | 68.65 | +1.9 |
+| Passing yards, bad weather | 215.4 | 228.6 | 219.2 | 69.92 | 68.87 | +1.4 |
+| Completions, bad weather | 19.9 | 20.8 | 20.2 | 5.42 | 5.34 | +1.5 |
+| Rushing yards, bad weather | 115.2 | 119.9 | 122.0 | 43.88 | 44.32 | -2.2 |
 
 - Bad weather means games where the forecast lowers the expected total by 1.5 points or more.
 - The points gain is unlikely to be luck. Passing averages in bad weather now match real games, but the smaller misses per game could still be luck.
-- **Rushing yards look slightly worse in bad weather,** though that could be luck. Teams run more, as fitted, but the yards did not follow in these seasons. No run-yardage effect of weather cleared the bar.
+- **Rushing yards are still about 7 too high in bad weather.** See the next section.
 - Injuries and players are not part of this comparison.
 - Expected game totals from ratings miss by 10.54 points. With conditions they miss by 10.46, and the closing line by 10.18.
+
+## Rushing yards: what was wrong
+
+Rushing yards in bad weather came out 10 a team too high. Most of the part that could be explained had nothing to do with weather.
+
+- **Cause:** too many quarterback scrambles in every game. Team effects are fitted as straight-line changes in a rate, but the engine applied them on the logit scale. For a rare event that turns "twice as often" into 2.7 times, and it raises the average whenever teams or single games vary. Sacks and interceptions had a milder version.
+- **Fix:** the engine now moves the chance of a scramble, sack or interception in proportion to the shift (`scale` in `sim/models/tables.py`). It covers team effects, quarterback effects and single-game variation together. On 2017 to 2020 and on 2021 to 2023 this predicts scrambles better (z = 3.1 and 4.2) and is about level for sacks and interceptions.
+
+With players on the field, the largest kickoff window in 24 weeks of 2021 to 2023:
+
+| Per team per game | Real | Before | After |
+|---|---|---|---|
+| Scrambles | 1.80 | 2.19 | 1.82 |
+| Scramble yards | 13.6 | 16.2 | 13.4 |
+| Sacks | 2.42 | 2.52 | 2.42 |
+| Interceptions | 0.83 | 0.84 | 0.82 |
+| Points (target 22.67) | 22.84 | 22.70 | 22.71 |
+
+- Points still land on their target, so `MIX` in `sim/models/players.py` stays at -0.06.
+- **On 2024 to 2026,** simulated rushing yards went from 121.3 to 118.8 in all games (real 116.9) and from 124.8 to 122.0 in bad weather (real 115.2).
+- **What is left was not tuned away.** From 2014 to 2023 teams ran for about 4 more yards in bad weather than otherwise; from 2024 to 2026 they ran for about 1 fewer. The simulator adds about 2. With 137 games that swing can be luck. A rain effect on run yards is visible only in 2024 to 2026 (z = -2.8, against -0.8 before), and fitting it there would be tuning on the check.
 
 ## What was kept
 
