@@ -20,7 +20,7 @@ Free static hosting (\$0/month) + twice-daily automated schedule refreshes + bui
 - `data/schedule.js`: games, scores and odds, rewritten on each update.
 - `data/history/<month>.json`: finished box scores and quarter splits. Only the current month normally changes.
 - `data/core.js` and `logs/`: rosters, featured games and season play logs.
-- `props-page.js`, `props-page.css`: the Player Props tab. `props-model.js` makes its projections and reads the DraftKings lines on ESPN.
+- `props-page.js`, `props-page.css`: the Player Props tab. NFL projections come from the simulator's files in `data/sim/`. `props-model.js` makes the NBA projections and those for NFL games without a simulation from the last 36 hours, and reads the DraftKings lines on ESPN.
 - `update_props.mjs`: writes `data/props.json` (upcoming lines), `data/injuries.json` and `data/lines/<month>.json` (last listed lines for finished games).
 - `test-props.mjs`: replays the season to grade the projections and writes `data/model-report.json`, shown under Track record.
 - `sim/`: the NFL simulator, in progress. See `sim/REPORTS.md`. `data/sim/` holds its dated copies of lines and injury reports.

@@ -162,6 +162,37 @@
     if (votes >= 5 && first / votes < .7) for (const k in out) { const p = out[k]; if (second / votes >= .7) [p.over, p.under] = [p.under, p.over]; else p.over = p.under = null; }
     return out;
   }
+  // ---------- NFL simulator ----------
+  // Reads the game files described in sim/export/FORMAT.md. A file that is old, made up or in a format we don't know is
+  // treated as missing, so the caller falls back to the projection above.
+  const SIM_MAX_AGE = 36 * 36e5;
+  const nameKey = s => String(s || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\b(?:jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z]/g, "");
+  function simUsable(file, now = Date.now()) {
+    const m = file?.meta, at = Date.parse(m?.as_of), kickoff = Date.parse(m?.kickoff);
+    return file?.schema === 1 && !file.sample && Array.isArray(file.players) && at < kickoff && Math.min(now, kickoff) - at <= SIM_MAX_AGE;
+  }
+  // { player } when the simulator has him, { out: true } when it left him out as injured, else null.
+  function simPlayer(file, home, name) {
+    const side = home ? "home" : "away", key = nameKey(name), found = file.players.filter(p => p.team === side && nameKey(p.name) === key);
+    if (found.length) return { player: found.reduce((a, b) => (b.p_play ?? 1) > (a.p_play ?? 1) ? b : a) };
+    return (file.meta.out || []).some(p => p.team === side && nameKey(p.name) === key) ? { out: true } : null;
+  }
+  const simShare = (dist, test) => { let hit = 0, all = 0; dist.n.forEach((n, i) => { all += n; if (test(dist.from + i)) hit += n; }); return all ? hit / all : NaN; };
+  // Chance of finishing over a line, leaving pushes out, like over() above.
+  function simOver(dist, line) {
+    if (!Number.isFinite(line)) return null;
+    const above = simShare(dist, v => v > line), under = simShare(dist, v => v < line);
+    return above + under > 0 ? above / (above + under) : null;
+  }
+  const simAtLeast = (dist, n) => simShare(dist, v => v >= n);
+  // The same shape as Index.project() returns, with the distribution it came from.
+  function simProject(file, player, stat) {
+    const dist = player.stats?.[stat], f = file.factors, from = f?.from || 0, change = f?.players?.[player.id]?.[stat];
+    if (!dist) return null;
+    let sum = 0;
+    const steps = (change || []).map((v, i) => [i ? f.labels[from + i] : from ? "His role and this matchup" : f.labels[0], sum += v]);
+    return { mean: dist.mean, minutes: null, steps, dist, player, sim: file.meta };
+  }
   const american = p => { const v = Math.min(.99, Math.max(.01, p)); return v >= .5 ? -Math.round(v / (1 - v) * 100) : Math.round((1 - v) / v * 100); };
-  root.PropModel = { Index, STATS, COMBOS, FLOOR, SHAPE, shapeOf, value, over, atLeast, atMost, implied, fair, american, parseProps, propType };
+  root.PropModel = { Index, STATS, COMBOS, FLOOR, SHAPE, shapeOf, value, over, atLeast, atMost, implied, fair, american, parseProps, propType, simUsable, simPlayer, simOver, simAtLeast, simProject };
 })(typeof globalThis === "undefined" ? window : globalThis);
