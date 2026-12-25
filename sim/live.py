@@ -228,12 +228,12 @@ def sync():
     sh("git", "reset", "-q", "--hard", "origin/main")
 
 
-def publish(message, change, tries=4):
+def publish(message, change, paths=("data/sim",), tries=4):
     """Applies change() on top of the newest main and pushes. The site's own update job pushes too, so a refused push starts over."""
     for i in range(tries):
         sync()
         change()
-        sh("git", "add", "data/sim")
+        sh("git", "add", *paths)
         if sh("git", "diff", "--staged", "--quiet", check=False).returncode == 0:
             return False
         sh("git", "commit", "-q", "-m", message)

@@ -2,6 +2,7 @@
 import json
 from datetime import timedelta
 
+import numpy as np
 import polars as pl
 import pytest
 
@@ -251,11 +252,24 @@ def test_published_counts_come_back_exactly(tmp_path):
     (folder / "A.json").write_text(json.dumps(result()))
     (folder / "A-replay.json").write_text("{}")
     live.keep_first(folder / "A.json")
-    players, scores, first = grade.published(tmp_path)
+    players, scores, first, raw = grade.published(tmp_path)
     home, away = (pl.Series(scores[w][0]) for w in ("home", "away"))
     assert sorted(home - away) == [-3, 3, 3] and sorted(home + away) == [41, 43, 44]
     assert players["probs"][0].to_list() == pytest.approx([0.52, 0, 0.48]) and players["low"][0] == 50
     assert first.select("open", "p_open").row(0) == (58.5, 0.48)
+    assert len(raw) == 0   # chances that were already corrected must never be used to refit the correction
+
+
+def test_the_correction_is_refitted_on_uncorrected_chances(monkeypatch):
+    rng = np.random.default_rng(0)
+    truth = rng.uniform(0.3, 0.7, 6000)          # what really happens
+    said = 1 / (1 + ((1 - truth) / truth) ** 4)   # four times too sure of itself
+    hit = rng.random(6000) < truth
+    live = pl.DataFrame({"game_id": [f"g{i}" for i in range(6000)], "gsis_id": "p", "stat": "RECY", "kickoff": SUNDAY, "value": np.where(hit, 60.0, 50.0), "last": 90.5})
+    raw = live.select("game_id", "gsis_id", "stat", pl.lit(55.5).alias("line"), pl.Series("p_raw", said))
+    found = grade.refit(live, raw, None)
+    assert found["trust"] == pytest.approx(0.25, abs=0.05) and found["props"] == 6000
+    assert grade.refit(live.head(100), raw, None) is None
 
 
 def test_a_week_is_graded_once_from_the_published_files(store, tmp_path):
@@ -266,7 +280,8 @@ def test_a_week_is_graded_once_from_the_published_files(store, tmp_path):
     season, week = max(done)
     g = s.filter((pl.col("season") == season) & (pl.col("week") == week)).sort("game_id").row(0, named=True)
     main, row, *_ = export(store, g["game_id"], g["kickoff"] - minutes(30), 300, 1, tmp_path)
-    record = grade.grade(store, tmp_path)
+    record, correction = grade.grade(store, tmp_path)
+    assert correction is None
     assert record["weeks"][0] | {"n": 0, "brier": 0} == {"season": season, "week": week, "live": True, "n": 0, "brier": 0}
     assert record["games"]["n"] == 1 and record["stats"][0]["n"] > 10
     (tmp_path / "record.json").write_text(json.dumps(record))

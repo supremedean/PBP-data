@@ -6,6 +6,9 @@
 The grades come from the published game files themselves, so the record is of what people saw. Weeks from before the
 simulator went live can be filled in from a backtest; --keep-backtest stores its graded rows in data/sim/backtest/, and
 the page marks those weeks as a backtest. A week that was published live is never graded from the backtest as well.
+
+The same step refits the final correction (sim/calibrate/trust.py) on every finished prop, so next week's runs use it. It
+is fitted on the chances from before the correction, which the exporter saves as line.raw.
 """
 import argparse
 import json
@@ -15,18 +18,21 @@ import numpy as np
 import polars as pl
 
 from .backtest import lines, props, record
+from .calibrate import distribution as ds, trust
 from .ingest.store import Store
 from .live import DATA, only_in_actions, publish, sync
 from .timeutil import utc
 
 SCORES = {"game_id": pl.String, "season": pl.Int32, "week": pl.Int32, "as_of": pl.Datetime("us", "UTC"), "home": pl.List(pl.Float64), "away": pl.List(pl.Float64)}
 FIRST = {"game_id": pl.String, "gsis_id": pl.String, "stat": pl.String, "open": pl.Float64, "p_open": pl.Float64, "seen": pl.Datetime("us", "UTC")}
+RAW = {"game_id": pl.String, "gsis_id": pl.String, "stat": pl.String, "line": pl.Float64, "p_raw": pl.Float64}
+LEAST_PROPS = 5000   # fewer finished props than this say too little to change the correction
 c = pl.col
 
 
 def published(folder):
-    """The last file published for each game: (player projections, scores, first sightings of each line)."""
-    players, scores, first = [], [], []
+    """The last file published for each game: (player projections, scores, first sightings of each line, chances before the correction)."""
+    players, scores, first, raw = [], [], [], []
     for f in sorted(folder.glob("*-wk*/*.json")):
         d = json.loads(f.read_text(encoding="utf-8"))
         if f.name == "first.json":
@@ -41,8 +47,10 @@ def published(folder):
         for p in d["players"]:
             for stat, x in p["stats"].items():
                 n = np.asarray(x["n"], float)
+                if "raw" in x.get("line", {}):
+                    raw.append((m["game"], p["id"], stat, x["line"]["value"], x["line"]["raw"]))
                 players.append((m["game"], p["id"], stat, at, p["p_play"], x["from"], (n / n.sum()).tolist()))
-    return (pl.DataFrame(players, schema=props.SCHEMA, orient="row"), pl.DataFrame(scores, schema=SCORES, orient="row"), pl.DataFrame(first, schema=FIRST, orient="row"))
+    return (pl.DataFrame(players, schema=props.SCHEMA, orient="row"), pl.DataFrame(scores, schema=SCORES, orient="row"), pl.DataFrame(first, schema=FIRST, orient="row"), pl.DataFrame(raw, schema=RAW, orient="row"))
 
 
 def complete_weeks(store, game_ids):
@@ -71,32 +79,51 @@ def saved(folder, name):
     return pl.concat([pl.read_parquet(f) for f in files], how="diagonal_relaxed") if files else None
 
 
+def refit(live, raw, kept):
+    """The correction's two numbers from all finished props: the backtest's, and live ones at the line they were published next to."""
+    d = live.join(raw, on=["game_id", "gsis_id", "stat"]).filter(c("value") != c("line")).select("game_id", "kickoff", c("p_raw"), (c("value") > c("line")).alias("hit"))
+    if kept is not None:
+        old = props.settled(kept).join(live.select("game_id").unique(), on="game_id", how="anti")
+        d = pl.concat([d, old.select("game_id", "kickoff", c("p_raw").cast(pl.Float64), "hit")])
+    if len(d) < LEAST_PROPS:
+        return None
+    lift, much = ds.fit_trust(d["p_raw"], d["hit"])
+    return {"lift": round(float(lift), 4), "trust": round(float(much), 4), "props": len(d), "last_kickoff": d["kickoff"].max().isoformat()}
+
+
 def grade(store, folder, old_model=props.old_model, force=False):
-    """The new record, or None when no further week is complete."""
-    mine, scores, first = published(folder)
+    """(the new record, the refitted correction), or None when no further week is complete."""
+    mine, scores, first, before = published(folder)
     weeks = complete_weeks(store, scores["game_id"])
-    have = json.loads((folder / "record.json").read_text(encoding="utf-8")) if (folder / "record.json").exists() else {}
-    if not weeks - {(w["season"], w["week"]) for w in have.get("weeks", []) if w["live"]} and not (force and weeks):
+    kept, file = saved(folder, "props"), folder / "record.json"
+    have = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+    if not weeks - {(w["season"], w["week"]) for w in have.get("weeks", []) if w["live"]} and not (force and (weeks or kept is not None)):
         return None
     ready = [g for g, *week in store.table("schedule").select("game_id", "season", "week").iter_rows() if tuple(week) in weeks]
     mine, scores = props.check(mine.filter(c("game_id").is_in(ready)), store), scores.filter(c("game_id").is_in(ready))
-    seasons = sorted({s for s, _ in weeks})
+    seasons = sorted({s for s, _ in weeks} | set([] if kept is None else kept["season"]))
     truth, book = props.actuals(store, seasons), props.book_lines(store)
-    listed = c("last").is_not_null()
-    live = props.grade(mine.join(book.filter(listed).select("game_id", "gsis_id", "stat"), on=["game_id", "gsis_id", "stat"], how="semi"), truth, book)
-    kept = saved(folder, "props")
-    rows, raw = together(live, kept), together(first_seen(live, first), kept)
+    listed = book.filter(c("last").is_not_null()).select("game_id", "gsis_id", "stat")
+    live = props.grade(mine.join(listed, on=["game_id", "gsis_id", "stat"], how="semi"), truth, book)
+    rows = together(live, kept)
     if not len(rows):
         raise ValueError("no prop could be graded: check that sim.snapshot saved the lines of the finished games")
-    old = props.grade(props.check(old_model(store), store), truth, book)
-    games = together(lines.grade(scores, store), saved(folder, "games"))
-    return record.build(rows, old, games, live=weeks, raw=raw)
+    old, games = props.grade(props.check(old_model(store), store), truth, book), saved(folder, "games")
+    if len(scores):
+        games = together(lines.grade(scores, store), games)
+    # Backtests used news from after the opening lines were posted, so only live games can show whether lines moved toward us.
+    return record.build(rows, old, games, live=weeks, raw=first_seen(live, first)), refit(live, before, kept)
 
 
 def keep_backtest(store, folder, file, score_files):
     mine = props.check(pl.read_parquet(file), store)
     season = mine.join(store.table("schedule").select("game_id", "season"), on="game_id")["season"].unique().to_list()
-    rows = props.grade(mine, props.actuals(store, season), props.book_lines(store)).filter(c("last").is_not_null())
+    truth, book = props.actuals(store, season), props.book_lines(store)
+    raw = props.grade(mine, truth, book).filter(c("last").is_not_null())
+    # Each week is corrected by what the weeks before it showed, as it would have been at the time.
+    rows = props.grade(props.trust_lines(raw, mine), truth, book).filter(c("last").is_not_null())
+    rows = rows.join(raw.select("game_id", "gsis_id", "stat", c("p_last").alias("p_raw")), on=["game_id", "gsis_id", "stat"])
+    rows = rows.drop("team", "position", "as_of").with_columns(pl.selectors.float().round(4).cast(pl.Float32))
     (folder / "backtest").mkdir(parents=True, exist_ok=True)
     name = "-".join(map(str, sorted(season)))
     rows.write_parquet(folder / "backtest" / f"props-{name}.parquet")
@@ -118,12 +145,18 @@ def main():
         sync()
     store = Store()
     if a.keep_backtest:
-        return keep_backtest(store, a.folder, a.keep_backtest, a.games)
-    out = grade(store, a.folder, force=a.force)
+        keep_backtest(store, a.folder, a.keep_backtest, a.games)
+    out = grade(store, a.folder, force=a.force or bool(a.keep_backtest))
     if out is None:
         return print("no new week to grade")
-    write = lambda: (a.folder / "record.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
-    publish("Grade the finished week's simulations", write) if a.publish else write()
+    out, correction = out
+    print("correction:", correction or "unchanged, too few props")
+
+    def write():
+        (a.folder / "record.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+        if correction and a.folder == DATA:
+            trust.PATH.write_text(json.dumps(correction, indent=1) + "\n")
+    publish("Grade the finished week's simulations", write, ("data/sim", "sim/params/trust.json")) if a.publish else write()
     print(f"graded {sum(w['live'] for w in out['weeks'])} live weeks, {out['stats'][0]['n']} props in all")
 
 

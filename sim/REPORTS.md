@@ -830,8 +830,9 @@ Replay files are about 240 KB, or 135 KB compressed, so they are written only fr
 
 `python -m sim.grade` reads the files the site published, so the record shows what people saw. It runs each day and acts once every game of a week has a result and snap counts, normally Wednesday.
 
-- **Closing line value** uses the first line we published next to and our chance at that moment (`first.json` in each week's folder). Later runs have already seen the line move.
-- **Earlier weeks** can come from the Phase 5 backtest with `--keep-backtest`. The page marks them as a backtest.
+- **Closing line value** uses the first line we published next to and our chance at that moment (`first.json` in each week's folder). Later runs have already seen the line move, and the backtest used news from after the opening lines were posted, so it stays empty until live weeks are graded.
+- **Weeks 1 to 15 of 2026** come from the Phase 5 replay, marked as a backtest. Each week is corrected only by what earlier weeks showed. On the 5,265 props both models cover, the Brier score is 0.2474 against 0.2645 for `props-model.js`. Always saying 50% scores 0.2500, so the corrected chances are honest but rarely far from a coin flip.
+- **The correction is refitted** in the same step, on the chances from before it was applied (`line.raw` in the game files) plus the replay. Fitting on corrected chances would shrink them again each week. On the replay alone it gives exactly the numbers in `sim/params/trust.json`.
 - **Trial.** Week 15 was simulated as of 30 minutes before each kickoff and graded. This tests the tool, not the model: one week is far too few games to judge accuracy.
 
 ### Commands
