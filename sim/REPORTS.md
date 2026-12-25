@@ -321,7 +321,7 @@ Day-ahead forecasts exist for every non-dome game played in 2024 to 2026 (650 ga
 
 ## Phase 2: game engine with league-average teams
 
-Finished 2026-12-25. **Status:** waiting for Dean's review.
+Finished 2026-12-25. **Status:** approved by Dean on 2026-12-25.
 
 The engine plays full games snap by snap between two average teams, and all ten league averages land inside the tolerances set in the plan. 10,000 games take about 1.1 seconds. There are no real teams or players in it yet; those are Phases 3 and 4.
 
@@ -392,3 +392,489 @@ Near the goal line a touchdown hides how far the play would have gone. Yardage t
 - Not modeled: untimed downs after a penalty, returned two-point tries, and coach's challenges.
 - No sub-model has been tested against a simpler baseline yet. That is the bar each one has to clear in Phase 3.
 - The spread of results is narrower than in real games (margins vary by 13.0 points against 14.1), as expected when both teams are average.
+
+## Phase 3: team strength, play calling, pace and play outcomes
+
+Finished 2026-12-25. Real teams now play in the engine. Over the three seasons not used for tuning, its game predictions beat season averages and trail the closing line, which is expected before injuries, quarterbacks, weather and the market are added.
+
+### Predicting games
+
+Walk forward by week: each week is fitted only on what was public before its first kickoff. Settings were chosen on 2021 to 2023.
+
+| Average miss (RMSE) | Margin, 2021-23 | Margin, 2024-26 | Total, 2021-23 | Total, 2024-26 |
+|---|---|---|---|---|
+| Simulator | 10.18 (13.17) | 10.08 (12.93) | 10.88 (13.56) | 10.55 (13.42) |
+| Season average | 10.57 (13.50) | 10.32 (13.12) | 10.88 (13.65) | 10.58 (13.46) |
+| Closing line | 9.81 (12.76) | 9.57 (12.29) | 10.47 (13.21) | 10.16 (12.99) |
+
+- On margin the simulator beat the season average in all six seasons. The lead over 2024 to 2026 is modest (z = 1.5), so luck is not ruled out for those seasons alone.
+- On totals it is barely better than the season average. Do not read anything into its totals yet.
+- The gap to the closing line on margin is 0.51 points. The final target is 0.3, and the market blend in Phase 5 is what should close it.
+- The spread of simulated results is about right: 78% of 2024 to 2026 margins fell inside the 80% range (estimated from each game's simulated standard deviation).
+
+### Predicting team box scores, 2024 to 2026
+
+This matters most for props, because player volume comes out of team volume.
+
+| Per team per game | Real | Simulated | Miss (RMSE) | Without team style | Season average |
+|---|---|---|---|---|---|
+| Plays | 60.9 | 60.7 | 8.22 | 8.28 | 8.49 |
+| Pass attempts | 32.3 | 32.0 | 7.62 | 7.87 | 7.87 |
+| Completions | 20.9 | 21.0 | 5.40 | 5.61 | 5.57 |
+| Passing yards | 230.7 | 231.2 | 69.0 | 69.8 | 71.0 |
+| Carries | 27.0 | 27.2 | 7.09 | 7.22 | 7.35 |
+| Rushing yards | 116.9 | 119.3 | 47.2 | 48.5 | 48.8 |
+| Sacks taken | 2.40 | 2.42 | 1.75 | 1.75 | 1.75 |
+
+"Without team style" gives both teams the right overall strength but average tendencies. Style helps everywhere except sacks, where nothing beats the average.
+
+### How it works
+
+- **Team effects.** Each league model predicts every play. What is left over is split between offense, defense and home field by a ridge regression, with older games counting less. There are 11 of these, from pass rate to pace.
+- **Overall strength.** Those effects are pulled so hard toward average that teams came out too close together (margins spread 3.2 points against the line's 5.6). So teams are also rated on points scored and allowed. The engine then moves all quality-related effects together until its average score matches that rating.
+- **Phase 5 will reuse that last step** to steer the simulator toward a blend of our rating and the market.
+
+### Every model against a simple rival
+
+League models, average over 2022 to 2026, each season predicted from earlier ones. All 12 won in all five seasons.
+
+| Model | Simple rival | Improvement |
+|---|---|---|
+| Run or pass | Rate by down and distance | 8.4% |
+| Fourth-down go | One rate | 48.6% |
+| Sack | One rate | 1.3% |
+| Scramble | One rate | 0.2% |
+| Throwaway | One rate | 0.9% |
+| Interception | One rate | 6.1% |
+| Completion | One rate | 8.3% |
+| Field goal | One rate | 13.3% |
+| Run yards | One table | 0.6% |
+| Yards after catch | One table | 8.6% |
+| Throw depth | One table | 2.4% |
+| Seconds between snaps | One table | 24.8% |
+
+Team effects beat both the league average and the team's own season rate for all 11 models, in 2024 to 2025 and again in 2026. The evidence is strong for most. It is weak for three: interceptions, fourth-down go rate and penalties (z between 0.9 and 2.9 across the two periods).
+
+### Differences from the plan
+
+- **Team strength uses points, not EPA.** I tested points, EPA, trimmed EPA and success rate. All four were within 0.1 on 2021 to 2023, and points was the simplest.
+- **Pace uses the game clock,** not the wall-clock times in `logs/nfl.json`. The game clock is what decides how many plays fit, and it covers seven seasons instead of one.
+- **FTN and Next Gen features are not used yet.** They come in with the matchup work in Phase 5, and stay only if they help.
+- **Coaches** are not modeled apart from their team. A coaching change is only picked up as new games are played.
+
+### Commands
+
+```
+python -m sim.project 2026_16_BUF_DEN                 # one game from what is public now
+python -m sim.backtest.games --seasons 2025 --sims 1000   # about 2.5 minutes a season
+python -m sim.backtest.models                         # league models against simple rivals
+python -m sim.backtest.tune                           # how the settings were chosen
+```
+
+100 tests pass. New ones check that the team pipeline, from raw plays to final scores, gives identical results when every later game is replaced with nonsense.
+
+## Phase 4: player usage, snaps and injuries
+
+Finished 2026-12-25. Every simulated throw and run now goes to a player, so box scores always add up to the team. The settings were chosen on 2021 to 2023 and then checked on 2024 to 2026.
+
+**Status:** done. Weather and betting lines were off for everything in this section. No review stop is due until after Phase 5.
+
+### Result, 2024 to 2026
+
+Projections were made an hour before each kickoff. The rival is the player's per-game average this season, filled in with up to three games from last season.
+
+| Per player per game | Players | Real | Simulated | Miss (RMSE) | Per-game average | Inside 80% range |
+|---|---|---|---|---|---|---|
+| Snaps | 17,823 | 32.2 | 31.9 | 11.9 | 15.9 | 80% |
+| Pass attempts | 1,505 | 30.5 | 30.5 | 9.5 | 11.0 | 77% |
+| Completions | 1,505 | 19.8 | 19.6 | 6.5 | 7.4 | 76% |
+| Passing yards | 1,505 | 219.4 | 217.5 | 79.3 | 88.3 | 78% |
+| Passing touchdowns | 1,505 | 1.44 | 1.39 | 1.14 | 1.20 | 79% |
+| Interceptions | 1,505 | 0.66 | 0.74 | 0.82 | 0.86 | 83% |
+| Targets | 11,096 | 3.90 | 3.80 | 2.41 | 2.54 | 82% |
+| Receptions | 11,417 | 2.58 | 2.49 | 1.86 | 1.93 | 81% |
+| Receiving yards | 11,247 | 29.2 | 28.2 | 26.1 | 26.7 | 82% |
+| Receiving touchdowns | 9,181 | 0.22 | 0.20 | 0.46 | 0.48 | 79% |
+| Carries | 4,952 | 7.52 | 7.58 | 4.20 | 4.72 | 83% |
+| Rushing yards | 5,123 | 32.2 | 32.9 | 26.1 | 27.8 | 80% |
+| Rushing touchdowns | 4,933 | 0.27 | 0.28 | 0.52 | 0.55 | 79% |
+
+- The simulator misses by less than the average on all 13 stats, in 2021 to 2023 as well. On 2024 to 2026 every gap is well beyond luck (z of 3.8 or more).
+- **Ranges are honest for most stats.** The goal is 77% to 83% inside the 80% range. Completions fall just short (76.2%) and carries are just over (83.3%).
+- **Player news helps the game score too.** The average miss on margin dropped from 10.07 to 9.94 points once players were added.
+- **Quarterback changes.** In the 196 cases where a team started someone new, our team rating was 3.6 points too high on that team. With players in, it is 2.1 too high. On 2021 to 2023 the error went from 2.1 to 0.2.
+
+### The partial-game test: passed for most prop stats, not for all
+
+The brief asks that players whose last game was cut short (under 40% of their usual snaps) are projected no worse than others. I compared their average miss with that of players who had a normal game and the same projected number.
+
+| Miss compared with matched players | 2021 to 2023 | 2024 to 2026 | 95% range, 2024 to 2026 |
+|---|---|---|---|
+| Snaps | 29% worse | 15% worse | 8% to 23% |
+| Targets | 11% worse | 9% worse | 2% better to 20% worse |
+| Receptions | 2% worse | 3% worse | 7% better to 16% worse |
+| Receiving yards | 1% worse | 3% worse | 9% better to 15% worse |
+| Carries | 3% worse | 21% worse | 2% to 41% |
+| Rushing yards | 5% worse | 14% worse | 5% better to 35% worse |
+
+- The old problem is gone. A six-snap game no longer drags a player's rates down, and the averages after a short game are on target.
+- What remains is real uncertainty: nobody knows how much a player coming back will be used. Those players now get wider ranges.
+- The first check on 2024 to 2026 was worse (22% on snaps). I then improved the model for these players, choosing the change on 2022 and 2023, and checked again. So this row has been looked at twice.
+
+### How it works
+
+- **Who plays.** Before the inactive list is out, each sim draws who is active, using past players with the same injury status, practice status and size of role. A questionable, limited player has suited up 64% of the time.
+- **How much.** A snap share is predicted from recent games, depth chart, injury report, a short last game, a new team, and how much playing time is up for grabs in the position group. Each sim then draws a share from what really happened to players with that prediction, so early exits and benchings are included.
+- **Who gets the ball.** Targets and carries per snap mix a recent rate (four-game half-life) with a longer one. Every snap counts the same, so a six-snap game adds six snaps of evidence. Work near the goal line has its own factor.
+- **Next man up.** If someone is out, their share goes to the players who remain, mostly at the same position.
+- **How well.** Passers, receivers and runners shift the outcome of their own plays: throw depth, catches, yards after the catch, sacks, scrambles, interceptions and run yards. All ten effects beat "no difference between players" on 2024 to 2026, though three gains could be luck (passers on yards after the catch and on interceptions, and runners).
+- **Quarterback changes.** The team's effects already contain its usual quarterback. A different starter moves them by the difference between the two. A quarterback with little history is assumed to play like past newcomers, who were clearly worse.
+- **Leaving early.** A starting quarterback can leave mid-game, and the backup then takes over for good.
+- **Game-to-game variation.** Offenses stray from their level by more than luck on each play explains. That spread was measured and is now drawn once per sim, which is what made the passing ranges wide enough.
+- **Reasons.** Each player carries short sentences on what changed: injury status, a teammate out, a growing role, a short last game.
+
+### Left out or not working
+
+- **Offensive line and defensive starters who are out** had no effect of their own in this test. Phase 5 added them.
+- **Defense against a position** was tested in the matchup work and made 2024 to 2026 slightly worse, so it is not used.
+- **Quarterbacks run a little too much** (about half a carry a game), and interceptions are about 10% too high. Phase 5 fixed this.
+- Longest catch and longest run are simulated but not graded here.
+- **P(over) at a line near the player's average:** nine of ten buckets are within 3 points of what happened. The exception is the highest one, where 93% came in 83% of the time (223 cases). Split by stat, 47 of 69 buckets with 100 or more cases are within 3 points, so this is not good enough yet. The test against real lines is in Phase 5.
+
+### Commands
+
+```
+python -m sim.project 2026_16_BUF_DEN                        # one game, with player lines and reasons
+python -m sim.backtest.players --seasons 2025 --sims 1000    # about 3 minutes a season
+python -m sim.backtest.partial <players file>                # the partial-game test
+```
+
+New tests check that player totals equal team totals in every sim, that no count is negative or impossible, that an inactive player gets nothing, and that later data never changes a projection.
+
+## Phase 5: weather, matchups, betting lines and the full backtest
+
+Finished 2026-12-25. This section is the full test of everything together. The parts below it explain each piece.
+
+**Status:** done. Four of the five acceptance targets that Phase 5 can measure are met, one of them only after the final calibration step. The partial-game target is missed for snaps and carries. Dean waived the review stop on 2026-12-25.
+
+### Acceptance targets, 2024 to 2026
+
+| Target | Result | Met |
+|---|---|---|
+| P(over) within 3 points in every bucket with 100 or more props | Raw: six of eight buckets are off by more than 3 points. After the calibration step: both are within 2 points | Only after calibration |
+| 80% ranges hold the result 77% to 83% of the time | All 13 player stats, 78.2% to 82.6%. Margins 83.0%, totals 82.3% | Yes |
+| Prop Brier score better than `props-model.js` | 0.2507 against 0.2645 on the same 5,265 props (z = 5.7) | Yes |
+| Margin miss within 0.3 points of the closing spread | 9.54 against 9.57 | Yes |
+| Partial-game test | Snaps 15% worse, carries 24% worse. The other four are within noise | No |
+
+The other two targets, run time on GitHub and the visuals on a phone, belong to Phases 6 and 7.
+
+### Players against real lines, 2026
+
+DraftKings' last listed lines, projections made an hour before kickoff, 1,000 sims a game.
+
+| | Props | Brier | Miss on the whole distribution (CRPS) |
+|---|---|---|---|
+| Simulator | 5,265 | 0.2507 | 9.28 |
+| `props-model.js` | 5,265 | 0.2645 | 9.79 |
+| Simulator, all stats it covers | 15,184 | 0.2545 | 9.44 |
+| The same, after calibration | 15,184 | 0.2489 | 9.21 |
+| Always saying 47.6%, the real share of overs | 15,184 | 0.2494 | |
+
+- **The simulator clearly beats the current model.** It is the better source for the Player Props tab.
+- **It has not been shown to beat the book.** Uncorrected, it scores worse than a coin flip at the book's own line. Corrected, it is about level with always giving the average share of overs.
+- **It does know something the line does not.** The best fit gives its disagreements with the book about a quarter of their stated size (0.25, 95% range 0.14 to 0.33). Zero would mean they are worthless.
+- **Against opening lines** it scores 0.2465 against 0.2610 for the current model. This flatters both, because the projections use news from after the line opened. For the same reason, lines moving toward the simulator more often than away (4,990 against 3,278) is not proof of closing line value. Only live runs can show that.
+
+### Calibration, before and after
+
+The brief asks for a final correction only if the raw chances are off. They are:
+
+| Raw chance of the over | Said | Happened | Props |
+|---|---|---|---|
+| 10-20% | 15.9% | 41.7% | 163 |
+| 20-30% | 26.3% | 43.6% | 764 |
+| 30-40% | 35.9% | 43.3% | 3,138 |
+| 40-50% | 45.1% | 47.6% | 5,851 |
+| 50-60% | 54.2% | 50.4% | 4,031 |
+| 60-70% | 63.7% | 52.5% | 1,050 |
+| 70-80% | 73.2% | 53.6% | 138 |
+
+| Corrected chance | Said | Happened | Props |
+|---|---|---|---|
+| 40-50% | 46.9% | 47.4% | 13,275 |
+| 50-60% | 50.7% | 48.8% | 1,836 |
+
+- The correction (`sim/calibrate/trust.py`) pulls each chance toward the book's line. It is refitted each week on finished weeks only, and the table above was made that way.
+- It moves the whole distribution, so the chart, ranges and alternate lines agree. Props without a line stay as simulated.
+- **The price:** most props end up close to 50%. That is the honest reading of the evidence so far. The page shows the simulator's own chance next to the corrected one.
+- The calibration target is easier to meet when nearly every chance sits in two buckets. Meeting it does not mean the simulator picks winners.
+- It was fitted on one season of lines, because the free sources have no others.
+
+### Players against their own averages
+
+Miss (RMSE) per player per game, with the share of results inside the 80% range. The rival is the per-game average, as in Phase 4.
+
+| | Simulator, 2021-23 | Average | Inside 80% | Simulator, 2024-26 | Average | Inside 80% |
+|---|---|---|---|---|---|---|
+| Snaps | 11.80 | 16.32 | 79.8% | 11.86 | 15.90 | 80.3% |
+| Pass attempts | 8.77 | 10.84 | 79.8% | 9.54 | 11.04 | 78.2% |
+| Completions | 6.16 | 7.41 | 78.2% | 6.50 | 7.43 | 78.2% |
+| Passing yards | 73.4 | 86.7 | 80.3% | 77.9 | 88.3 | 80.1% |
+| Passing touchdowns | 1.05 | 1.11 | 81.9% | 1.12 | 1.20 | 79.2% |
+| Interceptions | 0.90 | 0.94 | 81.3% | 0.83 | 0.86 | 82.6% |
+| Targets | 2.44 | 2.54 | 81.9% | 2.40 | 2.54 | 82.4% |
+| Receptions | 1.89 | 1.96 | 80.7% | 1.85 | 1.93 | 80.8% |
+| Receiving yards | 26.2 | 27.0 | 80.9% | 25.9 | 26.7 | 82.3% |
+| Receiving touchdowns | 0.45 | 0.47 | 80.0% | 0.46 | 0.48 | 79.3% |
+| Carries | 4.31 | 4.92 | 79.8% | 4.20 | 4.74 | 81.7% |
+| Rushing yards | 26.0 | 28.2 | 79.2% | 26.1 | 27.9 | 79.5% |
+| Rushing touchdowns | 0.49 | 0.51 | 80.0% | 0.52 | 0.55 | 78.3% |
+
+At made-up lines near each player's average, the two highest buckets on 2024 to 2026 are still too confident: 85% came in 81% of the time (436 cases) and 93% came in 85% of the time (240 cases). The same two are off on 2021 to 2023.
+
+### Games against closing lines
+
+| | 2021 to 2023 (815) | 2024 to 2026 (768) |
+|---|---|---|
+| Margin miss, simulator and line | 9.83 and 9.81 | 9.54 and 9.57 |
+| Total miss, simulator and line | 10.46 and 10.47 | 10.22 and 10.16 |
+| Margins inside the 80% range | 84.3% | 83.0% |
+| Totals inside the 80% range | 81.0% | 82.3% |
+| Win Brier, simulator and moneyline | 0.2163 and 0.2155 | 0.2096 and 0.2080 |
+| Record against the spread | 387-390-28 | 408-340-12 |
+| Record on totals | 425-376-7 | 354-400-3 |
+
+- **Matching the line comes from copying it.** The simulator is steered to the closing spread and total, so this is not a sign of skill.
+- **The 408-340 spread record is not an edge.** The seasons before it were even, and the picks rest on gaps to the line that average close to zero. A record this far from even turns up by luck about once in 80 tries, and this check has been run several times.
+- Margin ranges are slightly too wide on 2021 to 2023.
+- Games have beaten the total by 1.3 points on average since 2024, but not before. No correction is applied.
+
+### The partial-game test
+
+Miss compared with players who had a normal last game and the same projected number:
+
+| | 2021 to 2023 | 2024 to 2026 | 95% range, 2024 to 2026 |
+|---|---|---|---|
+| Snaps | 29% worse | 15% worse | 7% to 23% worse |
+| Targets | 11% worse | 8% worse | 2% better to 19% worse |
+| Receptions | 2% worse | 2% worse | 8% better to 12% worse |
+| Receiving yards | about the same | 3% worse | 9% better to 18% worse |
+| Carries | 4% worse | 24% worse | 2% to 48% worse |
+| Rushing yards | 7% worse | 16% worse | 6% better to 40% worse |
+
+For runners and receivers the averages after a short game are on target, and the simulator still beats the per-game average for them on RMSE. What is left is uncertainty about how much a returning player will be used. A separate piece of work is looking at it.
+
+**Quarterbacks after a short game are a weak spot.** In 37 cases on 2024 to 2026 they were projected for 201 passing yards and threw for 145, and the simulator did no better than the average on attempts and completions. On 2021 to 2023 (25 cases) it was on target, 217 against 213. That is too few to say why.
+
+### What each piece added
+
+- **Weather** is worth about 0.05 points a game per team when there is no line, and makes passing averages right in bad weather. With a line, it changes how the points are scored more than how many. See [conditions.md](reports/conditions.md).
+- **Scheme matchups** gave no lift and are not used.
+- **Missing starters.** Missing linemen lower run yards and missing defenders raise yards after the catch. Both effects are small.
+- **The closing line** brings the margin miss from about 10.1 to 9.6.
+- **Engine fixes** put scrambles and interceptions back on the real averages, and close about a third of the gap in late first-half field goals. See [engine_gaps.md](reports/engine_gaps.md).
+
+### Read these numbers with care
+
+- 2024 to 2026 has been looked at several times, and it helped decide which weather effects stayed. It is no longer a clean test. The 2026 props have been graded about three times. Live weeks will be the clean test.
+- Forecasts of wind, rain and snow made a day ahead exist only from 2024 on.
+- Closing lines in this test are one step fresher than what a run earlier in the day will have.
+- Still open: rushing yards about 7 a team too high in bad weather, first downs about 3% high, and third-quarter points 0.17 low.
+
+### Commands
+
+```
+python -m sim.backtest.players --seasons 2025 --sims 1000     # the full replay of a season
+python -m sim.backtest.lines <scores file>                    # games against closing lines
+python -m sim.backtest.props <projections file> --against old --trust-lines
+python -m sim.calibrate.trust <projections file>              # refit the calibration step
+python -m sim.project 2026_16_BUF_DEN --no-market             # one game without the betting line
+```
+
+## Phase 5, part: scheme matchups
+
+Done 2026-12-25. **Nothing ships.** Matching offensive styles against defensive styles did not improve predictions, so the engine and its parameters are unchanged. The test code stays, so this can be re-run as seasons are added.
+
+### What was tried
+
+Every test starts from the shipped team effects, which already know how good each offense and defense is at each step of a play. The question is whether a pairing of styles adds anything on top.
+
+| Test | Tried | Result |
+|---|---|---|
+| Planned ideas, such as deep passing against two-high safeties, or slow throwers against the blitz | 50 | None passed. The strongest reached z = 2.1 on 2021 to 2023. With 50 tries, luck alone reaches 3.4 one time in 20. |
+| Every pairing of 18 offensive and 18 defensive styles, on 8 outcomes | 2,592 | 4.8% looked significant. With offenses paired to the wrong defenses it was 4.9%. |
+| The same pairings, early seasons against late ones | 2,592 | Correlation 0.016, so what looked good early did not carry over. |
+| Rematches: does a surprise in the first meeting of a season come back in the second? | 524 pairs | No. None of the 8 outcomes showed a positive correlation beyond chance (0.03 at most, against 0.04 expected from luck alone). Scrambles and yards after catch came out negative, which is the opposite of a matchup effect. |
+| Defense by target position (RB, TE, WR) and by short or deep throws | 23 | None was convincing early and also held up late. Defenses seemed to shift targets toward or away from RBs and WRs in 2021 to 2023 (z = 2.4 and 2.7), but using that made 2024 to 2026 slightly worse. The one late standout was an offense's own tight-end yards after catch (z = 2.5). It was weak early (z = 0.8), one in 23 can do that by luck, and per-player rates cover it. |
+
+The two strongest planned ideas, deep passing against the blitz and slow throwers against the blitz, both made predictions worse in 2024 to 2026.
+
+### Could the test have missed something?
+
+- **Effects big enough to matter: unlikely.** The largest effect still plausible for a planned idea is about 0.8 points of completion rate, 0.7 points of pass rate or 0.3 points of sack rate, when both teams are clearly unusual (one standard deviation) in the style.
+- **Checked by planting fake effects.** An effect of 0.05 on the logit scale, about 1.2 points of completion rate, scored z = 4 to 6 for run or pass, throw depth, completions, yards after catch and run yards. The test is weaker for sacks, scrambles and interceptions (z = 2 to 3), because they are rarer.
+- **Not covered:** one player against another, such as a cornerback following a receiver. No free source has current data for that.
+
+### How it works
+
+- **Styles, offense and defense side of each:** shotgun, blitz, pressure, time to throw, play action, motion, screens, box count, man coverage and two-high coverage, plus the eight team effects. Each is adjusted for opponent and uses only what was public before the week.
+- **Data limits:** FTN charting (play action, motion, screens, box) starts in 2022. Blitz and pressure come from PFR, which goes back further. Coverage charting comes out once a year, so only earlier seasons' coverage is used. Its exact release date was not checked, so the test assumes March 1.
+- **Choosing and checking:** ideas were written down first, chosen on 2021 to 2023, then frozen and scored once on 2024 to 2026.
+
+### Commands
+
+```
+python -m sim.backtest.tune      # writes the team leftovers both tests start from
+python -m sim.backtest.scheme    # style against style, about 15 seconds. --all lists every idea
+python -m sim.backtest.funnel    # defense by position and depth, about 20 seconds
+```
+
+Charting data: FTN Data via nflverse, CC-BY-SA 4.0.
+
+## Phase 5, part: missing linemen and defenders
+
+Done 2026-12-25. **Two small effects ship,** as `sim/models/absent.py`. They are not switched on in the engine yet. Without regular linemen an offense gains less per run, and offenses gain more after the catch against a defense that is missing starters. Sacks, scrambles and completions showed nothing reliable.
+
+### What ships
+
+| Effect | Per missing starter | z, 2021-23 | z, 2024-26 | Gain, 2021-23 | Gain, 2024-26 |
+|---|---|---|---|---|---|
+| Offensive line out: run yards | -0.035 | 2.2 | 3.0 | 0.9 | 4.6 |
+| Defenders out: opponent's yards after catch | +0.032 | 3.7 | 2.6 | 7.0 | 3.2 |
+
+- Effects are on the logit scale, fitted on 2021 to 2023 and frozen. Gain is in log-likelihood on seasons the fit had not seen. Above zero beats no effect.
+- **In yards,** one missing lineman costs about 2.6 rushing yards a game (2.5%). One missing defender gives up about 1.9 passing yards. That is with average teams and no betting line.
+- **How often it matters:** the line is missing at least one full starter by this count in about one game in seven.
+
+### What was tried
+
+18 ideas, each with three ways of counting who is missing, so 54 tests. Every test starts from the shipped team effects and holds a change of quarterback fixed. The rule, written down before the results: z above 1.64 in the expected direction on 2021 to 2023 and a gain on held-out seasons, then the same again on 2024 to 2026.
+
+| Asked for | Result |
+|---|---|
+| Line out: run yards | Ships |
+| Line out: sacks | 3 to 6% more by one count, but within luck, and the other two counts disagree |
+| Line out: scrambles | Slightly fewer, the opposite of what was expected |
+| Defenders out: yards after catch | Ships |
+| Defenders out: completions | Right direction, too small to confirm |
+| Defenders out: run yards | Passed early (z = 2.7), fell just short later (z = 1.6) |
+
+### How sure is this
+
+- **Luck across 54 tries:** with absences shuffled between teams, at least one effect shipped in 11% of runs. The yards-after-catch effect also beats the strictest bar, the best early z that luck reaches one time in 20 (2.9). The run-yards effect does not on 2021 to 2023 alone; its case rests on holding up later.
+- **Placebo:** an offense's own missing defenders do not change its run yards (z = 1.3), and the other team's missing linemen do not either (z = 0.4). For yards after catch, the two placebos came out at z = -1.7 and -1.2.
+- **Not just bad teams:** both effects stay when each team is compared only with itself in the same season (z = -2.7 and 4.2).
+- **One caution:** for run yards, next week's absences predict this week's result better than this week's do (z = -3.3 against -1.5 when both are used). Linemen hurt during the game would cause that, and the link fades for absences two and three weeks away. So the true effect of a known absence could be smaller than the table says.
+- **One choice was close.** For linemen, counting the injury report alone and counting everyone unavailable gained the same on 2021 to 2023 (0.9 each). I took the second, which had the higher z there. I had already seen that it also did better later.
+- **Weak spot:** sacks and scrambles are rare, so a real effect of 0.05 would score only z = 1 to 2 here. "Nothing reliable" does not mean "no effect" for those two.
+
+### What the betting line says
+
+The line already lowers an offense by 0.6 to 0.7 points per missing lineman compared with our own rating, and real scores agree (0.6 in 2021 to 2023, 1.4 in 2024 to 2026). For linemen there is no reliable edge left against the line itself. Offenses did score 0.5 to 0.9 points more than the line expected per missing defensive back (z = 1.3 and 1.9), which is a hint among 24 comparisons, not a finding. Once a game is aimed at the line, this effect mostly changes how the points are scored, with less from the run, and hardly changes how many.
+
+### How it works
+
+- **Starter:** played at least half his side's snaps in two or more games over the past year, and in his typical recent game.
+- **Missing:** inactive, on a reserve list, or listed out or doubtful. Players who were cut or traded do not count.
+- **Linemen** count by their share of the team's recent snaps, so someone out for two months counts for little: the team's rating already reflects playing without him.
+- **Defenders** count as the number missing now, less the team's own recent average. A defense getting starters back is credited.
+- **Timing:** shifts are zero until a team names who is out, or until the day before the game. Counted 20 hours before kickoff, the run-yards effect is as strong (z = 2.4 later), while yards after catch no longer beats no effect in 2024 to 2026. Runs after the inactive list matter most for that one.
+- **Not covered:** how good the missing player is. Every starter counts the same, because no free source rates linemen every week.
+- The full game replay has not been run with these effects. That happens in the combined Phase 5 backtest. Its 2021 to 2023 results will flatter them slightly, because they were fitted there.
+
+```
+python -m sim.backtest.tune      # writes the team leftovers the test starts from
+python -m sim.backtest.absent    # a few seconds. --write saves the effects
+```
+
+## Phase 5, part: market anchoring and grading
+
+Finished 2026-12-25. This covers the market prior and the grading tools. It was tested before weather and players were combined with it. The final numbers are in the Phase 5 section above.
+
+### Games: aim at the closing line
+
+The engine can now be steered toward any mix of our own team rating and the market. Our rating earned no share next to the closing line, so the target is the line itself.
+
+| Share of our rating that fits best (standard error) | 2021-23 | 2024-26 |
+|---|---|---|
+| Margin | +0.02 (0.14) | -0.21 (0.13) |
+| Total | -0.04 (0.15) | -0.08 (0.15) |
+
+The choice was made on 2021 to 2023. A share is used only when it is more than two standard errors above zero. With no public line, our own rating is used unchanged.
+
+Regular-season games, 2,000 sims each, every week fitted only on what was public before it:
+
+| Average miss | Margin, 2021-23 | Margin, 2024-26 | Total, 2021-23 | Total, 2024-26 | Win Brier, 2021-23 | Win Brier, 2024-26 |
+|---|---|---|---|---|---|---|
+| Aimed at the line | 9.80 | 9.57 | 10.43 | 10.16 | 0.2153 | 0.2083 |
+| Aimed at our rating | 10.14 | 10.08 | 10.81 | 10.51 | 0.2266 | 0.2214 |
+| The closing line itself | 9.81 | 9.56 | 10.47 | 10.15 | 0.2155 | 0.2078 |
+
+- **Margin target met.** The limit was 0.3 points behind the closing line; the gap is 0.01. This comes from copying the line, not from beating it.
+- **No edge on spreads or totals.** Against the closing line in 2024 to 2026 the picks went 391-361-12 on spreads and 371-390-3 on totals. That is what chance gives.
+- **The spread of results is about right.** In 2024 to 2026, 81.0% of margins and 80.3% of totals fell inside the 80% range.
+- **Win chances match the moneyline** to about 2 points on average, though the moneyline is never used.
+- **Player volume gains too.** Team passing yards miss by less when aimed at the line (RMSE 66.97 against 68.96 in 2024 to 2026, z = 5.8), and so do completions. Carries and plays hardly change. Sacks were slightly worse in 2021 to 2023 (z = 2.1).
+- **Games have beaten the total** by 1.3 points on average since 2024. In 2021 to 2023 the simulator was 0.2 too high. No correction is applied, because the tuning seasons do not support one.
+
+Anchor last, after quarterbacks, injuries, weather and matchups. The closing line already includes them. A line from earlier in the week knows less, and our rating might deserve some weight then. That cannot be tested, because the free sources keep only the closing line.
+
+### Players: how grading works
+
+Every model writes the same file: one whole distribution per game, player and stat. The grader refuses files that hold anything from after kickoff.
+
+- **Voids and pushes.** A player with no offensive snap is void. A player who took a snap and recorded nothing counts as zero. Pushes are left out.
+- **Ranges.** A plain "was it inside" check reads too high for small counts such as touchdowns. The grader splits a result that sits on the edge of a range, so a correct forecast scores exactly 50% and 80%.
+- **Significance.** All props from one game count as one draw, because they move together.
+- **Seasons without lines.** 2021 to 2025 use made-up lines at each player's recent median. These are much easier to beat than a bookmaker's.
+
+### The bar: the current model on 2026 DraftKings lines
+
+| | Props | Brier, last line | Brier, opening line | Inside 50% | Inside 80% |
+|---|---|---|---|---|---|
+| `props-model.js` | 5,265 | 0.2645 | 0.2610 | 49.7% | 79.6% |
+| The same, pulled toward the line | 5,265 | 0.2492 | 0.2491 | | |
+| Always saying 50% | 5,265 | 0.2500 | 0.2500 | | |
+
+This matches the 0.265 and 0.261 from Phase 0, which came from separate code. The small gain over 50% comes from overs winning only 46.5% of the time, not from knowing more than the book.
+
+Lines moved toward the current model 1,662 times and away 1,215 times after opening. It knows something the opening line does not, but not enough to be right against it.
+
+### The simulator so far, 2021 to 2023
+
+Graded from the file written by the Phase 4 work, before any market anchoring, on 32,768 made-up lines:
+
+- Brier 0.2226. 50.3% of results were inside the 50% range and 79.9% inside the 80% range.
+- Seven of ten calibration buckets are within 3 points. The other three (10-20%, 70-80%, 80-90%) are off by 3 to 4.
+- Passing stats have ranges that are a little narrow (75% inside the 80% range).
+
+These are the seasons the settings were chosen on, so they flatter it. The test that counts is 2026 against real lines, next to `props-model.js`. It is in the Phase 5 section above.
+
+### Two corrections, one switched on
+
+| Correction | What it does | Evidence so far |
+|---|---|---|
+| Level and width | Bends each stat's distribution using earlier results | Brier 0.2226 to 0.2227, so no gain overall. It fixes the narrow ranges for attempts and completions and leaves one bucket off by more than 3 points |
+| Pull toward the line | Learns how far to believe the model over the book, then slides the distribution | Takes the current model from 0.2645 to 0.2492 |
+
+Both change the whole distribution, so the chart, the ranges and every alternate line stay consistent. Both learn only from weeks already finished.
+
+The second one matters for the 3-point calibration target. At the book's own line, a model is calibrated only if its disagreements with the book are right as often as it says. The current model fails that in six of its seven buckets with 100 or more props, although its ranges are fine. The simulator turned out to have the same problem, so this correction is now on (see the Phase 5 section above). The first one stays off.
+
+### Limits
+
+- "Last" lines are probably closing lines, but some were updated after kickoff (see Phase 0). Results are given for opening lines too.
+- One season of lines is thin for a single passing stat, at about 250 props.
+- There are no prices, so the book's own Brier score and profit cannot be computed.
+
+### Commands
+
+```
+python -m sim.calibrate.market                                  # share of our rating against the line
+python -m sim.backtest.market --seasons 2025                    # replay a season, about 5 minutes on 4 cores
+python -m sim.backtest.lines sim/cache/backtest/market/scores_market_*.parquet
+python -m sim.backtest.props --old --trust-lines                # the current model
+python -m sim.backtest.props new.parquet --against old          # a new model on the same props
+python -m sim.backtest.record --props new.parquet --games ...   # the site's Track record file
+```

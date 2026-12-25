@@ -68,10 +68,32 @@ def test_a_planted_future_row_is_invisible(store):
     assert len(Store({"injuries": pl.concat([store.table("injuries"), early])}).view(at).read("injuries").filter(pl.col("full_name") == "PLANTED")) == 1
 
 
+def too_early(df, built):
+    """Rows marked public before their game can be over. Normally that means kickoff plus five hours.
+
+    A score that was already posted when the store was built was public by then, so the build time is accepted too, but
+    never less than two and a half hours after kickoff.
+    """
+    ends = pl.col("kickoff") + timedelta(hours=5)
+    posted = pl.max_horizontal(pl.lit(built), pl.col("kickoff") + timedelta(hours=2, minutes=30))
+    return df.filter(pl.col("as_of") < pl.min_horizontal(ends, posted))
+
+
 @pytest.mark.parametrize("name", ["plays", "player_week", "snaps", "ftn", "results"])
 def test_nothing_from_a_game_is_public_before_it_ends(store, name):
-    df = store.table(name)
-    assert len(df.filter(pl.col("as_of") < pl.col("kickoff") + timedelta(hours=5))) == 0
+    built = utc(json.loads((ROOT / "meta.json").read_text())["built"])
+    assert len(too_early(store.table(name), built)) == 0
+
+
+def test_the_early_result_check_still_catches_leaks():
+    """Houston at Philadelphia, week 16 of 2026: final at 04:16, store built at 05:01, under five hours after kickoff."""
+    kickoff, built = utc("2026-12-25T01:15Z"), utc("2026-12-25T05:01:07Z")
+    row = lambda as_of: pl.DataFrame({"kickoff": [kickoff], "as_of": [as_of]})
+    second = timedelta(seconds=1)
+    assert len(too_early(row(built), built)) == 0
+    assert len(too_early(row(built - second), built)) == 1                    # public before anyone could have loaded it
+    assert len(too_early(row(kickoff + timedelta(hours=1)), kickoff + timedelta(hours=1))) == 1  # a score from a game still going on
+    assert len(too_early(row(kickoff + timedelta(hours=5) - second), built + timedelta(days=30))) == 1  # an old game
 
 
 def test_observed_weather_is_never_a_pregame_input(store):
@@ -156,3 +178,23 @@ def test_league_fit_ignores_later_plays(store):
     a = fit(store.view(at).read("plays"), at)
     b = fit(Store({"plays": store.table("plays").filter(pl.col("season") <= 2025)}).view(at).read("plays"), at)
     assert all(np.array_equal(a[k], b[k]) for k in a)
+
+
+def test_team_models_ignore_later_games(store):
+    """The whole team pipeline, from raw plays to simulated scores, with everything after the moment replaced by nonsense."""
+    from sim.project import project
+    game = "2024_15_BUF_DET"
+    at = pregame(store.table("schedule").filter(pl.col("game_id") == game)["kickoff"][0])
+    a, b = (project(s, game, at, sims=300, seed=4, step_sims=0) for s in (store, poisoned(store, at)))
+    assert (a.game.score == b.game.score).all() and all((a.box[k] == b.box[k]).all() for k in a.box)
+    with pytest.raises(ValueError):
+        project(store, game, at + timedelta(seconds=1), sims=10)
+
+
+def test_the_current_model_can_be_graded_on_real_lines(store):
+    from sim.backtest import props
+
+    old = props.check(props.old_model(store), store)
+    rows = props.settled(props.grade(old, props.actuals(store, [2026]), props.book_lines(store)))
+    # Phase 0 counted 5,252 of these by separate code, through week 15.
+    assert len(rows) > 5200 and set(rows["stat"]) == set(props.FLOOR) and rows["p_last"].is_between(0, 1).all()
