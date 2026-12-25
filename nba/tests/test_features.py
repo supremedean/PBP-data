@@ -1,0 +1,70 @@
+"""A projection must not see its own game or a later one."""
+from datetime import datetime, timedelta, timezone
+
+import numpy as np
+import pytest
+
+from nba import features as F
+from nba import ingest
+
+TIP = datetime(2026, 1, 10, 0, 30, tzinfo=timezone.utc)
+
+
+def man(i, minutes=24., points=5, reason=None):
+    return {"player": i, "name": f"P{i}", "pos": "G", "minutes": minutes, "starter": i % 10 < 5, "reason": reason, "two_a": 2. * points, "two_m": float(points), **{s: 1. for s in F.STATS[2:]}}
+
+
+def game(i, tip):
+    return {"game_id": i, "season": 2026, "tip": tip, "home_id": 1, "away_id": 2}
+
+
+def fake(monkeypatch, games):
+    import polars as pl
+
+    rows = [r | {"game_id": g["game_id"], "team_id": t} for g, points in games for t in (1, 2) for r in [man(t * 10 + k, points=points) for k in range(10)]]
+    monkeypatch.setattr(F, "load", lambda seasons: (pl.DataFrame([g for g, _ in games]).sort("tip"), pl.DataFrame(rows, infer_schema_length=None)))
+    return {g["game_id"]: sides for g, sides, _ in F.walk([2026])}
+
+
+def test_later_games_change_nothing(monkeypatch):
+    first = [(game(1, TIP), 5), (game(2, TIP + timedelta(days=2)), 5)]
+    a = fake(monkeypatch, first + [(game(3, TIP + timedelta(days=4)), 5)])
+    b = fake(monkeypatch, first + [(game(3, TIP + timedelta(days=4)), 50)])
+    assert str(a) != "" and [f for _, _, f in a[3]] == [f for _, _, f in b[3]]  # not its own result either
+    assert [f for _, _, f in a[2]] == [f for _, _, f in b[2]]
+
+
+def test_a_game_still_being_played_is_not_known(monkeypatch):
+    early = fake(monkeypatch, [(game(1, TIP), 5), (game(2, TIP + timedelta(hours=3)), 5)])
+    late = fake(monkeypatch, [(game(1, TIP), 5), (game(2, TIP + timedelta(hours=4)), 5)])
+    assert early[2][0][2][0]["games"] == 0 and late[2][0][2][0]["games"] == 1
+
+
+def test_only_the_named_absentees_are_out():
+    rows = [man(1), man(2, 0., reason="COACH'S DECISION"), man(3, 0., reason="LEFT ANKLE SPRAIN"), man(4, 0., reason=None)]
+    assert [r["player"] for r in F.available(rows)] == [1, 2]
+
+
+def test_teammates_out_add_minutes():
+    s = F.State()
+    for k in range(6):
+        s.add(game(k, TIP + timedelta(days=2 * k)), [(1, [man(i) for i in range(10, 20)]), (2, [man(i) for i in range(20, 30)])])
+    later = game(9, TIP + timedelta(days=14))
+    full, short = (s.before(later, 1, [man(i) for i in range(a, 20)]) for a in (10, 12))
+    assert full[-1]["gone_same"] == 0 and short[-1]["gone_same"] == pytest.approx(48)
+
+
+def test_closing_line_ignores_live_odds_and_prices():
+    book = lambda name, spread, total: {"provider": {"name": name}, "homeTeamOdds": {"close": {"pointSpread": {"american": spread}}}, "close": {"total": {"american": total}}}
+    assert ingest.closing([book("A", "-4.5", "230.5"), book("B", "-5.5", "231.5"), book("A - Live Odds", "+20.5", "180.5"), book("C", "-110", "-110")]) == (-5.0, 231.0)
+    assert ingest.closing([book("A", "PK", "220")]) == (0.0, 220.0)
+    assert ingest.closing([]) == (None, None)
+
+
+def test_no_available_man_is_dropped_from_240_minutes():
+    from nba import players
+    s = F.State()
+    for k in range(6):
+        s.add(game(k, TIP + timedelta(days=2 * k)), [(1, [man(i) for i in range(10, 20)]), (2, [man(i) for i in range(20, 30)])])
+    _, m, play, *_ = players.side(s.before(game(9, TIP + timedelta(days=14)), 1, [man(i) for i in range(10, 20)]), players.params())
+    assert (m * play).sum() == pytest.approx(240, abs=1) and np.all((0 < play) & (play < 1))
