@@ -1165,3 +1165,24 @@ Built 2026-12-25. The simulator gave underdogs too good a chance to win: 35.5% o
 ```
 python -m sim.backtest.leads      # about 3 minutes; prints the pull that fits
 ```
+
+## Best plays
+
+Built 2026-12-25 at Dean's request. The Simulator tab has a Best plays page for each league with three lists for one day: players projected at least 10% over their season average, projected leaders by stat, and the props where the simulator is furthest from the book. The first list also replaced "What moves together" on game pages.
+
+**Why that section went.** Its link was measured over every sim, but "Both" counted only sims in which both men played. So a starter and his own backup came out as a strong pair (Jordan Love and Tyrod Taylor, −0.42) although the backup plays in 11% of sims.
+
+**Own numbers.** All three lists use the simulator's projection before the pull toward the book. With the pulled numbers, the same player could lead the above-average list and the unders at once.
+
+**Replay of 2026-27** (`sim/backtest/plays.py`, `nba/plays.py`):
+
+| | NFL | NBA |
+|---|---|---|
+| Players 10% over their average: beat that average | 55% (others 37%) | 57% (others 40%) |
+| The same players: went over the book's line | 48.4% (every listed player 47.8%) | 49.7% (49.2%) |
+| Ten biggest gaps a day: won | 56.8% of 500 (unders 61%, overs 44%) | 51.0% of 400 |
+| Return per $1 | Not known: no free source has NFL prop prices | −3.4¢, range −12.8 to +5.9 |
+
+- The first list finds players set for more than usual, but the line already knows.
+- The NFL gap result is above the 52.4% that −110 needs. It is not proof: 2026 had been looked at before, most winners were unders, and unders often cost more than −110.
+- The page states these results next to the lists and calls no bet a pick.

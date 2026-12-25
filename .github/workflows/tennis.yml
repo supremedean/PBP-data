@@ -1,0 +1,44 @@
+name: Update tennis
+
+# Past results, rankings, ratings and serve stats for the Tennis tab. Live scores do not need this: the page asks ESPN itself.
+# It writes only data/tennis. To stop it, disable this workflow under Actions.
+
+on:
+  schedule:
+    # Twice a day: after play in the Americas, and after play in Asia and most of Europe. GitHub often starts these late.
+    - cron: '41 7 * * *'
+    - cron: '41 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-tennis
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Results older than a month never change, so they are downloaded once and kept here, not in the repository.
+      - uses: actions/cache@v4
+        with:
+          path: tennis/cache
+          key: tennis-${{ github.run_id }}
+          restore-keys: tennis-
+      - run: python -m tennis.build
+      - name: Commit and push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/tennis
+          git diff --staged --quiet && exit 0
+          git commit -m "Update tennis results and ratings"
+          git push || (git pull --rebase && git push)

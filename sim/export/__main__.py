@@ -9,7 +9,9 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import numpy as np
+import polars as pl
 
+from ..backtest.players import finished
 from ..calibrate import trust as belief
 from ..engine.cast import CODES
 from ..features import context
@@ -21,6 +23,7 @@ from . import game, replay, rerun, sample, stats
 
 ROOT = Path(__file__).resolve().parents[2]
 # Our own step names -> what the page shows: a label short enough for a phone, and what it means.
+SEASON = {"PASSY": "pass_yards", "CMP": "completions", "ATT": "pass_att", "PASSTD": "pass_td", "RUSHY": "rush_yards", "RUSH": "carries", "RECY": "rec_yards", "REC": "receptions"}
 STEPS = {"two average teams": ("Average teams", "Two league-average teams on a neutral field"),
          "team strength and style": ("Team strength", "How good each team is and how it likes to play"),
          "weather, rest and missing linemen or defenders": ("Conditions", "The weather, days off, travel, and starters on the offensive line or defense who are out"),
@@ -83,6 +86,13 @@ def people(cast):
     return players, slots, kickers
 
 
+def season_averages(view, season):
+    """{player: {"games": how many he has played this season, stat: his average in them}}, from the games finished by then."""
+    d = finished(None, view).filter(pl.col("season") == season).with_columns(td=pl.col("rush_td") + pl.col("rec_td"))
+    d = d.group_by("gsis_id").agg(pl.len().alias("games"), *[pl.col(c).mean().alias(k) for k, c in {**SEASON, "TD": "td"}.items()])
+    return {r.pop("gsis_id"): {"games": r.pop("games"), **{k: game.r(v, 2) for k, v in r.items() if v > 0}} for r in d.iter_rows(named=True)}
+
+
 def by_player(means, slots, count):
     """A step's box score averages under the site's stat names: {stat: [one per player]}. None before players are added."""
     if means is None:
@@ -99,6 +109,9 @@ def by_player(means, slots, count):
 def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "sim", models=None):
     p = project(store, game_id, at, sims, seed, models=models)
     g, view, (players, slots, kickers) = p.info, store.view(p.at), people(p.cast)
+    usual = season_averages(view, g["season"])
+    for x in players:
+        x["season"] = usual.get(x["id"])
     log = stats.attach(p.log, slots, kickers)
     snaps = np.zeros((len(players), sims), int)
     for s, j in zip(*np.nonzero(slots >= 0)):
@@ -130,7 +143,6 @@ def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "si
 
 
 def out_list(view, game_id, team):
-    import polars as pl
     d = context.injury_report(view, game_id).filter((pl.col("team") == team) & pl.col("report_status").is_in(["Out", "Doubtful"]))
     who = view.latest("rosters", ["game_id", "gsis_id"]).filter(pl.col("team") == team).sort("as_of").unique("gsis_id", keep="last").select("gsis_id", "full_name", "position")
     return d.join(who, on="gsis_id").sort("full_name").select("full_name", "position", "report_status").rows()
