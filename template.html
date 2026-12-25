@@ -5350,7 +5350,7 @@ document.getElementById("tableBody").addEventListener("click",async e=>{
 });
 // ---------- PROP TRACKER (in the vault) ----------
 // Turned off for now. Set to true to bring back the game page tracker and "Your props" on Home.
-// Set to true to bring back the Player Props tab, or a separate First TD tab. First TD always opens from the Simulator.
+// Set to true to bring back the Player Props tab, or the First TD tab. First touchdown odds stay on each game's page either way.
 const PLAYER_PROPS=false,FIRST_TD_TAB=false;
 if(!PLAYER_PROPS)document.body.classList.add("noProps");
 if(!FIRST_TD_TAB)document.body.classList.add("noFirstTd");
@@ -6435,7 +6435,7 @@ let phoneFilterKey="all|all||all";
  view.append(aside,main);}
 document.getElementById("boxScoreBody").addEventListener("click",()=>{phoneFilterKey=[state.playerFilter,state.category,state.search,state.quarter].join("|");},true);
 function renderPhone(){
- const current=state.view==="home"||state.view==="today"?state.view:state.view==="research"?"props":state.view==="firsttd"?(FIRST_TD_TAB?"firsttd":"sim"):state.view==="sim"?"sim":state.league;
+ const current=state.view==="home"||state.view==="today"?state.view:state.view==="research"?"props":state.view==="firsttd"?"firsttd":state.view==="sim"?"sim":state.league;
  for(const b of phoneTabs.children)b.dataset.go===current?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current");
  if(state.view!=="explorer"){phoneGameId="";return;}
  const g=getCurrentGame();
@@ -6485,7 +6485,7 @@ function render() {
   previewRoot.classList.toggle("hidden",state.view!=="preview");
   researchRoot.classList.toggle("hidden",state.view!=="research");
   researchButton.setAttribute("aria-pressed",String(state.view==="research"));
-  // First TD, a section of the Simulator, lives in firsttd-page.js.
+  // The First TD tab lives in firsttd-page.js.
   firsttdRoot.classList.toggle("hidden",state.view!=="firsttd");
   firsttdButton.setAttribute("aria-pressed",String(state.view==="firsttd"));
   document.body.classList.toggle("onFirstTd",state.view==="firsttd");
