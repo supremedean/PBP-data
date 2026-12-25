@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from sim.calibrate import distribution, trust as belief
 from sim.engine import game as gm
 from sim.engine.cast import CODES, SLOTS
 from sim.export.__main__ import by_player, versions
@@ -158,7 +159,28 @@ def test_steps_end_at_the_projection_and_start_players_where_they_enter():
     f = game.factors((), who, kept, share, steps, (3.5, 44, {"RECY": np.array([4, 5, 20])}))
     assert f["from"] == 1 and set(f["players"]) == {"a", "c"} and f["players"]["a"] == {"RECY": [1, 3]}
     assert np.isclose(sum(f["players"]["c"]["RECY"]), 25) and np.isclose(sum(f["margin"]), 3.5) and np.isclose(sum(f["total"]), 44)
-    assert game.factors((), who, kept, share, steps[:2], (3.5, 44, {}))["players"] == {}  # no betting line, so nothing changes after players enter
+
+
+def test_lines_pull_a_players_whole_distribution(cast):
+    """The correction moves the counts themselves, keeps the raw chance for grading, and leaves everything without a line alone."""
+    log, snaps, who = cast
+    lines, meta, trust = sample.lines(log, SIMS, who, snaps), {"game": "x"}, {"lift": -.05, "trust": .25}
+    steps = [("Average teams", "", 22, 21, None), ("Players", "", 24, 20, {"RECY": np.ones(len(who))})]
+    before, after = (game.build(log, SIMS, who, meta, lines, snaps, steps=steps, trust=t) for t in (None, trust))
+    moved = 0
+    for p, q in zip(before["players"], after["players"]):
+        for k, x in p["stats"].items():
+            y = q["stats"][k]
+            assert sum(x["n"]) == sum(y["n"]) and np.isclose(sum(after["factors"]["players"].get(p["id"], {}).get(k, [y["mean"]])), y["mean"], atol=.03)
+            if "line" not in x:
+                assert x == y
+                continue
+            low, probs = belief.apply(x["from"], np.array(x["n"]) / sum(x["n"]), x["line"]["value"], trust)
+            assert y["line"]["raw"] == x["line"]["raw"] == pytest.approx(x["line"]["over"] / (1 - x["line"]["push"]), abs=2e-4)
+            assert y["line"]["over"] == pytest.approx(1 - distribution.at_most(low, probs, x["line"]["value"]), abs=.5 / sum(x["n"]) + 1e-4)
+            assert abs(y["line"]["over"] - .5) <= abs(x["line"]["over"] - .5) + .03
+            moved += x["n"] != y["n"]
+    assert moved > 10 and before["meta"]["trust"] is None and before["margin"] == after["margin"] and before["team"] == after["team"]
 
 
 def test_versions_change_with_any_input(tmp_path):

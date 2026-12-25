@@ -57,7 +57,7 @@ A distribution with a market line also has `line`:
 | Key | Contents |
 |---|---|
 | `schema`, `sample` | 1, and true for made-up data |
-| `meta` | `game`, `espn`, `season`, `week`, `kickoff`, `as_of`, `sims`, `seed`, `versions`, `neutral`, `venue`, `roof`, `home` and `away` (`abbr`, `name`, `color`), `market` (`home_by`, `total`, `at`, `book`), `weather`, `out` (`name`, `team`, `pos`, `status`), `unused` (inputs shown but not used in the projection), optional `inactives` (`at`, `home` and `away` lists of names) |
+| `meta` | `game`, `espn`, `season`, `week`, `kickoff`, `as_of`, `sims`, `seed`, `versions`, `neutral`, `venue`, `roof`, `home` and `away` (`abbr`, `name`, `color`), `market` (`home_by`, `total`, `at`, `book`), `weather`, `trust` (the correction toward the book, or null when it was not applied), `out` (`name`, `team`, `pos`, `status`), `unused` (inputs shown but not used in the projection), optional `inactives` (`at`, `home` and `away` lists of names) |
 | `win` | `home`, `away`, `tie`, adding to 1, and `overtime` |
 | `margin`, `total` | Distributions, home minus away for margin. `line.over` on margin means the home team covers |
 | `score` | `home` and `away` distributions |
@@ -77,6 +77,9 @@ A distribution with a market line also has `line`:
 
 **Player stats:** the site's keys, `PASSY CMP ATT PASSTD RUSHY RUSH RECY REC`, plus `INT RUSHTD RECTD TGT LONGREC LONGRUSH TD FGM KPTS SNAPS`.
 `TD` counts rushing and receiving touchdowns, so P(anytime) is 1 minus the share at zero. Scrambles and kneels count as carries, as the NFL counts them.
+When `meta.trust` is set, every player stat with a line has been corrected toward that line (`sim/calibrate/trust.py`): counts, range, average, `line.over` and `alts` alike.
+`line.raw` is the simulator's own P(over) before that, with pushes left out. Weekly grading refits the correction on it. Corrected stats no longer add up to the team exactly.
+A player's list in `factors` then ends with one more step for the correction, which the margin and total don't have.
 A stat a player almost never records (mean under 0.02) is left out.
 
 ## Replay file
