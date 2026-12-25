@@ -33,6 +33,19 @@ def team_of(side):
     return {"id": int(t["id"]), "abbr": t["abbreviation"], "name": t["displayName"], "color": "#" + (t.get("color") or "53667e").lower()}
 
 
+def prices(o):
+    """The six American prices in ESPN's odds for one game, named as in sim.backtest.edges, or None if any is missing."""
+    out = {}
+    for name, block, side in (("home_spread_odds", "pointSpread", "home"), ("away_spread_odds", "pointSpread", "away"), ("home_moneyline", "moneyline", "home"),
+                              ("away_moneyline", "moneyline", "away"), ("over_odds", "total", "over"), ("under_odds", "total", "under")):
+        text = str((((o.get(block) or {}).get(side) or {}).get("close") or {}).get("odds") or "").replace("+", "").upper()
+        try:
+            out[name] = 100 if text == "EVEN" else int(text)
+        except ValueError:
+            return None
+    return out if all(abs(v) >= 100 for v in out.values()) else None
+
+
 def events(first, last):
     """Every regular season and playoff game from one Eastern date to another, from ESPN's scoreboard."""
     out, day = [], first
@@ -47,7 +60,7 @@ def events(first, last):
             line = o.get("spread"), o.get("overUnder")
             sane = None not in line and abs(line[0]) <= 30 and 170 <= line[1] <= 290
             out.append({"game_id": int(e["id"]), "season": CURRENT, "tip": tip_of(e), "home_id": home["id"], "away_id": away["id"], "home": home, "away": away,
-                        "spread": float(line[0]) if sane else None, "total": float(line[1]) if sane else None, "book": (o.get("provider") or {}).get("name", "").replace("Draft Kings", "DraftKings"),
+                        "prices": prices(o) if sane else None, "spread": float(line[0]) if sane else None, "total": float(line[1]) if sane else None, "book": (o.get("provider") or {}).get("name", "").replace("Draft Kings", "DraftKings"),
                         "state": e["status"]["type"]["name"], "venue": (c.get("venue") or {}).get("fullName"), "neutral": bool(c.get("neutralSite"))})
         day += timedelta(days=1)
     return out

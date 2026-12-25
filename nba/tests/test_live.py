@@ -178,7 +178,28 @@ def test_a_finished_game_is_graded_once(tmp_path, files):
     assert got["props"]["all"]["n"] == n > 0 and got["props"]["all"]["old"] == pytest.approx(n / 4)
     assert record.grade_live(tmp_path, {"900": got}, {900: ((110, 100), real)}, old) == {}
     page = record.record(json.loads(record.BACKTEST.read_text()) + [got], "2027-01-10T00:00:00Z")
+    assert page["bets"]["games"] == (past["bets"] is not None) and page["bets"]["past"] is None
     assert page["weeks"][-1]["live"] and not page["weeks"][0]["live"] and page["games"]["n"] == 300
+
+
+def test_odds_from_the_scoreboard():
+    side = lambda x: {"close": {"odds": x}}
+    o = {"pointSpread": {"home": side("-107"), "away": side("-113")}, "moneyline": {"home": side("EVEN"), "away": side("+101")}, "total": {"over": side("-108"), "under": side("-112")}}
+    assert feed.prices(o) == {"home_spread_odds": -107, "away_spread_odds": -113, "home_moneyline": 100, "away_moneyline": 101, "over_odds": -108, "under_odds": -112}
+    assert feed.prices(o | {"total": {"over": side("OFF"), "under": side("-112")}}) is None and feed.prices({}) is None
+
+
+def test_liked_bets_are_kept_and_settled():
+    odds = {"home_spread_odds": -110, "away_spread_odds": -110, "home_moneyline": -200, "away_moneyline": 170, "over_odds": -110, "under_odds": -110}
+    score = np.array([[110, 100]] * 80 + [[100, 104]] * 20)  # the home team wins 80% and covers 5; 80% land on 210, 20% on 204
+    game = {"spread": -5., "total": 208., "prices": odds}
+    bets = export.liked(game, score)
+    assert [(b["market"], b["side"]) for b in bets] == [("spread", 0), ("win", 0), ("total", 0)] and all(b["said"] > 0 for b in bets)
+    assert export.liked(game | {"prices": None}, score) is None
+    assert [b["got"] for b in record.settle(bets, (108, 105))] == [-1., .5, .9091]  # won by 3, on 213
+    assert [b["got"] for b in record.settle(bets, (106, 101))] == [0., .5, -1.]  # won by exactly 5, on 207
+    out = record.followed(record.settle(bets, (108, 105)))
+    assert out["all"]["n"] == 3 and out["win"]["record"] == [1, 0, 0] and out["favorites"]["n"] == 1 and record.followed([])["all"] == {"n": 0}
 
 
 # ---- replays

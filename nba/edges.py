@@ -21,6 +21,7 @@ from sim.backtest.edges import BETS, sides, summary
 
 from . import features, ingest, players
 from .project import simulate
+from .record import FAVORITE
 
 SEASONS = range(2024, 2028)
 BOOKS = ("DraftKings", "ESPN BET", "Caesars Sportsbook (New Jersey)", "MGM")  # the first one with every closing price is used
@@ -108,7 +109,8 @@ def grade(out):
     if out:
         chosen = d.filter(pl.col("said") > 0)
         with open(out, "w", encoding="utf-8") as f:
-            json.dump({"schema": 1, "league": "nba", "from": SEASONS[0] - 1, "to": SEASONS[-1] - 1, "games": games, "sims": SIMS, "markets": {m: summary(chosen.filter(pl.col("market") == m)) for m in BETS}}, f, indent=1)
+            json.dump({"schema": 1, "league": "nba", "from": SEASONS[0] - 1, "to": SEASONS[-1] - 1, "games": games, "sims": SIMS, "markets": {m: summary(chosen.filter(pl.col("market") == m)) for m in BETS},
+                       "groups": {"all": summary(chosen), "favorites": summary(chosen.filter(pl.col("market") == "win", pl.col("book") >= FAVORITE))}}, f, indent=1)
             f.write("\n")
 
 

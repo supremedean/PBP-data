@@ -149,7 +149,8 @@ Built 2026-12-25 (`nba/edges.py`). ESPN keeps each game's closing prices: 4,413 
 
 - Taking every bet blindly returned −4.5¢, −4.5¢ and −5.6¢. The edges did no better, and worse on moneylines, where most were long shots. Books shade those prices more than an even split of their cut assumes.
 - 2026-27 alone came out ahead in all three, on 195 bets, with ranges that all include a loss.
-- So the game page shows the simulator next to the odds, gives this result, and shows no edge.
+- At Dean's request the game page shows the edge all the same, under a warning that gives this result.
+- **Tracked live from 2026-12-25.** Each run saves every bet with an expected gain, with its price, before the tip (`bets` in `data/sim-nba/past`). `nba/record.py` grades them the next morning and the Track record page shows the total. The groups were fixed beforehand: all bets, each market, and clear favorites to win (the book says 60% or more). The last group went 35-10 in the past test (+14.9¢, range −3.5 to +33.4) and was picked out after seeing the results, so only live games can confirm it.
 - The simulator was tuned on 2025-26, so this test is kind to it if anything.
 
 ## Next
