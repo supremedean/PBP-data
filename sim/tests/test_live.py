@@ -1,0 +1,273 @@
+"""The run planner, the publishing rules, inputs for coming games, and grading what was published."""
+import json
+from datetime import timedelta
+
+import polars as pl
+import pytest
+
+from sim import grade, live, plan
+from sim.ingest import live as inputs
+from sim.ingest.store import Store
+from sim.plan import Game, due, slots
+from sim.timeutil import iso, utc
+
+SUNDAY = utc("2026-12-27T18:00Z")   # 1 pm Eastern
+minutes = lambda n: timedelta(minutes=n)
+
+
+# ---- when to run
+
+def test_planned_times_follow_eastern_clock_through_daylight_saving():
+    # Clocks go back on 2026-11-01, between these daily runs for one game.
+    times = [t for t, kind in slots(Game("1", utc("2026-11-01T18:00Z"))) if kind == "daily"]
+    assert utc("2026-10-31T12:00Z") in times and utc("2026-11-01T13:00Z") in times
+    evenings = [t for t, kind in slots(Game("1", utc("2026-11-08T18:00Z"))) if kind == "injuries"]
+    assert evenings == [utc("2026-11-05T01:30Z"), utc("2026-11-06T01:30Z"), utc("2026-11-07T01:30Z")]
+
+
+def test_a_london_morning_game_gets_its_pregame_runs():
+    kickoff = utc("2026-10-11T13:30Z")   # 9:30 am Eastern
+    pregame = [t for t, kind in slots(Game("1", kickoff, inactives=True)) if kind == "pregame"]
+    assert pregame == [kickoff - minutes(90), kickoff - minutes(30)]
+    # The 8 am daily run falls inside that window and stays in order.
+    assert [t for t, _ in slots(Game("1", kickoff))] == sorted(t for t, _ in slots(Game("1", kickoff)))
+
+
+def test_a_late_start_catches_up_once():
+    start = utc("2026-12-27T19:19Z") - timedelta(days=1)   # a Saturday run that is hours late
+    g = Game("1", SUNDAY, done=utc("2026-12-26T01:40Z"))
+    [job] = due([g], start)
+    assert (job.kind, job.slot, job.sims) == ("daily", utc("2026-12-26T13:00Z"), plan.FULL_SIMS)
+    assert due([Game("1", SUNDAY, done=start)], start + minutes(60)) == []
+
+
+def test_missing_inactives_are_looked_for_again():
+    at = SUNDAY - minutes(79)
+    assert due([Game("1", SUNDAY, done=at - minutes(10))], at)[0].kind == "pregame"
+    assert due([Game("1", SUNDAY, done=at - minutes(10), inactives=True)], at) == []
+    assert due([Game("1", SUNDAY, done=at, inactives=True)], SUNDAY - minutes(30))
+
+
+def test_nothing_runs_at_or_after_kickoff_and_the_last_minutes_are_quick():
+    assert due([Game("1", SUNDAY)], SUNDAY) == [] and due([Game("1", SUNDAY)], SUNDAY + minutes(5)) == []
+    assert due([Game("1", SUNDAY)], SUNDAY - minutes(6))[0].sims == plan.QUICK_SIMS
+
+
+def test_replays_are_only_written_near_the_game_and_not_by_every_pregame_run():
+    daily = lambda day: due([Game("1", SUNDAY)], utc(f"2026-12-{day}T13:05Z"))[0].replay
+    assert not daily(24) and daily(26)
+    assert due([Game("1", SUNDAY)], SUNDAY - minutes(30))[0].replay
+    assert not due([Game("1", SUNDAY, replay=True)], SUNDAY - minutes(30))[0].replay
+
+
+def test_reads_the_site_schedule(tmp_path):
+    game = lambda i, t, **k: {"id": i, "startUtc": t, "statusName": "STATUS_SCHEDULED", "statusText": "", **k}
+    week = [game("1", "2026-12-27T18:00Z"), game("2", "2026-12-27T18:00Z", timeTbd=True), game("3", "2027-01-10T18:00Z"), game("4", "2026-12-27T18:00Z", statusName="STATUS_FINAL")]
+    (tmp_path / "s.js").write_text("(x=[]).push(" + json.dumps({"nflWeeks": {"16": week}}) + ")")
+    index = {"games": [{"espn": "1", "as_of": "2026-12-26T00:00:00Z", "inactives": True, "replay": None}]}
+    assert plan.games(utc("2026-12-26T12:00Z"), index, tmp_path / "s.js") == [Game("1", SUNDAY, utc("2026-12-26T00:00Z"), True, False)]
+
+
+# ---- the waiting loop, on a pretend clock
+
+class Clock:
+    def __init__(self, at):
+        self.at = utc(at)
+
+    def __call__(self):
+        return self.at
+
+    def sleep(self, seconds):
+        self.at += timedelta(seconds=seconds)
+
+
+def play(start, kickoffs, length, works=lambda j: True, begun=None):
+    clock, last, runs = Clock(start), dict(begun or {}), []
+
+    def work(jobs):
+        for j in jobs:
+            runs.append((iso(clock())[11:16], j.espn, j.kind))
+        good = {j.espn: {} for j in jobs if works(j)}
+        last.update({e: clock() for e in good})
+        clock.sleep(120)
+        return good
+
+    state = lambda at: [Game(e, k, last.get(e), at >= k - minutes(90), False) for e, k in kickoffs.items() if k > at]
+    return live.loop(length, work, state, clock, clock.sleep), runs, clock, last
+
+
+def test_a_morning_start_waits_and_hands_over_until_the_night_game():
+    games = {"early": SUNDAY, "late": utc("2026-12-27T21:25Z"), "night": utc("2026-12-28T01:20Z")}
+    start, last, runs, starts = "2026-12-27T13:37Z", {}, [], 0
+    while True:
+        again, new, clock, last = play(start, games, live.WAIT, begun=last)
+        runs, start, starts = runs + new, clock() + minutes(2), starts + 1
+        if not again:
+            break
+    assert [r for r in runs if r[2] == "pregame"] == [
+        ("16:30", "early", "pregame"), ("17:30", "early", "pregame"), ("19:55", "late", "pregame"), ("20:55", "late", "pregame"), ("23:50", "night", "pregame"), ("00:50", "night", "pregame")]
+    assert starts <= 4
+
+
+def test_a_game_that_fails_is_tried_twice_then_left_alone():
+    again, runs, *_ = play("2026-12-26T13:37Z", {"bad": SUNDAY, "good": SUNDAY}, live.WAIT, works=lambda j: j.espn == "good")
+    assert [r[1] for r in runs] == ["bad", "good", "bad"] and not again
+
+
+def test_a_quiet_start_does_nothing():
+    games = [Game("1", SUNDAY, done=utc("2026-12-23T13:05Z"))]
+    assert not live.anything_due(live.WAIT, games, utc("2026-12-23T14:37Z"))
+    assert live.anything_due(live.WAIT, games, utc("2026-12-24T13:00Z"))
+    assert live.anything_due(live.WAIT, [Game("1", SUNDAY, done=utc("2026-12-27T13:05Z"))], utc("2026-12-27T13:37Z"))
+
+
+# ---- what gets published
+
+def result(game="A", kickoff=SUNDAY, line=58.5, over=0.48, at="2026-12-26T13:00:00Z", players=8):
+    people = [{"id": f"{w}{i}", "team": w, "pos": "QB" if i == 0 else "WR", "p_play": 1, "stats": {"RECY": {"mean": 1, "q": [0] * 5, "from": 50, "n": [52, 0, 48], "line": {"value": line, "over": over, "push": 0}}}}
+              for w in ("home", "away") for i in range(players)]
+    return {"schema": 1, "sample": False, "meta": {"game": game, "season": 2026, "week": 16, "as_of": at, "kickoff": iso(kickoff), "home": {"abbr": "H"}, "away": {"abbr": "W"}}, "players": people,
+            "margin": {"from": -3, "n": [1, 0, 0, 0, 0, 0, 2]}, "total": {"from": 41, "n": [1, 0, 1, 1]}}
+
+
+def put(folder, main, replay=True):
+    (folder / "wk").mkdir(parents=True, exist_ok=True)
+    row = {"game": main["meta"]["game"], "kickoff": main["meta"]["kickoff"], "file": f"wk/{main['meta']['game']}.json", "replay": f"wk/{main['meta']['game']}-replay.json" if replay else None}
+    (folder / row["file"]).write_text(json.dumps(main))
+    if replay:
+        (folder / row["replay"]).write_text("{}")
+    return row
+
+
+def test_a_game_that_kicked_off_is_not_published(tmp_path, monkeypatch):
+    monkeypatch.setattr(live, "now", lambda: SUNDAY)
+    rows = [put(tmp_path / "out", result("A")), put(tmp_path / "out", result("B", SUNDAY + minutes(200)))]
+    live.copy(tmp_path / "out", tmp_path / "site", rows)
+    assert [g["game"] for g in live.read_index(tmp_path / "site")["games"]] == ["B"] and not (tmp_path / "site/wk/A.json").exists()
+
+
+def test_a_run_without_a_replay_keeps_the_old_one_and_old_games_leave_the_list(tmp_path, monkeypatch):
+    out, site = tmp_path / "out", tmp_path / "site"
+    monkeypatch.setattr(live, "now", lambda: SUNDAY - minutes(100))
+    live.copy(out, site, [put(out, result())])
+    live.copy(out, site, [put(out, result(at="2026-12-27T16:31:00Z"), replay=False)])
+    [row] = live.read_index(site)["games"]
+    assert row["replay"] == "wk/A-replay.json" and json.loads((site / row["file"]).read_text())["meta"]["as_of"] == "2026-12-27T16:31:00Z"
+    live.write_index(site, live.read_index(site), SUNDAY + timedelta(days=5))
+    assert live.read_index(site)["games"] == [] and (site / "wk/A.json").exists() and not (site / "wk/A-replay.json").exists()
+
+
+def test_the_first_line_we_saw_is_never_overwritten(tmp_path):
+    for line, over in ((58.5, 0.48), (61.5, 0.40)):
+        row = put(tmp_path, result(line=line, over=over))
+        live.keep_first(tmp_path / row["file"])
+    assert json.loads((tmp_path / "wk/first.json").read_text())["A"]["home1|RECY"] == ["2026-12-26T13:00:00Z", 58.5, 0.48]
+
+
+def test_results_without_players_or_from_after_kickoff_are_refused():
+    assert live.problems(result()) == []
+    assert "only 0 players for H" in live.problems(result(players=0))[0]
+    assert live.problems(result(at=iso(SUNDAY))) == ["not from before kickoff"]
+
+
+def test_publishing_is_refused_outside_github(monkeypatch):
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    with pytest.raises(SystemExit):
+        live.only_in_actions()
+
+
+# ---- inputs for coming games
+
+@pytest.fixture(scope="module")
+def store():
+    return Store()
+
+
+def without_week(store, season, week):
+    """The store as it looks before a week's rosters exist, with everything later removed."""
+    s = store.table("schedule").filter((pl.col("season") == season) & (pl.col("week") == week) & (pl.col("game_type") == "REG"))
+    at = s["kickoff"].min() - timedelta(days=3)
+    later = store.table("schedule").filter(pl.col("kickoff") > at)["game_id"]
+    before = {n: store.table(n).filter(~pl.col("game_id").is_in(later.implode())) for n in ("rosters", "gameday")}
+    return Store({"schedule": store.table("schedule"), **before}), at, s
+
+
+def test_next_weeks_rosters_are_carried_forward(store):
+    early, at, games = without_week(store, 2025, 10)
+    inputs.carry_rosters(early, at)
+    real = store.table("rosters").filter(pl.col("game_id").is_in(games["game_id"].implode()) & (pl.col("status") == "ACT")).select("game_id", "gsis_id").unique()
+    mine = early.table("rosters").filter(pl.col("game_id").is_in(games["game_id"].implode())).with_columns(pl.col("as_of").alias("t"))
+    assert mine["game_id"].n_unique() == len(games) and (mine["t"] == at).all() and "INA" not in set(mine["status"])
+    assert not mine.select("game_id", "gsis_id").is_duplicated().any()
+    assert len(real.join(mine, on=["game_id", "gsis_id"])) / len(real) > 0.9
+    before = early.table("rosters").height
+    inputs.carry_rosters(early, at)
+    assert early.table("rosters").height == before
+
+
+def entries(out, dressed, qb):
+    ref = lambda n: {"$ref": f"http://x/positions/{n}?lang=en"}
+    return [{"playerId": p, "didNotPlay": True, "starter": False, "position": ref(1)} for p in out] + [{"playerId": p, "didNotPlay": False, "starter": p == qb, "position": ref(8 if p == qb else 1)} for p in dressed]
+
+
+def test_an_unfinished_inactive_list_is_not_used():
+    full = {"home": entries(range(6), range(10, 58), 10), "away": entries(range(100, 106), range(110, 158), 110)}
+    assert inputs.parse_sheet(full)["home"]["qb"] == "10"
+    assert inputs.parse_sheet({**full, "away": entries([], range(110, 163), 110)}) is None
+    assert inputs.parse_sheet({**full, "away": []}) is None
+
+
+def test_inactives_and_starters_reach_the_projection_only_once_seen(store):
+    from sim.models.usage import player_games
+    early, at, games = without_week(store, 2025, 10)
+    inputs.carry_rosters(early, at)
+    g = games.sort("game_id").row(0, named=True)
+    team = lambda w: early.table("rosters").filter((pl.col("game_id") == g["game_id"]) & (pl.col("team") == g[f"{w}_team"]) & (pl.col("status") == "ACT"))
+    qbs = {w: team(w).filter(pl.col("position") == "QB")["gsis_id"].sort().to_list() for w in ("home", "away")}
+    seen, sheet = g["kickoff"] - minutes(85), {w: {"out": [f"e{team(w).filter(pl.col('position') == 'WR')['gsis_id'].sort()[0]}"], "in": [], "qb": f"e{qbs[w][-1]}"} for w in qbs}
+    everyone = {f"e{p}": p for p in early.table("rosters")["gsis_id"].unique()}
+    notes = inputs.add_sheets(early, {g["espn"]: sheet}, everyone, seen)
+    assert len(notes[g["game_id"]]["home"]) == 1
+    full = Store({**{n: store.table(n) for n in ("snaps", "plays", "injuries", "depth")}, **early.tables})
+    status = lambda t: player_games(full.view(t), 2025).filter((pl.col("game_id") == g["game_id"]) & (pl.col("gsis_id") == sheet["home"]["out"][0][1:]))["status"].item()
+    assert status(seen - minutes(1)) == "ACT" and status(seen) == "INA"
+    assert full.view(seen).read("gameday").filter(pl.col("game_id") == g["game_id"])["home_qb_id"].to_list() == [qbs["home"][-1]]
+
+
+# ---- grading
+
+def test_published_counts_come_back_exactly(tmp_path):
+    folder = tmp_path / "2026-wk16"
+    folder.mkdir()
+    (folder / "A.json").write_text(json.dumps(result()))
+    (folder / "A-replay.json").write_text("{}")
+    live.keep_first(folder / "A.json")
+    players, scores, first = grade.published(tmp_path)
+    home, away = (pl.Series(scores[w][0]) for w in ("home", "away"))
+    assert sorted(home - away) == [-3, 3, 3] and sorted(home + away) == [41, 43, 44]
+    assert players["probs"][0].to_list() == pytest.approx([0.52, 0, 0.48]) and players["low"][0] == 50
+    assert first.select("open", "p_open").row(0) == (58.5, 0.48)
+
+
+def test_a_week_is_graded_once_from_the_published_files(store, tmp_path):
+    from sim.export.__main__ import export
+    s, snapped = store.table("schedule"), store.table("snaps")["game_id"].unique()
+    with_lines = store.table("prop_lines").filter(pl.col("kind") == "last")["espn"].unique()
+    done = grade.complete_weeks(store, s.filter((pl.col("season") == 2026) & pl.col("espn").is_in(with_lines.implode()) & pl.col("game_id").is_in(snapped.implode()))["game_id"])
+    season, week = max(done)
+    g = s.filter((pl.col("season") == season) & (pl.col("week") == week)).sort("game_id").row(0, named=True)
+    main, row, *_ = export(store, g["game_id"], g["kickoff"] - minutes(30), 300, 1, tmp_path)
+    record = grade.grade(store, tmp_path)
+    assert record["weeks"][0] | {"n": 0, "brier": 0} == {"season": season, "week": week, "live": True, "n": 0, "brier": 0}
+    assert record["games"]["n"] == 1 and record["stats"][0]["n"] > 10
+    (tmp_path / "record.json").write_text(json.dumps(record))
+    assert grade.grade(store, tmp_path) is None and grade.grade(store, tmp_path, force=True)
+    # A backtest of the same week does not count twice.
+    kept = pl.DataFrame({"game_id": [g["game_id"], "other"], "kickoff": [g["kickoff"]] * 2})
+    assert grade.together(kept.head(1), kept)["game_id"].to_list() == [g["game_id"], "other"]
+
+
+def test_a_week_with_a_game_left_is_not_graded(store):
+    s = store.table("schedule").filter((pl.col("season") == 2025) & (pl.col("week") == 10))
+    short = Store({"schedule": store.table("schedule"), "snaps": store.table("snaps"), "results": store.table("results").filter(pl.col("game_id") != s["game_id"][0])})
+    assert grade.complete_weeks(store, s["game_id"]) == {(2025, 10)} and grade.complete_weeks(short, s["game_id"]) == set()

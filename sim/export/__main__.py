@@ -58,8 +58,8 @@ def people(cast):
     return players, slots, kickers
 
 
-def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "sim"):
-    p = project(store, game_id, at, sims, seed)
+def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "sim", models=None):
+    p = project(store, game_id, at, sims, seed, models=models)
     g, view, (players, slots, kickers) = p.info, store.view(p.at), people(p.cast)
     log = stats.attach(p.log, slots, kickers)
     snaps = np.zeros((len(players), sims), int)
@@ -73,8 +73,8 @@ def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "si
             "venue": place.get("stadium"), "roof": place.get("roof"), "home": side("home"), "away": side("away"),
             "market": {"home_by": line["home_by"], "total": line["total"], "at": iso(line["as_of"]), "book": "nflverse line"} if line.get("total") is not None and line.get("home_by") is not None else None,
             "weather": {**{k: sky[k] for k in ("temp_c", "wind_kmh", "gust_kmh", "precip_mm", "snow_cm")}, "at": iso(sky["as_of"])} if sky.get("as_of") and sky.get("temp_c") is not None else None,
-            # The projection does not use these two yet, and the page says so.
-            "unused": ["market", "weather"],
+            # The page says so when one of these did not reach the projection.
+            "unused": [k for k, used in (("market", p.line), ("weather", p.weather)) if not used],
             "out": [{"name": n, "team": w, "pos": q, "status": s} for w in ("home", "away") for n, q, s in out_list(view, game_id, abbr[w])]}
     lines, missed = book_lines(espn, players, abbr, p.at)
     steps = [(s["name"][0].upper() + s["name"][1:], NOTES.get(s["name"], ""), *s["score"]) for s in p.steps]

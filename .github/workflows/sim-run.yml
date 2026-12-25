@@ -1,0 +1,139 @@
+name: Simulate NFL games
+
+# Nothing here publishes until the repository variable SIM_LIVE is set to "true"
+# (Settings > Secrets and variables > Actions > Variables). Deleting it switches everything off again.
+
+on:
+  schedule:
+    # Every hour. Each start looks at what is due and usually finds nothing, so late or skipped starts do no harm.
+    - cron: '37 * * * *'
+    # Grading, after Monday night's snap counts are out. It does nothing until a further week is complete.
+    - cron: '11 14 * * *'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to the site (needs SIM_LIVE)
+        type: boolean
+        default: false
+      games:
+        description: Trial run only. nflverse game ids separated by spaces, or empty for the coming week
+        default: ''
+  # A trial run of a whole week, to check that it works and how long it takes.
+  pull_request:
+    paths: ['sim/live.py', 'sim/plan.py', 'sim/ingest/live.py', '.github/workflows/sim-run.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.publish)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: sim/requirements.txt
+      - run: pip install -r sim/requirements.txt
+      - id: day
+        run: echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: sim/cache/raw
+          key: sim-raw-${{ steps.day.outputs.today }}
+          restore-keys: sim-raw-
+      - name: Simulate without publishing
+        env:
+          GAMES: ${{ inputs.games }}
+        run: if [ -n "$GAMES" ]; then python -m sim.live --games $GAMES; else python -m sim.live --all; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulations
+          path: sim/cache/out
+          retention-days: 5
+
+  live:
+    if: vars.SIM_LIVE == 'true' && ((github.event_name == 'schedule' && github.event.schedule != '11 14 * * *') || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: ubuntu-latest
+    # A run may wait for the pregame times ahead. GitHub ends any job at 360 minutes.
+    timeout-minutes: 350
+    concurrency:
+      group: sim-live
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      # Most starts end here, within seconds.
+      - id: plan
+        run: python3 -m sim.live --anything-due >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        if: steps.plan.outputs.work == 'true'
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: sim/requirements.txt
+      - uses: actions/setup-node@v4
+        if: steps.plan.outputs.work == 'true'
+        with:
+          node-version: '22'
+      - if: steps.plan.outputs.work == 'true'
+        run: pip install -r sim/requirements.txt
+      - id: day
+        run: echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        if: steps.plan.outputs.work == 'true'
+        with:
+          path: sim/cache/raw
+          key: sim-raw-${{ steps.day.outputs.today }}
+          restore-keys: sim-raw-
+      - id: run
+        name: Simulate what is due and wait for pregame times
+        if: steps.plan.outputs.work == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          python -u -m sim.live --minutes 320 --publish
+      - name: Start the next run if more pregame times are close
+        if: steps.run.outputs.again == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run sim-run.yml --ref main -f publish=true
+
+  grade:
+    if: vars.SIM_LIVE == 'true' && github.event_name == 'schedule' && github.event.schedule == '11 14 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: sim/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r sim/requirements.txt
+      - id: day
+        run: echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: sim/cache/raw
+          key: sim-raw-${{ steps.day.outputs.today }}
+          restore-keys: sim-raw-
+      - run: python -m sim.ingest.build --no-weather
+      - name: Grade a finished week
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          python -m sim.grade --publish

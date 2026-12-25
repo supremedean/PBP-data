@@ -598,3 +598,66 @@ python -m sim.backtest.props --old --trust-lines                # the current mo
 python -m sim.backtest.props new.parquet --against old          # a new model on the same props
 python -m sim.backtest.record --props new.parquet --games ...   # the site's Track record file
 ```
+
+## Phase 7, part: scheduled runs and weekly grading
+
+Finished 2026-12-25, ahead of the Phase 5 review, and switched off. It leaves out moving the Player Props tab to the simulator.
+
+### Turning it on
+
+Nothing publishes until the repository variable `SIM_LIVE` is set to `true` (Settings > Secrets and variables > Actions > Variables). Deleting the variable stops it. Until then the scheduled jobs are skipped.
+
+### When games are simulated
+
+| Run | Time | Games |
+|---|---|---|
+| Daily | 8:00 am Eastern | The next 7 days |
+| Injury reports | 8:30 pm Eastern, Wednesday to Friday | The next 7 days |
+| Pregame | 90 and 30 minutes before each kickoff | Games about to start |
+
+The evening time follows the Phase 1 finding that 98 to 99% of final reports are in by 8 pm. If the inactive list is missing at 90 minutes, the run looks again every 10 minutes.
+
+### Late starts
+
+GitHub's documentation says scheduled runs can be delayed or dropped, and one here started about six hours late. So nothing relies on a start being on time:
+
+- The workflow starts every hour, and each start works out which games have missed a planned time. Most starts find nothing and end within seconds.
+- A run that sees a pregame time in the next five hours waits for it, then hands over to a new run if more are coming that day.
+- Pregame runs therefore need one start at some point in the five hours before, not one at the exact minute. They can still be missed if GitHub drops every start in that window.
+
+The waiting uses GitHub's free minutes for public repositories. On a Sunday it holds one machine for about 12 hours, mostly idle.
+
+### Safeguards
+
+- A result is thrown away if its game kicks off before it can be published.
+- A game with fewer than six projected players on a team, or no quarterback, is not published.
+- A game that fails is tried twice. The others still publish.
+- Runs commit only files under `data/sim`. If the site's own update job pushes first, the commit is redone on top of it.
+- Within 10 minutes of kickoff a run uses 1,000 sims instead of 10,000.
+
+### Two gaps that backtests could not show
+
+Both affect only games that have not been played, and both are fixed in `sim/ingest/live.py`.
+
+- **Next week's rosters.** nflverse has no roster rows for a week until it begins. Games in week 17 came out with no players at all. The newest roster is now carried forward.
+- **Inactives.** nflverse adds them after the game. ESPN lists them with the starting quarterback. In six week 15 games its list included every player nflverse later marked inactive. **Not yet checked:** when ESPN fills the list in before kickoff. Until it does, the run uses injury reports alone.
+
+### Size
+
+Replay files are about 240 KB, or 135 KB compressed, so they are written only from 36 hours before kickoff. Four days after a game its replay is deleted. The main file stays for grading.
+
+### Weekly grading
+
+`python -m sim.grade` reads the files the site published, so the record shows what people saw. It runs each day and acts once every game of a week has a result and snap counts, normally Wednesday.
+
+- **Closing line value** uses the first line we published next to and our chance at that moment (`first.json` in each week's folder). Later runs have already seen the line move.
+- **Earlier weeks** can come from the Phase 5 backtest with `--keep-backtest`. The page marks them as a backtest.
+- **Trial.** Week 15 was simulated as of 30 minutes before each kickoff and graded. This tests the tool, not the model: one week is far too few games to judge accuracy.
+
+### Commands
+
+```
+python -m sim.live --all                  # simulate the coming week into sim/cache/out, publish nothing
+python -m sim.live --games 2026_17_BUF_MIA
+python -m sim.grade --folder some/folder  # grade files published there
+```
