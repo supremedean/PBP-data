@@ -65,6 +65,8 @@ const ESPN = { header: { competitions: [{ date: "2026-09-13T20:25Z", competitors
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
 const server = http.createServer((req, res) => {
   const name = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(1) || "index.html", send = (body, type) => { res.writeHead(200, { "content-type": type, "cache-control": "no-store" }); res.end(body); };
+  // One simulated game, so the simulator has something to show whatever week it is.
+  if (name === "data/sim/index.json") return send(JSON.stringify({ schema: 1, sample: false, games: [{ game: "2026_16_BUF_DEN", espn: "401873142", kickoff: iso(now + 9 * HOUR), as_of: iso(now), sims: 10000, home: { abbr: "DEN", name: "Denver Broncos" }, away: { abbr: "BUF", name: "Buffalo Bills" }, file: "2026-wk16/2026_16_BUF_DEN.json", win: { home: .4, away: .6, tie: 0 }, home_by: -3, total: 52, score: [24, 27] }] }), TYPES[".json"]);
   if (name.startsWith("data/firsttd/")) { const d = fixture(name.slice(13)); if (d) return send(JSON.stringify(d), TYPES[".json"]); res.writeHead(404); return res.end(); }
   const template = path.join(site, "template.html");
   if (name === "index.html" && fs.existsSync(template)) return send(fs.readFileSync(template, "utf8").replace("__PBP_HISTORY_MONTHS__", JSON.stringify(fs.readdirSync(path.join(site, "data/history")).filter(n => n.endsWith(".json")).map(n => n.slice(0, -5)).sort())), TYPES[".html"]);
@@ -198,6 +200,23 @@ try {
     check(`${at}: the record is in plain words`, /Who scores the game's first touchdown/.test(past) && /Too close to call/.test(past) && /lower is better/.test(past) && !/Player-level/.test(past));
     await v.page.click('[data-span="now"]'); check(`${at}: the record shows 2026 on its own`, /39\.7%/.test(await all()) && await v.page.locator(".ftCal circle").count() === 1);
     check(`${at}: credits, fit and no errors`, /nflverse/.test(await all()) && await wide(v.page) <= 0 && !v.errors.length, v.errors.join()); await v.context.close();
+  }
+  // The section on a simulated game and on the page of a game that hasn't started.
+  for (const [label, size, dark] of [["phone", { width: 390, height: 844 }, false], ["small phone, dark", { width: 320, height: 640 }, true], ["desktop", { width: 1280, height: 900 }, false]]) {
+    const v = await open(size, dark, "America/New_York"), box = v.page.locator(".ftSection");
+    const upcoming = (id, away, home) => v.page.evaluate(([id, away, home]) => { const g = pfSchedule("nfl").find(g => String(g.id) === id); previewGame("nfl", { ...g, startUtc: new Date(Date.now() + 6 * 36e5).toISOString(), statusName: "STATUS_SCHEDULED", away: { ...g.away, abbr: away }, home: { ...g.home, abbr: home } }); }, [id, away, home]);
+    for (const at of ["simulator", "game page"]) {
+      await v.page.goto(base + "?s" + at.length + (at === "simulator" ? "#sim/2026_16_BUF_DEN" : ""));
+      if (at !== "simulator") await upcoming("401873142", "BUF", "DEN");
+      await box.waitFor(); const said = await box.innerText(), model = (await box.locator("tbody td:nth-child(2)").allInnerTexts()).map(parseFloat);
+      check(`${label}, ${at}: first touchdown chances for both teams`, model.length === 12 && [0, 6].every(n => model.slice(n, n + 6).every((x, i, l) => !i || x <= l[i - 1])) && /BUF Player 1/.test(said) && /DEN Player 1/.test(said), model.join());
+      check(`${label}, ${at}: fits, says when it was made and has no broken values`, await wide(v.page) <= 0 && /As of/.test(said) && /40 hours old/.test(said) && !/undefined|NaN|null/.test(said));
+      if (shots) await box.screenshot({ path: path.join(shots, `${label.replace(/\W+/g, "-")}-section-${at.replace(" ", "-")}.png`) });
+      if (at === "simulator") { await box.locator("tbody button").first().click(); check(`${label}: a name opens that player`, v.page.url().includes("#firsttd/player/2026_16_BUF_DEN/00-BUF-1"), v.page.url()); await v.page.goBack(); await box.waitFor(); check(`${label}: back returns to the simulator`, v.page.url().includes("#sim/2026_16_BUF_DEN")); }
+    }
+    await upcoming("401873143", "LAR", "SEA"); await v.page.waitForFunction(() => /LAR Player/.test(document.querySelector(".ftSection")?.textContent)); check(`${label}: a club ESPN shortens differently is found`, true);
+    await upcoming("401873142", "NYG", "DET"); await v.page.waitForTimeout(400); check(`${label}: a game without numbers has no section`, await box.count() === 0 && !v.errors.length, v.errors.join());
+    await v.context.close();
   }
   none.index = true;
   const v = await open({ width: 390, height: 844 }, false, "America/New_York"); await v.page.goto(base + "#firsttd"); await v.page.waitForSelector("#firsttdView .ppTabs");
