@@ -54,7 +54,7 @@ for (const lg of ["nba", "nfl"]) {
     const n = test.length, f = x => +(x / n).toFixed(3);
     L.stats[stat] = { n, miss: f(mae), missAverage: f(maeBase), missLast5: f(mae5), brier: f(brier), brierLast10: f(hits), brierCoin: f(flat) };
   }
-  const gaps = [["Under 3 points", 0, .03], ["3 to 7", .03, .07], ["7 to 12", .07, .12], ["12 or more", .12, 9]], byGap = gaps.map(([n]) => [n, 0, 0]);
+  const gaps = [["Under 3%", 0, .03], ["3 to 7%", .03, .07], ["7 to 12%", .07, .12], ["12% or more", .12, 9]], byGap = gaps.map(([n]) => [n, 0, 0]);
   for (const r of rows) {
     if (r.d < cut || !r.book || r.v === r.book[0]) continue;
     const p = M.over(lg, r.stat, r.m, r.book[0]), gap = p - (M.fair(r.book[1], r.book[2]) ?? .5), b = byGap[gaps.findIndex(([, a, z]) => Math.abs(gap) >= a && Math.abs(gap) < z)];
