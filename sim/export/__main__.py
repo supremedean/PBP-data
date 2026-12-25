@@ -1,0 +1,106 @@
+"""Simulates one real game and writes its two files.
+
+    python -m sim.export 2026_17_BUF_NE [--at 2026-12-26T12:00Z] [--sims 10000] [--out folder]
+"""
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+from ..features import context
+from ..ingest.ids import normalize, team as nflverse_team
+from ..ingest.store import Store
+from ..project import project
+from ..timeutil import iso, utc
+from . import game, replay, sample, stats
+
+ROOT = Path(__file__).resolve().parents[2]
+NOTES = {"two average teams": "Two league-average teams on a neutral field", "team strength and style": "How good each team is and how it likes to play", "today's players": "Who is expected to play, and how much"}
+
+
+def site_game(espn, path=ROOT / "data" / "schedule.js"):
+    """Names and colors the site already uses for a game."""
+    text = path.read_text(encoding="utf-8")
+    start = text.find(f'{{"id":"{espn}"')
+    return json.JSONDecoder().raw_decode(text, start)[0] if espn and start >= 0 else None
+
+
+def book_lines(espn, players, abbr, at, path=ROOT / "data" / "props.json"):
+    """DraftKings lines the site had saved by `at`, matched to our players by team and name."""
+    saved = json.loads(path.read_text(encoding="utf-8"))["games"].get(str(espn), {}) if path.exists() else {}
+    ids, out, missed = {(abbr[p["team"]], normalize(p["name"])): p["id"] for p in players}, {}, set()
+    for x in saved.get("lines", []):
+        seen = [m for m in x["moves"] if utc(m[0]) <= at and m[1] is not None]
+        who = ids.get((nflverse_team(x["team"]), normalize(x["name"])))
+        if not who:
+            missed.add(x["name"])
+        elif seen:
+            t, value, over, under = seen[-1]
+            out[(who, x["stat"])] = {"value": value, "open": x.get("open"), "at": iso(utc(t)), "book": "DraftKings", "price": [over, under] if over and under else None}
+    return out, sorted(missed)
+
+
+def people(cast):
+    """The players list, plus where each of the engine's slots sits in it."""
+    from ..models.usage import SLOTS
+    players, slots, kickers = [], np.full((2, SLOTS), -1), np.full(2, -1)
+    for s, w in enumerate(("home", "away")):
+        for j, r in enumerate(cast.players[0][s]):
+            slots[s, j] = len(players)
+            share, usual = r["snap_share"], r["share_usual"]
+            players.append({"id": r["gsis_id"], "name": r["full_name"], "team": w, "pos": r["group"], "reasons": r["reasons"], "status": None if r["report"] == "none" else r["report"].capitalize(),
+                            # Quarterbacks play all or nothing, so a share would mislead.
+                            "snap_share": None if r["group"] == "QB" or usual is None else {"recent": round(usual, 3), "projected": round(share, 3)}})
+        k = cast.kickers[0][s]
+        kickers[s] = len(players)
+        players.append({"id": k["gsis_id"] if k else f"{w}-kicker", "name": k["full_name"] if k else "Kicker", "team": w, "pos": "K", "reasons": [], "status": None, "snap_share": None})
+    return players, slots, kickers
+
+
+def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "sim"):
+    p = project(store, game_id, at, sims, seed)
+    g, view, (players, slots, kickers) = p.info, store.view(p.at), people(p.cast)
+    log = stats.attach(p.log, slots, kickers)
+    snaps = np.zeros((len(players), sims), int)
+    for s, j in zip(*np.nonzero(slots >= 0)):
+        snaps[slots[s, j]] = p.box["snaps"][s, j]
+    espn, abbr = g.get("espn"), {"home": g["home_team"], "away": g["away_team"]}
+    site, place, line = site_game(espn), context.venue(view, g), context.market(view, game_id)
+    side = lambda w: {k: site[w][k] for k in ("abbr", "name", "color")} if site else {"abbr": abbr[w], "name": abbr[w], "color": "#53667e"}
+    sky = context.forecast(view, g, place)
+    meta = {"game": game_id, "espn": espn, "season": g["season"], "week": g["week"], "kickoff": iso(g["kickoff"]), "as_of": iso(p.at), "seed": seed, "versions": {"format": game.SCHEMA}, "neutral": g["location"] == "Neutral",
+            "venue": place.get("stadium"), "roof": place.get("roof"), "home": side("home"), "away": side("away"),
+            "market": {"home_by": line["home_by"], "total": line["total"], "at": iso(line["as_of"]), "book": "nflverse line"} if line.get("total") is not None and line.get("home_by") is not None else None,
+            "weather": {**{k: sky[k] for k in ("temp_c", "wind_kmh", "gust_kmh", "precip_mm", "snow_cm")}, "at": iso(sky["as_of"])} if sky.get("as_of") and sky.get("temp_c") is not None else None,
+            # The projection does not use these two yet, and the page says so.
+            "unused": ["market", "weather"],
+            "out": [{"name": n, "team": w, "pos": q, "status": s} for w in ("home", "away") for n, q, s in out_list(view, game_id, abbr[w])]}
+    lines, missed = book_lines(espn, players, abbr, p.at)
+    steps = [(s["name"][0].upper() + s["name"][1:], NOTES.get(s["name"], ""), *s["score"]) for s in p.steps]
+    main = game.build(log, sims, players, meta, lines, snaps, steps=steps)
+    folder = f"{g['season']}-wk{g['week']:02d}"
+    row = sample.index_row(main, folder)
+    sizes = game.write(out / row["file"], main), game.write(out / row["replay"], replay.build(log, sims, players, meta))
+    return main, row, sizes, missed
+
+
+def out_list(view, game_id, team):
+    import polars as pl
+    d = context.injury_report(view, game_id).filter((pl.col("team") == team) & pl.col("report_status").is_in(["Out", "Doubtful"]))
+    who = view.latest("rosters", ["game_id", "gsis_id"]).filter(pl.col("team") == team).sort("as_of").unique("gsis_id", keep="last").select("gsis_id", "full_name", "position")
+    return d.join(who, on="gsis_id").sort("full_name").select("full_name", "position", "report_status").rows()
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("game_id")
+    ap.add_argument("--at")
+    ap.add_argument("--sims", type=int, default=10_000)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--out", type=Path, default=ROOT / "data" / "sim")
+    a = ap.parse_args()
+    main, row, sizes, missed = export(Store(), a.game_id, a.at, a.sims, a.seed, a.out)
+    print(f"{row['file']} {sizes[0]:,} bytes, {row['replay']} {sizes[1]:,} bytes, {sum('line' in d for p in main['players'] for d in p['stats'].values())} lines matched")
+    if missed:
+        print("no projection for: " + ", ".join(missed))

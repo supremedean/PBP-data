@@ -25,6 +25,9 @@ A reader refuses a `schema` it does not know. New optional fields do not change 
 - **`players`**, a list of `{id, name, team: "home"|"away", pos, snap_share: {recent, projected}, reasons: [..], status}`. `id` is the `gsis_id`.
 - **`stages`**, for the Why panel: `[(label, note, log, sims), ...]`, cumulative runs with the same seed, starting from two average teams at a neutral site.
   The last one is the projection itself. Fewer sims are fine for the earlier ones.
+  `steps`, `[(label, note, home points, away points), ...]`, is a shorter form that explains the margin and total but not single players.
+
+`python -m sim.export 2026_17_BUF_NE` does all of this for a real game from `sim.project` and writes both files.
 
 ## Distributions
 
@@ -35,7 +38,7 @@ Every distribution has the same shape:
 ```
 
 - `q` holds the 10th, 25th, 50th, 75th and 90th percentiles.
-- `n[i]` is how many sims landed exactly on `from + i`. Counts add up to `meta.sims`. The page works out any line, bin or percentile from them.
+- `n[i]` is how many sims landed exactly on `from + i`. Counts add up to `meta.sims`, or for a player to the sims where they took a snap, since a bet on someone who doesn't play is void. The page works out any line, bin or percentile from them.
 - If a calibration layer ships, it changes these counts, so the chart and P(over) can never disagree. Counts may then be decimals.
 
 A distribution with a market line also has `line`:
@@ -52,7 +55,7 @@ A distribution with a market line also has `line`:
 | Key | Contents |
 |---|---|
 | `schema`, `sample` | 1, and true for made-up data |
-| `meta` | `game`, `espn`, `season`, `week`, `kickoff`, `as_of`, `sims`, `seed`, `versions`, `neutral`, `venue`, `roof`, `home` and `away` (`abbr`, `name`, `color`), `market` (`home_by`, `total`, `at`, `book`), `weather`, `out` (`name`, `team`, `pos`, `status`) |
+| `meta` | `game`, `espn`, `season`, `week`, `kickoff`, `as_of`, `sims`, `seed`, `versions`, `neutral`, `venue`, `roof`, `home` and `away` (`abbr`, `name`, `color`), `market` (`home_by`, `total`, `at`, `book`), `weather`, `out` (`name`, `team`, `pos`, `status`), `unused` (inputs shown but not used in the projection) |
 | `win` | `home`, `away`, `tie`, adding to 1, and `overtime` |
 | `margin`, `total` | Distributions, home minus away for margin. `line.over` on margin means the home team covers |
 | `score` | `home` and `away` distributions |
@@ -68,9 +71,9 @@ A distribution with a market line also has `line`:
 
 **Team stats:** `PLAYS ATT CMP PASSY RUSH RUSHY SACK TO FD`. `PASSY` is before sack yards, so it equals the receivers' total.
 
-**Player:** `{id, name, team, pos, snap_share, reasons, status, first_td, stats: {stat: dist}}`
+**Player:** `{id, name, team, pos, snap_share, reasons, status, p_play, first_td, stats: {stat: dist}}`. `p_play` is the share of sims in which they play.
 
-**Player stats:** the site's keys, `PASSY CMP ATT PASSTD RUSHY RUSH RECY REC`, plus `INT RUSHTD RECTD TGT LREC LRUSH TD FG KPTS SNAPS`.
+**Player stats:** the site's keys, `PASSY CMP ATT PASSTD RUSHY RUSH RECY REC`, plus `INT RUSHTD RECTD TGT LONGREC LONGRUSH TD FGM KPTS SNAPS`.
 `TD` counts rushing and receiving touchdowns, so P(anytime) is 1 minus the share at zero. Scrambles and kneels count as carries, as the NFL counts them.
 A stat a player almost never records (mean under 0.02) is left out.
 

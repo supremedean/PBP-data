@@ -4,7 +4,7 @@ import numpy as np
 from ..engine.game import (COMPLETE, DEFENSIVE_TOUCHDOWN, FIELD_GOAL, FUMBLE_LOST, GOOD, INTERCEPTED, KNEEL, PASS, PENALTY, RUN, SACK, SAFETY, SCRAMBLE, SPIKE,
                            THREE, TOUCHDOWN)
 
-PLAYER_STATS = ["PASSY", "CMP", "ATT", "PASSTD", "INT", "RUSHY", "RUSH", "LRUSH", "RUSHTD", "RECY", "REC", "TGT", "LREC", "RECTD", "TD", "FG", "KPTS", "SNAPS"]
+PLAYER_STATS = ["PASSY", "CMP", "ATT", "PASSTD", "INT", "RUSHY", "RUSH", "LONGRUSH", "RUSHTD", "RECY", "REC", "TGT", "LONGREC", "RECTD", "TD", "FGM", "KPTS", "SNAPS"]
 TEAM_STATS = ["PLAYS", "ATT", "CMP", "PASSY", "RUSH", "RUSHY", "SACK", "TO", "FD"]
 
 
@@ -60,11 +60,11 @@ def player_stats(log, sims, count, snaps=None):
         return out.reshape(count, sims)
 
     out = {"PASSY": add("passer", m["caught"], y), "CMP": add("passer", m["caught"]), "ATT": add("passer", m["throw"]), "PASSTD": add("passer", m["caught"] & m["td"]), "INT": add("passer", m["picked"]),
-           "RUSHY": add("rusher", m["carry"], y), "RUSH": add("rusher", m["carry"]), "LRUSH": most("rusher", m["carry"]), "RUSHTD": add("rusher", m["carry"] & m["td"]),
-           "RECY": add("target", m["caught"], y), "REC": add("target", m["caught"]), "TGT": add("target", log["kind"] == PASS), "LREC": most("target", m["caught"]), "RECTD": add("target", m["caught"] & m["td"]),
-           "FG": add("kicker", m["made"])}  # a miss returned for a touchdown is not made, so the other side's kicker is never credited
+           "RUSHY": add("rusher", m["carry"], y), "RUSH": add("rusher", m["carry"]), "LONGRUSH": most("rusher", m["carry"]), "RUSHTD": add("rusher", m["carry"] & m["td"]),
+           "RECY": add("target", m["caught"], y), "REC": add("target", m["caught"]), "TGT": add("target", log["kind"] == PASS), "LONGREC": most("target", m["caught"]), "RECTD": add("target", m["caught"] & m["td"]),
+           "FGM": add("kicker", m["made"])}  # a miss returned for a touchdown is not made, so the other side's kicker is never credited
     out["TD"] = out["RUSHTD"] + out["RECTD"]
-    out["KPTS"] = 3 * out["FG"] + add("kicker", (log["scored"] == TOUCHDOWN) | (log["scored"] == DEFENSIVE_TOUCHDOWN), (log["try_points"] == 1).astype(int))
+    out["KPTS"] = 3 * out["FGM"] + add("kicker", (log["scored"] == TOUCHDOWN) | (log["scored"] == DEFENSIVE_TOUCHDOWN), (log["try_points"] == 1).astype(int))
     if snaps is not None:
         out["SNAPS"] = np.asarray(snaps, np.int64)
     return out

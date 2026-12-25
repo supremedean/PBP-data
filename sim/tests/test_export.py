@@ -38,7 +38,7 @@ def test_players_add_up_to_their_team_in_every_sim(cast):
             assert np.array_equal(p[mine][side == s].sum(0), t[theirs][s]), mine
         assert np.array_equal(p["PASSTD"][side == s].sum(0), p["RECTD"][side == s].sum(0))
     assert min(v.min() for k, v in p.items() if not k.endswith("Y")) >= 0
-    assert np.all(p["TGT"] >= p["REC"]) and np.all(p["LREC"] <= np.maximum(p["RECY"], 99))
+    assert np.all(p["TGT"] >= p["REC"]) and np.all(p["LONGREC"] <= np.maximum(p["RECY"], 99))
 
 
 def test_points_by_quarter_match_the_final_score(cast):
@@ -74,11 +74,13 @@ def test_every_distribution_holds_every_sim(files):
     found = list(walk(main))
     assert len(found) > 150
     for d in found:
-        assert sum(d["n"]) == SIMS and d["n"][0] and d["n"][-1] and d["q"] == sorted(d["q"])
-        assert np.dot(np.arange(len(d["n"])) + d["from"], d["n"]) / SIMS == pytest.approx(d["mean"], abs=.006)
+        assert 0 < sum(d["n"]) <= SIMS and d["n"][0] and d["n"][-1] and d["q"] == sorted(d["q"])
+        assert np.dot(np.arange(len(d["n"])) + d["from"], d["n"]) / sum(d["n"]) == pytest.approx(d["mean"], abs=.006)
         if "line" in d:
-            over = sum(n for i, n in enumerate(d["n"]) if d["from"] + i > d["line"]["value"]) / SIMS
+            over = sum(n for i, n in enumerate(d["n"]) if d["from"] + i > d["line"]["value"]) / sum(d["n"])
             assert over == pytest.approx(d["line"]["over"], abs=1e-4)
+    for p in main["players"]:
+        assert all(sum(d["n"]) == pytest.approx(p["p_play"] * SIMS, abs=1.1) for d in p["stats"].values())
     assert sum(map(sum, main["joint"]["n"])) == SIMS
     assert sum(main["win"][k] for k in ("home", "away", "tie")) == pytest.approx(1, abs=1e-3)
 
@@ -155,5 +157,5 @@ def test_page_counts_the_same_box_score(cast, files, tmp_path):
     ours = stats.player_stats(log, SIMS, len(who))
     for s, box in zip(picked, boxes):
         box = {w: b for w, b in box}
-        for k in ("PASSY", "CMP", "ATT", "PASSTD", "INT", "RUSHY", "RUSH", "LRUSH", "RUSHTD", "RECY", "REC", "TGT", "LREC", "RECTD", "TD", "FG"):
+        for k in ("PASSY", "CMP", "ATT", "PASSTD", "INT", "RUSHY", "RUSH", "LONGRUSH", "RUSHTD", "RECY", "REC", "TGT", "LONGREC", "RECTD", "TD", "FGM"):
             assert [box.get(i, {}).get(k, 0) for i in range(len(who))] == ours[k][:, s].tolist(), k

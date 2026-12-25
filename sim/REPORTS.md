@@ -472,3 +472,48 @@ python -m sim.backtest.tune                           # how the settings were ch
 ```
 
 100 tests pass. New ones check that the team pipeline, from raw plays to final scores, gives identical results when every later game is replaced with nonsense.
+
+## Phase 6: export and visuals (started early)
+
+Built 2026-12-25 on made-up sample games, while Phases 4 and 5 were in progress. **The tab is not on the site.** `template.html` and the update job are unchanged until Dean has reviewed Phase 5.
+
+### What was built
+
+| Part | Where |
+|---|---|
+| File format | `sim/export/FORMAT.md` |
+| Exporter | `sim/export/game.py`, `stats.py`, `replay.py` |
+| Real games | `python -m sim.export 2026_17_BUF_NE` |
+| Sample games and preview page | `sim/export/sample.py`, `preview.py` |
+| Page | `sim-page.js`, `sim-page.css`, no framework and no dependence on the rest of the site |
+
+| Visual | What it shows |
+|---|---|
+| Game | Chance of winning, margin against the spread, total against the line, score map, quarters, team totals, which players move together |
+| Replay | Typical game, upset, shootout, blowout or random: field, drives, play feed, clock, win probability as it goes, box score so far |
+| Box score | Median, average or 25th to 75th percentile. Every player opens his chart |
+| Player | Distribution with the line, any typed line, fair odds, other lines, projected snaps and reasons, how each input moved it |
+| Why | Waterfall for the margin, the total or a player stat |
+| Track record | Calibration, Brier score against the current model, ranges, line movement, weeks, games against the closing line |
+
+### Checked
+
+- **File size.** About 80 KB for the game file and 245 KB for 200 full replays, before compression. The Phase 0 worry that 200 replays would not fit is settled by packing each play into seven characters.
+- **Box scores.** Players add up to their team in every sim. The page rebuilds each replay's box score from its plays, and a test compares all 200 with the exporter's own count.
+- **Win probability** in the replay is fitted to the same game's sims. In every 10-point band it is within 2 points of what happened (within 4 in the last five minutes, by 20-point band). That test uses the sims it was fitted on.
+- **Repeatable.** The same seed gives identical files.
+- **Phone.** `sim/tests/phone.mjs` taps through every view at 320 and 390 pixels: nothing runs off the screen, no chart label is cut off, no button is under 43 pixels. It needs Playwright and is run by hand, not in GitHub Actions.
+- **On the site.** The page also loads without errors inside a scratch copy of the real site.
+
+### Choices
+
+- Each distribution keeps the exact count for every whole number, so the page can work out any line someone types.
+- A player's numbers only count sims in which he plays, because a bet on someone who sits is void.
+- No book price is shown. The page gives fair odds and says why.
+- Home is always blue and away always orange. Two teams' real colors are often too alike to tell apart; those stay on the badges.
+
+### Not done
+
+- The Why panel explains the margin and total for real games, but not single players, until the staged runs keep player stats.
+- `record.json` comes from the backtest and does not exist yet.
+- Adding the tab to `template.html`, and running the export on a schedule.
