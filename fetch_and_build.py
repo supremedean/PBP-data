@@ -12,12 +12,35 @@ import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-DATA_FILE = "pbp_data_v2.json"
+DATA_DIR = "data"
+# schedule.js changes on every run. core.js holds rosters and featured games.
+# Finished box scores live in data/history/<month>.json, written by update_history.mjs.
+SCHEDULE_FILE = os.path.join(DATA_DIR, "schedule.js")
+CORE_FILE = os.path.join(DATA_DIR, "core.js")
+SCHEDULE_KEYS = ("nbaDays", "nhlDays", "nflWeeks", "cbbDays", "cfbWeeks")
+JS_HEAD, JS_TAIL = "(window.PBP_DATA??=[]).push(", ");\n"
 TEMPLATE_FILE = "template.html"
 OUT_HTML = "index.html"
-LOG_DIR = "logs"
-PLAY_LOGS = {"playerNBA": "nba", "playerNFL": "nfl", "playerNHL": "nhl"}
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; PBP-WallClock-Updater/1.0)"}
+
+def read_data(path):
+    with open(path, "r", encoding="utf-8") as f:
+        raw = f.read()
+    return json.loads(raw[len(JS_HEAD):-len(JS_TAIL)])
+
+def write_data(path, data):
+    # One line per day or week keeps each commit small.
+    parts = []
+    for key, value in data.items():
+        if isinstance(value, dict) and key in SCHEDULE_KEYS:
+            rows = ",\n".join(json.dumps(k) + ":" + json.dumps(v, separators=(",", ":")) for k, v in value.items())
+            parts.append(json.dumps(key) + ":{\n" + rows + "\n}")
+        else:
+            parts.append(json.dumps(key) + ":" + json.dumps(value, separators=(",", ":")))
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(JS_HEAD + "{" + ",\n".join(parts) + "}" + JS_TAIL)
+    os.replace(tmp, path)
 
 def fetch_json(url, retries=3):
     last_err = None
@@ -179,8 +202,7 @@ def refresh_college_calendar(data, today, prev_odds):
 
 
 def main():
-    with open(DATA_FILE, "r", encoding="utf-8") as f:
-        data = json.load(f)
+    data = read_data(SCHEDULE_FILE)
 
     # Preserve existing odds by game ID before refreshing
     prev_odds = {}
@@ -271,25 +293,16 @@ def main():
     filled = backfill_missing_odds(odds_targets)
     print(f"Backfilled {filled}/{len(odds_targets)} missing odds from ESPN core API")
 
-    with open(DATA_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, separators=(",", ":"))
-
-    build_page(data)
+    write_data(SCHEDULE_FILE, data)
+    build_page()
 
 
-def build_page(data):
+def build_page():
     with open(TEMPLATE_FILE, "r", encoding="utf-8") as f:
         tpl = f.read()
-    # Season play logs ship as separate files that player pages load on demand
-    os.makedirs(LOG_DIR, exist_ok=True)
-    page = dict(data)
-    for key, league in PLAY_LOGS.items():
-        with open(os.path.join(LOG_DIR, league + ".json"), "w", encoding="utf-8") as f:
-            json.dump(page.pop(key, {}), f, separators=(",", ":"))
-    raw = json.dumps(page, separators=(",", ":")).replace("<", "\\u003c")
-    out = tpl.replace("__PBP_DATA_PLACEHOLDER__", raw)
+    months = sorted(n[:-5] for n in os.listdir(os.path.join(DATA_DIR, "history")) if n.endswith(".json"))
     with open(OUT_HTML, "w", encoding="utf-8") as f:
-        f.write(out)
+        f.write(tpl.replace("__PBP_HISTORY_MONTHS__", json.dumps(months)))
     print(f"Rebuilt {OUT_HTML} ({os.path.getsize(OUT_HTML)/1024:.1f} KB)")
 
 if __name__ == "__main__":

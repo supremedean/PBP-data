@@ -722,6 +722,10 @@ a.playPerson:hover{background:var(--soft)}
 .propCard small{font-size:12px;color:var(--pp-text-muted)}
 .propCard .pcNow{font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1}
 .propCard .pcNow small{font-size:14px;font-weight:600;letter-spacing:0}
+.propCard .pcRow{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.propCard .pcChance{text-align:right}
+.propCard .pcChance b{display:block;font-size:24px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.propCard li em{font-style:normal;color:var(--pp-text-muted);display:inline-block;min-width:58px;text-align:right}
 .propCard .pcBar{height:9px;border-radius:5px;background:var(--pp-border);overflow:hidden}
 .propCard .pcBar i{display:block;height:100%;border-radius:5px;background:var(--pp-accent)}
 .propCard .pcState{font-weight:700}
@@ -747,6 +751,48 @@ a.playPerson:hover{background:var(--soft)}
  #propForm label:first-child,#propForm button{grid-column:1/-1}
  #propForm label:nth-child(2){grid-column:1/-1}
  #tableBody .drive-header{display:block;width:100%}
+}
+</style>
+<style id="researchStyles">
+#researchButton{color:#fff;font-size:12px;font-weight:700;padding:8px 11px;border-radius:9px;border:1px solid #ffffff38;white-space:nowrap}
+#researchButton[aria-pressed=true]{background:var(--action)}
+#homeResearch{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:14px 18px;text-align:left;border:1px solid var(--pp-border);border-radius:var(--radius);background:var(--pp-surface);color:var(--pp-text)}
+#homeResearch strong{display:block;font-size:16px}#homeResearch small{font-size:13px;color:var(--pp-text-muted)}
+#researchView{width:100%;max-width:1180px;margin:auto;padding:20px 22px 50px;flex:1;color:var(--pp-text);font-variant-numeric:tabular-nums}
+#researchView h1{font-size:30px;font-weight:800;letter-spacing:-.04em;margin:0 0 4px}
+#researchView p{font-size:14px;color:var(--pp-text-muted);margin:0 0 14px;line-height:1.5}
+#rsFilters{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px}
+#rsFilters label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--pp-text-muted);min-width:0}
+#researchView :is(select,input){width:100%;min-width:0;min-height:42px;font-size:16px;padding:6px 28px 6px 10px;border:1px solid var(--pp-border);border-radius:10px;background-color:var(--pp-surface);color:var(--pp-text)}
+#rsList{border:1px solid var(--pp-border);border-radius:var(--radius);background:var(--pp-surface);overflow:hidden}
+.rsRow{display:grid;grid-template-columns:minmax(170px,2fr) 90px repeat(5,minmax(62px,1fr)) 18px;gap:8px;align-items:center;width:100%;padding:11px 16px;text-align:left;border-top:1px solid var(--pp-border);font-size:14px;color:var(--pp-text)}
+.rsRow.rsHead{border-top:0;font-size:12px;font-weight:700;color:var(--pp-text-muted);background:var(--pp-surface-alt)}
+.rsRow>span:not(:first-child){text-align:right}
+.rsRow strong{display:block;font-size:15px}.rsRow small{display:block;font-size:12px;color:var(--pp-text-muted)}
+button.rsRow:hover{background:var(--pp-surface-alt)}
+.rsRow .hot{color:#087a55;font-weight:700}.rsRow .cold{color:#c02c48;font-weight:700}
+.afterDark .rsRow .hot{color:#5ce9b8}.afterDark .rsRow .cold{color:#ff899c}
+.rsDetail{padding:14px 16px 18px;border-top:1px solid var(--pp-border);background:var(--pp-surface-alt)}
+.rsTools{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
+.rsTools label{font-size:12px;font-weight:600;color:var(--pp-text-muted);width:110px}
+.rsTools button{min-height:42px;padding:0 15px;border-radius:10px;border:1px solid var(--pp-border);background:var(--pp-surface);color:var(--pp-accent);font-size:14px;font-weight:700}
+.rsCols{display:grid;grid-template-columns:1.6fr 1fr;gap:20px}
+.rsCols h3{font-size:14px;font-weight:700;margin:0 0 8px}
+.rsBars{position:relative;display:flex;gap:6px;align-items:flex-end;height:150px;margin-bottom:38px}
+.rsBars div{position:relative;flex:1;min-width:0;border-radius:4px 4px 0 0;background:var(--pp-text-muted);opacity:.55}
+.rsBars div.over{background:var(--pp-accent);opacity:1}
+.rsBars b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:12px;padding-bottom:2px}
+.rsBars div small{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);font-size:11px;line-height:1.3;text-align:center;white-space:nowrap;color:var(--pp-text)}
+.rsBars hr{position:absolute;left:0;right:0;margin:0;border:0;border-top:2px dashed var(--pp-text)}
+.rsCols table{width:100%;font-size:14px;border-collapse:collapse}
+.rsCols :is(th,td){padding:8px 4px;border-top:1px solid var(--pp-border);text-align:right}.rsCols :is(th,td):first-child{text-align:left;font-weight:600}
+#rsMore{display:block;width:100%;min-height:46px;border-top:1px solid var(--pp-border);color:var(--pp-accent);font-weight:700;font-size:14px}
+@media(max-width:760px){
+ #researchView{padding:12px 10px 26px}#researchView h1{font-size:25px}
+ #rsFilters{grid-template-columns:1fr 1fr;gap:8px}
+ .rsRow{grid-template-columns:1fr repeat(3,52px) 12px;padding:11px 12px;gap:6px}
+ .rsRow .rsWide{display:none}
+ .rsCols{grid-template-columns:1fr}
 }
 </style>
 <style id="previewStyles">
@@ -846,7 +892,7 @@ a.playPerson:hover{background:var(--soft)}
 @media(max-width:760px){
  body{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
  #toast{bottom:calc(74px + env(safe-area-inset-bottom))!important}
- #todayButton,#leagueTabsBar,#pfToggle,#quickPlays{display:none!important}
+ #researchButton,#todayButton,#leagueTabsBar,#pfToggle,#quickPlays{display:none!important}
  header.inGame>div:first-child{flex-wrap:nowrap;padding:7px 10px!important;gap:7px!important;min-height:0}
  header.inGame>div:first-child>div:last-child{width:auto;flex:none;margin:0}
  header.inGame #pf{flex:1;margin:0;order:0}
@@ -952,6 +998,7 @@ a.playPerson:hover{background:var(--soft)}
       <button id="quickPlays" type="button" hidden>Plays ↓</button>
       <!-- Right: compact NBA/NFL switch + hamburger menu -->
       <div class="flex items-center gap-2 shrink-0 relative">
+        <button type="button" id="researchButton" aria-pressed="false">Prop Research</button>
         <button type="button" id="todayButton" aria-pressed="false">Today’s Games</button>
         <div id="leagueTabsBar" class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700" role="tablist" aria-label="League selector (drag to reorder)" title="Drag tabs to reorder">
           <button id="leagueBtnNba" data-league-tab="nba" draggable="true" type="button" class="px-2.5 py-1 text-xs font-semibold rounded-md transition bg-indigo-600 text-white shadow-sm cursor-grab active:cursor-grabbing">NBA</button>
@@ -1008,7 +1055,7 @@ a.playPerson:hover{background:var(--soft)}
     </form>
   </header>
   <main id="todayView" class="hidden"></main>
-<main id="previewView" class="hidden"></main><main id="teamView" class="hidden"></main><main id="playerView" class="hidden">
+<main id="researchView" class="hidden"></main><main id="previewView" class="hidden"></main><main id="teamView" class="hidden"></main><main id="playerView" class="hidden">
     <button type="button" id="returnGame" hidden>← Back to Game</button>
 <div class="profileHead" id="playerHead"><div><div class="pf-label" id="pfScope"></div><h1 id="pfTitle"></h1></div>
       <div class="profileActions"><button id="pfRefresh">Refresh</button> <button id="pfLive">Live 30s</button></div>
@@ -1065,6 +1112,7 @@ a.playPerson:hover{background:var(--soft)}
         </select>
       </div>
     </section>
+    <button type="button" id="homeResearch"><span><strong>Prop research</strong><small>Hit rates for upcoming games by line, opponent, venue and quarter</small></span><span aria-hidden="true">→</span></button>
     <section id="homeProps" aria-label="Your tracked props" hidden></section>
     <section id="homeBigPlays" aria-label="Today's big plays"></section>
     <div id="homeTodaySection" class="flex flex-col gap-3"></div>
@@ -1151,7 +1199,7 @@ a.playPerson:hover{background:var(--soft)}
       <h2>Prop tracker</h2>
       <form id="propForm"><label>Player<select id="propPlayer" required></select></label><label>Stat<select id="propStat"></select></label><label>Side<select id="propSide"><option value="over">Over</option><option value="under">Under</option></select></label><label>Line<input id="propLine" type="number" inputmode="decimal" min="0" max="999" step="0.5" required></label><button type="submit">Track</button></form>
       <div id="propList" aria-live="polite"></div>
-      <p class="propNote">Saved on this device only. Pace is the current total stretched over a full game by the game clock. It isn't a prediction.</p>
+      <p class="propNote">Saved on this device only. The live chance is this site's own estimate from the player's season and tonight's game. It isn't a DraftKings price, and it can't see injuries, foul trouble or benchings. NBA and NFL only. Other sports show pace.</p>
     </section>
 
     <!-- Collapsible Box Score (with Minutes Played + Quarter & Half Splits) -->
@@ -1350,9 +1398,20 @@ a.playPerson:hover{background:var(--soft)}
     </div>
   </div>
 
-<script type="application/json" id="pbpData">__PBP_DATA_PLACEHOLDER__</script>
+<script src="data/core.js"></script>
+<script src="data/schedule.js"></script>
 <script>
-const EMBEDDED_DATA = JSON.parse(document.getElementById("pbpData").textContent);
+const EMBEDDED_DATA = Object.assign({},...(window.PBP_DATA||[]));
+// Finished box scores and per-quarter splits, one file per month, loaded after the page.
+const historyMonths=__PBP_HISTORY_MONTHS__;
+let historyReady=null,historyLoaded=false;
+function loadHistory(){
+  return historyReady??=Promise.all(historyMonths.map(m=>fetch("data/history/"+m+".json").then(r=>{if(!r.ok)throw Error("History unavailable");return r.json();}))).then(parts=>{
+    EMBEDDED_DATA.teamLines=Object.assign({},...parts.map(p=>p.teamLines));
+    EMBEDDED_DATA.splits=Object.assign({},...parts.map(p=>p.splits));
+    historyLoaded=true;
+  }).catch(()=>{historyReady=null;});
+}
 for(const [week,games] of Object.entries(EMBEDDED_DATA.nflWeeks||{}))for(const g of games)g.week??=Number(week);
 for(const [week,games] of Object.entries(EMBEDDED_DATA.cfbWeeks||{}))for(const g of games)g.week??=week;
 // The ball is in the red zone only on the opponent's side of the field. ESPN
@@ -3146,6 +3205,7 @@ async function showClub(lg,team,restore=false){
  const names=new Set(Object.entries(pfDirectory(lg)).filter(([,teams])=>teams.includes(team)).map(([n])=>n));
  const records=[],missing=[];
  const teamId=club.id||(lg==="nfl"?team:null);
+ await loadHistory();if(x!==activeTeam)return;
  async function expandRoster(){
   if(!teamId)return;
   try{
@@ -4418,6 +4478,126 @@ async function openNhlDayGame(meta, opts = {}) {
   }
 }
 
+// ---------- PROP RESEARCH ----------
+const researchRoot=document.getElementById("researchView"),researchButton=document.getElementById("researchButton");
+const research={lg:"",game:"all",stat:"",span:"all",sort:"l10",open:"",limit:40,lines:new Map(),asked:new Set(),custom:new Map()};
+const researchStats={nba:["PTS","REB","AST","3PM","PRA","P+R","P+A","R+A","STL","BLK"],nfl:["PASSY","CMP","ATT","PASSTD","RUSHY","RUSH","RECY","REC"],nhl:["SOG","PTS","G","A","HIT","BLK"]};
+const researchFloor={PTS:4,REB:2,AST:1.5,"3PM":.6,PRA:8,"P+R":6,"P+A":6,"R+A":4,STL:.6,BLK:.5,PASSY:60,CMP:6,ATT:9,PASSTD:.4,RUSHY:12,RUSH:3,RECY:12,REC:1.2,SOG:1.2,G:.15,A:.25,HIT:1};
+function researchGames(lg){
+ const now=Date.now(),span=lg==="nfl"?8:3;
+ return pfSchedule(lg).filter(g=>g.statusName==="STATUS_SCHEDULED"&&Date.parse(g.startUtc)>now&&Date.parse(g.startUtc)<now+span*86400000).sort((a,b)=>Date.parse(a.startUtc)-Date.parse(b.startUtc));
+}
+function spanValue(e,stat,span){
+ if(span==="all")return statOf(e.line,stat);
+ if(!e.split)return NaN;
+ const n=e.split.length,parts=span==="h1"?e.split.slice(0,2):span==="h2"?e.split.slice(2,4):[e.split[span-1]];
+ return parts.length&&parts.every(Boolean)&&!(n<4&&/^h/.test(span))?parts.reduce((t,p)=>t+statOf(p,stat),0):NaN;
+}
+const allowedCache=new Map();
+// Average total each team gives up to its opponents, ranked from most to least.
+function allowedRank(lg,stat,team){
+ const key=lg+stat;
+ if(!allowedCache.has(key)){
+  const sums=new Map();
+  for(const g of pfSchedule(lg))for(const [us,them] of [[g.away.abbr,g.home.abbr],[g.home.abbr,g.away.abbr]]){
+   const box=EMBEDDED_DATA.teamLines?.[g.id]?.[them];
+   if(!box)continue;
+   const s=sums.get(us)||[0,0];s[0]+=Object.values(box).reduce((n,l)=>n+statOf(l,stat),0);s[1]++;sums.set(us,s);
+  }
+  allowedCache.set(key,[...sums].filter(([,s])=>s[1]>=5).map(([t,s])=>[t,s[0]/s[1]]).sort((a,b)=>b[1]-a[1]));
+ }
+ const list=allowedCache.get(key),i=list.findIndex(([t])=>t===team);
+ return i<0?null:{rank:i+1,of:list.length,avg:list[i][1]};
+}
+function medianLine(values){const v=[...values].sort((a,b)=>a-b);return Math.floor(v[v.length>>1])+.5;}
+function researchRows(){
+ const {lg,stat,span}=research,rows=[],seen=new Set();
+ for(const g of researchGames(lg)){
+  if(research.game!=="all"&&research.game!==String(g.id))continue;
+  for(const [t,o] of [[g.away,g.home],[g.home,g.away]]){
+   if(seen.has(t.abbr))continue;
+   seen.add(t.abbr);
+   const recent=finishedGames(lg,t.abbr).slice(0,3).map(r=>EMBEDDED_DATA.teamLines?.[r.g.id]?.[t.abbr]).filter(Boolean),dir=pfDirectory(lg);
+   // Only players who appeared in one of the team's last three games.
+   for(const name of new Set(recent.flatMap(b=>Object.keys(b)))){
+    if(dir[name]&&!dir[name].includes(t.abbr))continue;
+    const log=playerLog(lg,name,t.abbr),full=log.map(e=>({e,v:spanValue(e,stat,span)})).filter(x=>Number.isFinite(x.v));
+    if(full.length<5)continue;
+    const avg=full.reduce((n,x)=>n+x.v,0)/full.length;
+    if(avg<researchFloor[stat]*(span==="all"?1:/^h/.test(span)?.5:.25))continue;
+    const id=[lg,g.id,t.abbr,name,stat].join("|"),book=span==="all"?research.lines.get(id):undefined,line=research.custom.get(id+span)??book??medianLine(full.map(x=>x.v));
+    const rate=list=>list.length?list.filter(x=>x.v>line).length/list.length:null,home=t===g.home;
+    const venue=full.filter(x=>x.e.home===home),versus=full.filter(x=>x.e.opp===o.abbr);
+    rows.push({id,name,team:t.abbr,opp:o.abbr,g,home,full,avg,line,source:research.custom.has(id+span)?"your line":book!==undefined?"DraftKings":"his median",l5:rate(full.slice(0,5)),l10:rate(full.slice(0,10)),all:rate(full),venue:rate(venue),venueN:venue.length,versus,versusHits:versus.filter(x=>x.v>line).length});
+   }
+  }
+ }
+ const by={l5:r=>-r.l5,l10:r=>-r.l10,all:r=>-r.all,low:r=>r.l10,avg:r=>-r.avg}[research.sort];
+ return rows.sort((a,b)=>by(a)-by(b)||b.avg-a.avg);
+}
+async function loadResearchLines(){
+ const lg=research.lg,todo=researchGames(lg).filter(g=>!research.asked.has(lg+g.id)&&(research.game==="all"||research.game===String(g.id))).slice(0,16);
+ if(!propTypes[lg])return;
+ todo.forEach(g=>research.asked.add(lg+g.id));
+ const work=async()=>{while(todo.length){const g=todo.shift();try{const found=await loadProps(lg,g);for(const l of found){research.lines.set([lg,g.id,l.team,l.name,l.stat].join("|"),l.line);}if(found.length&&state.view==="research"&&research.lg===lg)drawResearch();}catch{}}};
+ await Promise.all([work(),work(),work()]);
+}
+function researchDetail(row){
+ const last=row.full.slice(0,10).reverse(),max=Math.max(row.line,...last.map(x=>x.v))||1,stat=research.stat,{lg}=research;
+ const quarters=lg==="nhl"?3:4,withSplit=row.full.filter(x=>x.e.split?.length>=quarters),allowed=allowedRank(lg,stat,row.opp),e=escapeHtml;
+ const pct=(hits,n)=>n?hits+" of "+n+" ("+Math.round(hits/n*100)+"%)":"—",hits=list=>pct(list.filter(x=>x.v>row.line).length,list.length);
+ return `<div class="rsDetail"><div class="rsTools"><label>Line<input id="rsLine" type="number" inputmode="decimal" step="0.5" min="0" value="${row.line}"></label>${research.span==="all"?`<button type="button" data-track="over">Track over</button><button type="button" data-track="under">Track under</button>`:""}<button type="button" data-profile>Player page</button><button type="button" data-matchup>Game preview</button></div>
+ <div class="rsCols"><div><h3>Last ${last.length} games, oldest to newest</h3><div class="rsBars" role="img" aria-label="${e(last.map(x=>x.v).join(", "))}">${last.map(x=>`<div class="${x.v>row.line?"over":""}" style="height:${Math.max(1,x.v/max*82)}%"><b>${x.v}</b><small>${e(x.e.home?"vs":"@")}<br>${e(x.e.opp)}</small></div>`).join("")}<hr style="bottom:${row.line/max*82}%"></div></div>
+ <div><h3>Over ${row.line}</h3><table><tbody><tr><th>Last 5</th><td>${hits(row.full.slice(0,5))}</td></tr><tr><th>Last 10</th><td>${hits(row.full.slice(0,10))}</td></tr><tr><th>Season</th><td>${hits(row.full)}</td></tr><tr><th>Home</th><td>${hits(row.full.filter(x=>x.e.home))}</td></tr><tr><th>Away</th><td>${hits(row.full.filter(x=>!x.e.home))}</td></tr><tr><th>vs ${e(row.opp)}</th><td>${row.versus.length?hits(row.versus)+"<br>"+row.versus.map(x=>x.v).join(", "):"Not yet this season"}</td></tr>
+ ${withSplit.length?`<tr><th>By ${lg==="nhl"?"period":"quarter"}</th><td>${Array.from({length:quarters},(_,i)=>(withSplit.reduce((n,x)=>n+statOf(x.e.split[i],stat),0)/withSplit.length).toFixed(1)).join(" · ")}</td></tr>`:""}
+ ${allowed?`<tr><th>${e(row.opp)} allows</th><td>${allowed.avg.toFixed(1)} a game<br>${allowed.rank===1?"Most":"#"+allowed.rank+" most"} of ${allowed.of} teams</td></tr>`:""}</tbody></table></div></div></div>`;
+}
+function drawResearch(){
+ if(state.view!=="research")return;
+ const e=escapeHtml,{lg}=research,typing=document.activeElement?.id==="rsLine";
+ if(typing)return;
+ const leagues=["nfl","nba","nhl"],games=researchGames(lg),market=pfMarketFor(lg),opt=(list,value)=>list.map(([v,l])=>`<option value="${e(String(v))}" ${String(v)===String(value)?"selected":""}>${e(l)}</option>`).join("");
+ const rows=historyLoaded?researchRows():[],shown=rows.slice(0,research.limit),spans=[["all","Full game"],...(lg==="nhl"?[]:[["h1","1st half"],["h2","2nd half"]]),...Array.from({length:lg==="nhl"?3:4},(_,i)=>[i+1,(lg==="nhl"?"Period ":"Quarter ")+(i+1)])];
+ const cell=(v,wide)=>`<span class="${v===null?"":v>=.7?"hot":v<=.3?"cold":""} ${wide?"rsWide":""}">${v===null?"—":Math.round(v*100)+"%"}</span>`;
+ researchRoot.innerHTML=`<h1>Prop research</h1><p>How often players in upcoming games finish over a line. Tap a player for the matchup, quarters and recent games.</p>
+ <div id="rsFilters"><label>League<select data-rs="lg">${opt(leagues.map(l=>[l,l.toUpperCase()]),lg)}</select></label><label>Game<select data-rs="game">${opt([["all","Next game for each team"],...games.map(g=>[g.id,g.away.abbr+" @ "+g.home.abbr+" · "+pfDate.format(new Date(g.startUtc))])],research.game)}</select></label><label>Stat<select data-rs="stat">${opt(researchStats[lg].map(k=>[k,market[k]]),research.stat)}</select></label><label>Period<select data-rs="span">${opt(spans,research.span)}</select></label><label>Sort by<select data-rs="sort">${opt([["l10","Last 10, highest"],["l5","Last 5, highest"],["all","Season, highest"],["low","Last 10, lowest"],["avg","Average"]],research.sort)}</select></label></div>
+ ${rows.length?`<div id="rsList"><div class="rsRow rsHead"><span>Player</span><span>Line</span><span>Last 5</span><span>Last 10</span><span class="rsWide">Season</span><span class="rsWide">Venue</span><span class="rsWide">Average</span><span></span></div>${shown.map(r=>`<button type="button" class="rsRow" data-row="${e(r.id)}" aria-expanded="${r.id===research.open}"><span><strong>${e(r.name)}</strong><small>${e(r.team)} ${r.home?"vs":"@"} ${e(r.opp)}</small></span><span>${r.line}<small>${e(r.source)}</small></span>${cell(r.l5)}${cell(r.l10)}${cell(r.all,1)}${cell(r.venue,1)}<span class="rsWide">${r.avg.toFixed(1)}</span><span aria-hidden="true">${r.id===research.open?"▴":"▾"}</span></button>${r.id===research.open?researchDetail(r):""}`).join("")}${rows.length>shown.length?`<button type="button" id="rsMore">Show more (${rows.length-shown.length})</button>`:""}</div>`:`<p role="status">${!historyLoaded?(research.failed?"Couldn't load past box scores. Reload the page to try again.":"Loading past box scores…"):!games.length?"No upcoming games in the schedule yet.":"Not enough saved games for this stat yet."}</p>`}
+ <p style="margin-top:14px">“DraftKings” lines come from ESPN and only cover full games. Where there isn't one, the line is the player's own middle result, so expect hit rates near half. Venue means home or away, matching the next game. Players need five saved games and one of their team's last three. These are past results, not predictions. Check injuries and the current line first.</p>`;
+}
+function openResearch(restore=false){
+ if(!research.lg)research.lg=["nba","nfl","nhl"].map(l=>[l,researchGames(l)[0]]).filter(v=>v[1]).sort((a,b)=>Date.parse(a[1].startUtc)-Date.parse(b[1].startUtc))[0]?.[0]||"nba";
+ research.stat||=researchStats[research.lg][0];
+ state.view="research";
+ if(!restore)pushAppHistory();
+ render();window.scrollTo(0,0);
+ loadHistory().then(()=>{research.failed=!historyLoaded;drawResearch();loadResearchLines();});
+}
+researchButton.onclick=document.getElementById("homeResearch").onclick=()=>openResearch();
+researchRoot.addEventListener("change",ev=>{
+ const el=ev.target;
+ if(el.id==="rsLine"){
+  const v=el.valueAsNumber;if(!Number.isFinite(v))return;
+  research.custom.set(research.open+research.span,v);el.blur();drawResearch();return;
+ }
+ const key=el.dataset.rs;if(!key)return;
+ research[key]=el.value;research.limit=40;research.open="";
+ if(key==="lg"){research.game="all";research.stat=researchStats[el.value][0];research.span="all";}
+ drawResearch();
+ researchRoot.querySelector(`[data-rs="${key}"]`)?.focus({preventScroll:true});
+ loadResearchLines();
+});
+researchRoot.addEventListener("click",ev=>{
+ const b=ev.target.closest("button");if(!b)return;
+ if(b.id==="rsMore"){research.limit+=40;drawResearch();return;}
+ if(b.dataset.row){research.open=research.open===b.dataset.row?"":b.dataset.row;drawResearch();researchRoot.querySelector(`[data-row="${CSS.escape(b.dataset.row)}"]`)?.focus({preventScroll:true});return;}
+ const row=researchRows().find(r=>r.id===research.open);if(!row)return;
+ if(b.dataset.track){
+  props.push({id:Date.now().toString(36)+props.length,lg:research.lg,game:String(row.g.id),start:row.g.startUtc,away:row.g.away.abbr,home:row.g.home.abbr,player:row.name,team:row.team,stat:research.stat,side:b.dataset.track,line:row.line});
+  saveProps();showToast(`Tracking ${row.name} ${b.dataset.track} ${row.line}`);
+ }else if("profile" in b.dataset)pfStart({lg:research.lg,team:row.team,name:row.name});
+ else if("matchup" in b.dataset)previewGame(research.lg,row.g);
+});
+
 // ---------- UPCOMING GAME PAGE ----------
 const previewRoot=document.getElementById("previewView");
 let preview=null;
@@ -4567,8 +4747,9 @@ async function previewGame(lg,g,restore=false){
  try{
   const data=await get(g.id),odds=extractOddsFromEspnSummary(data,g.odds),report=extractInjuriesAndDnps(data).injuries||[];
   if(odds)g.odds=odds;
-  if(report.length)x.injuries=report;
+  x.injuries=report;
  }catch{x.failed=true;}
+ await loadHistory();if(preview!==x)return;
  // Fill in recent box scores that the saved data doesn't have yet.
  const need=[];
  for(const t of [g.away,g.home])for(const r of finishedGames(lg,t.abbr).slice(0,5))if(!EMBEDDED_DATA.teamLines?.[r.g.id]&&!teamCache.has(r.g.id)&&!need.includes(r.g.id))need.push(r.g.id);
@@ -5082,21 +5263,65 @@ function gameShare(lg,q,clk){
  const length=minutes*60,played=lg==="nhl"?left:length-left;
  return Math.min(1,Math.max(0,((q-1)*length+played)/(periods*length)));
 }
+// Chance that a player finishes over a line, from his earlier games and what he has
+// done so far tonight. Each row is [games of weight his average gets, spread, how the
+// spread shrinks with time left], fitted on this season's NBA and NFL quarter splits.
+const chanceModel={"nba|3PM":[4,14,1],"nba|AST":[4,14,1],"nba|BLK":[4,8,1],"nba|P+A":[2,5,1],"nba|P+R":[4,3,1],"nba|PRA":[2,5,1],"nba|PTS":[4,3,1],"nba|R+A":[4,8,1],"nba|REB":[4,8,1],"nba|STL":[16,5,1],"nfl|ATT":[1,14,1],"nfl|CMP":[1,14,1],"nfl|PASSTD":[16,80,0],"nfl|PASSY":[2,5,1],"nfl|REC":[8,14,1],"nfl|RECY":[4,1,1],"nfl|RUSH":[2,5,1],"nfl|RUSHY":[2,1,1]};
+function countChance(most,mean,shape){
+ if(most<0)return 0;
+ const q=shape/(shape+mean);
+ let log=shape*Math.log(q),sum=Math.exp(log);
+ for(let k=1;k<=most;k++){log+=Math.log((k-1+shape)/k)+Math.log(1-q);sum+=Math.exp(log);}
+ return Math.min(1,sum);
+}
+function overChance(lg,stat,average,value,share,line){
+ const m=chanceModel[lg+"|"+stat];
+ if(!m||!Number.isFinite(average)||share===null||share>=1)return null;
+ if(value>line)return 1;
+ const [weight,spread,shrink]=m,left=1-share,mean=Math.max(.01,(weight*average+value)/(weight+share)*left),shape=spread*left**shrink;
+ const under=countChance(Math.ceil(line)-1-value,mean,shape),atMost=countChance(Math.floor(line)-value,mean,shape),over=1-atMost;
+ return over+under>0?over/(over+under):null;
+}
+const playerLogs=new Map();
+// Newest first. NFL names repeat across teams, so those stay with one club.
+function playerLog(lg,name,team){
+ if(!historyLoaded||!["nba","nfl","nhl"].includes(lg))return [];
+ if(!playerLogs.has(lg)){
+  const index=new Map();
+  for(const g of pfSchedule(lg).filter(g=>g.statusName==="STATUS_FINAL").sort((a,b)=>Date.parse(b.startUtc)-Date.parse(a.startUtc)))for(const [t,o] of [[g.away,g.home],[g.home,g.away]]){
+   for(const [n,line] of Object.entries(EMBEDDED_DATA.teamLines[g.id]?.[t.abbr]||{})){
+    const key=pfNormalize(n)+(lg==="nfl"?"|"+t.abbr:"");
+    if(!index.has(key))index.set(key,[]);
+    index.get(key).push({g,opp:o.abbr,home:t===g.home,line,split:EMBEDDED_DATA.splits[g.id]?.[t.abbr]?.[n]});
+   }
+  }
+  playerLogs.set(lg,index);
+ }
+ return playerLogs.get(lg).get(pfNormalize(name)+(lg==="nfl"?"|"+team:""))||[];
+}
+function statOf(line,stat){return (pfCombos[stat]||[stat]).reduce((n,k)=>n+(Number(line?.[k])||0),0);}
+function propAverage(p){
+ const log=playerLog(p.lg,p.player,p.team).filter(e=>String(e.g.id)!==p.game&&Date.parse(e.g.startUtc)<Date.parse(p.start));
+ return log.length>=5?log.reduce((n,e)=>n+statOf(e.line,p.stat),0)/log.length:NaN;
+}
+function propChance(p,value,share){const over=overChance(p.lg,p.stat,propAverage(p),value,share,p.line);return over===null?null:p.side==="over"?over:1-over;}
+const chanceText=c=>c<.01?"under 1%":c>.99?"over 99%":Math.round(c*100)+"%";
+function fairPrice(c){const v=Math.min(.99,Math.max(.01,c));return v>=.5?"−"+Math.round(v/(1-v)*100):"+"+Math.round((1-v)/v*100);}
 function propStatus(p,value,share,finished){
  if(value===null)return {text:finished?"No box score for this game":"Waiting for stats"};
  if(value===p.line&&finished)return {text:"Push"};
  const passed=value>p.line;
  if(passed)return p.side==="over"?{text:"Over cleared",tone:"won"}:{text:"Went over",tone:"lost"};
  if(finished)return p.side==="under"?{text:"Stayed under",tone:"won"}:{text:"Finished short",tone:"lost"};
- const need=Math.floor(p.line)+1-value;
- const pace=share===null||share<.1?"":" · on pace for "+(value/share).toFixed(1);
- return {text:(p.side==="over"?need+" more to clear":need-1+" to spare")+pace};
+ const need=Math.floor(p.line)+1-value,chance=propChance(p,value,share);
+ const pace=chance!==null||share===null||share<.1?"":" · on pace for "+(value/share).toFixed(1);
+ return {chance,text:(p.side==="over"?need+" more to clear":need-1+" to spare")+pace};
 }
 function propCardHtml(p,share,finished,plays){
  const value=propValue(p),st=propStatus(p,value,share,finished),label=pfMarketFor(p.lg)[p.stat];
  return `<div class="pcTop"><span><strong>${escapeHtml(p.player)}</strong><small>${escapeHtml(p.team)} · ${p.side==="over"?"Over":"Under"} ${p.line} ${escapeHtml(label)}</small></span>${plays?`<button type="button" class="pcDrop" data-drop="${escapeHtml(p.id)}" aria-label="Stop tracking ${escapeHtml(p.player)}">✕</button>`:""}</div>
- <div class="pcNow">${value??"–"} <small>/ ${p.line}</small></div><div class="pcBar"><i style="width:${Math.min(100,p.line?(value||0)/p.line*100:value?100:0)}%"></i></div>
- <div class="pcState ${st.tone||""}">${escapeHtml(st.text)}</div>${plays?.length?`<ol>${plays.map(e=>`<li><button type="button" data-prop-play="${escapeHtml(e.id)}"><b class="mono">${escapeHtml(e.time)}</b><span>${escapeHtml(quarterLabel(e.q))} ${escapeHtml(e.clk)}</span><span>${e.add>0?"+":""}${e.add}</span></button></li>`).join("")}</ol>`:""}`;
+ <div class="pcRow"><div class="pcNow">${value??"–"} <small>/ ${p.line}</small></div>${st.chance==null?"":`<div class="pcChance"><b>${chanceText(st.chance)}</b><small>to go ${p.side} · fair price ${fairPrice(st.chance)}</small></div>`}</div><div class="pcBar"><i style="width:${Math.min(100,p.line?(value||0)/p.line*100:value?100:0)}%"></i></div>
+ <div class="pcState ${st.tone||""}">${escapeHtml(st.text)}</div>${plays?.length?`<ol>${plays.map(e=>`<li><button type="button" data-prop-play="${escapeHtml(e.id)}"><b class="mono">${escapeHtml(e.time)}</b><span>${escapeHtml(quarterLabel(e.q))} ${escapeHtml(e.clk)}</span><span>${e.add>0?"+":""}${e.add}${e.chance==null?"":` <em>${chanceText(e.chance)}</em>`}</span></button></li>`).join("")}</ol>`:""}`;
 }
 function propPlays(p,enriched){
  const pattern=pfPattern(p.player),parts=pfCombos[p.stat]||[p.stat],basket=p.lg==="nba"||p.lg==="cbb",out=[];
@@ -5104,10 +5329,14 @@ function propPlays(p,enriched){
   const d=pfDelta(p.lg==="cfb"?"nfl":p.lg,pattern,[e.wc,e.q,e.clk,e.tx,e.as,e.hs,basket?e.scoreValue:e.sc,e.hc]),add=parts.reduce((n,k)=>n+(Number(d[k])||0),0);
   if(add)out.push({id:e.id,time:e.fc.display,q:e.q,clk:e.clk,add});
  }
+ // The chance right after each play that counted.
+ let total=0;
+ for(const e of out){total+=e.add;const share=gameShare(p.lg,e.q,e.clk);e.chance=share===null?null:propChance(p,total,share);}
  return out.reverse();
 }
 let propFormKey="";
 function renderProps(game,enriched){
+ if(!historyLoaded&&props.some(p=>p.game===String(game.id)))loadHistory().then(()=>{if(historyLoaded&&state.view==="explorer"&&getCurrentGame()===game)renderProps(game,enriched);});
  const lg=state.league,market=pfMarketFor(lg),box=propGameBox(lg,game.id),who=document.getElementById("propPlayer"),stat=document.getElementById("propStat");
  const people=new Map();
  for(const t of [game.away.abbr,game.home.abbr])for(const n of Object.keys(box[t]||{}))people.set(n+"|"+t,[n,t]);
@@ -5137,9 +5366,10 @@ document.getElementById("propList").addEventListener("click",e=>{
  else if(play)focusPlay(play.dataset.propPlay);
 });
 function drawHomeProps(){
- const el=document.getElementById("homeProps"),today=getTodayEtIso(),rows=props.map(p=>({p,g:pfSchedule(p.lg).find(g=>String(g.id)===p.game)})).filter(({g})=>g&&(getEtIsoDate(g.startUtc)===today||startedGame(g)&&!dayDone(g)));
+ if(props.length&&!historyLoaded)loadHistory().then(()=>{if(historyLoaded&&state.view==="home")drawHomeProps();});
+ const el=document.getElementById("homeProps"),today=getTodayEtIso(),rows=props.map(p=>({p,g:pfSchedule(p.lg).find(g=>String(g.id)===p.game)})).filter(({g})=>g&&(getEtIsoDate(g.startUtc)===today||!dayDone(g)));
  el.hidden=!rows.length;
- el.innerHTML=rows.length?`<h2>Your props</h2><div class="propCards">${rows.map(({p,g},i)=>`<button type="button" class="propCard" data-prop-game="${i}">${propCardHtml(p,gameExtras.get(p.lg+p.game)?.share??null,dayDone(g),null)}<small>${escapeHtml(g.away.abbr)} ${escapeHtml(String(g.away.score))} – ${escapeHtml(String(g.home.score))} ${escapeHtml(g.home.abbr)} · ${escapeHtml(g.statusText||"")}</small></button>`).join("")}</div>`:"";
+ el.innerHTML=rows.length?`<h2>Your props</h2><div class="propCards">${rows.map(({p,g},i)=>`<button type="button" class="propCard" data-prop-game="${i}">${!startedGame(g)?`<strong>${escapeHtml(p.player)}</strong><small>${escapeHtml(p.team)} · ${p.side==="over"?"Over":"Under"} ${p.line} ${escapeHtml(pfMarketFor(p.lg)[p.stat])}</small><div class="pcState">Not started</div>`:propCardHtml(p,gameExtras.get(p.lg+p.game)?.share??null,dayDone(g),null)}<small>${startedGame(g)?`${escapeHtml(g.away.abbr)} ${escapeHtml(String(g.away.score))} – ${escapeHtml(String(g.home.score))} ${escapeHtml(g.home.abbr)}`:`${escapeHtml(g.away.abbr)} @ ${escapeHtml(g.home.abbr)}`} · ${escapeHtml(g.statusText||"")}</small></button>`).join("")}</div>`:"";
  el.onclick=async e=>{const row=rows[e.target.closest("[data-prop-game]")?.dataset.propGame];if(row){await teamOpenGame(row.p.lg,row.g);if(state.view==="explorer"){setGameTab("props");if(getComputedStyle(phoneTabs).display==="none")document.getElementById("propTracker").scrollIntoView({block:"start"});}}};
 }
 function renderGameExtras(game,enriched){
@@ -6079,7 +6309,7 @@ document.getElementById("boxScoreBody").addEventListener("click",()=>{
 let phoneFilterKey="all|all||all";
 document.getElementById("boxScoreBody").addEventListener("click",()=>{phoneFilterKey=[state.playerFilter,state.category,state.search,state.quarter].join("|");},true);
 function renderPhone(){
- const current=state.view==="home"||state.view==="today"?state.view:state.league;
+ const current=state.view==="home"||state.view==="today"?state.view:state.view==="research"?"home":state.league;
  for(const b of phoneTabs.children)b.dataset.go===current?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current");
  if(state.view!=="explorer"){phoneGameId="";return;}
  const g=getCurrentGame();
@@ -6126,6 +6356,13 @@ function render() {
   teamRoot.classList.toggle("hidden",state.view!=="team");
   if(state.view!=="team"&&activeTeam){activeTeam.controller.abort();activeTeam=null;}
   previewRoot.classList.toggle("hidden",state.view!=="preview");
+  researchRoot.classList.toggle("hidden",state.view!=="research");
+  researchButton.setAttribute("aria-pressed",String(state.view==="research"));
+  if(state.view==="research"){
+    if(pfActive)pfStop();
+    for(const id of ["homeView","soccerView","scoreboardView","explorerView","btnBackScores"])document.getElementById(id).classList.add("hidden");
+    drawResearch();return;
+  }
   if(state.view==="preview"){
     if(pfActive)pfStop();
     for(const id of ["homeView","soccerView","scoreboardView","explorerView","btnBackScores"])document.getElementById(id).classList.add("hidden");
@@ -6431,6 +6668,7 @@ function buildHistoryHash() {
   }
   if (state.view==="player" && pfActive) return "#player-"+state.league+"-"+encodeURIComponent(pfActive.query.name)+"-"+encodeURIComponent(pfActive.query.team);
   if(state.view==="today")return "#today";
+  if(state.view==="research")return "#research";
   if(state.view==="preview"&&preview)return "#preview/"+preview.lg+"/"+encodeURIComponent(preview.g.id);
   if (state.view === "home") return `#home`;
   if (state.view === "explorer" && state.gameId) {
@@ -6459,6 +6697,7 @@ window.addEventListener("popstate", (e) => {
   if(!st&&location.hash.startsWith("#play/")){openSharedPlay(location.hash);return;}
   _isPoppingHistory = true;
   try {
+    if(st?.view==="research"){openResearch(true);return;}
     if(st?.view==="preview"&&openPreviewLink(st.league,st.previewId))return;
     if(st?.view==="team"&&st.team){showClub(st.league,st.team,true);return;}
     if (st?.view==="player" && st.player) {pfStart(st.player,true);return;}
@@ -8712,6 +8951,7 @@ if (_btnToggleInjury) {
 
 window.addEventListener("DOMContentLoaded", () => {
   const fromLink=playPersonQuery(location.hash);if(fromLink){pfStart(fromLink,true);replaceAppHistory();return;}
+  if(location.hash==="#research"){openResearch(true);return;}
   if(location.hash.startsWith("#preview/")){const [,lg,id]=location.hash.split("/");if(openPreviewLink(lg,decodeURIComponent(id||"")))return;}
   if(location.hash.startsWith("#play/")){const link=location.hash;replaceAppHistory();render();openSharedPlay(link);return;}
   if(location.hash==="#today"){state.view="today";replaceAppHistory();render();return;}
