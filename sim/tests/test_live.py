@@ -403,3 +403,42 @@ def test_a_week_with_a_game_left_is_not_graded(store):
     s = store.table("schedule").filter((pl.col("season") == 2025) & (pl.col("week") == 10))
     short = Store({"schedule": store.table("schedule"), "snaps": store.table("snaps"), "results": store.table("results").filter(pl.col("game_id") != s["game_id"][0])})
     assert grade.complete_weeks(store, s["game_id"]) == {(2025, 10)} and grade.complete_weeks(short, s["game_id"]) == set()
+
+
+# ---- injury news
+
+def test_newer_injury_news_reaches_the_next_game_only(store):
+    early, at, games = without_week(store, 2025, 10)
+    early.put("injuries", store.table("injuries").filter(pl.col("as_of") <= at))
+    inputs.carry_rosters(early, at)
+    sunday = games.filter(pl.col("kickoff") > at + timedelta(days=5)).sort("game_id").row(0, named=True)
+    team = early.table("rosters").filter((pl.col("game_id") == sunday["game_id"]) & (pl.col("team") == sunday["home_team"]) & (pl.col("status") == "ACT"))["gsis_id"].sort().to_list()[:6]
+    ids, hour = {f"e{i}": p for i, p in enumerate(team)}, timedelta(hours=1)
+    played = early.table("schedule").filter((pl.col("kickoff") < at) & ((pl.col("home_team") == sunday["home_team"]) | (pl.col("away_team") == sunday["home_team"])))["kickoff"].max()
+    news = {"e0": ("Out", "Knee", at - hour), "e1": ("Questionable", "Ankle", at - hour), "e2": ("Active", None, at - hour), "e3": ("Out", "Head", played + hour),
+            "e4": ("Injured Reserve", "Knee", at - hour), "e5": ("Out", "Toe", at + hour), "e9": ("Out", "Toe", at - hour)}
+    said = lambda s, t: dict(s.view(t).latest("injuries", ["game_id", "gsis_id"]).filter(pl.col("gsis_id").is_in(team) & (pl.col("game_id") == sunday["game_id"])).select("gsis_id", "report_status").iter_rows())
+    assert inputs.add_news(early, news, ids, at) == 3
+    assert said(early, at) == {team[0]: "Out", team[1]: "Questionable", team[4]: "Out"} and said(early, at - minutes(1)) == {}
+    assert set(early.table("injuries").filter(pl.col("as_of") == at)["game_id"]) == {sunday["game_id"]}
+    # Nothing new to say the second time.
+    assert inputs.add_news(early, news, ids, at) == 0
+
+
+def test_the_clubs_final_report_beats_an_early_questionable_but_not_a_later_out(store):
+    s = store.table("schedule").filter((pl.col("season") == 2025) & (pl.col("week") == 10) & (pl.col("game_type") == "REG"))
+    g = s.filter(pl.col("kickoff") == s["kickoff"].mode()[0]).sort("game_id").row(0, named=True)
+    at = g["kickoff"] - timedelta(hours=20)
+    past = {n: store.table(n).filter(pl.col("as_of") <= at) for n in ("rosters", "injuries")}
+    team = past["rosters"].filter((pl.col("game_id") == g["game_id"]) & (pl.col("team") == g["home_team"]) & (pl.col("status") == "ACT"))
+    healthy = team.join(past["injuries"].filter(pl.col("game_id") == g["game_id"]), on="gsis_id", how="anti")["gsis_id"].sort()[0]
+    fresh = lambda: Store({"schedule": store.table("schedule"), **past})
+    assert inputs.add_news(fresh(), {"e": ("Questionable", "Knee", at - minutes(5))}, {"e": healthy}, at) == 0
+    assert inputs.add_news(fresh(), {"e": ("Out", "Knee", at - minutes(5))}, {"e": healthy}, at) == 1
+
+
+def test_news_is_read_from_old_and_new_rows(tmp_path):
+    rows = [["2026-12-25T04:00Z", "espn", "7", None, "Questionable", None, "Knee", "2026-12-24T20:00Z"], ["2026-12-25T04:00Z", "nflverse", "00-1", 16, "Out", None, "Knee", None],
+            ["2026-12-26T04:00Z", "espn", "7", None, "Out", None, "Knee", "2026-12-25T20:00Z", "2027-01-03"]]
+    (tmp_path / "2026-12.jsonl").write_text("\n".join(map(json.dumps, rows)) + "\n")
+    assert inputs.read_news(tmp_path) == {"7": ("Out", "Knee", utc("2026-12-25T20:00Z"))}

@@ -83,7 +83,7 @@ def saved_injuries(kicks, folder=SAVED / "injuries"):
     """Reports we saw ourselves, with the time we saw them. These beat any estimated time."""
     rows = [json.loads(x) for f in sorted(folder.glob("*.jsonl")) for x in f.read_text(encoding="utf-8").splitlines()]
     rows = [{"season": season_of(utc(t)), "week": w, "gsis_id": p, "report_status": s, "practice_status": pr, "report_primary_injury": i, "as_of": utc(t)}
-            for t, source, p, w, s, pr, i, _ in rows if source == "nflverse"]
+            for t, source, p, w, s, pr, i, *_ in rows if source == "nflverse"]
     schema = {"season": pl.Int32, "week": pl.Int32, "gsis_id": pl.String, "report_status": pl.String, "practice_status": pl.String, "report_primary_injury": pl.String, "as_of": AS_OF}
     return pl.DataFrame(rows, schema=schema)
 
