@@ -154,3 +154,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           python -m sim.grade --publish
+      # Game by game, so it doesn't wait for the week. It also runs when the step above fails.
+      - if: ${{ !cancelled() && steps.plan.outputs.on == 'true' }}
+        name: Grade the saved picks
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          python -m picks.grade nfl --publish

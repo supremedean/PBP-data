@@ -181,20 +181,26 @@ def grade_live(folder, done, boxes, old):
     return out
 
 
-def results(folder, done):
-    """Final box scores of the listed games that have not been graded."""
+def finished(espn):
+    """((home score, away score), {player id: stats} for everyone who played), or None while the game is not over."""
     from . import feed
     from .backtest import actual
+    s = feed.ask(f"{feed.SITE}summary?event={espn}")
+    head = s["header"]["competitions"][0]
+    if not head["status"]["type"]["completed"]:
+        return None
+    final = {c["homeAway"]: int(c["score"]) for c in head["competitors"]}
+    return (final["home"], final["away"]), {r["player"]: {s: actual(r, s) for s in STATS} for rs in feed.box_rows(s).values() for r in rs if r["minutes"] > 0}
+
+
+def results(folder, done):
+    """Final box scores of the listed games that have not been graded."""
     out = {}
     for row in read_index(folder)["games"]:
         if row["espn"] in done or utc(row["kickoff"]) > now() - timedelta(hours=3):
             continue
-        s = feed.ask(f"{feed.SITE}summary?event={row['espn']}")
-        head = s["header"]["competitions"][0]
-        if not head["status"]["type"]["completed"]:
-            continue
-        final = {c["homeAway"]: int(c["score"]) for c in head["competitors"]}
-        out[int(row["espn"])] = (final["home"], final["away"]), {r["player"]: {s: actual(r, s) for s in STATS} for rs in feed.box_rows(s).values() for r in rs if r["minutes"] > 0}
+        if box := finished(row["espn"]):
+            out[int(row["espn"])] = box
     return out
 
 

@@ -7,8 +7,8 @@ The grades come from the published game files themselves, so the record is of wh
 simulator went live can be filled in from a backtest; --keep-backtest stores its graded rows in data/sim/backtest/, and
 the page marks those weeks as a backtest. A week that was published live is never graded from the backtest as well.
 
-The same step refits the final correction (sim/calibrate/trust.py) on every finished prop, so next week's runs use it. It
-is fitted on the chances from before the correction, which the exporter saves as line.raw.
+The same step refits the final correction (sim/calibrate/trust.py) on every finished prop, from the chances before the correction, which
+the exporter saves as line.raw. The new version replaces the one in use only after it did better on later games: see picks/refit.py.
 """
 import argparse
 import json
@@ -17,15 +17,18 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from picks import refit as correction
+
 from .backtest import lines, props, record
 from .calibrate import distribution as ds, trust
 from .ingest.store import Store
-from .live import DATA, only_in_actions, publish, sync
+from .live import DATA, now, only_in_actions, publish, sync
 from .timeutil import utc
 
 SCORES = {"game_id": pl.String, "season": pl.Int32, "week": pl.Int32, "as_of": pl.Datetime("us", "UTC"), "home": pl.List(pl.Float64), "away": pl.List(pl.Float64)}
 FIRST = {"game_id": pl.String, "gsis_id": pl.String, "stat": pl.String, "open": pl.Float64, "p_open": pl.Float64, "seen": pl.Datetime("us", "UTC")}
 RAW = {"game_id": pl.String, "gsis_id": pl.String, "stat": pl.String, "line": pl.Float64, "p_raw": pl.Float64}
+VERSIONS = DATA.parent / "picks" / "nfl" / "versions.jsonl"
 LEAST_PROPS = 5000   # fewer finished props than this say too little to change the correction
 c = pl.col
 
@@ -81,12 +84,17 @@ def saved(folder, name):
     return pl.concat([pl.read_parquet(f) for f in files], how="diagonal_relaxed") if files else None
 
 
-def refit(live, raw, kept):
-    """The correction's two numbers from all finished props: the backtest's, and live ones at the line they were published next to."""
+def finished_props(live, raw, kept):
+    """Every finished prop with the simulator's chance from before the correction: the backtest's, and live ones at the line they were published next to."""
     d = live.join(raw, on=["game_id", "gsis_id", "stat"]).filter(c("value") != c("line")).select("game_id", "kickoff", c("p_raw"), (c("value") > c("line")).alias("hit"))
     if kept is not None:
         old = props.settled(kept).join(live.select("game_id").unique(), on="game_id", how="anti")
         d = pl.concat([d, old.select("game_id", "kickoff", c("p_raw").cast(pl.Float64), "hit")])
+    return d
+
+
+def refit(d):
+    """The correction's two numbers from finished props, or None if there are too few."""
     if len(d) < LEAST_PROPS:
         return None
     lift, much = ds.fit_trust(d["p_raw"], d["hit"])
@@ -94,7 +102,7 @@ def refit(live, raw, kept):
 
 
 def grade(store, folder, old_model=props.old_model, force=False):
-    """(the new record, the refitted correction), or None when no further week is complete."""
+    """(the new record, the finished props to judge the correction on), or None when no further week is complete."""
     mine, scores, first, before = published(folder)
     weeks = complete_weeks(store, scores["game_id"])
     kept, file = saved(folder, "props"), folder / "record.json"
@@ -114,7 +122,7 @@ def grade(store, folder, old_model=props.old_model, force=False):
     if len(scores):
         games = together(lines.grade(scores, store), games)
     # Backtests used news from after the opening lines were posted, so only live games can show whether lines moved toward us.
-    return record.build(rows, old, games, live=weeks, raw=first_seen(live, first)), refit(live, before, kept)
+    return record.build(rows, old, games, live=weeks, raw=first_seen(live, first)), finished_props(live, before, kept)
 
 
 def keep_backtest(store, folder, file, score_files):
@@ -151,14 +159,15 @@ def main():
     out = grade(store, a.folder, force=a.force or bool(a.keep_backtest))
     if out is None:
         return print("no new week to grade")
-    out, correction = out
-    print("correction:", correction or "unchanged, too few props")
+    out, settled = out
 
     def write():
         (a.folder / "record.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
-        if correction and a.folder == DATA:
-            trust.PATH.write_text(json.dumps(correction, indent=1) + "\n")
-    publish("Grade the finished week's simulations", write, ("data/sim", "sim/params/trust.json")) if a.publish else write()
+        if a.folder == DATA:
+            better = correction.nfl(VERSIONS, trust.load(), now(), settled, refit)
+            if better:
+                trust.PATH.write_text(json.dumps(better, indent=1) + "\n")
+    publish("Grade the finished week's simulations", write, ("data/sim", "data/picks/nfl", "sim/params/trust.json")) if a.publish else write()
     print(f"graded {sum(w['live'] for w in out['weeks'])} live weeks, {out['stats'][0]['n']} props in all")
 
 
