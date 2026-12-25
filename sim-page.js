@@ -318,7 +318,9 @@ const SimPage = (() => {
   }
   const courtH = w => Math.round(clamp(w * 50 / 94, 170, 470));
   // The simulator knows twos from threes but not where they were taken, so a spot is made up from the play's number. It never changes.
+  // Live games (live-page.js) carry the real spot.
   function shotSpot(p) {
+    if (p.spot) return p.spot;
     const u = v => { const x = Math.sin((p.i + 1) * 127.1 + p.who * 311.7 + v * 74.7) * 43758.5453; return x - Math.floor(x); };
     if (p.kind === "FT") return [19, 25];
     if (p.n === 3) { const a = (u(1) - .5) * 2.35, r = 25 + u(2) * 2.2; return u(3) < .18 ? [4 + u(4) * 8, u(1) < .5 ? 1.8 : 48.2] : [5.25 + r * Math.cos(a), clamp(25 + r * Math.sin(a), 1.8, 48.2)]; }
@@ -326,15 +328,15 @@ const SimPage = (() => {
     return [5.25 + r * Math.cos(a), 25 + r * Math.sin(a)];
   }
   // The away team shoots at the right basket all game, so its shots stay on one side.
-  function court(w, plays, i, teams, move = 0) {
+  function court(w, plays, i, teams, move = 0, college = false) {
     const h = courtH(w), sx = w / 94, sy = h / 50, f = v => v.toFixed(1), p = plays[i], X = (side, x) => side ? w - x * sx : x * sx, Y = y => y * sy;
     let out = `<rect class="wood" width="${w}" height="${h}"/>`;
     for (let k = 1; k < 16; k += 2) out += `<rect class="plank" y="${f(k * h / 16)}" width="${w}" height="${f(h / 16)}"/>`;
     for (const side of [0, 1]) {
       // Home shoots at the left basket. The paint is in the color of the team that shoots there.
-      const d = side ? -1 : 1, x = v => X(side, v), arc = Math.sqrt(23.75 ** 2 - 22 ** 2) + 5.25;
-      out += `<rect fill="${clubColor(teams[side])}" class="paint" x="${f(Math.min(x(0), x(19)))}" y="${f(Y(17))}" width="${f(19 * sx)}" height="${f(16 * sy)}"/><path class="mark" d="M${f(x(0))} ${f(Y(17))}H${f(x(19))}V${f(Y(33))}H${f(x(0))}"/><ellipse class="mark" cx="${f(x(19))}" cy="${f(Y(25))}" rx="${f(6 * sx)}" ry="${f(6 * sy)}"/>`;
-      out += `<path class="mark" d="M${f(x(0))} ${f(Y(3))}H${f(x(arc))}A${f(23.75 * sx)} ${f(23.75 * sy)} 0 0 ${side ? 0 : 1} ${f(x(arc))} ${f(Y(47))}H${f(x(0))}"/><path class="board" d="M${f(x(4))} ${f(Y(22))}V${f(Y(28))}"/><circle class="rim" cx="${f(x(5.25))}" cy="${f(Y(25))}" r="${f(Math.max(3, .9 * sx))}"/>`;
+      const d = side ? -1 : 1, x = v => X(side, v), R = college ? 22.15 : 23.75, low = college ? 3.35 : 3, arc = Math.sqrt(R ** 2 - (25 - low) ** 2) + 5.25, key = college ? 6 : 8;
+      out += `<rect fill="${clubColor(teams[side])}" class="paint" x="${f(Math.min(x(0), x(19)))}" y="${f(Y(25 - key))}" width="${f(19 * sx)}" height="${f(2 * key * sy)}"/><path class="mark" d="M${f(x(0))} ${f(Y(25 - key))}H${f(x(19))}V${f(Y(25 + key))}H${f(x(0))}"/><ellipse class="mark" cx="${f(x(19))}" cy="${f(Y(25))}" rx="${f(6 * sx)}" ry="${f(6 * sy)}"/>`;
+      out += `<path class="mark" d="M${f(x(0))} ${f(Y(low))}H${f(x(arc))}A${f(R * sx)} ${f(R * sy)} 0 0 ${side ? 0 : 1} ${f(x(arc))} ${f(Y(50 - low))}H${f(x(0))}"/><path class="board" d="M${f(x(4))} ${f(Y(22))}V${f(Y(28))}"/><circle class="rim" cx="${f(x(5.25))}" cy="${f(Y(25))}" r="${f(Math.max(3, .9 * sx))}"/>`;
       out += `<text class="floor" text-anchor="middle" x="${f(x(38))}" y="${f(Y(46.5))}" style="font-size:${f(clamp(w * .032, 12, 24))}px">${esc(teams[side].abbr)}</text>`;
     }
     out += `<path class="mark" d="M${w / 2} 0V${h}"/><ellipse class="mark" cx="${w / 2}" cy="${h / 2}" rx="${f(6 * sx)}" ry="${f(6 * sy)}"/><rect class="mark" x="1" y="1" width="${w - 2}" height="${h - 2}"/>`;
@@ -842,7 +844,8 @@ const SimPage = (() => {
     return draw();
   }
   const show = h => { st = { ...st, line: null, ...readHash(h) }; return draw({ top: true }); };
-  return { hoopPlays, hoopText, hoopBox, stretches, court, mount, show, hash, readHash, split, fair, above, leaders, gaps, edges, oddsHtml, playersHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT };
+  const KINDS = { RUN, PASS, SACK, PUNT, FIELD_GOAL, KICKOFF, PENALTY, COMPLETE, INCOMPLETE, INTERCEPTED, FUMBLE_LOST, GOOD, TOUCHDOWN, DEFENSIVE_TOUCHDOWN, THREE, SAFETY };
+  return { KINDS, hoopPlays, hoopText, hoopBox, stretches, court, mount, show, hash, readHash, split, fair, above, leaders, gaps, edges, oddsHtml, playersHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 
@@ -852,7 +855,7 @@ const simRoot = typeof document !== "undefined" && document.getElementById("simB
 function simRenew() {
   const key = "simRenewed";
   try { if (Date.now() - Number(sessionStorage.getItem(key) || 0) < 6e5) return false; sessionStorage.setItem(key, String(Date.now())); } catch { return false; }
-  Promise.allSettled([location.pathname, "sim-page.js", "sim-page.css", "sim-engine.js", "firsttd-page.js"].map(f => fetch(f, { cache: "reload" }).then(r => r.arrayBuffer()))).then(() => location.reload());
+  Promise.allSettled([location.pathname, "sim-page.js", "sim-page.css", "sim-engine.js", "live-page.js", "firsttd-page.js"].map(f => fetch(f, { cache: "reload" }).then(r => r.arrayBuffer()))).then(() => location.reload());
   return true;
 }
 const simFile = (path, league) => fetch(`data/sim${league === "nba" ? "-nba" : ""}/${path}`, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status === 404 ? "Nothing has been saved yet." : "Check your connection."); return r.json(); });

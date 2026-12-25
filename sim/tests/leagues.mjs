@@ -6,7 +6,7 @@ const { chromium } = createRequire(import.meta.url)("playwright"), url = process
 const leagues = ["nba", "nfl", "nhl", "cfb", "cbb", "soccer"];
 for (const [width, bar] of [[1280, "#leagueTabsBar [data-league-tab="], [390, "#phoneTabs [data-go="]]) {
   const page = await browser.newPage({ viewport: { width, height: 844 } });
-  for (const lg of leagues) for (const from of ["home", "today", "sim", "sim/nba"]) {
+  for (const lg of leagues) for (const from of ["home", "sim", "sim/nba"]) {
     await page.goto("about:blank"); await page.goto(url + "#" + from);
     await page.evaluate(lg => { state.league = lg; }, lg); // the league that was selected before this page was opened
     if (from.startsWith("sim")) await page.waitForSelector("#simView [data-game]");

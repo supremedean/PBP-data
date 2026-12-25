@@ -22,11 +22,10 @@ header{box-shadow:none!important}
 header #btnGoHome{font-stretch:80%;font-weight:780;font-size:21px;letter-spacing:0}
 header #btnGoHome:hover{color:#fff}
 #btnGoHome svg{width:26px;height:26px}
-#leagueTabsBar button,#researchButton,#todayButton{border-radius:0!important;background:none!important;border:0!important;box-shadow:inset 0 0 0 transparent!important;font-weight:600!important;font-size:14px!important;color:var(--board-muted)!important;padding:8px 10px!important;min-height:40px}
-:is(#leagueTabsBar button,#researchButton,#todayButton):hover{color:#fff!important}
-#leagueTabsBar button.bg-indigo-600,#researchButton[aria-pressed=true],#todayButton[aria-pressed=true]{color:#fff!important;box-shadow:inset 0 -3px 0 #fff!important}
+#leagueTabsBar button,#researchButton{border-radius:0!important;background:none!important;border:0!important;box-shadow:inset 0 0 0 transparent!important;font-weight:600!important;font-size:14px!important;color:var(--board-muted)!important;padding:8px 10px!important;min-height:40px}
+:is(#leagueTabsBar button,#researchButton):hover{color:#fff!important}
+#leagueTabsBar button.bg-indigo-600,#researchButton[aria-pressed=true]{color:#fff!important;box-shadow:inset 0 -3px 0 #fff!important}
 .onProps #leagueTabsBar button.bg-indigo-600{color:var(--board-muted)!important;box-shadow:none!important}
-#todayButton svg{display:none}
 #themeSwitch,#btnHeaderMenu,#btnBackScores,#pfToggle{border-radius:6px!important;background:var(--board-2)!important;border-color:var(--board-line)!important}
 #pf #pfName,#pf #pfTeam{border-radius:6px!important;background:var(--board-2)!important;border-color:var(--board-line)!important}
 #pfNames{border-radius:6px}
@@ -192,7 +191,6 @@ main .bg-teal-600,main .bg-emerald-600,main .bg-slate-900{background:var(--actio
 
 /* Dark club colors get lifted so they show on the board */
 .gbName,#phoneScore .gbName abbr{border-color:color-mix(in srgb,var(--club) 74%,#fff)!important;box-shadow:none!important}
-#todayButton:before{display:none!important}
 #homeBigPlays .bpTag{display:inline-block;text-transform:lowercase}#homeBigPlays .bpTag:first-letter{text-transform:uppercase}
 main *{text-transform:none}
 #homeBigPlays .bpTag{text-transform:lowercase}
@@ -248,15 +246,7 @@ main :is(.text-slate-300,.text-slate-400){color:var(--pp-text-muted)!important}
 main button.ppRow{border-radius:0}
 main input[type=checkbox]{accent-color:var(--pp-accent)}
 #nightLeagues[hidden]{display:none}
-/* Today list and date strip */
-.dayList{gap:1px;padding:1px}
-.dayList button{border:0;border-radius:0!important;box-shadow:0 0 0 1px var(--rule);padding:14px 16px}
-.dayList button:hover{background:var(--pp-surface-alt)}
-.dayWhen{font-size:14px}.dayWhen time{color:var(--pp-text)}
-.dayLive,.afterDark .dayLive{background:var(--now);color:#17262b;border-radius:3px;padding:1px 7px;font-weight:700}
-.dailyTeam{font-size:16px}.dailyTeam b{font-size:21px;font-stretch:80%;line-height:1.2}
-.dailyTeam i{width:9px;height:18px;border-radius:2px}
-.dayBar h1{font-size:clamp(30px,4vw,44px)!important;font-weight:750;letter-spacing:0}
+/* Date strip */
 main .date-tab{border-radius:var(--radius)!important}
 main .date-tab:is([class*="bg-blue"],[class*="bg-indigo"],[class*="bg-purple"],[class*="bg-slate-9"],[class*="bg-teal"],[class*="bg-orange"],[class*="bg-sky"]):not([class*="-50"]){background:var(--action)!important;color:var(--on)!important;border-color:var(--action)!important}
 main .date-tab:is([class*="bg-blue"],[class*="bg-indigo"],[class*="bg-purple"],[class*="bg-slate-9"]):not([class*="-50"]) *{color:inherit!important}
