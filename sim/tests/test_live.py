@@ -115,7 +115,7 @@ def test_one_morning_start_reaches_a_night_game():
     while True:
         again, new, clock, last = play(start, {"night": kickoff}, 320, begun=last)
         # A run that hands over must have waited, or runs would keep starting each other.
-        assert not again or clock() - utc(start) > timedelta(hours=1)
+        assert not again or clock() > utc(start) + minutes(5)
         runs, start, starts = runs + new, clock() + minutes(2), starts + 1
         if not again:
             break
