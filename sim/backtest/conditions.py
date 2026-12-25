@@ -1,12 +1,14 @@
 """Measures what weather, venue, travel and rest do to each step of a play, and keeps only what holds up.
 
+    python -m sim.ingest.build --weather-from 2020   # first: the fit needs two more seasons of weather than the default
     python -m sim.backtest.conditions --prepare   # once: downloads seasons from 2011, then about a minute
     python -m sim.backtest.conditions             # fit, select, check
     python -m sim.backtest.conditions --write     # the same, and save sim/params/conditions.json
     python -m sim.backtest.conditions --engine    # full simulations with and without conditions
 
 Effects are fitted on 2014 to 2023 against the weather written down at the stadium, on top of what each week's team effects
-already expected. They are then checked on 2024 to 2026 using only the forecast from the day before.
+already expected. They are then checked on 2024 to 2026 using only the forecast from the day before. A step that gains nothing
+there is dropped, so those seasons take part in the choice and are not a clean test of what is kept.
 """
 import argparse
 import csv
@@ -128,6 +130,8 @@ def calibrate(games, stored):
     Day-before forecasts start in 2024, so through 2024 this uses the near-observed series of the seasons before.
     """
     x = stored.join(games.filter(pl.col("outdoors") == 1).select("game_id", "season", "temp_f", "wind_mph", "wet"), on="game_id")
+    if not len(x.filter((pl.col("season") == 2020) & (pl.col("kind") == "stitched"))):
+        raise SystemExit("No 2020 weather in the store. Run: python -m sim.ingest.build --weather-from 2020")
     out = {}
     for season in range(2021, CHECK[-1] + 2):
         kind = "stitched" if season <= weather.FIRST_DAY_AHEAD else "day_ahead"
