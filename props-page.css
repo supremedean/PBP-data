@@ -45,6 +45,7 @@
 .rsBars{position:relative;padding-right:40px;display:flex;gap:6px;align-items:flex-end;height:160px;margin:10px 0 44px}
 .rsBars div{position:relative;flex:1;min-width:0;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--pp-text-muted) 75%,transparent)}
 .rsBars div.over{background:var(--pp-accent)}
+.rsBars div.partial{background:transparent;border:2px dashed color-mix(in srgb,var(--pp-text-muted) 75%,transparent);border-bottom:0}.rsBars div.partial.over{border-color:var(--pp-accent)}
 .rsBars b{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:12px;line-height:1.25;z-index:1;margin-bottom:2px;padding:0 2px;border-radius:3px;background:var(--pp-surface)}
 .rsBars small{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);font-size:11px;line-height:1.3;text-align:center;white-space:nowrap;color:var(--pp-text-muted)}
 .rsBars.tight{gap:3px;margin-bottom:12px}.rsBars.tight small{display:none}.rsBars.tight b{font-size:10px;padding:0}
