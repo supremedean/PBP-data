@@ -32,6 +32,7 @@ NEAR = timedelta(hours=5)           # what one run can wait for by itself
 TRIES = 2
 SITE_JOB = "update-pbp.yml"         # the site's own update job, which GitHub should start every 4 hours
 SITE_OVERDUE = timedelta(hours=5)
+FIRST_TD_JOB = "firsttd.yml"        # the first touchdown model, which must also run once inactives are out
 CHECK = timedelta(minutes=30)       # how often a waiting run looks at the site's job
 LEAST_PLAYERS = 6                   # a team with fewer projected players means its roster was missing
 EMPTY = {"schema": 1, "sample": False, "games": []}
@@ -302,6 +303,18 @@ def start_site_job(at, run=sh):
         return False
 
 
+def start_first_td(jobs, run=sh):
+    """Starts the first touchdown model after a pregame run, because GitHub's own scheduled starts can come after kickoff."""
+    if not any(j.kind == "pregame" for j in jobs):
+        return False
+    try:
+        run("gh", "workflow", "run", FIRST_TD_JOB, "--ref", "main", timeout=60)
+        return True
+    except Exception as e:   # the simulator must go on without it
+        print(f"could not start the first touchdown model: {e}", flush=True)
+        return False
+
+
 def loop(minutes, work, state, clock=now, sleep=time.sleep, idle=lambda at: None):
     """Does what is due, then waits for the next pregame time, and does any daily or evening run that comes up on the way.
 
@@ -368,6 +381,8 @@ def main():
         done = simulate(jobs)
         if a.publish and done:
             publish_games(list(done.values()))
+        if a.publish:
+            start_first_td(jobs)
         return done
 
     def state(at):
