@@ -96,7 +96,7 @@
 /* The section shown on a simulated game and on the page of an upcoming game. The host page styles the box, headings and tables. */
 .ftSub{font-size:13px;line-height:1.5;color:var(--pp-text-muted);margin:0 0 10px}.ftSub b{color:var(--pp-text)}
 .ftTwo{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;margin:16px 0}.ftTwo>div{min-width:0}
-.ftSection .ftTwo table{table-layout:fixed}.ftSection .ftTwo :is(th,td):first-child{width:46%}:is(.sim,#previewView) .ftTwo tbody :is(th,td){padding-top:3px;padding-bottom:3px}.ftSection .ftTwo small{display:block;margin:-6px 0 4px;font-size:12px;font-weight:500}
+.ftSection .ftTwo table{table-layout:fixed}.ftSection .ftTwo :is(th,td):first-child{width:46%}:is(.sim,#previewView) .ftTwo tbody :is(th,td){padding-top:3px;padding-bottom:3px}.ftSection .ftTwo small{display:block;font-size:12px;line-height:1.35;font-weight:500;color:var(--pp-text-muted)}.ftSection .ftTwo th small{margin:-6px 0 4px}.ftSection .ftTwo.both thead tr+tr th{border-top:0;padding-top:0}.ftSection .ftTwo.both thead tr:first-child th{padding-bottom:2px;color:var(--pp-text)}.ftSection .ftTwo.both :is(th,td):first-child{width:36%}
 .ftSection .ftOpen{min-height:44px;max-width:100%;font-size:14px;font-weight:650;line-height:1.25;text-align:left;color:var(--pp-accent);cursor:pointer}
 @media(hover:hover){.ftSection .ftOpen:hover{text-decoration:underline}}
-@media(max-width:760px){.ftTwo{grid-template-columns:minmax(0,1fr)}.ftSection .ftTwo :is(th,td):first-child{width:40%}:is(.sim,#previewView) .ftTwo :is(th,td){padding-left:3px;padding-right:3px}}
+@media(max-width:760px){.ftTwo{grid-template-columns:minmax(0,1fr)}.ftSection .ftTwo :is(th,td):first-child{width:40%}.ftSection .ftTwo.both :is(th,td):first-child{width:32%}:is(.sim,#previewView) .ftTwo :is(th,td){padding-left:3px;padding-right:3px}}
