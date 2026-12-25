@@ -86,3 +86,17 @@ def test_an_announced_lineup_is_used():
     assert promoted[9][0] > usual[9][0] + 3 and promoted[9][1] == 1 and promoted[9][2] > .99  # a reserve named to start
     assert promoted[4][0] < usual[4][0] and promoted[4][2] < .01  # the man he replaces
     assert partial == usual  # an incomplete lineup is ignored
+
+
+def test_season_averages_are_plain_and_start_over():
+    from nba import sample
+    from nba.export import season
+    from nba.features import State
+    rng, state, games = np.random.default_rng(1), State(), [sample.box(np.random.default_rng(k), 1) for k in range(3)]
+    for k, rows in enumerate(games):
+        state.add({"game_id": k, "season": 2026 if k == 0 else 2027, "tip": sample.TIP + timedelta(days=2 * k)}, [(1, rows), (2, sample.box(rng, 2))])
+    points = lambda r: 2 * r["two_m"] + 3 * r["three_m"] + r["ftm"]
+    game = {"game_id": 9, "season": 2027, "tip": sample.TIP + timedelta(days=9)}
+    found = season(state.before(game, 1, games[2])[0])
+    assert found["games"] == 2 and found["PTS"] == round((points(games[1][0]) + points(games[2][0])) / 2, 2)
+    assert season(state.before(game | {"season": 2028}, 1, games[2])[0]) is None

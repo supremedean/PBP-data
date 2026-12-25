@@ -177,6 +177,7 @@ def one(league, g, sims=SIMS):
         log, snaps, usual = cast(gm.Game(league, n, g["seed"], shifts=shift).play(), n, g["seed"], out)
         runs.append((label, note, log, n))
     who = people(g, usual)
+    averages(who, log, sims, snaps, g["seed"])
     team = lambda a: {"abbr": a, "name": TEAMS[a][0], "color": TEAMS[a][2]}
     meta = {"game": g["game"], "espn": None, "season": 2026, "week": 17, "kickoff": g["kickoff"], "as_of": AS_OF, "seed": g["seed"], "versions": {"engine": "sample", "league": "2026-12-25"}, "neutral": False, "venue": g["venue"], "roof": g["roof"],
             "home": team(g["home"]), "away": team(g["away"]), "market": {"home_by": g["market"][0], "home_by_open": g["market"][0] - .5, "total": g["market"][1], "total_open": g["market"][1] + 1, "at": "2026-12-25T03:05:09Z", "book": "Sample book"},
@@ -186,6 +187,13 @@ def one(league, g, sims=SIMS):
     home, betas = replay.fit_win_probability(plays, replay.home_result(stats.period_points(plays, sims).sum(1)))
     main["setup"] = rerun.setup("2026-wk17/engine.json", False, shift, [rerun.side(lineups, s) for s in (0, 1)], betas)
     return main, replay.build(log, sims, who, meta, sample=True, home=home), usage
+
+
+def averages(who, log, sims, snaps, seed):
+    """Pretend season averages: some players are projected over theirs and some under."""
+    s, rng = stats.player_stats(stats.ordered(log), sims, len(who), snaps), np.random.default_rng(seed)
+    for i, p in enumerate(who):
+        p["season"] = None if p["pos"] == "K" else {"games": 2 if p["name"].endswith("RB 3") else 15, **{k: round(float(s[k][i].mean() * rng.normal(.95, .15)), 2) for k in ("PASSY", "CMP", "ATT", "PASSTD", "RUSHY", "RUSH", "RECY", "REC", "TD") if s[k][i].mean() > .02}}
 
 
 def record():
@@ -219,6 +227,7 @@ def make(folder=OUT, sims=SIMS):
         print(g["game"], "game file {:,} bytes, replay file {:,} bytes".format(*sizes))
     game.write(folder / "2026-wk17" / "engine.json", rerun.engine_file(league, usage.table, AS_OF, sample=True))
     game.write(folder / "record.json", record())
+    game.write(folder / "plays.json", {"schema": 1, "sample": True, "from": "2026-09-10", "to": "2026-12-22", "edges": {"days": 50, "all": [500, .55], "over": [120, .48], "under": [380, .57]}, "above": {"beat": [1200, .55], "rest": [3100, .36], "line": [1100, .47], "every": [4200, .48]}})
     game.write(folder / "index.json", {"schema": 1, "sample": True, "updated": AS_OF, "games": rows})
 
 

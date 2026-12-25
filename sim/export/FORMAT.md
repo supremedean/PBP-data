@@ -5,7 +5,7 @@ Six kinds of file, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
 | File | Contents | Loaded |
 |---|---|---|
 | `data/sim/index.json` | One short row per game | When the tab opens |
-| `data/sim/<season>-wk<week>/<game_id>.json` | Distributions, factors, correlations | When a game opens |
+| `data/sim/<season>-wk<week>/<game_id>.json` | Distributions, factors | When a game opens |
 | `data/sim/<season>-wk<week>/<game_id>-replay.json` | 200 stored sims, every play | When the replay opens |
 | `data/sim/<season>-wk<week>/engine.json` | The league tables for playing a game again | When a visitor runs a game |
 | `data/sim/record.json` | Track record | When that page opens |
@@ -70,13 +70,12 @@ A distribution with a market line also has `line`:
 | `players` | Below |
 | `factors` | `margin`, `total` and `players[id][stat]`, each `[start, change, change, ...]` in the order of `labels`. Optional `from`: the step that player lists start at, because the first steps have no players in them |
 | `setup` | Optional. What a visitor's browser needs to play this game again, see "Playing a game again" |
-| `correlations` | `pairs`: `[id, stat, id, stat, r, pA, pB, both]` for two players. `game`: `[id, stat, r with total, r with home margin]` |
 
-`home_by` is points the home team is favored by, as in nflverse. `pA`, `pB` and `both` are chances of going over each player's line, or the median when there is no line.
+`home_by` is points the home team is favored by, as in nflverse.
 
 **Team stats:** `PLAYS ATT CMP PASSY RUSH RUSHY SACK TO FD`. `PASSY` is before sack yards, so it equals the receivers' total.
 
-**Player:** `{id, name, team, pos, snap_share, reasons, status, p_play, first_td, stats: {stat: dist}}`. `p_play` is the share of sims in which they play.
+**Player:** `{id, name, team, pos, snap_share, reasons, status, season, p_play, first_td, stats: {stat: dist}}`. `p_play` is the share of sims in which they play. `season` is `{games, stat: average}` over the games he has played this season, or null.
 
 **Player stats:** the site's keys, `PASSY CMP ATT PASSTD RUSHY RUSH RECY REC`, plus `INT RUSHTD RECTD TGT LONGREC LONGRUSH TD FGM KPTS SNAPS`.
 `TD` counts rushing and receiving touchdowns, so P(anytime) is 1 minus the share at zero. Scrambles and kneels count as carries, as the NFL counts them.

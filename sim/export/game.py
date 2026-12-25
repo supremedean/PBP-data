@@ -11,8 +11,6 @@ LEVELS = [0.1, 0.25, 0.5, 0.75, 0.9]
 STEP, BANDS = 4, 13
 LEAST = 0.02            # a stat this rare for a player is left out
 LADDER = {"PASSY": 10, "RUSHY": 5, "RECY": 5, "CMP": 1, "ATT": 1, "RUSH": 1, "REC": 1, "TGT": 1, "LONGREC": 5, "LONGRUSH": 2}
-PAIR_STATS = {"QB": ["PASSY", "PASSTD", "RUSHY"], "RB": ["RUSHY", "REC", "TD"], "WR": ["RECY", "TD"], "TE": ["RECY", "TD"], "K": ["KPTS"]}
-PAIRS = 24
 LIMIT = 300_000
 LAST = ("The player's line", "Pulls the average toward the book's line for this player, because the simulator has not beaten the book")
 SURE = 0.5              # below this chance of playing, a player gets no step by step explanation
@@ -33,8 +31,13 @@ def believe(values, line, settings):
     return out
 
 
-def dist(values, line=None, alts=(), raw=None):
-    """Every simulated value, as counts, with the summary the page shows first."""
+def own(values):
+    """The simulator's average and range before the pull toward the book, for the Best plays lists."""
+    return {"mean": r(values.mean(), 2), "q": np.quantile(values, LEVELS, method="inverted_cdf").astype(int).tolist()}
+
+
+def dist(values, line=None, alts=(), raw=None, before=None):
+    """Every simulated value, as counts, with the summary the page shows first. `before` holds the values before the pull toward the line."""
     v = np.asarray(values, np.int64)
     low = int(v.min())
     out = {"mean": r(v.mean(), 2), "q": np.quantile(v, LEVELS, method="inverted_cdf").astype(int).tolist(), "from": low, "n": np.bincount(v - low).tolist()}
@@ -43,6 +46,8 @@ def dist(values, line=None, alts=(), raw=None):
         out["line"] = {"value": x, "open": line.get("open"), "at": line.get("at"), "book": line.get("book"), "over": r((v > x).mean(), 4), "push": r((v == x).mean(), 4), "price": line.get("price")}
         if raw is not None:
             out["line"]["raw"] = r(raw, 4)
+        if before is not None:
+            out["line"]["own"] = own(np.asarray(before, np.int64))
         if len(alts):
             out["alts"] = [[a, r((v > a).mean(), 4), r((v == a).mean(), 4)] for a in alts]
     return out
@@ -51,35 +56,6 @@ def dist(values, line=None, alts=(), raw=None):
 def ladder(stat, value):
     step = LADDER.get(stat)
     return [value + k * step for k in range(-3, 4) if k and value + k * step > 0] if step else []
-
-
-def correlations(players, stats, lines, margin, total, played, main=PAIR_STATS):
-    """How the main stats move together, across sims. `main` names the stats to compare for each position."""
-    rows = [(i, s) for i, p in enumerate(players) for s in main.get(p["pos"], []) if stats[s][i].mean() >= (8 if s.endswith("Y") else 0.15) and stats[s][i].std() > 0]
-    if not rows:
-        return {"pairs": [], "game": []}
-    x = np.array([stats[s][i] for i, s in rows], float)
-    in_ = np.array([played[i] for i, _ in rows])
-    c = np.corrcoef(np.vstack([x, total, margin]))
-    line = [lines[(players[i]["id"], s)]["value"] if (players[i]["id"], s) in lines else 0.5 if s in ("TD", "PASSTD") else np.quantile(v[played[i]], 0.5, method="inverted_cdf") + 0.5 for (i, s), v in zip(rows, x)]
-    over, k = x > np.array(line)[:, None], len(rows)
-    a, b = np.triu_indices(k, 1)
-    keep = np.array([rows[i][0] != rows[j][0] for i, j in zip(a, b)], bool)
-    a, b = a[keep], b[keep]
-    pairs, seen = [], set()
-    for j in np.argsort(-np.abs(c[a, b]), kind="stable"):
-        (p, s), (q, t) = rows[a[j]], rows[b[j]]
-        if (p, q) in seen:  # the strongest pair of stats stands for two players
-            continue
-        seen.add((p, q))
-        both = in_[a[j]] & in_[b[j]]
-        if not both.any():
-            continue
-        one, two = over[a[j], both], over[b[j], both]
-        pairs.append([players[p]["id"], s, players[q]["id"], t, r(c[a[j], b[j]], 2), r(one.mean()), r(two.mean()), r((one & two).mean())])
-        if len(pairs) == PAIRS:
-            break
-    return {"pairs": pairs, "game": [[players[i]["id"], s, r(c[j, k], 2), r(c[j, k + 1], 2)] for j, (i, s) in enumerate(rows)]}
 
 
 def averages(log, sims, count):
@@ -129,11 +105,13 @@ def build(log, sims, players, meta, lines=None, snaps=None, stages=(), steps=(),
     played = np.ones((len(players), sims), bool) if snaps is None else (np.asarray(snaps) > 0) | np.array([p["pos"] == "K" for p in players])[:, None]
     first, other, none = st.first_touchdown(log, sims, len(players))
     plain, stats, raw = {k: v.mean(1) for k, v in stats.items()}, {k: v.copy() for k, v in stats.items()}, {}
+    before = {}
     for i, p in enumerate(players):
         on = played[i]
         for s in stats:
             if (p["id"], s) in lines and on.any():
                 x, value = stats[s][i][on], lines[(p["id"], s)]["value"]
+                before[(p["id"], s)] = x
                 raw[(p["id"], s)] = distribution.over(*distribution.from_sims(x), value)
                 if trust:
                     stats[s][i, on] = believe(x, value, trust)
@@ -144,8 +122,8 @@ def build(log, sims, players, meta, lines=None, snaps=None, stages=(), steps=(),
         kept.append(names)
         if not names:
             continue
-        out.append({**{k: p.get(k) for k in ("id", "name", "team", "pos", "snap_share", "reasons", "status")}, "p_play": r(on.mean()), "first_td": r(first[i] / on.mean(), 4), "stats": {
-            s: dist(stats[s][i][on], lines.get((p["id"], s)), ladder(s, lines[(p["id"], s)]["value"]) if (p["id"], s) in lines else (), raw.get((p["id"], s))) for s in names}})
+        out.append({**{k: p.get(k) for k in ("id", "name", "team", "pos", "snap_share", "reasons", "status")}, "season": p.get("season"), "p_play": r(on.mean()), "first_td": r(first[i] / on.mean(), 4), "stats": {
+            s: dist(stats[s][i][on], lines.get((p["id"], s)), ladder(s, lines[(p["id"], s)]["value"]) if (p["id"], s) in lines else (), raw.get((p["id"], s)), before.get((p["id"], s))) for s in names}})
     halves = {"Q1": [0], "Q2": [1], "Q3": [2], "Q4": [3], "H1": [0, 1], "H2": [2, 3]}
     side = lambda x, **k: {"home": dist(x[0], **k), "away": dist(x[1], **k)}
     why = factors(stages, players, kept, played.mean(1), steps, (margin.mean(), total.mean(), plain))
@@ -164,8 +142,7 @@ def build(log, sims, players, meta, lines=None, snaps=None, stages=(), steps=(),
         "joint": {"step": STEP, "n": np.bincount(band[0] * BANDS + band[1], minlength=BANDS * BANDS).reshape(BANDS, BANDS).tolist()},
         "periods": {k: side(quarters[:, q].sum(1)) for k, q in halves.items()},
         "team": {w: {s: dist(team[s][i]) for s in st.TEAM_STATS} for i, w in enumerate(("home", "away"))},
-        "first_td": {"other": r(other, 4), "none": r(none, 4)}, "players": out, "factors": why,
-        "correlations": correlations(players, stats, lines, margin, total, played)}
+        "first_td": {"other": r(other, 4), "none": r(none, 4)}, "players": out, "factors": why}
 
 
 def write(path, data):

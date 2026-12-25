@@ -45,12 +45,12 @@ def load(seasons):
 
 
 class Player:
-    __slots__ = ("fast", "slow", "fw", "sw", "total", "season", "games", "sums", "shooting", "minutes", "started", "group", "team", "last")
+    __slots__ = ("fast", "slow", "fw", "sw", "total", "season", "games", "sums", "tally", "shooting", "minutes", "started", "group", "team", "last")
 
     def __init__(self, grp):
         self.fast = self.slow = self.fw = self.sw = self.total = self.minutes = 0.
         self.games = self.season = 0
-        self.sums, self.shooting, self.started, self.group, self.team, self.last = np.zeros(len(STATS)), np.zeros(6), 0., grp, None, None
+        self.sums, self.tally, self.shooting, self.started, self.group, self.team, self.last = np.zeros(len(STATS)), np.zeros(len(STATS)), np.zeros(6), 0., grp, None, None
 
 
 class State:
@@ -95,10 +95,10 @@ class State:
                     p = self.players[r["player"]] = Player(group(r["pos"]))
                 if p.season != game["season"]:
                     p.sums *= NEW_SEASON; p.shooting *= NEW_SHOOTING; p.minutes *= NEW_SEASON; p.fw *= .5; p.sw *= .3; p.fast *= .5; p.slow *= .3
-                    p.season, p.games, p.total = game["season"], 0, 0.
+                    p.season, p.games, p.total, p.tally = game["season"], 0, 0., np.zeros(len(STATS))
                 p.fast, p.fw = p.fast * FAST + m / length, p.fw * FAST + 1
                 p.slow, p.sw = p.slow * SLOW + m / length, p.sw * SLOW + 1
-                p.sums, p.minutes = p.sums * RATE + v, p.minutes * RATE + m
+                p.sums, p.minutes, p.tally = p.sums * RATE + v, p.minutes * RATE + m, p.tally + v
                 p.shooting = p.shooting * SHOOTING + v[:6]
                 p.started = p.started * FAST + (1 - FAST) * bool(r["starter"])
                 p.total, p.games, p.team, p.last = p.total + m / length, p.games + 1, team, game["tip"]
@@ -154,7 +154,7 @@ class State:
                 "gone_same": extra[g], "gone_other": extra.sum() - extra[g], "back_to_back": rest < 1.6,
                 "played": sum(r["player"] in x for x in lately) / max(1, len(lately)), "last_game": lately[-1].get(r["player"], 0.) if lately else 0.,
                 "five": sum(x.get(r["player"], 0.) for x in lately) / max(1, len(lately)),
-                "evidence": p.minutes if p else 0., "sums": (p.sums if p else np.zeros(len(STATS))).tolist(), "shooting": (p.shooting if p else np.zeros(6)).tolist(), "base": base[g].tolist(),
+                "evidence": p.minutes if p else 0., "tally": (p.tally if p and p.season == game["season"] else np.zeros(len(STATS))).tolist(), "sums": (p.sums if p else np.zeros(len(STATS))).tolist(), "shooting": (p.shooting if p else np.zeros(6)).tolist(), "base": base[g].tolist(),
             })
         return out
 
