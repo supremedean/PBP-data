@@ -24,6 +24,7 @@ RATE = .5 ** (1 / 30)  # how much a player does per minute fades by half over 30
 SHOOTING = .5 ** (1 / 80)  # how well he shoots says more about him for longer
 NEW_SEASON, NEW_SHOOTING = .6, .8  # weight last season's evidence keeps on opening night
 TEAM = .5 ** (1 / 25)
+PLAYOFFS = 3  # ESPN's season type; the play-in is 5
 
 
 def group(position):
@@ -151,7 +152,7 @@ class State:
                 "mean": p.total / p.games if p and p.games and p.season == game["season"] else (p.slow / p.sw if p and p.sw else 0.),
                 "started": p.started if p else 0., "moved": bool(p and p.team != team),
                 "away_days": min(60., (game["tip"] - p.last).total_seconds() / 86400) if p and p.last else 60.,
-                "gone_same": extra[g], "gone_other": extra.sum() - extra[g], "back_to_back": rest < 1.6,
+                "gone_same": extra[g], "gone_other": extra.sum() - extra[g], "back_to_back": rest < 1.6, "playoffs": game.get("season_type") == PLAYOFFS,
                 "played": sum(r["player"] in x for x in lately) / max(1, len(lately)), "last_game": lately[-1].get(r["player"], 0.) if lately else 0.,
                 "five": sum(x.get(r["player"], 0.) for x in lately) / max(1, len(lately)),
                 "evidence": p.minutes if p else 0., "tally": (p.tally if p and p.season == game["season"] else np.zeros(len(STATS))).tolist(), "sums": (p.sums if p else np.zeros(len(STATS))).tolist(), "shooting": (p.shooting if p else np.zeros(6)).tolist(), "base": base[g].tolist(),

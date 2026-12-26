@@ -41,11 +41,20 @@ def fit(d):
     minutes, spread = line(x)
     named = d.with_columns(first=pl.col("starter").cast(pl.Float64))
     lineup, lineup_spread = line(np.array([players.lineup_inputs(r) for r in named.iter_rows(named=True)]))
+    # Playoff games are few, so they only get a small correction on top of the same formula.
+    late = named.filter("playoffs")
+
+    def correction(inputs, w, starters):
+        usual = np.clip(np.array([inputs(r) for r in late.iter_rows(named=True)]) @ np.array(w), 2, 40)
+        x = np.array([players.playoff_inputs(r, starters) for r in late.iter_rows(named=True)])
+        return np.linalg.lstsq(x, late["minutes"].to_numpy() - usual, rcond=None)[0].round(5).tolist()
+
+    playoffs = {"minutes": correction(players.minute_inputs, minutes, False), "lineup": correction(players.lineup_inputs, lineup, True)}
     # What five average men add up to, weighted by the minutes they play.
     r = np.array([players.rates(f) for f in d.sample(20000, seed=1).iter_rows(named=True)])
     m = d.sample(20000, seed=1)["minutes"].to_numpy()
     average = 5 * (r * m[:, None]).sum(0) / m.sum()
-    return {"seasons": sorted(d["season"].unique().to_list()), "rows": len(d), "minutes": minutes, "lineup": lineup, "play": play.round(5).tolist(), "spread_at": at.tolist(), "spread": spread, "lineup_spread": lineup_spread,
+    return {"seasons": sorted(d["season"].unique().to_list()), "rows": len(d), "minutes": minutes, "lineup": lineup, "playoffs": playoffs, "play": play.round(5).tolist(), "spread_at": at.tolist(), "spread": spread, "lineup_spread": lineup_spread,
             "average": average.round(5).tolist(), "rates": list(RATES), "pace": .7, "pace_share": .4, "opponent": {"tov": .7, "fta": .7, "three_a": .7, "ast": .7, "orb": .7}}
 
 

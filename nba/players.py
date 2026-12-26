@@ -31,6 +31,11 @@ def lineup_inputs(f):
     return minute_inputs(f) + [a, a * f["started"], a * f["slow"]]
 
 
+def playoff_inputs(f, named=False):
+    """What moves playoff minutes away from the usual formula: starters play more and the bench shrinks."""
+    return [1., f["slow"], max(f["slow"] - 24, 0), float(f["first"] if named else f["started"]), f["last_game"], f["five"]]
+
+
 def play_inputs(f):
     return minute_inputs(f) + [f["played"], f["last_game"]]
 
@@ -63,6 +68,8 @@ def side(feats, p, prior=PRIOR, shots=SHOTS):
     named = sum(f.get("first") or 0 for f in feats) == 5  # otherwise no lineup is out yet
     m = np.array([lineup_inputs(f) for f in feats]) @ np.array(p["lineup"]) if named else np.array([minute_inputs(f) for f in feats]) @ np.array(p["minutes"])
     m = np.clip(m, 2, 40)
+    if feats[0].get("playoffs"):
+        m = np.clip(m + np.array([playoff_inputs(f, named) for f in feats]) @ np.array(p["playoffs"]["lineup" if named else "minutes"]), 2, 40)
     fit = np.array([f.get("chance", 1.) for f in feats])  # below one for a player listed as doubtful or day to day
     play = expit(np.array([play_inputs(f) for f in feats]) @ np.array(p["play"])) * fit
     if named:
