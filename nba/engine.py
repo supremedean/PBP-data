@@ -42,13 +42,14 @@ class Teams:
     minutes: np.ndarray  # [G, 2, P] expected minutes, zero where there is no player
     spread: np.ndarray  # [G, 2, P] standard deviation of those minutes
     starter: np.ndarray  # [G, 2, P] chance he starts
-    play: np.ndarray  # [G, 2, P] chance an available player gets in at all
+    play: np.ndarray  # [G, 2, P] chance a healthy player gets in at all
     shot: np.ndarray  # [G, 2] shift of the offense's shooting, on the logit scale
     pace: np.ndarray  # [G] above 1 is faster
     turnovers: np.ndarray  # [G, 2] how the opponent changes this offense's turnovers, and so on
     trips: np.ndarray
     threes: np.ndarray
     average: np.ndarray  # league average of each rate for five players on court, [len(RATES)]
+    fit: np.ndarray = None  # [G, 2, P] chance he is healthy enough to dress, below 1 for a player listed as day to day; None means everyone is
 
 
 @dataclass
@@ -72,8 +73,13 @@ def expit(x):
 def draw_minutes(rng, teams, g, noise=1.):
     """Target minutes per simulation. They always add up to 240 a side and nobody passes 44."""
     m, sd, play = teams.minutes[g], teams.spread[g], teams.play[g]
-    # The eight most likely always play, so a side never runs out of men.
-    here = (m > 0) & ((rng.random(m.shape, np.float32) < play) | (np.argsort(np.argsort(-play - m / 1000, -1), -1) < 8))
+    order, able = play + m / 1000, True
+    if teams.fit is not None and (teams.fit < 1).any():
+        # Injuries come first: whoever sits out hurt goes behind everyone who can play.
+        able = (m > 0) & (rng.random(m.shape, np.float32) < teams.fit[g])
+        order = order + 10 * able
+    # The eight most likely of those who can play always do, so a side never runs out of men.
+    here = (m > 0) & (able & (rng.random(m.shape, np.float32) < play) | (np.argsort(np.argsort(-order, -1), -1) < 8))
     # Left tail: early injuries, foul trouble and short leashes cost more minutes than good nights add.
     z = rng.standard_normal(m.shape, np.float32)
     z = np.where(z < 0, 1.15 * z, .85 * z) + .12
