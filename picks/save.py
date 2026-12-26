@@ -113,14 +113,26 @@ def prop_rows(main, first):
                         "price": a if over else b, "other": b if over else a, "sim": r(sim if over else 1 - sim), "win": r(line["over"] if over else under), "lose": r(under if over else line["over"]),
                         "book": None if book is None else r(book if over else 1 - book), "mean": x["mean"], "own": (line.get("own") or {}).get("mean"), "p_play": p["p_play"], "open": line.get("open"), "rank": None, "model": None,
                         "first": first.get(f"prop|{p['id']}|{stat}") or [main["meta"]["as_of"], line["value"], r(shown), a, b, "over" if over else "under"],
-                        "_gap": gap, "_list": p["p_play"] >= PLAYS and (book is not None and b is not None if nba else stat in LISTED and (stat not in PRICED or b is not None))})
-    # Up to ten for the game, one per player, by the size of the disagreement.
-    best = {}
-    for x in sorted((x for x in out if x["_list"]), key=lambda x: -x["_gap"]):
-        best.setdefault(x["player"], x)
-    for i, x in enumerate(list(best.values())[:TOP], 1):
+                        "_gap": gap})
+    for i, x in enumerate(biggest(out, nba), 1):
         x["rank"] = i
     return out
+
+
+def apart(x):
+    """How far the simulator is from the book on a saved row. Without a price the book counts as even."""
+    return x["sim"] - (.5 if x["book"] is None else x["book"])
+
+
+def biggest(rows, nba):
+    """Up to ten props for a game, one per player, by the size of the disagreement. Uses nothing but numbers from before the game."""
+    def fits(x):
+        under = x["other"] if x["side"] == "over" else x["price"]
+        return x["p_play"] >= PLAYS and (x["book"] is not None and under is not None if nba else x["stat"] in LISTED and (x["stat"] not in PRICED or under is not None))
+    best = {}
+    for x in sorted(filter(fits, rows), key=lambda x: -x.get("_gap", apart(x))):
+        best.setdefault(x["player"], x)
+    return list(best.values())[:TOP]
 
 
 def split(d, line):
