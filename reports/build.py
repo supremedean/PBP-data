@@ -22,6 +22,8 @@ SITES, HOME = picks.SITES, picks.HOME
 OVER = {"nfl": timedelta(minutes=150), "nba": timedelta(minutes=110)}   # the earliest a game can be over
 NFL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event={}"
 PLAYERS = "https://github.com/nflverse/nflverse-data/releases/download/players/players.parquet"
+FORMAT = 2    # raise it when a report gains something, and the games still in the list get theirs written again
+EVEN = .005   # a sportsbook this close to 50% leans neither way
 SHOWN = 400   # games in the list the page loads
 SINGLE = {"nfl": None, "nba": ("PTS", "REB", "AST", "3PM", "STL", "BLK")}   # NBA sums like points + rebounds repeat the others, so they are left out
 MAIN = {"nfl": {"PASSY": 100, "RUSHY": 30, "RECY": 30}, "nba": {"PTS": 12, "REB": 6, "AST": 5}}   # props that can be a best or worst call, and the least projection for a best one
@@ -231,17 +233,50 @@ def props(main, saved, t):
         actual, result = grade.settle(x, t)
         if result == "void":
             continue
-        out.append({"id": x["player"], "name": x["name"], "team": people[x["player"]]["team"], "stat": x["stat"], "side": x["side"], "line": x["line"], **span(d, actual), "result": result, "rank": x["rank"],
-                    "in": inside(d, actual), "aim": share(d, d["q"][0], d["q"][4]), "chance": x["win"] / (x["win"] + x["lose"])})
+        book, (lean, expected) = book_lean(x), our_lean(x)
+        lean["result"] = outcome(lean["side"], x["side"], result)
+        if book and book["side"] != "even":
+            book["result"] = outcome(book["side"], x["side"], result)
+        out.append({"id": x["player"], "name": x["name"], "team": people[x["player"]]["team"], "stat": x["stat"], "side": x["side"], "line": x["line"], **span(d, actual), "result": result, "lean": lean, "book": book, "rank": x["rank"],
+                    "in": inside(d, actual), "aim": share(d, d["q"][0], d["q"][4]), "chance": expected})
     return out
+
+
+FLIP = {"over": "under", "under": "over"}
+
+
+def our_lean(x):
+    """The side the simulator on its own made likelier. It can differ from the saved pick: an NBA pick is the side that looked better than its price."""
+    same = x["sim"] >= .5
+    fair = x["win"] / (x["win"] + x["lose"])
+    return {"side": x["side"] if same else FLIP[x["side"]], "chance": round(max(x["sim"], 1 - x["sim"]), 4)}, fair if same else 1 - fair
+
+
+def outcome(side, pick, result):
+    """How a side did, given how the pick on the same line did."""
+    return result if side == pick or result == "push" else "lost" if result == "won" else "won"
+
+
+def book_lean(x):
+    """The side the sportsbook's prices make likelier: {side, chance, result}, with its cut removed. Side is "even" when neither is.
+
+    None unless it had a price on both sides. With one price its cut is a guess, and with none a line says nothing about which side it likes.
+    """
+    if x["book"] is None or not picks.is_price(x["price"]) or not picks.is_price(x["other"]):
+        return None
+    if abs(x["book"] - .5) < EVEN:
+        return {"side": "even", "chance": .5, "result": None}
+    return {"side": x["side"] if x["book"] > .5 else FLIP[x["side"]], "chance": round(max(x["book"], 1 - x["book"]), 4)}
 
 
 def tally(rows):
     """Counts over all props. `expected` is what our own chances add up to."""
     decided = [x for x in rows if x["result"] != "push"]
+    both = [x for x in decided if x["book"] and x["book"]["result"]]
     ours, book = [abs(x["said"] - x["actual"]) for x in rows], [abs(x["line"] - x["actual"]) for x in rows]
-    return {"n": len(rows), "in": sum(x["in"] for x in rows), "in_expected": round(sum(x["aim"] for x in rows), 1), "decided": len(decided), "right": sum(x["result"] == "won" for x in decided), "right_expected": round(sum(x["chance"] for x in decided), 1),
-            "closer": sum(a < b for a, b in zip(ours, book)), "line_closer": sum(b < a for a, b in zip(ours, book))}
+    return {"n": len(rows), "in": sum(x["in"] for x in rows), "in_expected": round(sum(x["aim"] for x in rows), 1), "decided": len(decided), "right": sum(x["lean"]["result"] == "won" for x in decided), "right_expected": round(sum(x["chance"] for x in decided), 1),
+            "closer": sum(a < b for a, b in zip(ours, book)), "line_closer": sum(b < a for a, b in zip(ours, book)),
+            "book_lean": {"n": len(both), "right": sum(x["book"]["result"] == "won" for x in both), "ours": sum(x["lean"]["result"] == "won" for x in both)}}
 
 
 def calls(rows, league):
@@ -383,12 +418,12 @@ def folder(league, sites=SITES):
 
 
 def due(league, at, sites=SITES, home=HOME):
-    """List rows of games that are probably over and have no report, or have official stats that their report doesn't use yet."""
-    done = {g["game"]: g["source"] for g in picks.load(folder(league, sites) / "index.json", {"games": []})["games"]}
+    """List rows of games that are probably over and have no report, an older kind of report, or official stats that their report doesn't use yet."""
+    done = {g["game"]: g["source"] if g.get("format") == FORMAT else "old" for g in picks.load(folder(league, sites) / "index.json", {"games": []})["games"]}
     over = [r for r in picks.load(sites[league] / "index.json", {"games": []})["games"] if utc(r["kickoff"]) + OVER[league] < at]
     waiting = [r for r in over if done.get(r["game"]) == "espn"] if league == "nfl" else []
     graded = {g for g, _ in grade.read_results(home, league)} if waiting else set()
-    return [r for r in over if r["game"] not in done] + [r for r in waiting if r["game"] in graded]
+    return [r for r in over if done.get(r["game"], "old") == "old"] + [r for r in waiting if r["game"] in graded]
 
 
 def saved_picks(league, row, home=HOME):
@@ -433,7 +468,7 @@ def write(reports, sites=SITES):
         games = {g["game"]: g for g in picks.load(to / "index.json", {"games": []})["games"]}
         for r in new:
             dump(to / f"{r['game']}.json", r)
-            games[r["game"]] = {k: r[k] for k in ("game", "espn", "kickoff", "home", "away", "final", "headline", "source")} | {"file": f"reports/{r['game']}.json"}
+            games[r["game"]] = {k: r[k] for k in ("game", "espn", "kickoff", "home", "away", "final", "headline", "source")} | {"format": FORMAT, "file": f"reports/{r['game']}.json"}
         dump(to / "index.json", {"schema": 1, "sample": False, "games": sorted(games.values(), key=lambda g: (g["kickoff"], g["game"]), reverse=True)[:SHOWN]})
 
 

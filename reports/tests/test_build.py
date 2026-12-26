@@ -96,6 +96,33 @@ def test_counts_and_results(main, saved, happened):
     assert {x["id"] for x in r["worst"]} == {"q", "w"}   # the quiet end was never projected for enough to be a big miss
 
 
+def test_the_sportsbooks_lean_needs_both_prices(main, saved, happened):
+    saved["rows"][0] = prop("q", "PASSY", "over", 239.5, price=120, other=-150, book=.43)    # it liked the under, and 120 yards is under
+    saved["rows"][1] = prop("w", "RECY", "under", 40.5, price=-110, other=-110, book=.5)
+    saved["rows"][2] = prop("z", "RECY", "over", 25.5, price=-130, book=.53)                 # only one side priced
+    r = make(main, saved, happened)
+    assert {x["id"]: x["book"] for x in r["players"]} == {"q": {"side": "under", "chance": .57, "result": "won"}, "w": {"side": "even", "chance": .5, "result": None}, "z": None}
+    assert r["props"]["book_lean"] == {"n": 1, "right": 1, "ours": 0}
+
+
+def test_our_lean_is_the_likelier_side_even_when_the_pick_is_the_other_one(main, saved, happened):
+    saved["rows"][0] = prop("q", "PASSY", "over", 239.5, price=180, other=-220, book=.34, sim=.42, win=.38, lose=.62)
+    r = make(main, saved, happened)
+    x = next(x for x in r["players"] if x["id"] == "q")
+    assert (x["side"], x["result"]) == ("over", "lost") and x["lean"] == {"side": "under", "chance": .58, "result": "won"} and x["book"]["result"] == "won"
+    assert r["props"]["right"] == 1 and r["props"]["book_lean"] == {"n": 1, "right": 1, "ours": 1}
+
+
+def test_an_older_kind_of_report_is_written_again(site, happened):
+    sites, home = site
+    at = KICKOFF + timedelta(hours=4)
+    build.write(build.make(at, sites, home, {"nfl": lambda *a: happened})[0], sites)
+    f = sites["nfl"] / "reports" / "index.json"
+    assert not build.due("nfl", at, sites, home)
+    f.write_text(f.read_text().replace(f'"format":{build.FORMAT}', '"format":1'))
+    assert build.due("nfl", at, sites, home)
+
+
 def test_notes_say_what_the_files_show(main, saved, happened):
     said = dict(make(main, saved, happened)["notes"])
     assert "We gave the Chicago Bears a 60% chance, and they won by 2." in said["The winner"]

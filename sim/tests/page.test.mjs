@@ -276,7 +276,7 @@ test("who's out: how long, both records, and how few games they rest on", () => 
 });
 
 test("a finished game's report and final box score", () => {
-  const [d] = games[0], m = d.meta, p = d.players.find(x => x.stats.PASSY?.mean > 100), x = { id: p.id, name: p.name, team: p.team, stat: "PASSY", side: "over", line: 200.5, said: 220.4, low: 140, high: 300, actual: 90, result: "lost", rank: 1, in: false };
+  const [d] = games[0], m = d.meta, p = d.players.find(x => x.stats.PASSY?.mean > 100), x = { id: p.id, name: p.name, team: p.team, stat: "PASSY", side: "over", line: 200.5, said: 220.4, low: 140, high: 300, actual: 90, result: "lost", rank: 1, in: false, lean: { side: "over", chance: .51, result: "lost" }, book: null };
   const span = { said: 21, low: 10, high: 33, actual: 20 };
   const r = { league: "nfl", how: "rebuilt", source: "espn", as_of: m.as_of, sims: 10000, home: m.home, away: m.away, headline: "<b>x</b>", final: { home: 20, away: 13, overtime: true }, periods: { home: [3, 7, 0, 3, 7], away: [7, 3, 0, 3, 0] }, score: { home: span, away: span, total: span }, favorite: { side: "home", chance: .6, won: true },
     bets: [{ kind: "spread", side: "away", line: 3.5, price: -102, chance: .5, result: "lost" }], props: { n: 1, in: 0, in_expected: .8, decided: 1, right: 0, right_expected: .5, closer: 0, line_closer: 1 }, top: [x], best: [], worst: [x], players: [x], team: { home: { TO: span }, away: {} }, notes: [["Scoring", "a & b"]],
@@ -285,6 +285,10 @@ test("a finished game's report and final box score", () => {
   for (const t of ["&lt;b&gt;x", "Not part of our live record", "0 of 1", "0–1", "OT", "a &amp; b", "Result 90. We said 220.4, 80% range 140 to 300."]) assert.ok(html.includes(t), t);
   assert.ok(!P.reportHtml({ ...r, how: "live" }, d).includes("Not part of our live record")); assert.ok(!/undefined|NaN/.test(html + box));
   assert.match(box, /<b>90<\/b><small>\d+<\/small>/); assert.match(box, /New Guy.*?<b>8<\/b><small>—<\/small>/s);
+  // The sportsbook's lean, and why it is missing.
+  assert.match(html, /It's blank here because no free source has NFL prop prices/);
+  const priced = P.reportHtml({ ...r, props: { ...r.props, book_lean: { n: 1, right: 1, ours: 0 } }, players: [{ ...x, book: { side: "under", chance: .57, result: "won" } }] }, d);
+  assert.match(priced, /<td>Over<small>51%<\/small>.*?Lost.*?<td>Under<small>57%<\/small>.*?Won/); assert.match(priced, /the sportsbook was right on 1 and we were right on 0/);
   // A dot outside the range is a miss, and nothing leaves the strip.
   const at = [...P.strip(x).matchAll(/left:([\d.]+)%/g)].map(v => +v[1]); assert.ok(at.every(v => v >= 0 && v <= 100)); assert.match(P.strip(x), /real out/); assert.match(P.strip({ ...x, actual: 140 }), /real in/);
   assert.match(P.strip({ said: 0, low: 0, high: 0, actual: 0 }), /real in/);

@@ -18,6 +18,7 @@ When a game is over, `reports/build.py` compares it with our last run before the
 | `favorite` | The team we gave the better chance, and whether it won |
 | `bets` | The saved spread, total and winner picks with their results |
 | `props` | Counts over all props with a line: inside the 80% range, on the side we leaned to, closer than the book's line. `_expected` is what our own chances add up to |
+| `players[].lean`, `players[].book` | The side the simulator on its own made likelier, and the side the sportsbook's prices made likelier: `{side, chance, result}`. `side` and `result` next to them belong to the saved pick, which for the NBA is the side that looked better than its price. `book` is null without a price on both sides, which is every NFL prop. `props.book_lean` counts both leans on the props where the book had one |
 | `top` | The game's saved top picks |
 | `best`, `worst` | Props closest to our average for the width of their range, and those furthest outside it. Main stats only, one per player |
 | `players` | Every prop with a line. NBA sums such as points + rebounds are left out, because they repeat the others |
