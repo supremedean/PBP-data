@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import export, features, players
+from . import export, features, first, players
 from .live import save, take
 
 OUT = Path(__file__).resolve().parent / "cache" / "sample"
@@ -53,13 +53,18 @@ def games():
                     lines[r["player"], "PTS"] = {"line": None, "over": None, "under": None, "alts": [[5, -260], [8, 110], [10, 240]]}
             sides.append((t, rows, [f | {k: v for k, v in facts[f["player"]].items() if k != "status"} for f in state.before(g, t, rows)]))
             outs[w] = [{"player": t * 100 + 5, "name": f"Player {CLUBS[t][0][0]}6", "status": "Out", "injury": "Right Knee", "usual": state.regulars(t)[t * 100 + 5]}]
-        out.append(((g, sides, [(t, state.team(state.made, t), state.team(state.allowed, t)) for t, _, _ in sides]), facts, outs, lines))
+        # Every starter has opened a few games, and each center has jumped in them. Only the second game has book prices.
+        starts = first.History()
+        for _ in range(12):
+            starts.add([[t * 100 + k for k in range(5)] for t in (h, a)], {"firsts": {h * 100, a * 100 + 1}, "shots": {t * 100 + k: 3 - k // 2 for t in (h, a) for k in range(5)}, "tip": (h * 100 + 4, a * 100 + 4)})
+        prices = {"first": {t * 100 + k: 450 + 90 * k for t in (h, a) for k in range(5)}, "double": {t * 100 + k: -120 + 400 * (k + 1) for t in (h, a) for k in range(2)}} if i else None
+        out.append(((g, sides, [(t, state.team(state.made, t), state.team(state.allowed, t)) for t, _, _ in sides]), facts, outs, lines, {"starts": starts, "prices": prices}))
     return out
 
 
 def files(sims=2000):
     at = (TIP - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return [export.build(x, p=players.params(), facts=facts, outs=outs, lines=lines, at=at, sims=sims, seed=7, trust=export.load_trust(), props_at=at) for x, facts, outs, lines in games()]
+    return [export.build(x, p=players.params(), facts=facts, outs=outs, lines=lines, at=at, sims=sims, seed=7, trust=export.load_trust(), props_at=at, **extras) for x, facts, outs, lines, extras in games()]
 
 
 if __name__ == "__main__":

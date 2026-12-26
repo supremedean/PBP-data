@@ -114,3 +114,12 @@ def test_which_games_are_looked_at():
     files = {"A": (None, {"game": "A", "kickoff": "2026-12-27T18:00:00Z"})}
     ask = lambda at, done=(): bool(grade.due(files, {(g, "x"): 1 for g in done}, "nfl", at))
     assert not ask(KICK + hours(2)) and ask(LATER) and ask(LATER, "A") and not ask(KICK + timedelta(days=9), "A") and ask(KICK + timedelta(days=9))
+
+
+def test_first_baskets_and_double_doubles():
+    row = lambda kind, who: {**pick(kind, "yes"), "player": who}
+    stats = {(who, s): v for who, line in (("1", (12, 10, 3, 0, 0)), ("2", (30, 9, 9, 1, 0))) for s, v in zip(("PTS", "REB", "AST", "STL", "BLK"), line)}
+    t = Truth(100, 90, stats, {"1", "2"}, "2", starters={"2"})
+    assert [grade.settle(row("first_basket", w), t) for w in "12"] == [(None, "void"), (None, "won")]  # the first came off the bench
+    assert [grade.settle(row("double_double", w), t) for w in "123"] == [(2, "won"), (1, "lost"), (None, "void")]
+    assert grade.settle(row("first_basket", "2"), Truth(100, 90, stats, {"2"}, starters={"2"})) is None  # the plays aren't out yet

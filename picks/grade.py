@@ -31,11 +31,12 @@ FEWEST = 5                                                    # games needed bef
 
 class Truth:
     """One finished game: score as (home, away), {(player, stat): value} for everyone who played, who played, and the first scorer's id.
+    For the NBA `first` made the first basket, and `starters` are the ten who started.
 
     `first` is None when nobody scored a touchdown, and "unknown" until the source has it.
     """
-    def __init__(self, home, away, stats, played, first="unknown", close=None):
-        self.home, self.away, self.stats, self.played, self.first, self.close = home, away, stats, played, first, close or {}
+    def __init__(self, home, away, stats, played, first="unknown", close=None, starters=()):
+        self.home, self.away, self.stats, self.played, self.first, self.close, self.starters = home, away, stats, played, first, close or {}, starters
 
 
 def nfl_truth(games):
@@ -74,12 +75,13 @@ def nba_truth(games):
     for g in games:
         try:
             done = record.finished(g["espn"])
+            first, starters = record.opening(g["espn"]) if done else (None, ())
         except Exception as err:
             print(f"{g['game']}: result not read, will try again: {err}")
             continue
         if done:
             (home, away), real = done
-            out[g["game"]] = Truth(home, away, {(str(p), s): v for p, x in real.items() for s, v in x.items()}, {str(p) for p in real}, None)
+            out[g["game"]] = Truth(home, away, {(str(p), s): v for p, x in real.items() for s, v in x.items()}, {str(p) for p in real}, str(first) if first else "unknown", starters={str(p) for p in starters})
     return out
 
 
@@ -92,6 +94,16 @@ def settle(x, t):
         if x["player"] not in t.played:
             return None, "void"
         return None if t.first == "unknown" else (None, "won" if t.first == x["player"] else "lost")
+    if kind == "first_basket":  # DraftKings refunds a player who doesn't start
+        if x["player"] not in t.starters:
+            return None, "void"
+        return None if t.first == "unknown" else (None, "won" if t.first == x["player"] else "lost")
+    if kind == "double_double":
+        got = [t.stats.get((x["player"], s)) for s in ("PTS", "REB", "AST", "STL", "BLK")]
+        if None in got:
+            return None, "void"
+        n = sum(v >= 10 for v in got)
+        return n, "won" if n >= 2 else "lost"
     if kind == "prop":
         value = t.stats.get((x["player"], x["stat"]))
         if value is None:  # he didn't play, so the bet is off
@@ -123,7 +135,7 @@ def moved(x, close, as_of):
     or when the first one didn't record which side we leaned to.
     """
     when, line, _, a, b, side = x["first"]
-    if when == as_of or side is None or x["kind"] == "first_td":
+    if when == as_of or side in (None, "yes"):
         return None
     up, change = side in ("over", "home"), 0
     if x["kind"] == "spread":
@@ -284,6 +296,15 @@ def first_td(rows):
     return {"n": len(d), "games": len({x["game"] for x in d}), "won": sum(x["result"] == "won" for x in d), "expected": round(sum(float(x["sim"]) for x in d), 2), "both": len(both), "sim": score(both, "sim"), "model": score(both, "projection")}
 
 
+def yes_bets(rows):
+    """How often a yes bet such as a double-double came in, against what we expected, and what betting every priced one returned."""
+    d = [x for x in rows if x["result"] in ("won", "lost")]
+    if not d:
+        return None
+    priced = [float(x["returned"]) for x in d if x["returned"] != ""]
+    return {"n": len(d), "games": len({x["game"] for x in d}), "won": sum(x["result"] == "won" for x in d), "expected": round(sum(float(x["win"]) for x in d), 2), "priced": len(priced), "got": round(sum(priced) / len(priced), 4) if priced else None}
+
+
 def record(league, rows, at):
     """What the Track record page shows. Only picks saved live count; rebuilt and replayed ones stay in the table alone."""
     rows = [x for x in rows if x["how"] == "live"]
@@ -293,7 +314,8 @@ def record(league, rows, at):
     days = sorted(x["kickoff"] for x in rows)
     return {"schema": 1, "league": league, "updated": iso(at), "from": days[0] if days else None, "to": days[-1] if days else None, "games": len({x["game"] for x in rows}),
             "groups": {k: {"all": tally(l), "stats": parts(l, "kind" if k == "games" else "stat"), "sides": parts([x for x in l if x["side"] in ("over", "under")], "side")} for k, l in groups.items() if l},
-            "first_td": first_td([x for x in rows if x["kind"] == "first_td"])}
+            "first_td": first_td([x for x in rows if x["kind"] == "first_td"]),
+            **({k: yes_bets([x for x in rows if x["kind"] == k]) for k in ("first_basket", "double_double")} if league == "nba" else {})}
 
 
 def main():

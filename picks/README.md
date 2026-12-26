@@ -25,14 +25,14 @@ Every prediction with a bet behind it, saved before the game starts and graded a
 
 | Column | Meaning |
 |---|---|
-| `id` | `prop|player|stat`, `spread`, `total`, `winner` or `first_td|player` |
+| `id` | `prop|player|stat`, `spread`, `total`, `winner`, `first_td|player`, or for the NBA `first_basket|player` and `double_double|player` |
 | `side`, `line` | The bet: over, under, home, away or yes. A spread's line belongs to the picked team |
 | `price`, `other` | American odds for the picked side and for the other side |
 | `sim` | The simulator's own chance of the picked side, pushes left out |
 | `win`, `lose` | Corrected chances. What is missing from 1 is a push. The simulator has no correction for games and first touchdowns, so there they are its own |
 | `book` | The book's chance of the picked side with its cut removed |
 | `mean`, `own` | Projection after and before the correction. For spreads and winners it is the home margin |
-| `p_play` | Chance that he plays. All of a player's chances assume he does |
+| `p_play` | Chance that he plays, or that he starts for `first_basket`. All of a player's chances assume he does |
 | `open` | The book's opening line |
 | `rank` | Place in the game's top ten |
 | `model` | First touchdown only: the chance from the first touchdown model |
@@ -42,7 +42,7 @@ Every prediction with a bet behind it, saved before the game starts and graded a
 
 ## Results
 
-`result` is won, lost, push or void. A player who didn't play is void. `returned` is what a $1 bet won or lost, blank without a price. `close` is the last line seen before kickoff (NFL), or the line of the last run (NBA).
+`result` is won, lost, push or void. A player who didn't play is void, and so is a first basket bet on one who didn't start. `returned` is what a $1 bet won or lost, blank without a price. `close` is the last line seen before kickoff (NFL), or the line of the last run (NBA).
 `moved` is 1 when the line went the way we leaned when we first published the bet, -1 when it went the other way. `projection` holds the first touchdown model's chance on `first_td` rows.
 Rows are only added. When a league corrects a stat, a new row with the same `game` and `id` follows, marked `correction`, and the last one counts. The NFL is checked again for 8 days and the NBA for 3.
 

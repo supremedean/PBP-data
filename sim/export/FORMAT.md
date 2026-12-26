@@ -167,10 +167,11 @@ Written by hand with `python -m sim.backtest.edges <score files> --out data/sim/
 `data/sim-nba/` has the same layout, written by `nba/export.py`, and the page tells the two apart by `meta.league` (`"nba"`) and by game ids that start with `nba-`. What differs:
 
 - `kickoff` is the tip. `meta.lineups` (and `lineups` in the list) is true when the run used both announced starting fives. `meta.out[]` adds `injury` and `minutes`, his average over the team's last five games.
-- No weather, snaps, first touchdown or `setup`.
+- No weather, snaps, first touchdowns or `setup`.
 - Replay files hold 24 sims. `kinds` names the events and `codes[]` is `[side, kind, n]`: n is the points of a basket or a missed shot, and made + 10 x shots for free throws. Per sim, `k` is the code, `c` the seconds since the event before (or the start of the period), `a` the player's place in `names` and `w` the home team's chance of winning after it, in 90ths. The simulator has no shot locations, so the page makes them up and says so.
 - Player stats are MIN, PTS, REB, AST, 3PM, PRA, P+R, P+A, R+A, STL, BLK and TOV. `players[].minutes` is `{projected, recent}`.
 - `line.price` is `[over, under]` in American odds, `line.book_over` the chance in that price without the book's cut, and `line.raw` the simulator's own chance. When only "20 or more" prices exist, the line is the one nearest even and the under price is null. `alts` are `[line, over, push, price of the over]`.
+- `players[].first_basket` is `{p, starts, price}`: the chance that he makes the first field goal if he starts, the share of sims he starts in and DraftKings' price, or null. `players[].double_double` is `{p, raw, price}`: the chance shown, the simulator's own chance and the price. Either is left out when it is close to nothing or not known.
 - `joint.from` is where the first band starts. Lower scores are counted in it.
 - `past/<espn id>.json` keeps every prop's line, prices, raw chance and shown chance from the last run before the tip, plus `first`, the line and chance when we first published them. Game files are deleted after three days; these stay.
 - `graded.json` holds sums per graded game, and `record.json` is rebuilt from it and from `nba/params/backtest.json`. `crps` is null there.
