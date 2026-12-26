@@ -12,15 +12,26 @@ Free static hosting (\$0/month) + twice-daily automated schedule refreshes + bui
    - Your site goes live at `https://<your-username>.github.io/pbp-wallclock/`
 
 ## Updates
-- **Live games (every 30 seconds, free):** Click **Live 30s: Off** in the top bar. It polls ESPN directly from your browser with zero server cost.
+- **Live games (every 30 seconds, free):** Open the menu at the top right and turn on **Live 30s**. Game, team and player pages have the button too. It polls ESPN directly from your browser with zero server cost.
 - **Automatic updates (every 4 hours, free):** `.github/workflows/update-pbp.yml` refreshes schedules and odds, saves box scores for finished games, then saves player lines and injuries. GitHub can start these runs late. Click **Actions → Update PBP Data → Run workflow** for an instant refresh.
+
+## Getting around
+Four sections, the same at every width: a bar at the bottom on phones and at the top on wider screens.
+- **Today**: today's games by status, and links to the tools.
+- **Scores**: one league at a time (NBA, NFL, NHL, CFB, CBB, Soccer, Tennis). It opens on the last league used. Hold a league, or drag it with a mouse, to move it. Game, team, player and upcoming game pages sit here.
+- **Research**: the Simulator, plus Player Props and First TD when they are turned on.
+- **Search**: teams, players and games, with recent searches.
+
+Live updates, time zone, dark mode, alerts, track records, Import Data and the Ingestion Script are in the menu at the top right. Every address from before the redesign still opens the same page. [`REDESIGN.md`](REDESIGN.md) explains the design.
 
 ## Files
 - `template.html`: the site. Edit this one. `index.html` is built from it.
 - `data/schedule.js`: games, scores and odds, rewritten on each update.
 - `data/history/<month>.json`: finished box scores and quarter splits. Only the current month normally changes.
 - `data/core.js` and `logs/`: rosters, featured games and season play logs.
-- `site.css`: colors, type and layout for the whole site, loaded last. Yellow (`--now`) is only for live and current time. `fonts/` holds Archivo (SIL Open Font License).
+- `tokens.css`: every color, text size, space and corner, for light and dark. Change the look here. Yellow (`--now`) is only for live and current time, green and red only for hits and misses. `fonts/` holds Archivo (SIL Open Font License).
+- `site.css`: layout and controls for the whole site, built from those tokens. Each tool's own page has its own CSS file.
+- `odds.js`: the one place odds are written out, such as "Fair −135, book −110" and "needs −120 or better". `CUSHION` sets how much better than fair a price has to be (5%).
 - `props-page.js`, `props-page.css`: the Player Props tab, turned off for now (see The vault). NFL projections come from the simulator's files in `data/sim/`. `props-model.js` makes the NBA projections and those for NFL games without a simulation from the last 36 hours, and reads the DraftKings lines on ESPN.
 - `update_props.mjs`: writes `data/props.json` (upcoming lines), `data/injuries.json` and `data/lines/<month>.json` (last listed lines for finished games).
 - `test-props.mjs`: replays the season to grade the projections and writes `data/model-report.json`, shown under Track record.
@@ -33,4 +44,6 @@ Free static hosting (\$0/month) + twice-daily automated schedule refreshes + bui
 ## The vault
 The Player Props tab is turned off but its code, data and grading still run. Set `PLAYER_PROPS` to `true` in `template.html` and rebuild to bring it back. `FIRST_TD_TAB` does the same for the First TD tab.
 
-The prop tracker is turned off but still in `template.html`. Set `PROP_TRACKER` to `true` and rebuild to bring it back.
+A tool that is off has no button, link or menu entry anywhere, and its old links open the nearest page that is on. With both off, Research opens the Simulator and shows no switch. Turn one on and the switch at the top of Research appears, along with its links on Today and its track record in the menu.
+
+The prop tracker is turned off but still in `template.html`. Set `PROP_TRACKER` to `true` and rebuild to bring it back. It shows as a Props tab on game pages.

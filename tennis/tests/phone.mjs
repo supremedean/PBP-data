@@ -18,7 +18,7 @@ for (const [width, height] of [[320, 700], [390, 844], [1280, 900]]) {
     const bad = await page.evaluate(() => { const out = [], v = document.getElementById("tennisView"); if (v.scrollWidth > innerWidth + 1) out.push("wider than the screen"); for (const e of v.children) if (e.getBoundingClientRect().right > innerWidth + 1) out.push("sticks out: " + e.className); if (/undefined|NaN|\[object/.test(v.innerText)) out.push("broken text: " + v.innerText.match(/.{30}(undefined|NaN|\[object).{20}/s)?.[0]); for (const b of v.querySelectorAll("button:not(.tnName)")) if (b.getBoundingClientRect().height < 43) out.push("small button " + b.textContent); return out; });
     assert.deepEqual(bad, [], `${name} at ${width}px`); if (shots) await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: false });
   };
-  await page.goto(site + "#nba"); await page.click("#leagueBtnTennis");
+  await page.goto(site); await page.click("#phoneTabs [data-go=scores]"); await page.click("#leagueBtnTennis");
   await ready(".tnMatch, #tennisView .smCard"); await check("today"); assert.equal(await page.evaluate(() => location.hash), "#tennis");
   await page.goto(site + "#tennis/day/2026-09-10"); await page.reload(); await ready(".tnPct:not(:empty)"); await check("day");
   await page.locator("[data-sex=wta]").click(); assert.ok(!/Men ·/.test((await text("#tennisView")).replace(/Women/g, ""))); await page.locator("[data-sex=all]").click();

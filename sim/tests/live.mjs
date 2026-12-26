@@ -1,4 +1,4 @@
-// Refreshing keeps the page, Today's games is gone, and live games show the live card. By hand, on a served copy of the site:
+// Refreshing keeps the page, the four tabs are there, and live games show the live card. By hand, on a served copy of the site:
 // node sim/tests/live.mjs http://localhost:8123/index.html [folder for pictures]
 // Live games come from ESPN. With none on, the saved plays of a finished game are shown as if it were still on.
 import assert from "node:assert/strict";
@@ -15,7 +15,7 @@ for (const width of process.env.WIDTH ? [Number(process.env.WIDTH)] : [390, 320,
   await page.route(/^https:\/\/(site\.api|sports\.core\.api)\.espn\.com\//, async r => { try { const { stdout } = await curl("curl", ["-sf", "--max-time", "15", r.request().url()], { maxBuffer: 1e8 }); await r.fulfill({ body: stdout, contentType: "application/json", headers: { "access-control-allow-origin": "*" } }); } catch { await r.abort().catch(() => {}); } });
   const where = () => page.evaluate(() => [state.view, state.league, location.hash]);
   await page.goto(url);
-  assert.equal(await page.locator("#todayButton,#todayView,[data-go=today]").count(), 0);
+  assert.equal(await page.locator("#todayButton,#todayView").count(), 0); assert.equal(await page.locator("#phoneTabs [data-go]:visible").count(), 4);
   // Scores pages.
   const picks = await page.evaluate(() => ({ nfl: "#nfl-week-3", cfb: "#cfb-" + Object.keys(EMBEDDED_DATA.cfbWeeks)[2], ...Object.fromEntries([["nba", "nbaDays"], ["nhl", "nhlDays"], ["cbb", "cbbDays"]].map(([lg, k]) => [lg, "#" + lg + "-" + Object.keys(EMBEDDED_DATA[k]).sort()[3]])) }));
   for (const [lg, hash] of Object.entries(picks)) {
@@ -24,7 +24,7 @@ for (const width of process.env.WIDTH ? [Number(process.env.WIDTH)] : [390, 320,
     assert.ok(await page.locator("#scoreboardContent").isVisible());
   }
   await page.goto("about:blank"); await page.goto(url + "#today");
-  assert.deepEqual((await where())[0], "home");
+  assert.equal((await where())[0], "home"); assert.ok(await page.locator("#phoneTabs [data-go=today][aria-current=page]").isVisible());
   // A finished game that isn't stored in the page, opened the way a visitor does, then refreshed.
   const past = await page.evaluate(() => { const g = EMBEDDED_DATA.nflWeeks["2"][0]; teamOpenGame("nfl", g); return g.id; });
   await page.waitForFunction(() => state.view === "explorer");
@@ -75,4 +75,4 @@ for (const width of process.env.WIDTH ? [Number(process.env.WIDTH)] : [390, 320,
   await page.close();
 }
 assert.deepEqual(errors, []);
-console.log("refresh, live cards and the missing Today page all hold"); await browser.close();
+console.log("refresh, live cards and the four tabs all hold"); await browser.close();
