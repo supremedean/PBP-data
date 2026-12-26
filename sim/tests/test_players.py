@@ -152,11 +152,39 @@ def test_recent_runs_compare_a_back_with_what_was_expected_of_him():
 def test_only_backs_missing_a_regular_teammate_get_the_recent_split(monkeypatch):
     store, game = Store(), "2024_15_BUF_DET"
     view = store.view(pregame(store.table("schedule").filter(pl.col("game_id") == game)["kickoff"][0]))
+    monkeypatch.setattr(us, "TREE_PART", 0.0)   # the trees move everyone's part
     now = us.Usage(view, 2024, first_season=2022).players
     monkeypatch.setattr(us, "RUN_PULL", 0.0)
     d = now.join(us.Usage(view, 2024, first_season=2022).players.select("game_id", "gsis_id", plain="carries_per_snap"), on=["game_id", "gsis_id"])
     moved = d.filter(pl.col("carries_per_snap") != pl.col("plain"))
     assert len(moved) and (moved["group"] == "RB").all() and moved["regular_out"].all()
+
+
+def test_the_trees_move_the_split_but_not_the_playing_time():
+    """Even rates by our own count, 3 to 1 by the trees. The quarterback's runs and a player who is out are left alone."""
+    who = [("q", "QB", 1.0), ("a", "WR", 1.0), ("b", "WR", 1.0), ("out", "WR", 0.0)]
+    d = pl.DataFrame([{"game_id": "g", "team": "H", "gsis_id": i, "group": g, "p_active": p, "snap_share": 0.5, "targets_per_snap": 0.2, "carries_per_snap": 0.2} for i, g, p in who])
+    trees = pl.DataFrame({"game_id": ["g"] * 3, "gsis_id": ["a", "b", "out"], "tree_targets": [0.75, 0.25, 0.9], "tree_carries": [0.0, 0.0, 0.0]})
+    x = us.shared_out(d, trees)
+    assert x["targets_per_snap"].to_list() == pytest.approx([0.2, 0.25, 0.15, 0.2])   # halfway from a half to three quarters, and to one quarter
+    assert x["carries_per_snap"].to_list() == [0.2] * 4 and x.select(d.columns).drop("targets_per_snap").equals(d.drop("targets_per_snap"))
+
+
+def test_the_trees_inputs_never_see_their_own_game():
+    from sim.models import split
+    start = datetime(2024, 9, 1, tzinfo=UTC)
+
+    def look(last):
+        rows = [{"game_id": f"g{i}", "team": "H", "gsis_id": p, "group": "WR", "season": 2024, "week": i + 1, "kickoff": start + timedelta(days=7 * i), "status": "ACT", "played_game": True, "report": "none", "practice": "none", "depth": 1, "p_active": 1.0, "room": 0.0,
+                 "offense_pct": 0.8, "targets": float(t), "carries": 0.0, "games": i, "days_off": 7, "missed_last": False, "last_partial": False, "new_team": False, "first_of_season": i == 0, "share_usual": 0.8}
+                for i, pair in enumerate([(6, 4), (8, 2), last]) for p, t in zip("ab", pair)]
+        d, names = split.columns(pl.DataFrame(rows))
+        d = d.filter(pl.col("game_id") == "g2").sort("gsis_id")
+        return d.select(names), d["part_targets"].to_list()
+
+    (a, x), (b, y) = look((9, 1)), look((1, 9))
+    assert a.equals(b) and (x, y) == ([0.9, 0.1], [0.1, 0.9])
+    assert a["part_targets_last"].to_list() == [0.8, 0.2]
 
 
 @pytest.mark.skipif(not (ROOT / "schedule.parquet").exists(), reason="no local store")

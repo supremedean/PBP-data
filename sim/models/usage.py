@@ -7,6 +7,7 @@ the coming game uses exactly the same columns, so the two cannot drift apart. Ev
 import numpy as np
 import polars as pl
 
+from . import split
 from .tables import points, rates, table
 
 GROUPS = {"QB": "QB", "RB": "RB", "FB": "RB", "HB": "RB", "WR": "WR", "TE": "TE"}
@@ -21,6 +22,7 @@ REGULAR = 0.45       # usual share of snaps that makes a missing back, receiver 
 GONE = ["INA", "RES", "PUP", "RSR", "SUS"]  # roster statuses of players who can't play that day
 RUN_HALF_LIFE = 3    # games
 RUN_PULL = 0.47      # how far a back's part of the team's running back carries follows his recent games while a regular is out; fitted on 2021 to 2023
+TREE_PART = 0.5      # how much of each player's part of the throws and runs comes from split.py; a plain average, tested on 2021 to 2023
 CLOSE = 10           # yards from the end zone where usage changes
 CLOSE_PULL = 8       # chances near the goal line that each player starts with at his normal share
 COUNTS = ["targets", "carries", "close_targets", "close_carries"]
@@ -121,6 +123,18 @@ def recent_runs(df):
     # A handful of runs says nothing about how they are split.
     d = d.with_columns(pl.when(pl.col("played_game") & (pl.col("runs") >= 5)).then(pl.col("carries") / pl.col("runs") - pl.col("run_part")).alias("miss")).sort("gsis_id", "kickoff")
     return d.select("game_id", "gsis_id", "run_part", pl.col("miss").ewm_mean(half_life=RUN_HALF_LIFE, ignore_nulls=True).forward_fill().shift(1).over("gsis_id", "season").fill_null(0.0).alias("run_miss"))
+
+
+def shared_out(df, trees):
+    """Moves each player's targets and carries per snap so that his expected part of the team's is partly the trees'. Playing time stays."""
+    df = df.join(trees, on=["game_id", "gsis_id"], how="left", maintain_order="left")
+    skill, team = pl.col("group").is_in(SKILL), ["game_id", "team"]
+    for s in split.STATS:
+        mine, theirs = (pl.when(skill).then(x * pl.col("p_active")).otherwise(0.0) for x in (pl.col("snap_share") * pl.col(f"{s}_per_snap"), pl.col(f"tree_{s}").fill_null(0)))
+        part = lambda x: x / x.sum().over(team)
+        moved = (1 - TREE_PART + TREE_PART * part(theirs) / part(mine)).clip(0.2, 5)
+        df = df.with_columns(pl.when(skill & (mine > 0) & (theirs.sum().over(team) > 0)).then(pl.col(f"{s}_per_snap") * moved).otherwise(f"{s}_per_snap").alias(f"{s}_per_snap"))
+    return df.drop([f"tree_{s}" for s in split.STATS])
 
 
 class Curve:
@@ -228,6 +242,7 @@ class Usage:
         df = df.join(regulars_out(view, everyone).with_columns(pl.lit(True).alias("regular_out")), on=["game_id", "team"], how="left", maintain_order="left").with_columns(pl.col("regular_out").fill_null(False))
         moved = (1 + RUN_PULL * pl.col("run_miss") / pl.col("run_part")).clip(0.25, 4)
         df = df.with_columns(pl.when("regular_out", pl.col("run_part") > 0).then(pl.col("carries_per_snap") * moved).otherwise("carries_per_snap").alias("carries_per_snap"))
+        df = shared_out(df, self.trees(everyone))
         # Share of the chances near the goal line, relative to his share everywhere.
         for c in RATES:
             typical = past.filter(pl.col("group").is_in(SKILL))[f"close_{c}"].sum() / past.filter(pl.col("group").is_in(SKILL))[c].sum()
@@ -236,6 +251,12 @@ class Usage:
         self.players = df
         kickers = view.latest("rosters", ["game_id", "gsis_id"]).filter((pl.col("position") == "K") & (pl.col("status") == "ACT") & (pl.col("season") == season))
         self.kickers = {(r["game_id"], r["team"]): {"gsis_id": r["gsis_id"], "full_name": r["full_name"]} for r in kickers.sort("gsis_id", descending=True).iter_rows(named=True)}
+
+    @staticmethod
+    def trees(everyone):
+        """What split.py expects for every coming game's players, learned from the finished games in the same table."""
+        d, names = split.columns(everyone)
+        return split.predict(split.learn(d, names), d.filter(~pl.col("played_game")), names)
 
     def kicker(self, game_id, team):
         return self.kickers.get((game_id, team))
