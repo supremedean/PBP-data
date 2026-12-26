@@ -23,7 +23,7 @@ self.addEventListener("notificationclick", e => {
   };
   const count = async () => {
     if (!id) return;
-    const sender = (await (await fetch("phone/sender.json")).json()).url;
+    const sender = await (await caches.match("phone/sender"))?.text(); // phone.js put the address there
     if (sender) await fetch(sender + "/opened", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }), keepalive: true });
   };
   e.waitUntil(Promise.all([show(), count().catch(() => {})]));
