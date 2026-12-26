@@ -43,8 +43,8 @@ Rules:
 `tests/test_parity.py` compares the last two with today's readers on the real saved files, so no number changes when a simulator switches.
 
 What the saved files can't tell, so the records don't either:
-- `props.json` keeps the time a price first appeared, not the last time it was confirmed. An unchanged line looks old, so `usable()` is too
-  strict for it until the update job saves a read time per game.
+- `current` takes `retrieved_utc` from `props.json`'s `read`, the last time the update job read that game's lines. A game it could not read
+  keeps its older time. `history` keeps the time a line and price first appeared, so use `current` to judge freshness.
 - `schedule.js` keeps no read time for game lines (`no_read_time`), so they never pass `usable()`.
 - `raw_key` is our stat key, because ESPN's own market label isn't saved.
 

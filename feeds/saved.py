@@ -64,9 +64,11 @@ def inferred(over, under):
 
 def current(saved, games):
     """The board as it stands: one record per prop with a line, then one per alternate "N or more" price."""
-    out, read = [], saved.get("updated")
+    out, times = [], saved.get("read")
     for espn, game in saved.get("games", {}).items():
-        sport, event, snap = game["lg"], event_of(espn, game["at"], games), f"props@{read}"
+        # When this game's lines were last read. A file from before read times were saved has only its own time.
+        read = times.get(espn) if times is not None else saved.get("updated")
+        sport, event, snap = game["lg"], event_of(espn, game["at"], games), f"props@{saved.get('updated')}"
         for x in game["lines"]:
             who = player(x.get("id"), x.get("name"), x.get("team"))
             if x.get("line") is not None:
