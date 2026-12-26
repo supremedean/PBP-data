@@ -322,6 +322,11 @@ test("a finished game's report and final box score", () => {
   const bets = [{ kind: "total", side: "under", line: 45.5, price: -110, book: .5, chance: .52, result: "won" }, { kind: "winner", side: "away", line: null, price: 140, book: .4, chance: .48, result: "lost" }];
   assert.match(P.reportHtml({ ...r, bets }, d), /Biggest edges.*?to win<small>[^<]*140, 8\.0 points apart.*?48\.0%<\/td><td>40\.0%.*?Lost.*?UNDER 45\.5<small>[^<]*2\.0 points apart.*?Won/s);
   assert.match(html, /We didn't save the sportsbook's prices before this game/);
+  // A pick on the other side of our middle score says why, and one on the same side says nothing.
+  const close = { ...d, margin: { ...d.margin, q: [-11, -4, 4, 11, 20] }, total: { ...d.total, q: [23, 31, 39, 46, 55] } }, dog = { kind: "spread", side: "away", line: 3.5, price: -102, chance: .4988, book: .4836, result: "lost" };
+  const said = P.reportHtml({ ...r, bets: [dog, { ...bets[0], line: 40.5 }] }, close);
+  assert.ok(said.includes(`our middle result was ${m.home.abbr} by 4, but ${m.away.abbr} +3.5 still came in on 49.9% of our sims, and the book had it at 48.4% without its cut, so it was the side we liked more than the book did.`) && said.includes("We gave it 49.9%, book 48.4% without its cut<br>At −102 it needs 50.5% to break even")); assert.equal(said.split("our middle result").length, 2);
+  assert.ok(!P.reportHtml({ ...r, bets: [{ ...dog, line: 4.5 }] }, close).includes("our middle result"));
   // The sportsbook's lean, and why it is missing.
   assert.match(html, /It's blank here because no free source has NFL prop prices/);
   const priced = P.reportHtml({ ...r, props: { ...r.props, book_lean: { n: 1, right: 1, ours: 0 } }, players: [{ ...x, book: { side: "under", chance: .57, result: "won" } }] }, d);
