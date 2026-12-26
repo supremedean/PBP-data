@@ -112,7 +112,7 @@
 ["5095151","Caleb Wilson","REB",4.5,0.4692,4.586,7,7,0.0649,[]],
 ["5095151","Caleb Wilson","3PM",1.5,0.4428,1.533,6,6,0.0454,[]]
 ]},
-"last":{"sim_at":"2026-12-26T22:02:52Z","at":"2026-12-26T22:54:41Z","saved":"2026-12-26T22:57:43Z","shapes":"2026-12-26","yes":[["4871145","Josh Giddey",0.3532,8,0.3251,"DOUBLE_DOUBLE"],["4871145","Josh Giddey",0.1235,3,0.1176,"FIRST_BASKET"],["4711294","Matas Buzelis",0.0947,7,0.1084,"DOUBLE_DOUBLE"],["4711294","Matas Buzelis",0.1396,3,0.134,"FIRST_BASKET"],["2595516","Norman Powell",0.1774,3,0.1636,"FIRST_BASKET"],["2595516","Norman Powell",0.05,1,null,"DOUBLE_DOUBLE"],["5107199","Daniss Jenkins",0.0818,8,0.0829,"DOUBLE_DOUBLE"],["5107199","Daniss Jenkins",0.1034,3,0.1045,"FIRST_BASKET"],["3157465","Duncan Robinson",0.0947,3,0.0947,"FIRST_BASKET"],["3157465","Duncan Robinson",0.05,1,null,"DOUBLE_DOUBLE"],["4395702","Isaiah Joe",0.1154,3,0.1105,"FIRST_BASKET"],["4395702","Isaiah Joe",0.0526,1,null,"DOUBLE_DOUBLE"],["3908845","John Collins",0.154,7,0.1595,"DOUBLE_DOUBLE"],["3908845","John Collins",0.1171,3,0.1181,"FIRST_BASKET"],["4684742","Ausar Thompson",0.3389,8,0.3126,"DOUBLE_DOUBLE"],["4684742","Ausar Thompson",0.1039,3,0.1105,"FIRST_BASKET"],["4066372","Kevin Huerter",0.0262,6,0.0239,"DOUBLE_DOUBLE"],["4278067","Nic Claxton",0.125,5,0.1318,"DOUBLE_DOUBLE"],["4278067","Nic Claxton",0.1181,3,0.1111,"FIRST_BASKET"],["4432822","Isaac Okoro",0.0957,2,null,"FIRST_BASKET"],["4432822","Isaac Okoro",0.05,1,null,"DOUBLE_DOUBLE"],["4278562","Paul Reed",0.1738,6,0.1667,"DOUBLE_DOUBLE"],["4395626","Tre Jones",0.0367,3,null,"DOUBLE_DOUBLE"],["5095151","Caleb Wilson",0.0713,4,null,"DOUBLE_DOUBLE"]],"rows":[
+"last":{"sim_at":"2026-12-26T22:02:52Z","at":"2026-12-26T23:09:52Z","saved":"2026-12-26T23:12:50Z","shapes":"2026-12-26","yes":[["4871145","Josh Giddey",0.3532,8,0.3251,"DOUBLE_DOUBLE"],["4871145","Josh Giddey",0.1235,3,0.1176,"FIRST_BASKET"],["4711294","Matas Buzelis",0.0947,7,0.1084,"DOUBLE_DOUBLE"],["4711294","Matas Buzelis",0.1396,3,0.134,"FIRST_BASKET"],["2595516","Norman Powell",0.1774,3,0.1636,"FIRST_BASKET"],["2595516","Norman Powell",0.05,1,null,"DOUBLE_DOUBLE"],["5107199","Daniss Jenkins",0.0818,8,0.0829,"DOUBLE_DOUBLE"],["5107199","Daniss Jenkins",0.1034,3,0.1045,"FIRST_BASKET"],["3157465","Duncan Robinson",0.0947,3,0.0947,"FIRST_BASKET"],["3157465","Duncan Robinson",0.05,1,null,"DOUBLE_DOUBLE"],["4395702","Isaiah Joe",0.1154,3,0.1105,"FIRST_BASKET"],["4395702","Isaiah Joe",0.0526,1,null,"DOUBLE_DOUBLE"],["3908845","John Collins",0.154,7,0.1595,"DOUBLE_DOUBLE"],["3908845","John Collins",0.1171,3,0.1181,"FIRST_BASKET"],["4684742","Ausar Thompson",0.3389,8,0.3126,"DOUBLE_DOUBLE"],["4684742","Ausar Thompson",0.1039,3,0.1105,"FIRST_BASKET"],["4066372","Kevin Huerter",0.0262,6,0.0239,"DOUBLE_DOUBLE"],["4278067","Nic Claxton",0.125,5,0.1318,"DOUBLE_DOUBLE"],["4278067","Nic Claxton",0.1181,3,0.1111,"FIRST_BASKET"],["4432822","Isaac Okoro",0.0957,2,null,"FIRST_BASKET"],["4432822","Isaac Okoro",0.05,1,null,"DOUBLE_DOUBLE"],["4278562","Paul Reed",0.1738,6,0.1667,"DOUBLE_DOUBLE"],["4395626","Tre Jones",0.0367,3,null,"DOUBLE_DOUBLE"],["5095151","Caleb Wilson",0.0713,4,null,"DOUBLE_DOUBLE"]],"rows":[
 ["4871145","Josh Giddey","3PM",1.5,0.4141,1.442,8,8,0.0321,[]],
 ["4871145","Josh Giddey","PTS",10.5,0.5388,11.975,9,5,0.0638,[]],
 ["4871145","Josh Giddey","REB",7.5,0.4337,7.259,9,7,0.0783,[]],
@@ -131,9 +131,9 @@
 ["4711294","Matas Buzelis","R+A",6.5,0.5326,7.07,2,2,0.0081,[]],
 ["4711294","Matas Buzelis","P+A",16.5,0.4797,16.912,2,2,0.0,[]],
 ["4711294","Matas Buzelis","AST",1.5,0.554,1.948,2,2,0.0006,[]],
-["4711294","Matas Buzelis","STL",0.5,0.5807,0.897,1,1,null,[]],
+["4711294","Matas Buzelis","STL",0.5,0.5724,0.877,1,1,null,[]],
 ["2595516","Norman Powell","3PM",2.5,0.47,2.598,8,8,0.0557,[]],
-["2595516","Norman Powell","PTS",19.5,0.5518,21.452,9,3,0.1131,[]],
+["2595516","Norman Powell","PTS",19.5,0.5513,21.44,9,3,0.1122,[]],
 ["2595516","Norman Powell","AST",1.5,0.6031,2.143,5,5,0.041,[]],
 ["2595516","Norman Powell","P+A",22.5,0.4902,23.063,5,5,0.0464,[]],
 ["2595516","Norman Powell","P+R",23.5,0.4716,23.741,7,4,0.0645,[]],
