@@ -113,8 +113,10 @@ def build_store():
     filled = live.carry_rosters(store, at)
     soon = store.table("schedule").filter((pl.col("kickoff") > at) & (pl.col("kickoff") < at + timedelta(minutes=100)))
     ids = IdMap(nflverse.read("players"), nflverse.read("rosters", season)).espn
-    found = live.add_sheets(store, live.sheets(soon["espn"].to_list()), ids, at)
-    saved = live.read_news(DATA / "injuries")
+    fresh = live.fresh_news()
+    sheets, dropped = live.confirmed(live.sheets(soon["espn"].to_list()), fresh)
+    found = live.add_sheets(store, sheets, ids, at)
+    saved = {**live.read_news(DATA / "injuries"), **(fresh or {})}
     live.keep_news(store, saved, ids)
     news = live.add_news(store, saved, ids, at)
     listed = ROOT / "data" / "props.json"
@@ -124,7 +126,7 @@ def build_store():
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     # The exporter reads this for the versions in each game file.
     (store.root / "meta.json").write_text(json.dumps({"built": at.isoformat(), "seasons": f"{seasons[0]}-{season}", "sources": versions}, indent=1, sort_keys=True))
-    print(f"store built in {(now() - at).seconds}s, {filled} rosters carried forward, {news} injury reports newer at ESPN, inactives known for {sorted(found) or 'no games'}, no new forecast for {old_sky or 'no games'}", flush=True)
+    print(f"store built in {(now() - at).seconds}s, {filled} rosters carried forward, {news} injury reports newer at ESPN, inactives known for {sorted(found) or 'no games'}, {dropped} listed as inactive but not on the injury page, no new forecast for {old_sky or 'no games'}", flush=True)
     return at, season, {"code": commit}, found, lost
 
 
