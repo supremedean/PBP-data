@@ -1,0 +1,64 @@
+name: Report on finished games
+
+# Compares each finished game with what we said before it, for the Report and Box score tabs. Rules: reports/README.md.
+# watch-runs.yml also starts this whenever a game may be over, because GitHub drops many scheduled starts.
+# To stop it, disable this workflow under Actions, or set the repository variable SIM_LIVE to "false".
+
+on:
+  schedule:
+    - cron: '9,24,39,54 * * * *'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to the site
+        type: boolean
+        default: false
+  pull_request:
+    paths: ['reports/**', 'picks/grade.py', '.github/workflows/game-reports.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: sim/requirements.txt
+      - run: pip install -r sim/requirements.txt
+      - run: python -m pytest -q reports/tests
+
+  report:
+    if: vars.SIM_LIVE != 'false' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: game-reports
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      # Most starts end here, within seconds.
+      - id: plan
+        run: python3 -m reports.build --anything-due >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        if: steps.plan.outputs.work == 'true'
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: sim/requirements.txt
+      - if: steps.plan.outputs.work == 'true'
+        run: pip install -r sim/requirements.txt
+      - if: steps.plan.outputs.work == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          python -m reports.build --publish
