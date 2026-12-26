@@ -234,8 +234,10 @@ test("props the book reprices stay off the edges until there is a price", () => 
 });
 
 test("best plays links", () => {
-  assert.deepEqual(P.readHash("#sim/plays"), { league: "nfl", top: "plays" });
-  assert.deepEqual(P.readHash("#sim/nba/plays"), { league: "nba", top: "plays" });
+  assert.deepEqual(P.readHash("#sim/plays"), { league: "nfl", top: "plays", day: null });
+  assert.deepEqual(P.readHash("#sim/nba/plays"), { league: "nba", top: "plays", day: null });
+  assert.deepEqual(P.readHash("#sim/nba/plays/2026-12-25"), { league: "nba", top: "plays", day: "2026-12-25" });
+  assert.equal(P.readHash("#sim/plays/nonsense").day, null);
 });
 
 test("the saved list on Best plays is the one the page's own rule would make", () => {
@@ -321,15 +323,20 @@ test("a finished game's report and final box score", () => {
   assert.match(box, /<b>90<\/b><small>\d+<\/small>/); assert.match(box, /New Guy.*?<b>8<\/b><small>—<\/small>/s);
   assert.match(html, /OVER 200\.5.*?Chance 61%, book 50%.*?<b>90<\/b>.*?Lost.*?UNDER 200\.5.*?Didn't play/s); assert.match(html, /worked out afterwards by the same rule/); assert.match(html, /Closest calls and biggest misses/); assert.ok(!P.reportHtml({ ...r, worst: [] }, d).includes("biggest misses"));
   // Who we expected to win stands apart from the bets we liked for their price, so an underdog's moneyline can't be read as our winner.
-  const close = { ...d, margin: { ...d.margin, q: [-11, -4, 4, 11, 20] }, total: { ...d.total, q: [23, 31, 39, 46, 55] } }, H = m.home.abbr, A = m.away.abbr;
+  const score = { ...r.score, home: { ...span, said: 21.5 }, away: { ...span, said: 17.5 } }, H = m.home.abbr, A = m.away.abbr;
   const spread = { kind: "spread", side: "away", line: 3.5, price: -102, chance: .4988, book: .4836, result: "lost" }, total = { kind: "total", side: "under", line: 40.5, price: -110, book: .51, chance: .513, result: "won" }, dog = { kind: "winner", side: "away", line: null, price: 170, book: .356, chance: .379, result: "lost" };
-  const said = P.reportHtml({ ...r, bets: [spread, total, dog] }, close), order = [`${A} moneyline +170`, `${A} +3.5 −102`, "UNDER 40.5 −110"].map(t => said.indexOf(t));
-  assert.ok(said.includes(`Who we expected to win</h2><table class="smPicked"><tbody><tr><th scope="row">${m.home.name}<small>60% to win, ${H} by 4</small></th><td><span class="smEnded won">Right`)); assert.ok(!said.includes(" to win<small>"));
+  const said = P.reportHtml({ ...r, score, bets: [spread, total, dog] }, d), order = [`${A} moneyline +170`, `${A} +3.5 −102`, "UNDER 40.5 −110"].map(t => said.indexOf(t));
+  assert.ok(said.includes(`We expected the <b>${m.home.name}</b> to win. <span class="smEnded won">Right`)); assert.ok(!said.includes(" to win<small>"));
   assert.ok(order.every((v, i) => v > (order[i - 1] ?? 0)), "the biggest gap first"); assert.match(said, /needs 37\.0% to break even.*?37\.9%<\/td><td>35\.6%/);
   assert.ok(said.includes(`we expected ${H} to win. We gave it 37.9% and the book gave it 35.6%, so we liked its price.`)); assert.ok(said.includes(`our score had ${H} by 4, but this still came in on 49.9% of our sims. The book gave it 48.4%`));
-  assert.ok(!P.reportHtml({ ...r, bets: [{ ...spread, line: 4.5 }] }, close).includes("our score had")); assert.match(P.reportHtml({ ...r, favorite: { ...r.favorite, won: false } }, close), /Wrong/);
+  assert.ok(!P.reportHtml({ ...r, score, bets: [{ ...spread, line: 4.5 }] }, d).includes("our score had")); assert.match(P.reportHtml({ ...r, score, favorite: { ...r.favorite, won: false } }, d), /Wrong/);
+  // The sportsbook's lines next to ours, and how each ended: 20-13 to the home team.
+  const lines = { spread: -7.5, total: 33, home_spread: -110, away_spread: -110, home: -320, away: 260, over: -105, under: -115, chance: .733, source: "saved" }, versus = l => P.reportHtml({ ...r, score, lines: { ...lines, ...l } }, d).split("Biggest edges")[0];
+  assert.match(versus({}), new RegExp(`${H} 73\\.3%<small>${A} \\+260</small><small>${H} −320</small></td><td>${H} 60\\.0%</td><td><b>${H} won</b><small>20–13</small>`));
+  assert.ok(versus({}).includes(`<b>${H} by 7</b><small>${A} +7.5 covered</small>`)); assert.match(versus({}), /<b>33<\/b><small>Push/); assert.match(versus({}), /We agreed with the sportsbook on the winner.*?Our margin was 3\.5 points better for .*? and our total was 6\.0 points higher/);
+  assert.match(versus({ chance: .45, source: "closing" }), /We saw it differently.*?closing lines, from ESPN/s); assert.ok(!/undefined|NaN|null/.test(versus({ home: null, away: null, chance: null, over: null })));
   // Without saved prices there is no edge to show, and the pick to win would only repeat the favorite.
-  const bare = P.reportHtml({ ...r, bets: [spread, { ...dog, side: "home" }].map(b => ({ ...b, price: null, book: null })) }, close);
+  const bare = P.reportHtml({ ...r, score, bets: [spread, { ...dog, side: "home" }].map(b => ({ ...b, price: null, book: null })) }, d);
   assert.match(bare, /Our spread and total picks/); assert.ok(!/moneyline|Biggest edges|Book<\/th>/.test(bare.split("Closest calls")[0]));
   // The sportsbook's lean, and why it is missing.
   assert.match(html, /It's blank here because no free source has NFL prop prices/);
@@ -338,4 +345,28 @@ test("a finished game's report and final box score", () => {
   // A dot outside the range is a miss, and nothing leaves the strip.
   const at = [...P.strip(x).matchAll(/left:([\d.]+)%/g)].map(v => +v[1]); assert.ok(at.every(v => v >= 0 && v <= 100)); assert.match(P.strip(x), /real out/); assert.match(P.strip({ ...x, actual: 140 }), /real in/);
   assert.match(P.strip({ said: 0, low: 0, high: 0, actual: 0 }), /real in/);
+});
+
+test("a finished day: saved edges, leaders and above average next to what happened", () => {
+  const x = (mean, line, raw) => ({ mean, q: [10, 15, 20, 25, 30], from: 0, n: [1, 1], line: line && { value: line, over: .5, push: 0, raw } }), kickoff = "2026-12-25T18:00:00Z", as_of = "2026-12-25T17:30:00Z";
+  const player = (id, stats, o = {}) => ({ id, name: id, team: "home", p_play: 1, season: { games: 5, PTS: 10 }, stats, ...o });
+  const file = (game, players, o = {}) => ({ meta: { league: "nba", game, kickoff, as_of, home: { abbr: "HOM" }, away: { abbr: "AWY" }, ...o }, players });
+  const report = (box, o = {}) => ({ as_of, how: "live", box: { home: box, away: [] }, ...o });
+  const pick = (id, stat, over, line, price, o = {}) => ({ rank: 1, game: "nba-1", kickoff, as_of, player: id, name: id, team: "HOM", stat, over, line, price, sim: .6, book: .5, gap: .1, win: .5, lose: .5, p_play: 1, ...o });
+  const rows = ["nba-1", "nba-2"].map(game => ({ league: "nba", game, kickoff }));
+  const files = new Map([["nba-1", file("nba-1", [player("a", { PTS: x(20, 18.5, .7) }), player("b", { PTS: x(18, 18.5, .3) }), player("c", { PTS: x(16) }), player("out", { PTS: x(15, 12.5, .6) })])], ["nba-2", file("nba-2", [player("later", { PTS: x(40, 30.5, .9) })])]]);
+  const reps = new Map([["nba-1", report([["a", "a", { PTS: 25, REB: 5, AST: 2 }], ["b", "b", { PTS: 18 }], ["c", "c", {}]])]]);
+  const saved = { rows: [pick("a", "PRA", true, 30.5, -120), pick("b", "PTS", true, 18.5, 105), pick("b", "PTS", false, 18, 100), pick("out", "PTS", true, 12.5, -110), pick("c", "REB", false, .5, null), pick("later", "PTS", true, 30.5, 100, { game: "nba-2" }), pick("late", "PTS", true, 1, 100, { as_of: kickoff })] };
+  const d = P.dayDone(rows, files, reps, saved);
+  assert.deepEqual(d.edges.map(r => [r.got, r.end]), [[32, "won"], [18, "lost"], [18, "push"], [null, "void"], [0, "won"], [undefined, "wait"]]);   // a pick saved after the start is dropped
+  near(d.edges[0].back, 100 / 120); assert.deepEqual(d.edges.slice(1).map(r => r.back), [-1, 0, 0, null, null]);
+  assert.deepEqual(d.above.map(r => [r.p.id, r.up]), [["a", "won"], ["b", "lost"], ["c", null], ["out", "void"]]);
+  assert.deepEqual(d.leaders[0][1].map(r => [r.p.id, r.got, r.lean]), [["a", 25, "won"], ["b", 18, "won"], ["c", 0, null], ["out", null, "void"]]);   // only the game with a report
+  const html = P.doneHtml("2026-12-25", rows, d, null, null);
+  assert.match(html, /Biggest edges: 2–1–1/); assert.match(html, /each of the 3 with a price would have lost <b>\$0\.17/); assert.match(html, /1 of 2 games<\/b> has a result/); assert.match(html, /aren't proven/); assert.match(html, /wasn't saved that day/); assert.match(html, /Didn't play/); assert.match(html, /Not in yet/);
+  assert.match(html, /<b>2 of 3<\/b> beat their season average, and <b>1 of 2<\/b>/); assert.doesNotMatch(html, /undefined|NaN|null/);
+  // A game file from another run than the report's, or from after the start, is left out rather than shown.
+  assert.equal(P.dayDone(rows, files, new Map([["nba-1", report([], { as_of: "2026-12-25T10:00:00Z" })]]), saved).ready.length, 0);
+  assert.doesNotMatch(P.doneHtml("2026-12-25", rows, P.dayDone(rows, files, new Map(), null), null, null), /undefined|NaN|null/);
+  assert.deepEqual(Object.keys(P.daysBefore({ games: rows }, [{ game: "nba-0", kickoff: "2026-12-24T03:00:00Z" }], "2026-12-25")), ["2026-12-23"]);
 });
