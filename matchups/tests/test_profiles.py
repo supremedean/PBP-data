@@ -83,7 +83,7 @@ def box_scores(games, points=lambda game: 10):
         tips.append({"game_id": g, "season": 2026, "tip": datetime(2025, 11, 1, tzinfo=UTC) + timedelta(days=g)})
         for i in range(10):
             out.append({"game_id": g, "team_id": 1 + i // 5, "opponent_team_id": 2 - i // 5, "athlete_id": i, "athlete_display_name": str(i), "athlete_position_abbreviation": "G", "minutes": 48.,
-                        "points": points(g), "three_point_field_goals_attempted": 4, "three_point_field_goals_made": 2, "free_throws_attempted": 3, "offensive_rebounds": 1, "defensive_rebounds": 4, "assists": 2, "turnovers": 1})
+                        "points": points(g), "three_point_field_goals_attempted": 4, "three_point_field_goals_made": 2, "free_throws_attempted": 3, "offensive_rebounds": 1, "defensive_rebounds": 4, "assists": 2, "turnovers": 1, "blocks": 1})
     shot = [{"game_id": g, "shooter_player_id": i, "is_field_goal": True, "is_end_period_heave": False, "text": "", "shot_distance": d, "coordinate_x": 0., "coordinate_y": 0., "points_attempted": 3 if d > 22 else 2,
              "is_made_shot": True, "is_pullup": d == 15, "is_transition": False, "is_driving": False} for g in range(games) for i in range(10) for d in (2., 15., 25., 25.)]
     return nba.joined(pl.DataFrame(tips), pl.DataFrame(out), pl.DataFrame(shot), 2026)

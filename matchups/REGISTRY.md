@@ -16,6 +16,7 @@ Seasons are NFL years, or the year an NBA season ends. Numbers and marks: `REPOR
 | Quarterback yards by coverage, blitz, pressure | Participation | As above | Tested 2026-12-26, no gain |
 | Running back yards by box count | Participation, FTN | Yes | Tested 2026-12-26, no gain |
 | Quarterback scrambles by coverage | Participation from 2023 | Last season's only | Too few seasons to judge |
+| Real opponent against an average one, whole effect | Simulator replay | Yes | Measured 2026-12-26. Holds for rushing yards, carries, completions, attempts, targets, interceptions. Not shown for passing yards, receptions, receiving yards, passing touchdowns. Base of the lists |
 | Slot or outside, press, fronts, cornerback on receiver | None found | No | Not available |
 
 ## NBA
@@ -30,4 +31,5 @@ Seasons are NFL years, or the year an NBA season ends. Numbers and marks: `REPOR
 | Corner or above-the-break threes | Play-by-play | Yes | Tested 2026-12-26, no gain |
 | Blocks and rebounds allowed | Box scores | Yes | Lead, needs a replay on real closing lines |
 | Usual shot blocker out | Box scores | Yes | Clear at the rim, already in the betting line |
+| What the defense allows on an average-opponent projection | Box scores | Yes | Measured 2026-12-26. Holds for points, rebounds, assists, threes, blocks and PRA. Base of the lists, not a projection change |
 | Drop, switch, trap, zone, open shots, defender assignments | NBA.com or paid | | Not allowed or not bought |

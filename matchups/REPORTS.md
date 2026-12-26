@@ -6,7 +6,7 @@ Written 2026-12-26. Profiles of teams and players, and the first tests of whethe
 
 Pass marks were written before any result (`/mnt/project-files/sim-backtest/matchups/pass-marks.md`). None of the new matchup parts met them, so no projection changes.
 
-- **An opponent's overall effect is real in the NFL and already simulated.** It is the honest base for a list of good and bad matchups.
+- **An opponent's overall effect is real in both leagues.** In the NFL it is proven for rushing yards, completions, attempts, targets and carries, and not for passing yards, receptions or receiving yards. It is the base for the lists of good and bad matchups.
 - **Player against scheme is real for targets and too small to matter.** The change before a game is within about 7%, and projections did not improve. Even the exact coverage mix, known in advance, would cut target misses by 0.2% to 0.4%.
 - **In the NBA the closing line already holds what a team allows.** Blocks allowed, rebounds allowed and shot diet are leads, not results.
 
@@ -70,22 +70,48 @@ Then against the live simulator, aimed at the real closing line, in the 244 regu
 
 ## How much an opponent moves an NFL player
 
-20 weeks (5, 8, 10, 12 and 16 of 2022 to 2025, 400 sims a game, no betting line), each played against the real opponent and against an average team with the same players, venue, weather and random numbers. The slope is the share of the simulated change that came true. This had no pass mark, and 2024 and 2025 are well-used seasons, so live weeks must confirm it.
+**Corrected 2026-12-26.** The first version of this section used 400 sims a game and measured the change and the miss from the same sims. The luck in a player's simulated average then sat on both sides, which made the changes look larger and pulled every share toward one half. It said passing yards came true at 108%; they are not proven. This version takes the change from 2,500 sims and the miss from separate runs.
 
-| Market | Typical change (sd) | 2nd to 98th percentile | Slope | Squared miss, real opponent against average one |
-|---|---|---|---|---|
-| Passing yards | 4.0% | -8% to +8% | 1.08 ± 0.35 | -1.7% (z -1.6) |
-| Completions | 3.6% | -7% to +7% | 1.30 ± 0.34 | -2.5% (z -2.3) |
-| Pass attempts | 3.3% | -7% to +6% | 1.17 ± 0.33 | -2.3% (z -2.0) |
-| Rushing yards, backs | 10.0% | -19% to +21% | 1.16 ± 0.23 | -3.0% (z -2.6) |
-| Carries, backs | 6.4% | -13% to +13% | 0.64 ± 0.23 | -0.7% (z -0.6) |
-| Targets | 4.2% | -9% to +8% | 0.92 ± 0.28 | -0.6% (z -1.5) |
-| Receptions | 4.8% | -10% to +10% | 0.59 ± 0.28 | -0.1% (z -0.3) |
-| Receiving yards | 5.9% | -12% to +12% | 0.62 ± 0.30 | -0.2% (z -0.4) |
-| Interceptions | 15.9% | -29% to +32% | 0.59 ± 0.29 | -0.4% (z -0.4) |
-| Passing touchdowns | 8.5% | -17% to +17% | 0.24 ± 0.39 | +0.6% (z 0.7) |
+20 weeks (5, 8, 10, 12 and 16 of 2022 to 2025, no betting line), each game played against the real opponent and against an average team with the same players, venue, weather and random numbers. "Came true" is the slope of the real change on the simulated one, so 1 is all of it. "Proof" is that slope divided by its error. This had no pass mark, and 2024 and 2025 are well-used seasons, so live weeks must confirm it.
 
-A list can show passing and rushing yards, attempts and targets at full size, and should shrink carries, receptions and receiving yards to about 60%. Passing touchdowns should stay off it. The matching NBA replay is not done. Scripts and the replay are next to the pass marks (`nflneutral.py`, `nfl4.py`, `neutral/`).
+| Market | Usual change (sd) | 2nd to 98th percentile | Came true | Proof | Squared miss, real opponent against average one |
+|---|---|---|---|---|---|
+| Rushing yards, backs | 9.0% | -17% to +18% | 1.30 ± 0.25 | 5.1 | -3.0% (z -2.8) |
+| Completions | 3.1% | -7% to +6% | 1.25 ± 0.38 | 3.3 | -1.8% (z -1.9) |
+| Pass attempts | 3.0% | -7% to +6% | 1.18 ± 0.36 | 3.3 | -1.8% (z -1.9) |
+| Targets | 3.0% | -7% to +7% | 1.20 ± 0.39 | 3.1 | -0.5% (z -1.7) |
+| Carries, backs | 6.0% | -13% to +12% | 0.73 ± 0.25 | 2.9 | -0.9% (z -0.8) |
+| Interceptions | 13.5% | -27% to +29% | 0.82 ± 0.35 | 2.3 | -0.9% (z -1.0) |
+| Passing yards | 3.4% | -7% to +7% | 0.76 ± 0.41 | 1.8 | -0.5% (z -0.5) |
+| Receptions | 3.1% | -7% to +7% | 0.74 ± 0.43 | 1.7 | -0.1% (z -0.4) |
+| Receiving yards | 3.3% | -8% to +8% | 0.32 ± 0.54 | 0.6 | +0.2% (z +0.6) |
+| Passing touchdowns | 6.8% | -15% to +16% | -0.20 ± 0.53 | -0.4 | +1.1% (z +1.4) |
+
+Only markets with a proof of 2 or more go on a list. Passing yards, receptions, receiving yards and passing touchdowns stay off. Interceptions pass by a little and are not in the list builder yet.
+
+## How much an opponent moves an NBA player
+
+The NBA simulator's own opponent effect is too small and noisy to rank players: for points its usual size is 1.2%, and the true effect was 2.4 times larger. The lists use a direct measure instead, what a defense lets players do compared with what those players usually do. 1,235 games of 2024-25 and 2025-26, with the simulator's average-opponent projection as the start. How hard to pull small samples was chosen on 2023-24 and 2024-25, so only 2025-26 is a clean check.
+
+| Market | Usual change (sd) | Came true, both seasons | Proof | 2025-26 only | Squared miss |
+|---|---|---|---|---|---|
+| Points | 3.4% | 0.85 ± 0.09 | 9.1 | 0.87 ± 0.13 | -0.44% (z -3.8) |
+| Rebounds | 3.4% | 0.73 ± 0.12 | 5.9 | 0.85 ± 0.16 | -0.22% (z -1.9) |
+| Assists | 5.4% | 0.94 ± 0.10 | 9.6 | 0.86 ± 0.14 | -0.82% (z -4.1) |
+| Threes made | 4.2% | 0.99 ± 0.16 | 6.0 | 0.92 ± 0.22 | -0.31% (z -3.0) |
+| Blocks | 11.2% | 0.84 ± 0.13 | 6.3 | 0.83 ± 0.20 | -0.82% (z -2.6) |
+| Points, rebounds and assists | 3.2% | 0.87 ± 0.08 | 10.6 | 0.87 ± 0.11 | -0.60% (z -4.5) |
+
+This doesn't change the finding above: the closing line already holds points and assists allowed. The list says who has a good matchup, not which price is wrong.
+
+## The lists: Matchup Nightmares and Traps
+
+`python -m matchups.lists nfl|nba` writes one file per league for the coming games. No page or scheduled job reads it.
+
+- **Change:** the player's average against this opponent compared with an average one, times the share that came true (never more than all of it).
+- **Score:** where that change sits among the usual changes for the same market, 0 to 100, 50 neutral. It is not a chance to beat a line.
+- **Confidence:** High from a proof of 4, Moderate from 3, Low from 2. It drops a level when he is less than 80% to play.
+- **NFL:** 4,000 sims of each version is about right, and a full week takes a little over a minute on four cores.
 
 ## What the package does
 
@@ -94,15 +120,18 @@ A list can show passing and rushing yards, attempts and targets at full size, an
 | `pull.py` | Pulls small samples toward average, effective sample size, confidence, and the 0 to 100 score |
 | `nfl.py` | Defense tendencies (man, two high safeties, blitz, pressure, light and heavy boxes) and how often receivers are looked for in each, as known at a given time |
 | `nba.py` | What opponents did against each team compared with their usual, and each player's shot diet |
+| `neutral.py` | Plays an NFL game against the real and an average opponent |
+| `lists.py`, `tested.json` | The Nightmares and Traps files, and the test result each market is listed on |
 
 ```
 python -m matchups.nfl      # about 3 seconds once the files are there
 python -m nba.ingest && python -m matchups.nba
+python -m matchups.lists nba   # reads data/sim-nba, writes data/matchups/nba.json
 python -m pytest -q matchups
 ```
 
 - **Never guessed.** Coverage for the season being played doesn't exist in free data. Those rows come from last season and say `observed last season only`, or are left out.
-- **The score is a proposal.** Its bands were set from how opponent effects spread, and it must only be fed parts that passed a test.
+- **The score's bands** were set from how opponent effects spread. It is only fed markets with a proof of 2 or more.
 - **NBA ratios** compare opponents with their own usual, not with the league, so the league average can sit a little below or above 1. Use `place` to compare teams.
 - **Found along the way:** `nba.backtest` stops with an error when a player has more than 80 points, rebounds and assists together, which happened once in 2025-26. Not fixed here, the NBA simulator has its own thread.
 - **Credit:** FTN Data via nflverse, CC BY-SA 4.0 (coverage, blitz, box). SportsDataverse, CC BY 4.0 (NBA play-by-play).

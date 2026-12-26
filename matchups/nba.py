@@ -17,12 +17,12 @@ from sim.timeutil import utc
 
 from . import pull
 
-STATS = ("pts", "rim_a", "rim_m", "t3a", "t3m", "fta", "orb", "drb", "ast", "tov")
+STATS = ("pts", "rim_a", "rim_m", "t3a", "t3m", "fta", "orb", "drb", "ast", "tov", "blk")
 SHOTS = ("rim_a", "rim_m", "mid_a", "three_a", "corner_a", "pull_a", "fast_a", "drive_a", "fga")
 PLAYER = .5 ** (1 / 30)   # what a player usually does fades by half over 30 games
 TEAM = .5 ** (1 / 25)     # what a defense gave up, over 25 games
 POSITION = 100            # minutes of his position's average mixed into a player's own rate
-PULL, SLOWER = 4, {"drb": 8, "t3a": 8}   # games of league average mixed into a defense
+PULL, SLOWER = 4, {"drb": 8, "t3a": 8, "tov": 8, "orb": 16, "t3m": 16}   # games of league average mixed into a defense
 c = pl.col
 
 
@@ -46,7 +46,7 @@ def joined(games, box, pbp, season):
     b = box.filter(c("minutes") > 0).select(
         "game_id", "team_id", c("opponent_team_id").alias("opp"), c("athlete_id").alias("player"), c("athlete_display_name").alias("name"), c("athlete_position_abbreviation").alias("pos"), "minutes",
         c("points").alias("pts"), c("three_point_field_goals_attempted").alias("t3a"), c("three_point_field_goals_made").alias("t3m"), c("free_throws_attempted").alias("fta"),
-        c("offensive_rebounds").alias("orb"), c("defensive_rebounds").alias("drb"), c("assists").alias("ast"), c("turnovers").alias("tov"))
+        c("offensive_rebounds").alias("orb"), c("defensive_rebounds").alias("drb"), c("assists").alias("ast"), c("turnovers").alias("tov"), c("blocks").alias("blk"))
     b = b.join(games.select("game_id", "season", "tip", (c("tip") + OVER).cast(AS_OF).alias("as_of")), on="game_id")
     b = b.join(zones(pbp, season), on=["game_id", "player"], how="left")
     charted = c("game_id").is_in(pbp["game_id"].unique().implode())

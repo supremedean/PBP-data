@@ -1,0 +1,105 @@
+{
+ "nfl": {
+  "RUSHY": {
+   "share": 1.3,
+   "proof": 5.1,
+   "spread": 0.09,
+   "least": 25,
+   "pos": [
+    "RB"
+   ]
+  },
+  "RUSH": {
+   "share": 0.73,
+   "proof": 2.9,
+   "spread": 0.06,
+   "least": 7,
+   "pos": [
+    "RB"
+   ]
+  },
+  "CMP": {
+   "share": 1.25,
+   "proof": 3.3,
+   "spread": 0.031,
+   "least": 14,
+   "pos": [
+    "QB"
+   ]
+  },
+  "ATT": {
+   "share": 1.18,
+   "proof": 3.3,
+   "spread": 0.03,
+   "least": 20,
+   "pos": [
+    "QB"
+   ]
+  },
+  "TGT": {
+   "share": 1.2,
+   "proof": 3.1,
+   "spread": 0.03,
+   "least": 3.5
+  },
+  "PASSY": {
+   "share": 0.76,
+   "proof": 1.8,
+   "spread": 0.034,
+   "least": 150,
+   "pos": [
+    "QB"
+   ]
+  },
+  "REC": {
+   "share": 0.74,
+   "proof": 1.7,
+   "spread": 0.031,
+   "least": 2.5
+  },
+  "RECY": {
+   "share": 0.32,
+   "proof": 0.6,
+   "spread": 0.033,
+   "least": 25
+  }
+ },
+ "nba": {
+  "PTS": {
+   "share": 0.85,
+   "proof": 9.1,
+   "spread": 0.034,
+   "least": 8
+  },
+  "REB": {
+   "share": 0.73,
+   "proof": 5.9,
+   "spread": 0.034,
+   "least": 3
+  },
+  "AST": {
+   "share": 0.94,
+   "proof": 9.6,
+   "spread": 0.054,
+   "least": 2
+  },
+  "3PM": {
+   "share": 0.99,
+   "proof": 6.0,
+   "spread": 0.042,
+   "least": 1
+  },
+  "BLK": {
+   "share": 0.84,
+   "proof": 6.3,
+   "spread": 0.112,
+   "least": 0.5
+  },
+  "PRA": {
+   "share": 0.87,
+   "proof": 10.6,
+   "spread": 0.032,
+   "least": 12
+  }
+ }
+}
