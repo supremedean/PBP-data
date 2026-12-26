@@ -1231,6 +1231,20 @@ None helps. The real fault is that snap ranges are too narrow in the first game 
 
 2. *The team's own games without him.* How teammates did in earlier games without the same player looked useful at first (3.9% less squared miss on carries). It adds nothing (between -0.6% and +0.3%) once the player's own recent games are counted.
 
-**One lead.** While a regular is out, running backs keep running above or below the projection from one week to the next. Correcting for their recent misses cut the squared miss on carries by 5.0% on 2021 to 2023 (z -3.4) and 1.9% on 2024 to 2026 (z -2.0). With nobody out it does almost nothing. It came out of about 40 comparisons, so part of it may be luck. The simple version, trusting recent carries per snap more, gained under 1%, so nothing ships from it yet. It is not tested on prop chances.
+**One lead, tested on its own: passed, waiting for Dean's decision.** While a regular is out, a running back's recent part of his team's running back carries says more than the model lets it. The test moves his expected part by 0.47 times how far his recent parts were from what was expected (half-life 3 games, this season only), only in games where a regular back, receiver or tight end is out. Each tuning season used a number fitted on the other two. The pass mark was written before the replay.
+
+| Running backs with a regular out | 2021 to 2023 | 2024 to 2026 |
+|---|---|---|
+| Miss on carries | -2.8% (z -4.7) | -1.6% (z -3.1) |
+| Miss on rushing yards | -1.7% (z -4.2) | -0.8% (z -2.2) |
+| Inside the 80% range, carries and rushing yards | 80%, 79% | 81%, 80% |
+| Brier score, made-up lines, carries | 0.2064 to 0.1985 | 0.2014 to 0.1976 |
+| Brier score, made-up lines, rushing yards | 0.2166 to 0.2120 | 0.2226, unchanged |
+| Brier score, 2026 real lines, all their props | | 0.2548 to 0.2522 (z -1.9) |
+
+- 2024 to 2026 had been looked at with a close version first, and the lead came out of about 40 comparisons, so live weeks are the real test.
+- For all players, rushing yards chances on 2024 to 2026's made-up lines were 0.0004 worse (z 0.7), which is within chance.
+- Simulated scores do not move. The other players in the same games change by no more than players in games the change does not touch.
+- A Brier score above 0.25 on real lines is still worse than a coin flip before the correction toward the book, so this is no edge.
 
 Files to repeat this are in `/mnt/project-files/sim-backtest/injuries-step4/`.
