@@ -302,7 +302,8 @@ test("rows show the final score next to what we had", () => {
   const home = g.win.home > g.win.away, won = P.gameRow(g, home ? real(97, 3) : real(3, 97)), lost = P.gameRow(g, home ? real(3, 97) : real(97, 3), true);
   assert.match(won, /<strong>97<\/strong>/); assert.match(won, /Right winner/); assert.doesNotMatch(won, /see the report|data-open/);
   assert.match(lost, /Wrong winner/); assert.match(lost, /data-open="report"/);
-  assert.match(P.gameRow(g, real(20, 20)), /Wrong winner/); // a tie has no winner
+  assert.match(won, /class="smGame hit"/); assert.match(lost, /class="smGame miss"/);
+  assert.match(P.gameRow(g, real(20, 20)), /class="smGame ".*>Tie</s); // a tie is neither right nor wrong
   assert.doesNotMatch(P.gameRow(g, real(0, 0, "STATUS_SCHEDULED")), /winner|<strong>0</);
   assert.match(P.gameRow(null, real(0, 0, "STATUS_SCHEDULED")), /^<div.*Not simulated yet/s);
 });

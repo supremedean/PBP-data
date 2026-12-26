@@ -22,7 +22,7 @@
 .smGames{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .sim .smGame{display:grid;gap:8px;padding:15px 17px;text-align:left;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shade)}
 .smWhen,.smMeta{font-size:12px;line-height:1.5;color:var(--muted)}.smTeam{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(84px,auto);gap:10px;align-items:center;font-size:15px}.smTeam>span,.smTeam strong{text-align:right}.smTeam>span{color:var(--muted)}
-.sim div.smGame{background:none;box-shadow:none}.smMeta .hit{color:var(--hit)}.smMeta .miss{color:var(--miss)}
+.sim div.smGame{background:none;box-shadow:none}.sim .smGame.hit{border:2px solid var(--hit);padding:14px 16px}.sim .smGame.miss{border:2px solid var(--miss);padding:14px 16px}.smMeta .hit{color:var(--hit)}.smMeta .miss{color:var(--miss)}
 @media(hover:hover){.sim button.smGame:hover,.sim .smDrives button:hover{background:var(--surface-2)}}
 .smWin{display:flex;gap:2px;height:22px;margin:4px 0 8px}.smWin span{min-width:2px;border-radius:4px}.sim .away:is(span,i){background:var(--away)}.sim .home:is(span,i){background:var(--home)}.sim .tie:is(span,i){background:var(--under)}
 .smWinText{display:flex;justify-content:space-between;gap:10px;font-size:14px}.smWinText b{font-size:17px}
