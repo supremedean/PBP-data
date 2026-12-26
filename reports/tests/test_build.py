@@ -116,6 +116,19 @@ def test_a_game_line_shows_the_books_chance_only_with_both_prices(main, saved, h
     assert {b["kind"]: b["book"] for b in make(main, saved, happened)["bets"]} == {"spread": .4836, "total": None, "winner": None}
 
 
+def test_the_books_lines_are_the_saved_ones_or_the_closing_ones(main, saved, happened):
+    last = {"spread": -3.5, "total": 47.5, "home_spread": -103, "away_spread": -116, "home": -183, "away": 153, "over": -110, "under": -109}
+    entry = {"provider": {"id": "100"}, "spread": -3.5, "overUnder": 47.5, "overOdds": -110.0, "underOdds": -109.0, "homeTeamOdds": {"moneyLine": -183, "spreadOdds": -103.0}, "awayTeamOdds": {"moneyLine": 153, "spreadOdds": -116.0}}
+    assert build.closing({"pickcenter": [entry]}) == last and build.closing({}) is None
+    got = lambda: make(main, saved, happened)["lines"]
+    assert (got()["spread"], got()["total"], got()["chance"], got()["source"]) == (-3.5, 45.5, None, "saved")   # no closing lines either
+    happened["closing"] = last
+    assert got() == last | {"chance": .6206, "source": "closing"}
+    saved["rows"][4] = pick(id="spread", kind="spread", side="away", line=3, price=-105, other=-115)
+    saved["rows"][6] = pick(id="winner", kind="winner", side="away", price=130, other=-150)
+    assert got() == {"spread": -3, "total": 45.5, "home_spread": -115, "away_spread": -105, "home": -150, "away": 130, "over": None, "under": None, "chance": .5798, "source": "saved"}
+
+
 def test_the_sportsbooks_lean_needs_both_prices(main, saved, happened):
     saved["rows"][0] = prop("q", "PASSY", "over", 239.5, price=120, other=-150, book=.43)    # it liked the under, and 120 yards is under
     saved["rows"][1] = prop("w", "RECY", "under", 40.5, price=-110, other=-110, book=.5)
@@ -145,16 +158,21 @@ def test_an_older_kind_of_report_is_written_again(site, happened):
 
 def test_notes_say_what_the_files_show(main, saved, happened):
     said = dict(make(main, saved, happened)["notes"])
-    assert "We gave the Chicago Bears a 60% chance, and they won by 2." in said["The winner"]
-    assert "mostly yards per throw (4.3 against our 7.5)" in said["The biggest player misses"]
-    assert "Wrong Listing Jr. (CHI) was listed as out" in said["Wrong absences"] and "Truly Out" not in said["Wrong absences"]
-    assert "an 8% chance, number 1 of the 1 players" in said["First touchdown"]
+    assert "We gave the Chicago Bears a 60% chance to win. They won by 2. A win by 2 or more came up in" in said["The winner"]
+    assert "Most of the miss came from yards per throw (4.3 against our 7.5)." in said["The biggest player misses"]
+    assert "Wrong Listing Jr. (CHI) played after being listed as out. Our run left that player out." in said["Wrong absences"] and "Truly Out" not in said["Wrong absences"]
+    assert "an 8% chance. That was number 1 of the 1 players on our list." in said["First touchdown"]
     assert "Overtime" not in said
+
+
+def test_team_numbers_read_as_plain_english(main, saved, happened):
+    assert [build.did(build.TEAM["nfl"][k], n) for k, n in (("RUSH", 1), ("RUSH", 2), ("ATT", 0), ("SACK", 1))] == ["had 1 carry", "had 2 carries", "threw 0 passes", "took 1 sack"]
+    assert make(main, saved, happened)["headline"] == "We picked the Chicago Bears to win and they won."
 
 
 def test_first_scorers_we_did_not_list_and_none_at_all(main, saved):
     said = lambda first: dict(make(main, saved, build.nfl_happened(summary(first=first), main, {}, None))["notes"]).get("First touchdown")
-    assert said("Big Defender 30 Yd Interception Return (Kick)").startswith("Big Defender scored it, and wasn't on our list")
+    assert said("Big Defender 30 Yd Interception Return (Kick)") == "Big Defender scored it. That player wasn't on our list."
     assert said(None) == "Nobody scored a touchdown."
     assert said("Something unreadable") is None
 

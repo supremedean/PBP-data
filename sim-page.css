@@ -51,7 +51,7 @@
 .sim .smName{min-height:44px;margin:-9px 0;color:var(--accent);font-weight:650;text-align:left}
 .sim summary{display:inline-flex;align-items:center;min-height:44px;font-size:13px;font-weight:700;color:var(--accent);cursor:pointer}.sim details{margin-top:4px}
 .smWhy{margin:12px 0 0;padding-left:18px;font-size:14px;line-height:1.55;list-style:disc}
-.smNotes{margin:0;font-size:14px;line-height:1.5}.smNotes dt{font-weight:700;margin-top:10px}.smNotes dd{margin:0;color:var(--muted)}
+.smNotes{margin:0;font-size:14px;line-height:1.5}.smNotes dt{font-weight:700;margin-top:10px}.smNotes dd{margin:0;white-space:pre-line;color:var(--muted)}
 /* Charts */
 .smChart svg,.smReplay svg{display:block;max-width:100%;margin:auto}.sim svg text{font-size:12px;fill:var(--muted)}.sim svg text.strong{font-weight:700;fill:var(--ink)}
 .sim svg .axis{stroke:var(--rule);stroke-width:1}.sim svg .grid{stroke:var(--grid);stroke-width:1}.sim svg .ref{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:6 4}
@@ -169,7 +169,7 @@
 .smStrip i{position:absolute}.sim .smStrip .band{top:5px;height:10px;border-radius:5px;background:var(--rule)}.smStrip .said{top:2px;width:2px;height:16px;margin-left:-1px;background:var(--ink)}
 .smStrip .real{top:3px;width:14px;height:14px;margin-left:-7px;border-radius:50%;border:2px solid var(--surface)}.sim .real.in{background:var(--hit)}.sim .real.out{background:var(--miss)}
 .smStripKey{margin:10px 0 0}.smStripKey .band{background:var(--rule)}.sim .smStripKey .said{width:2px;height:13px;border-radius:0;background:var(--ink);vertical-align:-2px}.smStripKey .real{border-radius:50%}
-.smEven{align-items:stretch}.smStack{display:flex;flex-direction:column;gap:inherit}.smStack>:last-child{flex:1}.smEdges :is(th,td):not(:first-child){text-align:right}.smCalls{margin:16px 0}.smCalls h3{margin:0 0 6px}.smLean{display:block;font-size:14px}.smPicked td>b{display:block;font-size:17px}
+.smEven{align-items:stretch}.smVersus td{vertical-align:top}.smVersus td>b{display:block}.smEdges :is(th,td):not(:first-child){text-align:right}.smCalls{margin:16px 0}.smCalls h3{margin:0 0 6px}.smLean{display:block;font-size:14px}.smPicked td>b{display:block;font-size:17px}
 .smLast{margin-top:16px}.smEnded{font-weight:700}.smEnded.won{color:var(--hit)}.smEnded.lost{color:var(--miss)}
 .smEvery{table-layout:fixed;margin-bottom:16px}.smEvery :is(th,td):first-child{width:25%}.sim .smLink{min-height:44px;margin:-14px 0;color:var(--accent);font-weight:650;text-decoration:underline}
 @media(max-width:760px){.smStrips li{grid-template-columns:minmax(0,1fr) auto}.smStrips .smStrip{grid-area:2/1/3/3}}
