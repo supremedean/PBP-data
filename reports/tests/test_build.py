@@ -34,7 +34,7 @@ def main():
 
 
 def pick(**x):
-    base = dict.fromkeys(COLUMNS) | {"win": .55, "lose": .45, "sim": .55}
+    base = dict.fromkeys(COLUMNS) | {"win": .55, "lose": .45, "sim": .55, "mean": 30, "p_play": 1}
     return [(base | x)[k] for k in COLUMNS]
 
 
@@ -90,10 +90,50 @@ def test_counts_and_results(main, saved, happened):
     p = r["props"]
     assert (p["n"], p["in"], p["decided"], p["right"], p["right_expected"]) == (3, 0, 3, 0, pytest.approx(1.65, abs=.06))
     assert (p["closer"], p["line_closer"]) == (1, 2)   # only the quiet end's 25 beat the line of 25.5
+    assert all(b["book"] is None for b in r["bets"])
     assert {b["kind"]: b["result"] for b in r["bets"]} == {"spread": "won", "total": "won", "winner": "won"}
     assert r["favorite"] == {"side": "home", "chance": .6, "won": True}
-    assert [x["id"] for x in r["top"]] == ["q"] and r["best"] == []
+    assert [x["id"] for x in r["leans"]] == ["q"] and r["best"] == []
     assert {x["id"] for x in r["worst"]} == {"q", "w"}   # the quiet end was never projected for enough to be a big miss
+
+
+def test_the_biggest_leans_are_chosen_before_the_game(main, saved, happened):
+    rows = saved["rows"]
+    rows[0], rows[1] = prop("q", "PASSY", "over", 239.5, rank=2, mean=250), prop("w", "RECY", "under", 40.5, rank=3, mean=33)
+    rows[3] = prop("n", "RECY", "over", 15.5, rank=1, mean=20)
+    got = lambda: [(x["id"], x["result"], x["actual"]) for x in make(main, saved, happened)["leans"]]
+    assert got() == [("n", "void", None), ("q", "lost", 120), ("w", "lost", 105)]   # the saved order, and who didn't play keeps his place
+    saved["how"] = "rebuilt"
+    for i, (who, sim, plays) in enumerate([("q", .55, 1), ("w", .70, 1), ("z", .60, 1), ("n", .9, .3)]):
+        rows[i] = prop(who, "PASSY" if who == "q" else "RECY", "over", 30.5, sim=sim, p_play=plays, mean=30)
+    assert [x[0] for x in got()] == ["w", "z", "q"]   # the saved list's own rule: furthest from the book, and only likely players
+
+
+def test_the_sportsbooks_lean_needs_both_prices(main, saved, happened):
+    saved["rows"][0] = prop("q", "PASSY", "over", 239.5, price=120, other=-150, book=.43)    # it liked the under, and 120 yards is under
+    saved["rows"][1] = prop("w", "RECY", "under", 40.5, price=-110, other=-110, book=.5)
+    saved["rows"][2] = prop("z", "RECY", "over", 25.5, price=-130, book=.53)                 # only one side priced
+    r = make(main, saved, happened)
+    assert {x["id"]: x["book"] for x in r["players"]} == {"q": {"side": "under", "chance": .57, "result": "won"}, "w": {"side": "even", "chance": .5, "result": None}, "z": None}
+    assert r["props"]["book_lean"] == {"n": 1, "right": 1, "ours": 0}
+
+
+def test_our_lean_is_the_likelier_side_even_when_the_pick_is_the_other_one(main, saved, happened):
+    saved["rows"][0] = prop("q", "PASSY", "over", 239.5, price=180, other=-220, book=.34, sim=.42, win=.38, lose=.62)
+    r = make(main, saved, happened)
+    x = next(x for x in r["players"] if x["id"] == "q")
+    assert (x["side"], x["result"]) == ("over", "lost") and x["lean"] == {"side": "under", "chance": .58, "result": "won"} and x["book"]["result"] == "won"
+    assert r["props"]["right"] == 1 and r["props"]["book_lean"] == {"n": 1, "right": 1, "ours": 1}
+
+
+def test_an_older_kind_of_report_is_written_again(site, happened):
+    sites, home = site
+    at = KICKOFF + timedelta(hours=4)
+    build.write(build.make(at, sites, home, {"nfl": lambda *a: happened})[0], sites)
+    f = sites["nfl"] / "reports" / "index.json"
+    assert not build.due("nfl", at, sites, home)
+    f.write_text(f.read_text().replace(f'"format":{build.FORMAT}', '"format":1'))
+    assert build.due("nfl", at, sites, home)
 
 
 def test_notes_say_what_the_files_show(main, saved, happened):
