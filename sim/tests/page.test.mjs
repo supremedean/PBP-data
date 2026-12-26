@@ -384,3 +384,20 @@ test("prices at each book: best at the line, and old or started prices are left 
   assert.equal(P.goodPrices(costs, Date.parse(costs.kickoff)), null);
   assert.equal(P.pricesCard(costs, "p", "REC", 4.5), "");
 });
+
+test("matchup lists: one row per player, the right side of neutral, strongest first", () => {
+  const r = (id, stat, score, more = {}) => ({ game: "g", id, stat, score, change: (score - 50) / 500, confidence: "High", pos: "RB", team: id, avg: 60, ...more });
+  const rows = [r("a", "RUSH", 70), r("a", "RUSHY", 90), r("b", "RUSHY", 80, { confidence: "Low" }), r("c", "RUSHY", 55), r("d", "RUSHY", 20, { pos: "QB" }), r("e", "RUSHY", 5), r("f", "RUSHY", 95, { change: .02 }), r("b", "RUSHY", 85, { game: "h" })];
+  const ids = o => P.matchups(rows, o).map(x => `${x.id} ${x.stat} ${x.score}`);
+  assert.deepEqual(ids(), ["a RUSHY 90", "b RUSHY 85", "b RUSHY 80"]);   // 55 is neutral, 2% is too small, and two games are two rows
+  assert.deepEqual(ids({ up: false }), ["e RUSHY 5", "d RUSHY 20"]);
+  assert.deepEqual(ids({ stat: "RUSH" }), ["a RUSH 70"]);
+  assert.deepEqual(ids({ sure: "Moderate" }), ["a RUSHY 90", "b RUSHY 85"]);
+  assert.deepEqual(ids({ up: false, pos: "QB" }), ["d RUSHY 20"]);
+  const mates = [1, 2, 3, 4].map(n => r("m" + n, "PTS", 90, { team: "home", avg: n * 5 }));
+  assert.deepEqual(P.matchups(mates).map(x => x.id), ["m4", "m3", "m2"]); assert.equal(P.matchups(mates, { most: 99 }).length, 4);
+});
+
+test("the matchups page has its own address, for a week or a day", () => {
+  assert.equal(P.readHash("#sim/matchups/2026-wk16").day, "2026-wk16"); assert.equal(P.readHash("#sim/nba/matchups").league, "nba"); assert.equal(P.readHash("#sim/matchups/nonsense").day, null);
+});

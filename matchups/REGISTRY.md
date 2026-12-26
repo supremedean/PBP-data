@@ -1,6 +1,6 @@
 # Matchup feature registry
 
-One row per idea, so nobody tests the same thing twice. "In use" means a simulator or page reads it. Nothing in `matchups/` is in use yet.
+One row per idea, so nobody tests the same thing twice. "In use" means a simulator or page reads it. Only the two "base of the lists" rows are in use, on the Matchups page. No projection reads `matchups/`.
 Seasons are NFL years, or the year an NBA season ends. Numbers and marks: `REPORTS.md`.
 
 ## NFL

@@ -46,6 +46,12 @@
 .sim table{width:100%;border-collapse:collapse;font-size:14px}.sim :is(th,td){padding:9px 5px;border-top:1px solid var(--line);text-align:right;font-weight:500}.sim :is(th,td):first-child{text-align:left}.sim tbody th{font-weight:600}.sim thead th{border-top:0;font-size:12px;font-weight:700;color:var(--muted);vertical-align:bottom}
 .sim tr.on>*{background:var(--soft)}.sim th small{font-weight:500;color:var(--muted)}.smScroll{overflow-x:auto}
 .smPlays{table-layout:fixed}.smPlays :is(th,td):first-child{width:49%}.smPlays :is(th,td) small{display:block;font-size:12px;line-height:1.4;color:var(--muted)}.sim .smPlays td{vertical-align:top}.sim .smPlays td{white-space:nowrap}.smPlays td small{white-space:normal}.smPlays td small span{white-space:nowrap}.sim .smPlays thead th{vertical-align:top}.sim .smPlays .smName{min-height:44px;margin:-9px 0 -8px;overflow-wrap:anywhere}
+/* Matchup lists: blue helps, orange holds back, the same two colors as up and down on the charts. */
+.smMatch{display:inline-grid;place-items:center;min-width:38px;height:28px;padding:0 6px;border-radius:var(--radius);background:var(--surface-2);font-size:15px}.smMatch.up{background:color-mix(in srgb,var(--home) 20%,var(--surface));box-shadow:inset 0 0 0 1px var(--home)}.smMatch.down{background:color-mix(in srgb,var(--away) 20%,var(--surface));box-shadow:inset 0 0 0 1px var(--away)}
+.smPick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 12px}.smPick label{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--muted)}.sim .smPick select{width:100%}
+.sim .smMatchups :is(th,td):first-child{width:42%}.sim .smMatchups .smBecause td{width:auto;padding-top:0;border-top:0;text-align:left;white-space:normal;font-size:13px;line-height:1.5;color:var(--muted)}.sim .smMatchups .smBecause+tr>*{padding-top:12px}
+.smVs .smTwo p{align-items:center}.sim .smVs .smName{margin:-9px 0 -8px;display:block}.smVs .smTwo small{font-size:13px}
+@media(max-width:760px){.smPick{grid-template-columns:1fr 1fr}.sim .smMatchups :is(th,td):first-child{width:36%}}
 .smLeaders{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px 28px;align-items:start}
 .smBox{table-layout:fixed;margin-bottom:10px}.smBox :is(th,td):first-child{width:38%}.sim .smClub{display:flex;align-items:center;gap:10px}.smClub span{margin-left:auto;font-size:22px;font-weight:800}
 .sim .smName{min-height:44px;margin:-9px 0;color:var(--accent);font-weight:650;text-align:left}

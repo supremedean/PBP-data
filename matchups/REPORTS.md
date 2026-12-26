@@ -1,6 +1,6 @@
 # Matchup intelligence report
 
-Written 2026-12-26. Profiles of teams and players, and the first tests of whether matchups improve projections. **No simulator, page or scheduled job reads this package.** Which ideas were tried and where each stands: `REGISTRY.md`.
+Written 2026-12-26. Profiles of teams and players, and the first tests of whether matchups improve projections. **No projection reads this package.** The scheduled simulator runs build the Matchup Nightmares and Traps lists with it, and the Simulator's Matchups page shows them. Which ideas were tried and where each stands: `REGISTRY.md`.
 
 ## Result
 
@@ -106,7 +106,7 @@ This doesn't change the finding above: the closing line already holds points and
 
 ## The lists: Matchup Nightmares and Traps
 
-`python -m matchups.lists nfl|nba` writes one file per league for the coming games. No page or scheduled job reads it.
+`python -m matchups.lists nfl|nba` writes one file per league for the coming games to `data/matchups`. `refresh_matchups` in `sim/live.py` runs it after each NFL or NBA run has published. If it fails, the last list stays, and the page drops games that have started. To stop it, remove those two calls; the page then says there is nothing to show.
 
 - **Change:** the player's average against this opponent compared with an average one, times the share that came true (never more than all of it).
 - **Score:** where that change sits among the usual changes for the same market, 0 to 100, 50 neutral. It is not a chance to beat a line.
