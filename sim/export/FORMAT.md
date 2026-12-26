@@ -76,6 +76,11 @@ A distribution with a market line also has `line`:
 
 `home_by` is points the home team is favored by, as in nflverse.
 
+**Who's out** (`absent`, NFL only, optional): `home` and `away`, each `{games, named, players, long, others}`. `named` is false until the club has said who is out. `players` are the regulars who are out:
+`{id, name, pos, group, status, injury, usual, missed, last_week, with, without, neither, other_qb, work}`. `usual` is his share of his side's snaps, `missed` the games in a row he has missed so far. `with` and `without` are the club's games this season with and without him,
+`{games, record: [won, lost, tied], points, allowed, yards_per_play, pass_share}`; yards are the opponent's for a defender, and `without` is null when there are none. `neither` counts games he only played a small part of, and `other_qb` the games without him that had another starting quarterback.
+`work` is `{stat: "targets"|"carries", own, moved: [{id, name, with, with_games, without, without_games}]}`, per game. `long` holds regulars with fewer than two games for the club this season, `others` names of the rest. The model reads none of this.
+
 **Team stats:** `PLAYS ATT CMP PASSY RUSH RUSHY SACK TO FD`. `PASSY` is before sack yards, so it equals the receivers' total.
 
 **Player:** `{id, name, team, pos, snap_share, reasons, status, season, p_play, first_td, stats: {stat: dist}}`. `p_play` is the share of sims in which they play. `season` is `{games, stat: average}` over the games he has played this season, or null.

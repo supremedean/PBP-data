@@ -183,10 +183,25 @@ def one(league, g, sims=SIMS):
             "home": team(g["home"]), "away": team(g["away"]), "market": {"home_by": g["market"][0], "home_by_open": g["market"][0] - .5, "total": g["market"][1], "total_open": g["market"][1] + 1, "at": "2026-12-25T03:05:09Z", "book": "Sample book"},
             "weather": g["sky"], "out": [{"name": p["name"], "team": p["team"], "pos": p["pos"], "status": p["status"]} for p in who if p["status"]]}
     main = game.build(log, sims, who, meta, lines(log, sims, who, snaps), snaps, runs, sample=True, trust={"lift": -.05, "trust": .25})
+    main["absent"] = absent(g, who)
     plays, (lineups, usage) = stats.ordered(log), dressed(g, 1)
     home, betas = replay.fit_win_probability(plays, replay.home_result(stats.period_points(plays, sims).sum(1)))
     main["setup"] = rerun.setup("2026-wk17/engine.json", False, shift, [rerun.side(lineups, s) for s in (0, 1)], betas)
     return main, replay.build(log, sims, who, meta, sample=True, home=home), usage
+
+
+def absent(g, who):
+    """Pretend records of the team's games with and without the player who is out."""
+    w, name = g["out"]
+    p, mate = next(p for p in who if p["team"] == w and p["status"]), next(p for p in who if p["team"] == w and p["name"].endswith("TE 1"))
+    games = lambda n, won, points: {"games": n, "record": [won, n - won, 0], "points": points, "allowed": 22.4, "yards_per_play": 5.6, "pass_share": .58}
+    stat = "carries" if p["pos"] == "RB" else "targets"
+    row = {"id": p["id"], "name": p["name"], "pos": p["pos"], "group": p["pos"], "status": "Out", "injury": "Hamstring", "usual": p["snap_share"]["recent"], "missed": 2, "last_week": 14, "with": games(12, 7, 24.1), "without": games(2, 1, 19.5), "neither": 1, "other_qb": 1,
+           "work": {"stat": stat, "own": 7.8, "moved": [{"id": mate["id"], "name": mate["name"], "with": 4.1, "with_games": 12, "without": 7.5, "without_games": 2}]}}
+    new = {**row, "id": f"{g[w]}-T1", "name": f"{TEAMS[g[w]][1]} T 1", "pos": "T", "group": "OL", "missed": 0, "last_week": 16, "without": None, "neither": 0, "work": None}
+    long = [{"id": f"{g[w]}-CB9", "name": f"{TEAMS[g[w]][1]} CB 9", "pos": "CB", "status": "Injured reserve or another list", "injury": None, "missed": 15, "last_week": None}]
+    empty = {"games": 15, "named": False, "players": [], "long": [], "others": []}
+    return {"home": empty, "away": empty, w: {"games": 15, "named": True, "players": [row, new], "long": long, "others": [f"{TEAMS[g[w]][1]} S 9"]}}
 
 
 def averages(who, log, sims, snaps, seed):

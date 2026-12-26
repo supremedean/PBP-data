@@ -19,7 +19,7 @@ from ..ingest.ids import normalize, team as nflverse_team
 from ..ingest.store import Store
 from ..project import project
 from ..timeutil import iso, utc
-from . import game, replay, rerun, sample, stats
+from . import game, out as missing, replay, rerun, sample, stats
 
 ROOT = Path(__file__).resolve().parents[2]
 # Our own step names -> what the page shows: a label short enough for a phone, and what it means.
@@ -134,12 +134,22 @@ def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "si
     main = game.build(log, sims, players, meta, lines, snaps, steps=steps, trust=settings if utc(settings["last_kickoff"]) < p.at else None)
     folder = f"{g['season']}-wk{g['week']:02d}"
     row, engine, plays = sample.index_row(main, folder), f"{folder}/engine.json", stats.ordered(log)
+    main["absent"] = absent(view, g)
     home, betas = replay.fit_win_probability(plays, replay.home_result(p.game.score))
     main["setup"] = rerun.setup(engine, p.game.playoff, p.shifts, [rerun.side(p.cast, s) for s in (0, 1)], betas)
     (out / folder).mkdir(parents=True, exist_ok=True)
     rerun.write_once(out / engine, lambda: rerun.engine_file(p.league, p.usage.table, iso(p.at)))
     sizes = game.write(out / row["file"], main), game.write(out / row["replay"], replay.build(log, sims, players, meta, home=home))
     return main, row, sizes, missed
+
+
+def absent(view, g):
+    """Who is out and the team's games without him. Only the page shows it, so a fault here must not stop a projection."""
+    try:
+        return missing.build(view, g)
+    except Exception as e:
+        print(f"{g['game_id']}: no absence section ({type(e).__name__}: {e})", flush=True)
+        return None
 
 
 def out_list(view, game_id, team):
