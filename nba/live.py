@@ -116,7 +116,7 @@ def one(task):
 
 def prepare(games, at):
     """Everything known about each game right now: [(game, sides, context), extra facts, who is out, prop lines, what `export.build` takes as extras]."""
-    from . import feed, features, first, ingest
+    from . import feed, features, first, health, ingest
     seasons = range(ingest.CURRENT - 2, ingest.CURRENT + 1)
     ingest.download(seasons, names=("players", "schedule"))
     known = features.load([ingest.CURRENT])[0]["game_id"].to_list()
@@ -131,7 +131,7 @@ def prepare(games, at):
         starts = None
     out = []
     for g in games:
-        lines, sides, facts, missing = board.get(g["game_id"], {}), [], {}, {}
+        lines, sides, facts, missing, reports = board.get(g["game_id"], {}), [], {}, {}, {}
         for w in ("home", "away"):
             team = g[w + "_id"]
             rows, more, gone = feed.available(g, team, hurt, lines)
@@ -139,8 +139,9 @@ def prepare(games, at):
             usual = state.regulars(team)
             missing[w] = sorted(({**o, "usual": usual.get(o["player"], 0.)} for o in gone), key=lambda o: -o["usual"])
             sides.append((team, rows, feats)); facts |= more
+            reports |= health.seen({r["player"] for r in rows} | {o["player"] for o in gone}, hurt, more, lines, iso(at))
         context = [(t, state.team(state.made, t), state.team(state.allowed, t)) for t, _, _ in sides]
-        out.append(((g, sides, context), facts, missing, lines, {"starts": starts, "prices": feed.specials(g["game_id"])}))
+        out.append(((g, sides, context), facts, missing, lines, {"starts": starts, "prices": feed.specials(g["game_id"]), "health": reports}))
     print(f"{len(known)} games in the release files, {len(extra)} newer ones from ESPN", flush=True)
     return out, props_at
 
@@ -176,6 +177,7 @@ def save(folder, main, row, replay, record):
 
 def take(rows, source, target, at):
     """Brings simulated games into the site's folder. Nothing is published after the tip, and finished games move to the list of their day."""
+    from . import health
     index = read_index(target)
     for row in rows:
         if utc(row["kickoff"]) <= at:
@@ -184,8 +186,9 @@ def take(rows, source, target, at):
             new, old = json.loads((source / name).read_text(encoding="utf-8")), target / name
             if name.startswith("past"):
                 # The first line and chance we published stay, to see later whether lines moved our way.
-                first = json.loads(old.read_text(encoding="utf-8")).get("first", {}) if old.exists() else {}
-                new["first"] = {k: [new["as_of"], v[0], v[4]] for k, v in new["props"].items()} | first
+                before = json.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+                new["first"] = {k: [new["as_of"], v[0], v[4]] for k, v in new["props"].items()} | before.get("first", {})
+                new["health"] = health.merge(before.get("health", {}), new.get("health", {}), new["as_of"])
             old.parent.mkdir(parents=True, exist_ok=True)
             old.write_text(json.dumps(new, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
         index["games"] = [g for g in index["games"] if g["game"] != row["game"]] + [row]

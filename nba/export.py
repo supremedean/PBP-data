@@ -133,10 +133,11 @@ def liked(game, score):
     return [{k: b[k] if k in ("market", "side", "line", "price") else r(float(b[k]), 4) for k in ("market", "side", "line", "price", "sim", "book", "said")} for b in rows if b["said"] > 0]
 
 
-def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=None, starts=None, prices=None):
+def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=None, starts=None, prices=None, health=None):
     """(game file, index entry, replay file, record of every prop for grading). x is (game, sides, context), as nba.features.walk yields it.
 
-    starts is a first.History and prices what feed.specials gives. Without starts there are no first basket chances."""
+    starts is a first.History and prices what feed.specials gives. Without starts there are no first basket chances.
+    health is the injury reports this run saw, from nba.health.seen, kept in the record."""
     game, sides, _ = x
     sim, who = simulate([x], p, seed, sims, trials=(250, 250, 500, 5000), log=True)
     score = sim.score.astype(int)
@@ -210,7 +211,7 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
         "factors": {"labels": [s[0] for s in STEPS] + [LAST[0]], "notes": [s[1] for s in STEPS] + [LAST[1]], "margin": change(0), "total": change(1), "from": 0, "players": moves}}
     row = {"game": key, "league": "nba", "espn": meta["espn"], "season": game["season"], "kickoff": meta["kickoff"], "as_of": at, "sims": sims, "home": meta["home"], "away": meta["away"], "sample": False,
            "file": f"games/{key}.json", "replay": f"games/{key}.replay.json", "win": main["win"], "home_by": r(margin.mean(), 1), "total": r(total.mean(), 1), "score": [r(v, 1) for v in score.mean(0)], "lineups": named}
-    return main, row, replay.build(sim, who, meta), {"as_of": at, "lineups": named, "home_by": home_by, "total": game["total"], "win": main["win"]["home"], "bets": liked(game, score), "props": record}
+    return main, row, replay.build(sim, who, meta), {"as_of": at, "lineups": named, "home_by": home_by, "total": game["total"], "win": main["win"]["home"], "bets": liked(game, score), "props": record, "health": health or {}}
 
 
 def load_trust():
