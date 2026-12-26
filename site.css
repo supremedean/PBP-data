@@ -384,3 +384,4 @@
 }
 /* Best price at any book, on the player page */
 .bookPrices :is(th,td){vertical-align:top}.bookPrices tr>:first-child{text-align:left;white-space:normal}.bookPrices small{display:block;font-weight:400;font-size:var(--t1);color:var(--muted);white-space:normal}.bookPrices a{display:inline-block;min-height:28px;color:var(--accent);text-decoration:underline}
+.lineChips .lcBest{display:block;font-size:var(--t2);color:var(--muted)}.lineChips .lcBest b{color:var(--ink)}.pvLine small{display:block;color:var(--muted)}
