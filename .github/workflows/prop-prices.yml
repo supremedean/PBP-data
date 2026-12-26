@@ -1,0 +1,35 @@
+name: Check prop price access
+
+# Asks The Odds API for two lists that cost no credits. Shows whether the key works, how many credits are left and how many games are listed.
+
+on:
+  push:
+    branches: [claude/project-thread-ieluxc]
+    paths: ['.github/workflows/prop-prices.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.error, urllib.request
+          key = os.environ["ODDS_API_KEY"].strip()
+          if not key:
+              sys.exit("ODDS_API_KEY is not set for this repository")
+          for path in ("sports", "sports/americanfootball_nfl/events"):
+              try:
+                  with urllib.request.urlopen(f"https://api.the-odds-api.com/v4/{path}/?apiKey={key}", timeout=30) as r:
+                      rows, h = json.load(r), r.headers
+              except urllib.error.HTTPError as e:
+                  sys.exit(f"{path}: refused with {e.code}, {json.loads(e.read() or b'{}').get('error_code')}")
+              except Exception as e:
+                  sys.exit(f"{path}: {type(e).__name__}")
+              print(path, "rows", len(rows), "used", h["x-requests-used"], "left", h["x-requests-remaining"], "this call", h["x-requests-last"])
+          PY
