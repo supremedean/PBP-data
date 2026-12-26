@@ -216,7 +216,7 @@ def result(game="A", kickoff=SUNDAY, line=58.5, over=0.48, at="2026-12-26T13:00:
 
 def put(folder, main, replay=True):
     (folder / "wk").mkdir(parents=True, exist_ok=True)
-    row = {"game": main["meta"]["game"], "kickoff": main["meta"]["kickoff"], "file": f"wk/{main['meta']['game']}.json", "replay": f"wk/{main['meta']['game']}-replay.json" if replay else None}
+    row = {**{k: main["meta"][k] for k in ("game", "season", "week", "kickoff")}, "file": f"wk/{main['meta']['game']}.json", "replay": f"wk/{main['meta']['game']}-replay.json" if replay else None}
     (folder / row["file"]).write_text(json.dumps(main))
     if replay:
         (folder / row["replay"]).write_text("{}")
