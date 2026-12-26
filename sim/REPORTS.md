@@ -1199,7 +1199,7 @@ Built 2026-12-25. Betting tables show a price instead of a chance, for the NFL a
 
 ## Injury steps 1 to 4
 
-Built and tested 2026-12-25. Dean approved the first four injury steps of the improvement plan: each ships only if it passes its test. **Step 1 ships. Steps 2 to 4 did not pass, so the projections for players whose teammate is out, or who are coming back, are unchanged.**
+Built and tested 2026-12-25. Dean approved the first four injury steps of the improvement plan: each ships only if it passes its test. **Step 1 ships. Steps 2 to 4 did not pass. One lead found on the way, on running back carries, passed its own test and ships too.**
 
 The pass mark, set before testing, for the players each step is about: the miss drops by at least 1% and more than two standard errors, it also drops on 2024 to 2026, 77% to 83% of results land inside the 80% range, and the chances at a line get no worse. Choices were made on 2021 to 2023, leaving one season out at a time. "Miss" is the gap between the whole simulated range and what happened (CRPS). Negative is better.
 
@@ -1231,7 +1231,7 @@ None helps. The real fault is that snap ranges are too narrow in the first game 
 
 2. *The team's own games without him.* How teammates did in earlier games without the same player looked useful at first (3.9% less squared miss on carries). It adds nothing (between -0.6% and +0.3%) once the player's own recent games are counted.
 
-**One lead, tested on its own: passed, waiting for Dean's decision.** While a regular is out, a running back's recent part of his team's running back carries says more than the model lets it. The test moves his expected part by 0.47 times how far his recent parts were from what was expected (half-life 3 games, this season only), only in games where a regular back, receiver or tight end is out. Each tuning season used a number fitted on the other two. The pass mark was written before the replay.
+**One lead, tested on its own: passed, and live from the evening of December 25 at Dean's choice (PR 51).** While a regular is out, a running back's recent part of his team's running back carries says more than the model lets it. The test moves his expected part by 0.47 times how far his recent parts were from what was expected (half-life 3 games, this season only), only in games where a regular back, receiver or tight end is out. Each tuning season used a number fitted on the other two. The pass mark was written before the replay.
 
 | Running backs with a regular out | 2021 to 2023 | 2024 to 2026 |
 |---|---|---|
