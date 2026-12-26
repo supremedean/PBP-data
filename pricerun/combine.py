@@ -15,7 +15,7 @@ from oddsdb.probability import consensus, expected_value, no_vig
 from sim.calibrate.distribution import logit
 
 SHAPES = json.loads((Path(__file__).parent / "shapes.json").read_text(encoding="utf-8"))
-YES = "TD"            # nearly always sold on one side only
+YES = ("TD", "DOUBLE_DOUBLE", "FIRST_BASKET")      # mostly sold on one side only
 TRIM = 5              # with this many books, the highest and the lowest are left out of the average
 OTHERS = 3            # books needed besides the one being checked
 GAIN = 0.03           # expected profit per dollar, against the other books, that flags a price
@@ -131,21 +131,21 @@ def prop(rows, shape):
 
 
 def scorer(rows):
-    """[chance with the books' cut still in, books, fair chance or null] of scoring. The fair one needs a book that prices both sides."""
+    """[chance with the books' cut still in, books, fair chance or null] of a yes. The fair one needs a book that prices both sides."""
     asked = {b: float(consensus({b: 100 / (100 + p) if p > 0 else -p / (100 - p)})) for b, _, p, _ in rows if odds(p)}
     both = {b: no_vig(p, q) for b, _, p, q in rows if odds(p) and odds(q)}
     return [round(average(asked), 4), len(asked), round(average(both), 4) if both else None] if asked else None
 
 
 def game(league, prices, names):
-    """Every prop in one game's price file: (rows in the order of COLUMNS, [[player, name, *scorer()]])."""
+    """Every prop in one game's price file: (rows in the order of COLUMNS, [[player, name, *scorer(), stat]])."""
     rows, yes = [], []
     for who, stats in prices["players"].items():
         name = names.get(who)
         for stat, books in stats.items():
-            if stat == YES:
+            if stat in YES:
                 if s := scorer(books):
-                    yes.append([who, name, *s])
+                    yes.append([who, name, *s, stat])
             elif p := prop(books, SHAPES[league].get(stat)):
                 rows.append([who, name, stat, *(p[c] for c in COLUMNS[3:])])
     return rows, yes

@@ -44,8 +44,16 @@ def coming(site, league, now):
     return [r for r in rows if now < stamp(r["kickoff"]) < now + AHEAD]
 
 
+def week(league, row):
+    """The NBA's list has no weeks, so its games get the week their saved picks have."""
+    if league == "nba":
+        from nba.record import week_of
+        return week_of(utc(row["kickoff"]))
+    return row["week"]
+
+
 def place(out, league, row):
-    return Path(out) / league / f"{row['season']}-wk{row['week']:02}" / f"{row['game']}.json"
+    return Path(out) / league / f"{row['season']}-wk{week(league, row):02}" / f"{row['game']}.json"
 
 
 def step(old, row, prices, now):
@@ -91,7 +99,7 @@ def once(site, prices, out, now, leagues=LEAGUES):
                 if not rows and not yes:
                     continue
                 run = {"sim_at": row["as_of"], "at": book["at"], "saved": iso(datetime.fromtimestamp(now, timezone.utc)), "shapes": combine.SHAPES["version"], "yes": yes, "rows": rows}
-                page = {"schema": SCHEMA, "league": league, **{k: row[k] for k in ("game", "espn", "season", "week", "kickoff")}, "columns": combine.COLUMNS,
+                page = {"schema": SCHEMA, "league": league, **{k: row[k] for k in ("game", "espn", "season")}, "week": week(league, row), "kickoff": row["kickoff"], "columns": combine.COLUMNS,
                         "paired": (old or {}).get("paired"), "last": None, **{k: run for k in todo}}
                 write(path, page)
                 wrote.append(path)

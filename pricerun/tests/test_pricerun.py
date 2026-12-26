@@ -16,9 +16,9 @@ def books(line=50.5, over=-110, under=-110, n=4):
     return [[f"b{i}", line, over, under] for i in range(n)]
 
 
-@pytest.mark.parametrize("stat", c.SHAPES["nfl"])
-def test_shape_has_the_right_mean_and_solves_back(stat):
-    shape = c.SHAPES["nfl"][stat]
+@pytest.mark.parametrize("league,stat", [(x, s) for x in run.LEAGUES for s in c.SHAPES[x]])
+def test_shape_has_the_right_mean_and_solves_back(league, stat):
+    shape = c.SHAPES[league][stat]
     for mean in (0.6, 7.0, 60.0):
         p = c.chances(mean, shape)
         assert p.sum() == pytest.approx(1, abs=1e-6)
@@ -148,11 +148,30 @@ def test_saves_a_game_without_raw_prices_and_grades_it(tmp_path):
     assert (graded["over"], graded["sim"], graded["pulled"]) == ("1", "0.4", "0.45")
     rec = json.loads((where[2] / "nfl/record.json").read_text())
     assert rec["all"]["brier"]["sim"] == 0.36 and rec["all"]["better_by"]["sim"][0] > 0 and rec["flags"]["same_line"]["won"] == 1
-    assert not grade.match(page, {("G", row["id"]): {**row, "as_of": iso(NOW)}})[0]          # another simulator run
+    # The simulator ran again and no newer prices came: these count for half an hour.
+    again = grade.match(page, {("G", row["id"]): {**row, "as_of": iso(NOW)}})[0]
+    assert [r[-1] for r in again] == [-1.0]
+    assert not grade.match(page, {("G", row["id"]): {**row, "as_of": iso(NOW + 1800)}})[0]
     assert not grade.match(page, {("G", row["id"]): {**row, "actual": "", "result": "void"}})[0]
     late = {**page, "paired": {**page["paired"], "at": iso(NOW + 3600)}}
     assert grade.match(page, {("G", row["id"]): row})[0] and not grade.match(late, {("G", row["id"]): row})[0]
     assert not grade.match(page, {("G", row["id"]): {**row, "line": "70"}})[0]               # a push
+
+
+def test_nba_game_gets_its_week_and_keeps_yes_only_markets(tmp_path):
+    row = {k: v for k, v in index().items() if k != "week"}
+    where = site(tmp_path, row, prices())
+    for a, b in (("site/data/sim", "site/data/sim-nba"), ("prices/nfl", "prices/nba")):
+        (tmp_path / a).rename(tmp_path / b)
+    book = prices()
+    book["players"] = {"p1": {"PTS": books(20.5), "DOUBLE_DOUBLE": [["a", None, 200, None], ["b", None, 200, -300]]}}
+    (tmp_path / "prices/nba/1.json").write_text(json.dumps(book))
+    [path] = run.once(*where, NOW, ["nba"])
+    assert path.relative_to(where[2]).as_posix() == "nba/2026-wk10/G.json"          # the week its saved picks have
+    page = json.loads(path.read_text())
+    assert page["week"] == 10 and [r[2] for r in page["last"]["rows"]] == ["PTS"]
+    [yes] = page["last"]["yes"]
+    assert yes[:4] == ["p1", "A Player", pytest.approx(1 / 3, abs=1e-4), 2] and yes[4] < 1 / 3 and yes[5] == "DOUBLE_DOUBLE"
 
 
 def test_one_bad_file_does_not_stop_the_rest(tmp_path):

@@ -5,7 +5,7 @@ over at the simulator's own line, with pushes left out:
 
     sim     the simulator's own
     pulled  the simulator's after its pull toward the book's line, the one the site shows
-    price   the price-only run's, from prices read after that same simulator run
+    price   the price-only run's, from prices read around that same simulator run (`after` minutes later, below zero when earlier)
 
 Lower Brier scores are better, and 0.25 is a coin flip. Every range treats a game as one piece of evidence.
 """
@@ -19,8 +19,9 @@ from sim.timeutil import utc
 from . import combine
 
 LATER = 3600      # prices read longer than this after the simulator ran knew too much more for a fair comparison
+EARLIER = 1800    # the NBA's last run is minutes before the tip, often with no newer prices. These count if they aren't older than this
 
-FIELDS = ["season", "week", "game", "player", "name", "stat", "line", "actual", "over", "sim", "pulled", "price", "price_line", "price_over", "books", "apart"]
+FIELDS = ["season", "week", "game", "player", "name", "stat", "line", "actual", "over", "sim", "pulled", "price", "price_line", "price_over", "books", "apart", "after"]
 FLAGS = ["season", "week", "game", "player", "name", "stat", "book", "side", "line", "chance", "gain", "moved", "actual", "won"]
 
 
@@ -38,17 +39,30 @@ def settle(actual, line, over):
     return None if actual == line else int((actual > line) == over)
 
 
+def gap(run, as_of):
+    """Seconds from the simulator's run to these prices."""
+    return (utc(run["at"]) - utc(as_of)).total_seconds()
+
+
+def nearest(page, as_of):
+    """The run to compare with the simulator's last one: the first on newer prices, or else the latest before kickoff. None if neither is close."""
+    first, last = page.get("paired"), page.get("last")
+    run = first if first and first["sim_at"] == as_of else last
+    return run if run and -EARLIER <= gap(run, as_of) <= LATER else None
+
+
 def match(page, found):
     """(rows for FIELDS, rows for FLAGS) of one finished game."""
-    run, rows, flags = page.get("paired"), [], []
-    if not run or (utc(run["at"]) - utc(run["sim_at"])).total_seconds() > LATER:
+    rows, flags = [], []
+    as_of = max((t["as_of"] for (g, _), t in found.items() if g == page["game"]), default=None)      # the simulator's last run
+    run = as_of and nearest(page, as_of)
+    if not run:
         return rows, flags
-    head = [page["season"], page["week"], page["game"]]
+    head, after = [page["season"], page["week"], page["game"]], round(gap(run, as_of) / 60, 1)
     for x in run["rows"]:
         r = dict(zip(page["columns"], x))
         t = found.get((page["game"], f"prop|{r['player']}|{r['stat']}"))
-        # A simulator run that came later knew more than these prices did.
-        if not t or t["as_of"] != run["sim_at"] or t["result"] not in ("won", "lost", "push") or not t["actual"]:
+        if not t or t["as_of"] != as_of or t["result"] not in ("won", "lost", "push") or not t["actual"]:
             continue
         actual, line = float(t["actual"]), float(t["line"])
         hit = settle(actual, line, True)
@@ -57,7 +71,7 @@ def match(page, found):
             sim, pulled = float(t["sim"]), float(t["win"]) / (float(t["win"]) + float(t["lose"]))
             if t["side"] == "under":
                 sim, pulled = 1 - sim, 1 - pulled
-            rows.append([*head, r["player"], r["name"], r["stat"], line, actual, hit, round(sim, 4), round(pulled, 4), round(price, 4), r["line"], r["over"], r["books"], r["apart"]])
+            rows.append([*head, r["player"], r["name"], r["stat"], line, actual, hit, round(sim, 4), round(pulled, 4), round(price, 4), r["line"], r["over"], r["books"], r["apart"], after])
         for book, side, at, chance, gain, moved in r["flags"]:
             won = settle(actual, at, side == "over")
             if won is not None:
@@ -104,9 +118,12 @@ def table(path, fields, rows):
 
 def update(league, picks, out):
     """Grades every saved game with results and rewrites the tables. Returns how many props have a grade."""
-    found, rows, flags = results(Path(picks) / league / "results"), [], []
+    found, rows, flags = {}, [], []
+    for key, row in results(Path(picks) / league / "results").items():
+        found.setdefault(key[0], {})[key] = row
     for path in sorted((Path(out) / league).glob("*-wk*/*.json")):
-        a, b = match(json.loads(path.read_text(encoding="utf-8")), found)
+        page = json.loads(path.read_text(encoding="utf-8"))
+        a, b = match(page, found.get(page["game"], {}))
         rows, flags = rows + a, flags + b
     if not rows and not flags:
         return 0

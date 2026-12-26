@@ -2,7 +2,7 @@ name: Price-only run tests
 
 on:
   pull_request:
-    paths: ['pricerun/**', 'oddsdb/publish.py', 'oddsdb/probability.py', 'firsttd/market.py', 'sim/calibrate/distribution.py', 'picks/grade.py', '.github/workflows/price-run*.yml']
+    paths: ['pricerun/**', 'oddsdb/publish.py', 'oddsdb/probability.py', 'firsttd/market.py', 'sim/calibrate/distribution.py', 'picks/grade.py', 'nba/record.py', '.github/workflows/price-run*.yml']
   workflow_dispatch:
 
 permissions:
