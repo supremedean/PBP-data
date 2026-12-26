@@ -133,3 +133,16 @@
 .sim td .price small{display:block}
 .sim table.smFirsts th:first-child{width:40%}.sim .smPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
 .sim .smFirsts .price small,.smFirsts .price small{display:inline}.smFirsts td{white-space:nowrap}
+/* Finished games: the report, and the real box score next to our averages */
+.smFinalScore b{font-size:16px;color:var(--ink)}
+.smFinal small,.smEvery small,.smPicked small{display:block;font-size:12px;line-height:1.4;font-weight:500;color:var(--muted)}.smFinal td b{font-size:15px}
+.smQuarters{margin-bottom:6px}.smQuarters td b{font-size:16px}
+.smStrips{list-style:none;margin:0;padding:0}.smStrips li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(90px,1fr) 86px;gap:4px 14px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.smStrips small{display:block;font-size:12px;line-height:1.4;color:var(--muted)}.smStrips .v{text-align:right}.smStrips .v b{font-size:17px}.smStrips .smName{margin-bottom:-12px}
+.smStrip{position:relative;display:block;height:20px}.smStrip:before{content:"";position:absolute;inset:9px 0;background:var(--line)}
+.smStrip i{position:absolute}.sim .smStrip .band{top:5px;height:10px;border-radius:5px;background:var(--rule)}.smStrip .said{top:2px;width:2px;height:16px;margin-left:-1px;background:var(--ink)}
+.smStrip .real{top:3px;width:14px;height:14px;margin-left:-7px;border-radius:50%;border:2px solid var(--surface)}.sim .real.in{background:var(--hit)}.sim .real.out{background:var(--miss)}
+.smStripKey{margin:10px 0 0}.smStripKey .band{background:var(--rule)}.sim .smStripKey .said{width:2px;height:13px;border-radius:0;background:var(--ink);vertical-align:-2px}.smStripKey .real{border-radius:50%}
+.smLast{margin-top:16px}.smEnded{font-weight:700}.smEnded.won{color:var(--hit)}.smEnded.lost{color:var(--miss)}
+.smEvery{table-layout:fixed;margin-bottom:16px}.smEvery :is(th,td):first-child{width:30%}.sim .smLink{min-height:44px;margin:-14px 0;color:var(--accent);font-weight:650;text-decoration:underline}
+@media(max-width:760px){.smStrips li{grid-template-columns:minmax(0,1fr) auto}.smStrips .smStrip{grid-area:2/1/3/3}}

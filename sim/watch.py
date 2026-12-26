@@ -16,6 +16,7 @@ import subprocess
 from datetime import datetime, timedelta
 
 from nba import live as nba
+from reports import build as reports
 
 from . import live, plan
 from .timeutil import EASTERN, UTC, iso, utc
@@ -34,6 +35,7 @@ WORKFLOWS = {
     "update-pbp.yml": ("Site update (scores, lines and injuries)", timedelta(hours=9)),
     "firsttd.yml": ("First touchdown model", timedelta(hours=30)),
     "tennis.yml": ("Tennis update", timedelta(hours=30)),
+    "game-reports.yml": ("Reports on finished games", None),
     "watch-runs.yml": ("This check", None),
 }
 
@@ -193,6 +195,10 @@ def main():
         for file in starts(games, nba_games, nba_index, runs, at):
             print("starting", file)
             subprocess.run(["gh", "workflow", "run", file, "--ref", "main", "-f", "publish=true"], check=True, timeout=60)
+        # A look at a game that is still being played finds nothing and ends, so this may start one every time.
+        if any(reports.due(league, at) for league in reports.SITES) and not any(r["status"] != "completed" for r in runs["game-reports.yml"]):
+            print("starting game-reports.yml")
+            subprocess.run(["gh", "workflow", "run", "game-reports.yml", "--ref", "main", "-f", "publish=true"], check=True, timeout=60)
     if plan.LIVE:
         problems |= nfl_late(games, index, at) | nfl_lost(index, at)
     if nba.LIVE:

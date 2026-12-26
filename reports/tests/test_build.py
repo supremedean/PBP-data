@@ -1,0 +1,165 @@
+"""Reports on finished games: reading box scores, counting, notes, and when a report is due."""
+import json
+from datetime import timedelta
+
+import pytest
+
+from picks.save import COLUMNS
+from reports import build
+from sim.timeutil import iso, utc
+
+KICKOFF = utc("2026-12-27T18:00Z")
+AS_OF = iso(KICKOFF - timedelta(minutes=30))
+
+
+def dist(low, high, mean=None):
+    """Every value from low to high equally often."""
+    n = high - low + 1
+    at = lambda p: low + round(p * (n - 1))
+    return {"mean": mean if mean is not None else (low + high) / 2, "q": [at(p) for p in (.1, .25, .5, .75, .9)], "from": low, "n": [10] * n}
+
+
+def player(who, name, team, **stats):
+    return {"id": who, "name": name, "team": team, "stats": stats}
+
+
+@pytest.fixture
+def main():
+    team = {k: dist(0, 100) for k in build.TEAM["nfl"]}
+    return {"meta": {"as_of": AS_OF, "sims": 10000, "home": {"abbr": "CHI", "name": "Chicago Bears", "color": "#000"}, "away": {"abbr": "GB", "name": "Green Bay Packers", "color": "#111"},
+                     "inactives": {"home": ["Wrong Listing Jr.", "Truly Out"], "away": []}},
+            "win": {"home": .6, "away": .39, "tie": .01, "overtime": .06}, "margin": dist(-20, 26), "total": dist(20, 70), "score": {"home": dist(10, 40), "away": dist(8, 36)}, "team": {"home": team, "away": team},
+            "players": [player("q", "A. Passer", "home", PASSY=dist(150, 330), ATT=dist(20, 44)), player("w", "José Wideout II", "away", RECY=dist(0, 80), TGT=dist(0, 10)),
+                        player("z", "Quiet End", "away", RECY=dist(0, 50), TGT=dist(0, 8)), player("n", "Never Dressed", "away", RECY=dist(0, 40), TGT=dist(0, 6))]}
+
+
+def pick(**x):
+    base = dict.fromkeys(COLUMNS) | {"win": .55, "lose": .45, "sim": .55}
+    return [(base | x)[k] for k in COLUMNS]
+
+
+def prop(who, stat, side, line, **x):
+    return pick(id=f"prop|{who}|{stat}", kind="prop", player=who, name=who, stat=stat, side=side, line=line, **x)
+
+
+@pytest.fixture
+def saved():
+    return {"league": "nfl", "game": "g", "how": "live", "as_of": AS_OF, "kickoff": iso(KICKOFF), "columns": COLUMNS,
+            "rows": [prop("q", "PASSY", "over", 239.5, rank=1), prop("w", "RECY", "under", 40.5), prop("z", "RECY", "over", 25.5), prop("n", "RECY", "over", 15.5),
+                     pick(id="spread", kind="spread", side="away", line=3.5, price=-110), pick(id="total", kind="total", side="under", line=45.5), pick(id="winner", kind="winner", side="home"),
+                     pick(id="first_td|w", kind="first_td", player="w", name="José Wideout II", side="yes", sim=.08)]}
+
+
+def summary(home=21, away=19, first="Jose Wideout 40 Yd pass from B. Thrower (Kick)", completed=True):
+    group = lambda name, keys, *rows: {"name": name, "keys": keys, "athletes": [{"athlete": {"id": i, "displayName": n}, "stats": s} for i, n, s in rows]}
+    passing, receiving = ["completions/passingAttempts", "passingYards", "passingTouchdowns", "interceptions"], ["receptions", "receivingYards", "receivingTouchdowns", "longReception", "receivingTargets"]
+    side = lambda i, w, score: {"team": {"id": i}, "homeAway": w, "score": str(score), "linescores": [{"displayValue": "7"}] * 4}
+    return {"header": {"competitions": [{"status": {"type": {"completed": completed}}, "competitors": [side("1", "home", home), side("2", "away", away)]}]},
+            "boxscore": {"players": [{"team": {"id": "1"}, "statistics": [group("passing", passing, ("11", "A. Passer", ["17/28", "120", "1", "0"])), group("defensive", ["totalTackles"], ("12", "Wrong Listing", ["3"]))]},
+                                     {"team": {"id": "2"}, "statistics": [group("receiving", receiving, ("21", "Jose Wideout", ["6", "105", "1", "40", "9"]))]}],
+                         "teams": [{"team": {"id": "1"}, "statistics": [{"name": "totalOffensivePlays", "displayValue": "60"}, {"name": "sacksYardsLost", "displayValue": "2-11"}]}]},
+            "scoringPlays": [{"scoringType": {"name": "field-goal"}, "text": "X 30 Yd Field Goal"}] + ([{"scoringType": {"name": "touchdown"}, "text": first}] if first else [])}
+
+
+@pytest.fixture
+def happened(main):
+    return build.nfl_happened(summary(), main, {"11": "q", "23": "z"}, {"11", "21", "23"})
+
+
+def make(main, saved, happened, graded=()):
+    return build.report({"game": "g", "espn": "1"}, main, saved, happened, KICKOFF + timedelta(hours=4), graded)
+
+
+def test_the_box_score_is_read_by_id_or_by_name(happened):
+    t = happened["truth"]
+    assert t.stats["q", "PASSY"] == 120 and t.stats["q", "ATT"] == 28
+    assert t.stats["w", "RECY"] == 105 and t.stats["w", "TD"] == 1   # no id, and written without the accent and the II
+    assert t.first == "w"
+    assert happened["team"]["home"]["SACK"] == 2 and happened["team"]["home"]["PASSY"] == 120
+
+
+def test_playing_without_a_stat_is_zero_and_not_playing_is_no_result(main, saved, happened):
+    r = make(main, saved, happened)
+    assert {x["id"]: x["actual"] for x in r["players"]} == {"q": 120, "w": 105, "z": 0}
+    assert any(t == "Didn't play" and x.startswith("n had") for t, x in r["notes"])
+    assert ["z", "Quiet End", {}] in r["box"]["away"]
+
+
+def test_counts_and_results(main, saved, happened):
+    r = make(main, saved, happened)
+    p = r["props"]
+    assert (p["n"], p["in"], p["decided"], p["right"], p["right_expected"]) == (3, 0, 3, 0, pytest.approx(1.65, abs=.06))
+    assert (p["closer"], p["line_closer"]) == (1, 2)   # only the quiet end's 25 beat the line of 25.5
+    assert {b["kind"]: b["result"] for b in r["bets"]} == {"spread": "won", "total": "won", "winner": "won"}
+    assert r["favorite"] == {"side": "home", "chance": .6, "won": True}
+    assert [x["id"] for x in r["top"]] == ["q"] and r["best"] == []
+    assert {x["id"] for x in r["worst"]} == {"q", "w"}   # the quiet end was never projected for enough to be a big miss
+
+
+def test_notes_say_what_the_files_show(main, saved, happened):
+    said = dict(make(main, saved, happened)["notes"])
+    assert "We gave the Chicago Bears a 60% chance, and they won by 2." in said["The winner"]
+    assert "mostly yards per throw (4.3 against our 7.5)" in said["The biggest player misses"]
+    assert "Wrong Listing Jr. (CHI) was listed as out" in said["Wrong absences"] and "Truly Out" not in said["Wrong absences"]
+    assert "an 8% chance, number 1 of the 1 players" in said["First touchdown"]
+    assert "Overtime" not in said
+
+
+def test_first_scorers_we_did_not_list_and_none_at_all(main, saved):
+    said = lambda first: dict(make(main, saved, build.nfl_happened(summary(first=first), main, {}, None))["notes"]).get("First touchdown")
+    assert said("Big Defender 30 Yd Interception Return (Kick)").startswith("Big Defender scored it, and wasn't on our list")
+    assert said(None) == "Nobody scored a touchdown."
+    assert said("Something unreadable") is None
+
+
+def test_official_stats_replace_the_box_score(main, saved, happened):
+    row = lambda who, actual, result: {"id": f"prop|{who}|RECY", "kind": "prop", "actual": actual, "result": result}
+    r = make(main, saved, happened, [row("w", "101", "lost"), row("z", "", "void")])
+    assert r["source"] == "official" and {x["id"]: x["actual"] for x in r["players"]} == {"q": 120, "w": 101}
+    assert next(x for x in r["box"]["away"] if x[0] == "w")[2]["RECY"] == 101
+
+
+def test_a_projection_from_another_run_or_after_kickoff_is_refused(main, saved, happened):
+    main["meta"]["as_of"] = iso(KICKOFF - timedelta(hours=5))
+    with pytest.raises(ValueError):
+        make(main, saved, happened)
+    main["meta"]["as_of"] = saved["as_of"] = iso(KICKOFF + timedelta(minutes=1))
+    with pytest.raises(ValueError):
+        make(main, saved, happened)
+
+
+@pytest.fixture
+def site(tmp_path, main, saved):
+    data, home = tmp_path / "sim", tmp_path / "picks"
+    (data / "wk").mkdir(parents=True), (home / "nfl" / "2026-wk17").mkdir(parents=True)
+    (data / "index.json").write_text(json.dumps({"games": [{"game": "g", "espn": "1", "kickoff": iso(KICKOFF), "file": "wk/g.json"}]}))
+    (data / "wk" / "g.json").write_text(json.dumps(main))
+    (home / "nfl" / "2026-wk17" / "g.json").write_text(json.dumps(saved))
+    return {"nfl": data}, home
+
+
+def test_a_report_is_due_once_the_game_can_be_over_and_again_with_official_stats(site, happened):
+    sites, home = site
+    due = lambda h: build.due("nfl", KICKOFF + timedelta(hours=h), sites, home)
+    assert not due(2) and due(3)
+    reports, failed = build.make(KICKOFF + timedelta(hours=3), sites, home, {"nfl": lambda *a: None})   # still being played
+    assert not reports and not failed
+    reports, failed = build.make(KICKOFF + timedelta(hours=4), sites, home, {"nfl": lambda *a: happened})
+    assert not failed
+    before = (home / "nfl" / "2026-wk17" / "g.json").read_bytes()
+    build.write(reports, sites)
+    assert not due(5)
+    index = json.loads((sites["nfl"] / "reports" / "index.json").read_text())
+    assert index["games"][0]["final"] == {"home": 21, "away": 19, "overtime": False} and (sites["nfl"] / index["games"][0]["file"]).exists()
+    (home / "nfl" / "results").mkdir()
+    (home / "nfl" / "results" / "2026-wk17.csv").write_text("game,id,kind,actual,result\ng,prop|w|RECY,prop,105,lost\n")
+    assert due(20)
+    build.write(build.make(KICKOFF + timedelta(hours=20), sites, home, {"nfl": lambda *a: happened})[0], sites)
+    assert not due(21) and (home / "nfl" / "2026-wk17" / "g.json").read_bytes() == before
+
+
+def test_one_unreadable_game_is_named_and_does_not_stop_the_rest(site):
+    sites, home = site
+    def broken(*a):
+        raise KeyError("boxscore")
+    assert build.make(KICKOFF + timedelta(hours=4), sites, home, {"nfl": broken}) == ({}, ["g"])
