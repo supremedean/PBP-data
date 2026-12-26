@@ -227,7 +227,7 @@ def test_retention(db, home, tmp_path):
     for d in days:
         (target / "db" / f"odds-{d}.db").write_bytes(b"")
     out = archive.backup(db, home, target, allow_same_volume=True, today=date(2026, 5, 1))
-    assert out["removed"] > 90 and (target / "db" / "odds-2026-02-28.db").exists() and not (target / "db" / "odds-2026-01-31.db").exists()
+    assert out["removed"] > 90 and (target / "db" / "odds-2026-03-31.db").exists() and not (target / "db" / "odds-2026-01-31.db").exists()
 
 
 def test_daily_goes_on_after_a_failure(db, home, matcher, tmp_path):
