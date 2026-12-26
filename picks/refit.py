@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from sim.calibrate.distribution import logit, sigmoid
+from sim.priced import numbers
 from sim.timeutil import iso, utc
 
 from . import save as picks
@@ -76,19 +77,23 @@ def step(path, current, at, fit, score):
     return switch
 
 
-# ---- NFL: lift and trust toward an even chance
+# ---- NFL: lift and trust toward an even chance, once for most props and once for those in sim/priced.py
 
 def nfl(path, current, at, d, refit):
-    """d: finished props with game_id, kickoff, p_raw (the chance of the over before the correction) and hit. refit(d) returns lift, trust, props and last_kickoff."""
-    shape = lambda s: {"lift": s["lift"], "trust": s["trust"], "props": s["props"], "last": iso(utc(s["last_kickoff"]))}
+    """d: finished props with game_id, kickoff, stat, p_raw (the chance of the over before the correction) and hit. refit(d) returns lift, trust, priced, props and last_kickoff."""
+    shape = lambda s: {**{k: s[k] for k in ("lift", "trust", "priced") if k in s}, "props": s["props"], "last": iso(utc(s["last_kickoff"]))}
 
     def score(new, old, since):
         x = d.filter(d["kickoff"] > since)
-        p = lambda s: sigmoid(s["lift"] + s["trust"] * np.clip(logit(x["p_raw"].to_numpy()), -4, 4))
+        raw, stats = np.clip(logit(x["p_raw"].to_numpy()), -4, 4), x["stat"].to_list()
+
+        def p(s):
+            lift, trust = np.array([numbers(s, k) for k in stats], float).reshape(-1, 2).T
+            return sigmoid(lift + trust * raw)
         return compare(p(new), p(old), x["hit"].to_numpy().astype(float), x["game_id"].to_numpy())
     fresh = refit(d)
     switch = step(path, shape(current), at, lambda: fresh and shape(fresh), score)
-    return switch and {"lift": switch["lift"], "trust": switch["trust"], "props": switch["props"], "last_kickoff": switch["last"]}
+    return switch and {**{k: v for k, v in switch.items() if k != "last"}, "last_kickoff": switch["last"]}
 
 
 # ---- NBA: trust toward the chance in the price, once with announced lineups and once without

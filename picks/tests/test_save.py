@@ -130,10 +130,17 @@ def test_the_days_list_never_passes_ten_and_locks_started_games(run):
 def test_one_prop_per_player_and_only_likely_players(run):
     go, home = run
     two = player("1", .7)
-    two["stats"]["REC"] = {"mean": 5, "line": {"value": 4.5, "over": .6, "push": 0, "raw": .9}}
+    two["stats"]["RUSH"] = {"mean": 5, "line": {"value": 4.5, "over": .6, "push": 0, "raw": .9}}
     go(KICK - hours(5), game(players=[two, player("2", .95, p_play=.4)]))
-    assert [(x["player"], x["stat"]) for x in day(home)] == [("1", "REC")]
+    assert [(x["player"], x["stat"]) for x in day(home)] == [("1", "RUSH")]
     assert saved(home)["prop|2|RECY"]["rank"] is None   # still saved, not listed
+
+
+def test_props_the_book_reprices_are_saved_but_not_listed_without_a_price(run):
+    go, home = run
+    go(KICK - hours(5), game(players=[player("1", .9, 2.5, stat="REC"), player("2", .9, 1.5, stat="PASSTD"), player("3", .6), player("4", .9, 2.5, stat="REC", price=[-150, 120])]))
+    assert [(x["player"], x["stat"]) for x in day(home)] == [("4", "REC"), ("3", "RECY")]
+    assert saved(home)["prop|1|REC"]["rank"] is None and saved(home)["prop|1|REC"]["sim"] == .9
 
 
 def test_only_the_simulated_games_are_rewritten(run):

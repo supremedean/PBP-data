@@ -164,7 +164,7 @@ def test_steps_end_at_the_projection_and_start_players_where_they_enter():
 def test_lines_pull_a_players_whole_distribution(cast):
     """The correction moves the counts themselves, keeps the raw chance for grading, and leaves everything without a line alone."""
     log, snaps, who = cast
-    lines, meta, trust = sample.lines(log, SIMS, who, snaps), {"game": "x"}, {"lift": -.05, "trust": .25}
+    lines, meta, trust = sample.lines(log, SIMS, who, snaps), {"game": "x"}, {"lift": -.05, "trust": .25, "priced": {"lift": 0, "trust": .5}}
     steps = [("Average teams", "", 22, 21, None), ("Players", "", 24, 20, {"RECY": np.ones(len(who))})]
     before, after = (game.build(log, SIMS, who, meta, lines, snaps, steps=steps, trust=t) for t in (None, trust))
     moved = 0
@@ -175,7 +175,7 @@ def test_lines_pull_a_players_whole_distribution(cast):
             if "line" not in x:
                 assert x == y
                 continue
-            low, probs = belief.apply(x["from"], np.array(x["n"]) / sum(x["n"]), x["line"]["value"], trust)
+            low, probs = belief.apply(x["from"], np.array(x["n"]) / sum(x["n"]), x["line"]["value"], trust, k)
             assert y["line"]["raw"] == x["line"]["raw"] == pytest.approx(x["line"]["over"] / (1 - x["line"]["push"]), abs=2e-4)
             assert y["line"]["over"] == pytest.approx(1 - distribution.at_most(low, probs, x["line"]["value"]), abs=.5 / sum(x["n"]) + 1e-4)
             assert abs(y["line"]["over"] - .5) <= abs(x["line"]["over"] - .5) + .03

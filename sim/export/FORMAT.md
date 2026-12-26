@@ -62,7 +62,7 @@ A distribution with a market line also has `line`:
 | Key | Contents |
 |---|---|
 | `schema`, `sample` | 1, and true for made-up data |
-| `meta` | `game`, `espn`, `season`, `week`, `kickoff`, `as_of`, `sims`, `seed`, `versions`, `neutral`, `venue`, `roof`, `home` and `away` (`abbr`, `name`, `color`), `market` (`home_by`, `total`, `at`, `book`), `weather` (`at` is when that forecast was made, which can be before this run if the weather service did not answer), `trust` (the correction toward the book, or null when it was not applied), `out` (`name`, `team`, `pos`, `status`), `unused` (inputs shown but not used in the projection), optional `inactives` (`at`, `home` and `away` lists of names) |
+| `meta` | `game`, `espn`, `season`, `week`, `kickoff`, `as_of`, `sims`, `seed`, `versions`, `neutral`, `venue`, `roof`, `home` and `away` (`abbr`, `name`, `color`), `market` (`home_by`, `total`, `at`, `book`), `weather` (`at` is when that forecast was made, which can be before this run if the weather service did not answer), `trust` (the correction toward the book: `lift` and `trust`, and in `priced` the pair for catches, passing touchdowns and interceptions; null when it was not applied), `out` (`name`, `team`, `pos`, `status`), `unused` (inputs shown but not used in the projection), optional `inactives` (`at`, `home` and `away` lists of names) |
 | `win` | `home`, `away`, `tie`, adding to 1, and `overtime` |
 | `margin`, `total` | Distributions, home minus away for margin. `line.over` on margin means the home team covers |
 | `score` | `home` and `away` distributions |

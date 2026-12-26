@@ -21,9 +21,9 @@ def r(x, places=3):
     return int(x) if x == int(x) else x
 
 
-def believe(values, line, settings):
+def believe(values, line, settings, stat):
     """The sims' values after the correction toward the book's line. Every sim keeps its rank, so links between players survive."""
-    low, probs = belief.apply(*distribution.from_sims(values), line, settings)
+    low, probs = belief.apply(*distribution.from_sims(values), line, settings, stat)
     # Rounding the running total keeps every P(over) within half a sim of exact.
     n = np.diff(np.rint(np.cumsum(probs) * len(values)).astype(int), prepend=0)
     out = np.empty_like(values)
@@ -114,7 +114,7 @@ def build(log, sims, players, meta, lines=None, snaps=None, stages=(), steps=(),
                 before[(p["id"], s)] = x
                 raw[(p["id"], s)] = distribution.over(*distribution.from_sims(x), value)
                 if trust:
-                    stats[s][i, on] = believe(x, value, trust)
+                    stats[s][i, on] = believe(x, value, trust, s)
     out, kept = [], []
     for i, p in enumerate(players):
         on = played[i]
@@ -136,7 +136,7 @@ def build(log, sims, players, meta, lines=None, snaps=None, stages=(), steps=(),
                     moves.append(r((stats[s][i].mean() - plain[s][i]) / played[i].mean(), 2))
         why["players"] = {k: {s: m for s, m in v.items() if len(m) > 1} for k, v in why["players"].items()}
     return {
-        "schema": SCHEMA, "sample": sample, "meta": {**meta, "sims": sims, "trust": trust and {k: trust[k] for k in ("lift", "trust")}},
+        "schema": SCHEMA, "sample": sample, "meta": {**meta, "sims": sims, "trust": trust and {k: trust[k] for k in ("lift", "trust", "priced") if k in trust}},
         "win": {"home": r((margin > 0).mean(), 4), "away": r((margin < 0).mean(), 4), "tie": r((margin == 0).mean(), 4), "overtime": r(len(np.unique(log["sim"][log["qtr"] >= 5])) / sims, 4)},
         "margin": dist(margin, line("home_by")), "total": dist(total, line("total")), "score": side(score),
         "joint": {"step": STEP, "n": np.bincount(band[0] * BANDS + band[1], minlength=BANDS * BANDS).reshape(BANDS, BANDS).tolist()},

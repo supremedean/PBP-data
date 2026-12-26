@@ -3,7 +3,8 @@
     python -m sim.calibrate.trust projections_2026.parquet    # refit on a season's projections and save
 
 At the book's own line the raw chances are too confident: disagreements are right far less often than they claim. Two numbers
-fitted on finished props fix that. Each prop with a line has its whole distribution slid until its chance of going over that
+fitted on finished props fix that, with a second pair for the props in sim/priced.py: there the book moves the price more than the line,
+so the line says less and the simulator is worth more next to it. Each prop with a line has its whole distribution slid until its chance of going over that
 line is the corrected one, so the chart, the ranges and every other line still agree. Props without a line stay as simulated.
 """
 import json
@@ -14,6 +15,7 @@ import numpy as np
 import polars as pl
 
 from . import distribution as ds
+from ..priced import PRICED, numbers
 
 PATH = Path(__file__).resolve().parents[1] / "params" / "trust.json"
 
@@ -22,11 +24,18 @@ def load(path=PATH):
     return json.loads(path.read_text())
 
 
-def apply(low, probs, line, settings):
+def apply(low, probs, line, settings, stat):
     """(low, probs) after the correction. `line` is the book's current line, or None."""
     if line is None:
         return low, probs
-    return ds.toward_line(low, np.asarray(probs, float), line, settings["lift"], settings["trust"])
+    return ds.toward_line(low, np.asarray(probs, float), line, *numbers(settings, stat))
+
+
+def fit(p, hit, stat):
+    """{"lift", "trust", "priced": {"lift", "trust"}} from finished props: the chance of the over before the correction, whether it came true, and the stat."""
+    p, hit, priced = np.asarray(p, float), np.asarray(hit, float), np.isin(np.asarray(stat), PRICED)
+    pair = lambda use: dict(zip(("lift", "trust"), (round(float(v), 4) for v in ds.fit_trust(p[use], hit[use])))) if use.any() else {"lift": 0.0, "trust": 0.0}
+    return {**pair(~priced), "priced": pair(priced)}
 
 
 def refit(projections, store, before=None):
@@ -38,8 +47,7 @@ def refit(projections, store, before=None):
     if before is not None:
         rows = rows.filter(pl.col("kickoff") < before)
     d = settled(rows, "last")
-    lift, trust = ds.fit_trust(d["p_last"], d["hit"])
-    return {"lift": round(float(lift), 4), "trust": round(float(trust), 4), "props": len(d), "last_kickoff": rows["kickoff"].max().isoformat()}
+    return {**fit(d["p_last"], d["hit"], d["stat"]), "props": len(d), "last_kickoff": rows["kickoff"].max().isoformat()}
 
 
 if __name__ == "__main__":
