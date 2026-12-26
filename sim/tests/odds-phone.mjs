@@ -1,4 +1,4 @@
-// Opens the page of an upcoming NFL game in a real browser and checks the simulator's comparison with the odds.
+// Opens the page of an upcoming NFL game in a real browser and checks the simulator's tile.
 //   node sim/tests/odds-phone.mjs [--shots folder]
 // Uses the newest simulated game in data/sim, with made-up odds in place of ESPN's.
 import fs from "node:fs";
@@ -24,16 +24,16 @@ for (const [label, width, height] of [["phone", 390, 844], ["desktop", 1280, 900
   await page.goto(base);
   const open = hours => page.evaluate(([id, hours]) => previewGame("nfl", { ...pfSchedule("nfl").find(g => String(g.id) === id), startUtc: new Date(Date.now() + hours * 36e5).toISOString() }), [row.espn, hours]);
   await open(30);
-  const box = page.locator("section:has(> .smOdds)");
-  await page.waitForFunction(() => /odds read/.test(document.querySelector("#previewView").textContent));
+  const box = page.locator("section:has(> .smOurs)");
+  await page.waitForFunction(() => document.querySelector("#previewView .smOurs") && /900/.test(document.querySelector("#previewView .book")?.textContent));
   const said = await box.innerText();
-  check(`${name}: six bets with a price`, await box.locator("tbody tr").count() === 6 && !(await box.locator("tbody").allInnerTexts()).join().includes("—"), said);
-  check(`${name}: prices are shown without any edge`, /\+900/.test(said) && !/Bet at|Per \$1|would pay|%/.test(said), said);
+  check(`${name}: both teams with our score and a fair price to win`, await box.locator(".smTeam .p b").count() === 2 && (await box.locator(".smTeam .p b").allInnerTexts()).every(t => /^[+−]\d/.test(t)), said);
+  check(`${name}: no edge next to the book's odds`, !/Bet at|Per \$1|would pay/.test(said) && /haven't been shown to beat the book/.test(said), said);
   check(`${name}: a moved line is explained, and only then`, /Since this simulation ran, the spread went/.test(said) === (move > 0), said);
-  check(`${name}: says why there is no edge`, /haven't held up/.test(said), said);
-  check(`${name}: nothing sticks out`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".smOdds :is(th,td)")].every(c => c.scrollWidth <= c.clientWidth + 1)));
+  check(`${name}: the book's own lines are on the page`, /\+900/.test(await page.locator("#previewView .book").innerText()));
+  check(`${name}: nothing sticks out`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".smOurs span")].every(c => c.scrollWidth <= c.clientWidth + 1 || getComputedStyle(c).display === "inline") && [...document.querySelectorAll(".smOurs *")].every(c => c.getBoundingClientRect().right <= c.closest(".smOurs").getBoundingClientRect().right)));
   if (shots) await box.screenshot({ path: path.join(shots, `odds-${label}-${move}.png`) });
-  await box.locator(".smFull").click(); await page.waitForSelector(".sim .smHead");
+  await box.locator(".smOurs").click(); await page.waitForSelector(".sim .smHead");
   check(`${name}: the button opens that game's simulation`, page.url().includes("#sim/" + row.game), page.url());
   await page.goBack(); await box.waitFor(); check(`${name}: back returns to the game page`, true);
   await open(-1); await page.waitForTimeout(400);
