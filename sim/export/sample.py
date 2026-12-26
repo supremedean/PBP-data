@@ -16,7 +16,7 @@ from ..models.strength import anchor
 from ..engine.cast import Cast
 from ..models.tables import Q
 from ..models.usage import SHARE_BINS, share_row
-from . import game, replay, rerun, stats
+from . import game, profile as profiles, replay, rerun, stats
 
 OUT = Path(__file__).resolve().parents[1] / "cache" / "sample"
 AS_OF, SIMS, STAGE_SIMS = "2026-12-25T05:10:00Z", 10_000, 4_000
@@ -183,7 +183,7 @@ def one(league, g, sims=SIMS):
             "home": team(g["home"]), "away": team(g["away"]), "market": {"home_by": g["market"][0], "home_by_open": g["market"][0] - .5, "total": g["market"][1], "total_open": g["market"][1] + 1, "at": "2026-12-25T03:05:09Z", "book": "Sample book"},
             "weather": g["sky"], "out": [{"name": p["name"], "team": p["team"], "pos": p["pos"], "status": p["status"]} for p in who if p["status"]]}
     main = game.build(log, sims, who, meta, lines(log, sims, who, snaps), snaps, runs, sample=True, trust={"lift": -.05, "trust": .25})
-    main["absent"] = absent(g, who)
+    main["absent"], main["profile"] = absent(g, who), profile(g, who)
     plays, (lineups, usage) = stats.ordered(log), dressed(g, 1)
     home, betas = replay.fit_win_probability(plays, replay.home_result(stats.period_points(plays, sims).sum(1)))
     main["setup"] = rerun.setup("2026-wk17/engine.json", False, shift, [rerun.side(lineups, s) for s in (0, 1)], betas)
@@ -202,6 +202,20 @@ def absent(g, who):
     long = [{"id": f"{g[w]}-CB9", "name": f"{TEAMS[g[w]][1]} CB 9", "pos": "CB", "status": "Injured reserve or another list", "injury": None, "missed": 15, "last_week": None}]
     empty = {"games": 15, "named": False, "players": [], "long": [], "others": []}
     return {"home": empty, "away": empty, w: {"games": 15, "named": True, "players": [row, new], "long": long, "others": [f"{TEAMS[g[w]][1]} S 9"]}}
+
+
+def profile(g, who):
+    """Pretend season numbers: one team stands out in many ways, the other in none."""
+    middle = {"points": 23.1, "pass_share": .57, "pace": 38.3, "pass_yards": 6.3, "run_yards": 4.1, "deep": .118, "play_action": .228, "sacked": .066, "blitz": .31, "sacks": .066, "to_WR": 148.1, "to_TE": 53.2, "to_RB": 32.4}
+    out = {"teams": 32, "lately": 4}
+    for w, places in (("home", (2, 5, 31, 1, 16, 32, 8, 25, 12)), ("away", (16,) * 9)):
+        team = [p for p in who if p["team"] == w]
+        number = lambda names: {k: [round(middle[k] * (1 + (16 - n) / 80), 4), n, middle[k]] for k, n in zip(names, places)}
+        name = lambda end: next(p for p in team if p["name"].endswith(end))
+        person = lambda end, games, share, recent: {"out": recent is None, "id": name(end)["id"], "name": name(end)["name"], "pos": name(end)["pos"], "games": games, "share": share, "recent": recent}
+        out[w] = {"games": 15, "offense": number(profiles.OFFENSE), "defense": number(profiles.DEFENSE), "starts": {name("QB 1")["id"]: 15 if w == "home" else 3},
+                  "ball": {"targets": [person("WR 1", 15, .262, .291), person("TE 1", 9, .184, None)], "carries": [person("RB 1", 15, .583, .512)]}}
+    return out
 
 
 def averages(who, log, sims, snaps, seed):

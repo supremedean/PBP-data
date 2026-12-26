@@ -1391,3 +1391,23 @@ Tested 2026-12-26. **Missed its mark, so nothing changes on the site.** It predi
 - **Not judged, seen afterward:** the betting stats improved a little for everyone (-0.22%, z -3.8) and more after a short game (-1.2%, z -3.3, about 100 to 400 players a stat). The chances at a line barely moved. This would need its own mark, and the gain is too small to expect better picks.
 
 The mark, scripts, code change and replay are in `/mnt/project-files/sim-backtest/uncertain-roles/`. The replay baseline is `injuries-step4/rb-carries/`, which used a carries pull of 0.47, 0.39 and 0.53 for 2021, 2022 and 2023.
+
+## How they play: team profiles on game pages
+
+Built 2026-12-26. Reading material only: `sim/export/profile.py` writes it, the page shows it, and no model reads it. It exists because matching styles and defense by position failed as model inputs (see "Scheme matchups").
+
+**Do these numbers last?** Correlation across the 32 teams between weeks 1 to 9 and weeks 10 to 18, average of 2022 to 2025. 1 means the same order in both halves, 0 means no link.
+
+| Offense | | Defense | |
+|---|---|---|---|
+| Seconds between snaps | 0.66 | Blitzes | 0.68 |
+| Yards per pass play | 0.61 | Yards per run | 0.31 |
+| Play action | 0.50 | Yards to tight ends | 0.23 |
+| Sacked | 0.49 | Yards to running backs | 0.23 |
+| Deep throws | 0.48 | Deep throws faced | 0.22 |
+| Points | 0.48 | Yards per pass play | 0.21 |
+| Pass plays, close games | 0.46 | Points | 0.16 |
+| Yards per run | 0.28 | Yards to wide receivers | 0.13 |
+| | | Sacks | 0.04 |
+
+So the page says that an offense's habits often lasted and that what a defense gave up mostly didn't. Each correlation rests on 32 teams a season and moves by 0.2 or more between seasons.
