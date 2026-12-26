@@ -152,7 +152,7 @@ try {
   await page.click("#btnGoHome"); check("Home still opens", await page.locator("#homeView:not(.hidden)").count() === 1);
 
   await page.goto(base + "?k#firsttd"); await page.waitForSelector(".ftBoard"); await page.focus('#firsttdView [data-tab="games"]'); await page.keyboard.press("Tab"); await page.keyboard.press("Shift+Tab");
-  check("keyboard focus is visible", await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === "solid"); await page.keyboard.press("Enter"); check("the keyboard opens a tab", page.url().endsWith("#firsttd/games"));
+  check("keyboard focus is visible", await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === "solid"); await page.keyboard.press("Enter"); await page.waitForURL(/#firsttd\/games$/, { timeout: 3000 }).catch(() => {}); check("the keyboard opens a tab", page.url().endsWith("#firsttd/games"));
   for (const w of [1024, 800]) { await page.setViewportSize({ width: w, height: 800 }); check(`header fits at ${w}px`, await wide(page) <= 0, `${await wide(page)}px`); }
   check("no script errors while clicking around", !errors.length, errors.join(" | ")); await context.close();
 
@@ -195,7 +195,7 @@ try {
     check(`${at}: the board has every upcoming game and no started one`, await rows().filter({ hasText: "Wk 17" }).count() > 0 && await rows().filter({ hasText: "GB @ CHI" }).count() > 0 && await rows().filter({ hasText: "LAR" }).count() === 0 && /1 started/.test(await all()), JSON.stringify([await rows().filter({ hasText: "Wk 17" }).count(), await rows().filter({ hasText: "GB @ CHI" }).count(), await rows().filter({ hasText: "LAR" }).allInnerTexts(), (await all()).slice(0, 500)]));
     check(`${at}: a player who is out isn't on the board`, await rows().filter({ hasText: "KC Player 2" }).count() === 0);
     check(`${at}: defense and no touchdown are listed`, await rows().filter({ hasText: "KC defense or special teams" }).count() === 1 && await rows().filter({ hasText: "No touchdown" }).count() === 3);
-    if (size.width < 700) await v.page.click("#firsttdView [data-filters]");
+    if (size.width < 700) await v.page.click("#firsttdView .ppMoreFilters");
     await v.page.selectOption('[data-ft="dir"]', "2026-wk17"); await v.page.waitForFunction(() => /1 game ·/.test(document.getElementById("firsttdView").textContent));
     check(`${at}: a week can be picked`, await rows().filter({ hasText: "GB" }).count() === 0 && await rows().count() > 10);
     await v.page.goto(base + "?w#firsttd/game/2026_17_KC_LV"); await v.page.waitForSelector(".ftLadder"); const game = await all();

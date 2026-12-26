@@ -185,7 +185,7 @@ function simDetail(r, home) {
 }
 function detailHtml() {
   const d = pp.detail, g = pfSchedule(d.lg).find(g => String(g.id) === d.game);
-  const back = `<button type="button" class="ppBack" data-back>All props</button>`;
+  const back = `<button type="button" class="ppBack" data-back>← All props</button>`;
   if (!g) return back + `<p class="ppNote">That game isn't in the schedule anymore.</p>`;
   if (simWaiting()) return back + SIM_WAIT;
   const home = g.home.abbr === d.team, r = propRow(d.lg, g, home, d.name, d.stat, true), { lg } = d;
