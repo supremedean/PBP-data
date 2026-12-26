@@ -4739,7 +4739,8 @@ function renderTable(game, filtered) {
     tbody.innerHTML = `<li class="empty">No plays match these filters. <button type="button" class="textBtn" data-reset>Reset filters</button></li>`;
     return;
   }
-  if (!(isFootball() && state.nflView === "drives")) { patchRows(tbody, filtered.map(row), fresh); return; }
+  // While a game is on, the latest play is at the top. A finished game reads from the start.
+  if (!(isFootball() && state.nflView === "drives")) { patchRows(tbody, (isLiveGame(game) ? [...filtered].reverse() : filtered).map(row), fresh); return; }
 
   const byDrive = new Map();
   filtered.forEach(p => {
