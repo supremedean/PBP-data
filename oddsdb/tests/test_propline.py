@@ -1,0 +1,153 @@
+import gzip
+import json
+import traceback
+import urllib.error
+import urllib.parse
+
+import pytest
+
+from oddsdb import registry
+from oddsdb.adapters.common import Error
+from oddsdb.adapters.propline import PropLine, parse, raw_name, source_key
+
+from .test_the_odds_api import Answer, outcome
+
+KEY = "pl-secret-key-9"
+START = "2027-01-03T18:00:00Z"
+ASKED = [m for g in registry.PROPLINE_GROUPS.values() for m in g["nfl"]]
+
+
+def market(key, outcomes, line_type="main", **more):
+    return {"key": key, "line_type": line_type, "period": None, "team": None, "last_update": "2027-01-01T00:00:00Z", "outcomes": outcomes, **more}
+
+
+def event(*markets, book="draftkings"):
+    return {"id": 7, "commence_time": START, "home_team": "Home Team", "away_team": "Away Team", "bookmakers": [{"key": book, "markets": list(markets)}]}
+
+
+def read(*markets, asked=ASKED, book="draftkings"):
+    problems = []
+    look = parse(event(*markets, book=book), "nfl", asked, ["draftkings"], 100, problems)
+    return {(q.raw_market, q.side, q.line, q.player or q.team): q for q in look.quotes}, problems
+
+
+def test_line_types_periods_and_team_totals():
+    got, problems = read(
+        market("totals", [outcome("Over", -110, 44.5), outcome("Under", -110, 44.5)]),
+        market("totals", [outcome("Over", 150, 50.5)], "alternate"),
+        market("totals", [outcome("Over", -105, 20.5)], team="Away Team"),
+        market("totals", [outcome("Over", 120, 24.5)], "alternate", team="Home Team"),
+        market("h2h", [outcome("Home Team", -120)], period="q1"),
+        market("player_receptions", [outcome("Over", 200, 6.5, "A Man")], "alternate"),
+        book="thescorebet")
+    assert not problems and {q.book for q in got.values()} == {"thescore"}
+    assert set(got) == {("totals", "over", 44.5, None), ("totals", "under", 44.5, None), ("alternate_totals", "over", 50.5, None),
+                        ("team_totals", "over", 20.5, "away"), ("alternate_team_totals", "over", 24.5, "home"), ("h2h_q1", "home", None, None),
+                        ("player_receptions_alternate", "over", 6.5, "A Man")}
+
+
+def test_milestones_are_overs_only_when_the_count_is_exact():
+    got, problems = read(
+        market("player_pass_yds", [outcome("300+ Passing Yards", 250, description="A Man"), outcome("1,000+ Passing Yards", 900, description="B Man")], "milestone"),
+        market("player_receptions", [outcome("5+", -120, 4.5, "A Man"), outcome("Over", -110, 6.5, "A Man")], "milestone"),
+        market("player_2plus_td", [outcome("Yes", 400, description="A Man")], "milestone"),
+        market("player_rush_yds", [outcome("Over 50 Rushing Yards", 100, description="A Man"), outcome("100+ Rushing Yards", 300, 101, "A Man")], "milestone"),
+        market("player_sacks", [outcome("1+ Sacks", 130, description="A Man")], "milestone"))
+    assert set(got) == {("player_pass_yds_milestone", "over", 299.5, "A Man"), ("player_pass_yds_milestone", "over", 999.5, "B Man"),
+                        ("player_receptions_milestone", "over", 4.5, "A Man"), ("player_receptions_milestone", "over", 6.5, "A Man"),
+                        ("player_2plus_td", "over", 1.5, "A Man")}
+    assert len(problems) == 3 and all("can't read the count" in p for p in problems)
+
+
+def test_unavailable_outcomes_and_unknown_shapes():
+    seen = lambda name, at, **more: {**outcome(name, -110, 4.5, "A Man"), "last_seen_at": at, **more}
+    got, problems = read(
+        market("player_receptions", [seen("Over", "2026-12-31T23:59:00Z"), seen("Under", "2027-01-01T00:00:00Z")]),
+        market("player_rush_yds", [seen("Over", "2027-01-01T00:00:00Z", suspended_at="2027-01-01T00:00:00Z")]),
+        market("player_points", [outcome("Over", 1, 1.5, "A Man")], "surprise"),
+        market("player_reception_yds", [outcome("Over", -110, 10.5, "A Man")], period="first_drive"))
+    assert set(got) == {("player_receptions", "under", 4.5, "A Man")} and len(problems) == 2
+
+
+def test_names_and_groups():
+    assert raw_name("totals", "alternate", "h1", "Home Team") == "alternate_team_totals_h1" and raw_name("h2h", "main", "p1", None) is None
+    assert {source_key(n) for n in ("alternate_team_totals_q4", "player_points_milestone_q1", "totals_h1")} == {"totals", "player_points"}
+    for league, names in registry.SOURCES["propline"].items():
+        grouped = [n for g in registry.PROPLINE_GROUPS.values() for n in g[league]]
+        assert sorted(grouped) == sorted(names)
+        assert {m[0] for m in names.values()} <= set(registry.MARKETS)
+    assert "betmgm" in registry.SOURCE_BOOKS["propline"] and not {"caesars", "bet365", "circa"} & set(registry.SOURCE_BOOKS["propline"])
+
+
+def test_one_gzip_request_with_the_key_in_a_header():
+    asked = []
+
+    def opener(request, timeout):
+        asked.append(request)
+        return Answer(gzip.compress(json.dumps([event(market("h2h", [outcome("Home Team", -150)]))]).encode()), {"X-Daily-Remaining": "998"})
+
+    looks, meta = PropLine(KEY, opener, clock=lambda: 500).odds("nfl", ASKED, ["draftkings", "thescore"])
+    assert (meta.cost, meta.left, looks[0].seen_at, looks[0].ref) == (1, 998, 500, "7") and meta.bytes < len(meta.raw)
+    address = urllib.parse.unquote(asked[0].full_url)
+    query = urllib.parse.parse_qs(address.split("?")[1])
+    assert address.startswith("https://api.prop-line.com/v1/sports/football_nfl/odds?") and KEY not in address
+    assert query["bookmakers"] == ["draftkings,thescorebet"] and query["period"] == ["all"]
+    keys = query["markets"][0].split(",")
+    assert len(keys) == len(set(keys)) and {"h2h", "spreads", "totals", "player_2plus_td", "player_pass_yds"} <= set(keys)
+    assert not any("alternate" in k or "milestone" in k or "team_totals" in k for k in keys)
+    assert asked[0].unredirected_hdrs == {"X-api-key": KEY} and asked[0].get_header("Accept-encoding") == "gzip"
+    PropLine(KEY, opener).odds("nba", registry.PROPLINE_GROUPS["lines"]["nba"], ["draftkings"])
+    assert "period" not in asked[-1].full_url
+
+
+@pytest.mark.parametrize("code,body", [(429, "daily_bandwidth_exceeded"), (429, "burst_limit_exceeded"), (503, ""), (401, "")])
+def test_errors_carry_the_wait_and_never_the_key(code, body):
+    def opener(request, timeout):
+        headers = {"Retry-After": "7", "X-Daily-Remaining": "3"}
+        raise urllib.error.HTTPError(request.full_url, code, KEY, headers, Answer(gzip.compress(f'{{"error":"{body}","key":"{KEY}"}}'.encode())))
+
+    with pytest.raises(Error) as caught:
+        PropLine(KEY, opener).odds("nfl", ["h2h"], ["draftkings"])
+    e = caught.value
+    assert (e.code, e.after, e.meta.left, e.meta.cost, e.retry) == (code, 7, 3, 1, code != 401)
+    assert body in str(e) and KEY not in "".join(traceback.format_exception(e)) and KEY.encode() not in e.meta.raw
+
+
+def test_bad_answers():
+    for body in (b"<html>", b'{"detail": "x"}', b""):
+        with pytest.raises(Error):
+            PropLine(KEY, lambda *a, **k: Answer(body)).odds("nfl", ["h2h"], ["draftkings"])
+
+    def opener(*a, **k):
+        raise ValueError(f"Invalid header value {KEY!r}")
+
+    with pytest.raises(Error) as caught:
+        PropLine(KEY, opener).odds("nfl", ["h2h"], ["draftkings"])
+    assert KEY not in "".join(traceback.format_exception(caught.value))
+
+
+def test_the_shapes_real_books_use():
+    """Shapes from the first real answer (2026-12-26), with made-up names and prices."""
+    side = lambda name, price, where, point=None: {**outcome(name, price, point), "side": where}
+    got, problems = read(
+        market("spreads", [side("HOM Team", 150, "home", -9.5), side("AWY Team", -180, "away", 9.5)], "alternate"),
+        market("player_anytime_td", [outcome("A Man", 300, description="A Man"), outcome("B Man", 400, description="")]),
+        market("player_anytime_td", [outcome("Over", 350, 0.5, "C Man"), outcome("Under", -500, 0.5, "C Man")]),
+        market("player_1st_td", [outcome("No", -9000, description="A Man")]),
+        market("player_2plus_td", [outcome("A Man", 900, description="A Man"), outcome("No", -400, description="B Man")], "milestone"),
+        market("player_last_td", [outcome("Yes", 800, description="Yes")], description="D Man - Last Player To Score"),
+        market("player_receptions", [outcome("To Make 5+ Catches", 120, description="A Man (HOM)"), outcome("5+ and 60+", 120, description="A Man")], "milestone"))
+    assert {k: q.price for k, q in got.items()} == {
+        ("alternate_spreads", "home", -9.5, None): 150, ("alternate_spreads", "away", 9.5, None): -180,
+        ("player_anytime_td", "yes", None, "A Man"): 300, ("player_anytime_td", "yes", None, "B Man"): 400,
+        ("player_anytime_td", "yes", None, "C Man"): 350, ("player_anytime_td", "no", None, "C Man"): -500,
+        ("player_1st_td", "no", None, "A Man"): -9000, ("player_2plus_td", "over", 1.5, "A Man"): 900, ("player_2plus_td", "under", 1.5, "B Man"): -400,
+        ("player_last_td", "yes", None, "D Man"): 800, ("player_receptions_milestone", "over", 4.5, "A Man"): 120}
+    assert len(problems) == 1
+
+
+def test_a_rung_offered_twice_keeps_the_better_price():
+    problems = []
+    rung = lambda price: market("player_receptions", [outcome("5+ Receptions", price, description="A Man")], "milestone")
+    look = parse(event(rung(-110), rung(105), rung(-105)), "nfl", ASKED, ["draftkings"], 100, problems)
+    assert [q.price for q in look.quotes] == [105] and not problems
