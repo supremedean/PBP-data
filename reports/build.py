@@ -22,12 +22,13 @@ SITES, HOME = picks.SITES, picks.HOME
 OVER = {"nfl": timedelta(minutes=150), "nba": timedelta(minutes=110)}   # the earliest a game can be over
 NFL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event={}"
 PLAYERS = "https://github.com/nflverse/nflverse-data/releases/download/players/players.parquet"
-FORMAT = 2    # raise it when a report gains something, and the games still in the list get theirs written again
+FORMAT = 3    # raise it when a report gains something, and the games still in the list get theirs written again
 EVEN = .005   # a sportsbook this close to 50% leans neither way
 SHOWN = 400   # games in the list the page loads
 SINGLE = {"nfl": None, "nba": ("PTS", "REB", "AST", "3PM", "STL", "BLK")}   # NBA sums like points + rebounds repeat the others, so they are left out
 MAIN = {"nfl": {"PASSY": 100, "RUSHY": 30, "RECY": 30}, "nba": {"PTS": 12, "REB": 6, "AST": 5}}   # props that can be a best or worst call, and the least projection for a best one
 CALLS = 3
+LEANS = 5
 WORD = {"PASSY": "passing yards", "CMP": "completions", "ATT": "pass attempts", "PASSTD": "passing TDs", "INT": "interceptions", "RUSHY": "rushing yards", "RUSH": "carries", "RECY": "receiving yards", "REC": "catches",
         "PTS": "points", "REB": "rebounds", "AST": "assists", "3PM": "3-pointers", "STL": "steals", "BLK": "blocks"}
 TEAM = {"nfl": {"PLAYS": "plays", "PASSY": "passing yards", "ATT": "pass attempts", "RUSHY": "rushing yards", "RUSH": "carries", "SACK": "sacks taken", "TO": "turnovers", "FD": "first downs"},
@@ -269,6 +270,22 @@ def book_lean(x):
     return {"side": x["side"] if x["book"] > .5 else FLIP[x["side"]], "chance": round(max(x["book"], 1 - x["book"]), 4)}
 
 
+def leans(main, saved, t):
+    """Our five biggest prop leans before the game and how each ended: the first five of the saved list, with the ranks they were saved with.
+
+    A game whose picks were rebuilt has no saved list, so the same rule is run on its numbers from before the game. Results play no part in
+    the choice: a player who didn't play keeps his place.
+    """
+    people, rows = {p["id"]: p for p in main["players"]}, [x for x in picks.rows_of(saved) if x["kind"] == "prop"]
+    ranked = sorted((x for x in rows if x["rank"]), key=lambda x: x["rank"]) if saved["how"] == "live" else picks.biggest(rows, saved["league"] == "nba")
+    out = []
+    for x in ranked[:LEANS]:
+        actual, result = grade.settle(x, t)
+        out.append({"id": x["player"], "name": x["name"], "team": people[x["player"]]["team"], "stat": x["stat"], "side": x["side"], "line": x["line"], "said": round(x["mean"], 1), "chance": x["sim"], "book": x["book"], "price": x["price"],
+                    "actual": None if result == "void" else actual, "result": result})
+    return out
+
+
 def tally(rows):
     """Counts over all props. `expected` is what our own chances add up to."""
     decided = [x for x in rows if x["result"] != "push"]
@@ -408,7 +425,7 @@ def report(row, main, saved, happened, at, graded=()):
             "home": m["home"], "away": m["away"], "final": {"home": t.home, "away": t.away, "overtime": len(happened["periods"]["home"]) > 4}, "headline": headline(main, t),
             "favorite": {"side": liked, "chance": main["win"][liked], "won": None if t.home == t.away else (t.home > t.away) == (liked == "home")},
             "score": {**{w: span(main["score"][w], v) for w, v in (("away", t.away), ("home", t.home))}, "total": span(main["total"], t.home + t.away)}, "bets": bets, "props": tally(rows) if rows else None,
-            "top": slim(sorted((x for x in every if x["rank"]), key=lambda x: x["rank"])), "best": slim(best), "worst": slim(worst), "team": {w: {k: span(main["team"][w][k], v) for k, v in happened["team"].get(w, {}).items() if k in main["team"][w]} for w in ("away", "home")}, "box": happened["box"], "periods": happened["periods"], "notes": notes(main, saved, happened, rows, worst, league), "players": slim(rows)}
+            "leans": leans(main, saved, t), "best": slim(best), "worst": slim(worst), "team": {w: {k: span(main["team"][w][k], v) for k, v in happened["team"].get(w, {}).items() if k in main["team"][w]} for w in ("away", "home")}, "box": happened["box"], "periods": happened["periods"], "notes": notes(main, saved, happened, rows, worst, league), "players": slim(rows)}
 
 
 # ---- files

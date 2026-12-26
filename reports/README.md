@@ -5,6 +5,7 @@ When a game is over, `reports/build.py` compares it with our last run before the
 - **Files:** `data/sim/reports/<game>.json` and `data/sim-nba/reports/<game>.json`, plus an `index.json` in each folder with one row per game (`final`, `headline`, `source`, `file`), newest first.
 - **Inputs:** the game's projection file, its saved picks and ESPN's box score. A report never changes the first two, and it refuses a pair that isn't from the same run before the game.
 - **When:** `game-reports.yml` looks four times an hour, and `watch-runs.yml` starts it too. A game still being played is left for the next look.
+- **Finished games** have no Your run or Replay tab. Links to them open the report.
 - **NFL stats:** `source` is `espn` at first. Once `picks/grade.py` has graded the game from the official stats, the report is written again with those numbers (`official`).
 - **Bets are settled by `picks/grade.py`**, so the report and the track record follow the same rules. A player who didn't play is left out. One who played without a stat counts as zero.
 - **`how`** is `live` or `rebuilt`, copied from the saved picks. The page says so when a game isn't part of the live record.
@@ -19,7 +20,7 @@ When a game is over, `reports/build.py` compares it with our last run before the
 | `bets` | The saved spread, total and winner picks with their results |
 | `props` | Counts over all props with a line: inside the 80% range, on the side we leaned to, closer than the book's line. `_expected` is what our own chances add up to |
 | `players[].lean`, `players[].book` | The side the simulator on its own made likelier, and the side the sportsbook's prices made likelier: `{side, chance, result}`. `side` and `result` next to them belong to the saved pick, which for the NBA is the side that looked better than its price. `book` is null without a price on both sides, which is every NFL prop. `props.book_lean` counts both leans on the props where the book had one |
-| `top` | The game's saved top picks |
+| `leans` | Our five biggest prop leans and how each ended: the first five of the saved list, as ranked before the game. For a `rebuilt` game the same rule (`biggest` in `picks/save.py`) is run on its numbers from before the game. A player who did not play keeps his place, with the result `void` |
 | `best`, `worst` | Props closest to our average for the width of their range, and those furthest outside it. Main stats only, one per player |
 | `players` | Every prop with a line. NBA sums such as points + rebounds are left out, because they repeat the others |
 | `notes` | `[title, text]`. Every sentence is counted from the files. None guesses why a game went as it did |

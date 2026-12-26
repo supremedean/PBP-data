@@ -34,7 +34,7 @@ def main():
 
 
 def pick(**x):
-    base = dict.fromkeys(COLUMNS) | {"win": .55, "lose": .45, "sim": .55}
+    base = dict.fromkeys(COLUMNS) | {"win": .55, "lose": .45, "sim": .55, "mean": 30, "p_play": 1}
     return [(base | x)[k] for k in COLUMNS]
 
 
@@ -92,8 +92,20 @@ def test_counts_and_results(main, saved, happened):
     assert (p["closer"], p["line_closer"]) == (1, 2)   # only the quiet end's 25 beat the line of 25.5
     assert {b["kind"]: b["result"] for b in r["bets"]} == {"spread": "won", "total": "won", "winner": "won"}
     assert r["favorite"] == {"side": "home", "chance": .6, "won": True}
-    assert [x["id"] for x in r["top"]] == ["q"] and r["best"] == []
+    assert [x["id"] for x in r["leans"]] == ["q"] and r["best"] == []
     assert {x["id"] for x in r["worst"]} == {"q", "w"}   # the quiet end was never projected for enough to be a big miss
+
+
+def test_the_biggest_leans_are_chosen_before_the_game(main, saved, happened):
+    rows = saved["rows"]
+    rows[0], rows[1] = prop("q", "PASSY", "over", 239.5, rank=2, mean=250), prop("w", "RECY", "under", 40.5, rank=3, mean=33)
+    rows[3] = prop("n", "RECY", "over", 15.5, rank=1, mean=20)
+    got = lambda: [(x["id"], x["result"], x["actual"]) for x in make(main, saved, happened)["leans"]]
+    assert got() == [("n", "void", None), ("q", "lost", 120), ("w", "lost", 105)]   # the saved order, and who didn't play keeps his place
+    saved["how"] = "rebuilt"
+    for i, (who, sim, plays) in enumerate([("q", .55, 1), ("w", .70, 1), ("z", .60, 1), ("n", .9, .3)]):
+        rows[i] = prop(who, "PASSY" if who == "q" else "RECY", "over", 30.5, sim=sim, p_play=plays, mean=30)
+    assert [x[0] for x in got()] == ["w", "z", "q"]   # the saved list's own rule: furthest from the book, and only likely players
 
 
 def test_the_sportsbooks_lean_needs_both_prices(main, saved, happened):
