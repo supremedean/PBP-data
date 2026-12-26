@@ -81,6 +81,10 @@ A distribution with a market line also has `line`:
 `{games, record: [won, lost, tied], points, allowed, yards_per_play, pass_share}`; yards are the opponent's for a defender, and `without` is null when there are none. `neither` counts games he only played a small part of, and `other_qb` the games without him that had another starting quarterback.
 `work` is `{stat: "targets"|"carries", own, moved: [{id, name, with, with_games, without, without_games}]}`, per game. `long` holds regulars with fewer than two games for the club this season, `others` names of the rest. The model reads none of this.
 
+**How they play** (`profile`, NFL only, optional, from three finished games on): `teams` is how many were ranked, `lately` how many games "recent" covers. `home` and `away` are each `{games, offense, defense, ball, starts}`.
+`offense` and `defense` map a stat to `[value, place, league average]`, place 1 being the highest value. They are plain season numbers, not adjusted for opponents. `ball.targets` and `ball.carries` list
+`{id, name, pos, out, games, share, recent}`: `out` if he is ruled out, doubtful or on a reserve list, his share of the team's total in the games he played this season, and in the team's last `lately` games (null if he played in none). `starts` counts games per starting quarterback. The model reads none of this. `play_action` and `blitz` come from FTN Data via nflverse (CC BY-SA 4.0) and need that credit.
+
 **Team stats:** `PLAYS ATT CMP PASSY RUSH RUSHY SACK TO FD`. `PASSY` is before sack yards, so it equals the receivers' total.
 
 **Player:** `{id, name, team, pos, snap_share, reasons, status, season, p_play, first_td, stats: {stat: dist}}`. `p_play` is the share of sims in which they play. `season` is `{games, stat: average}` over the games he has played this season, or null.
