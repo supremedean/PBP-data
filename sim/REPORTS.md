@@ -1398,11 +1398,11 @@ Tested 2026-12-26. **Missed its mark, so nothing changes on the site.** The simu
 
 ### What was wrong
 
-From 2021 to 2023, with 2015 to 2020 for more cases:
+From real games of 2015 to 2023:
 
 - **Too few games decided by 3.** Tied with 2:00 left, 81% of real games end 3 apart, against 52% in the simulator. In range and needing only a field goal, real teams run, kneel, drain the clock and kick. The simulator kept playing for touchdowns, and tied teams outside that range didn't hurry.
 - **Late first-half field goals.** Three causes: the clock ran out on teams already in range, teams went for it on fourth down in range 26% of the time against about 10%, and a penalty in the last 6 seconds often ended the half.
-- **Third-quarter points: no fault found.** 4.54 a team against 4.49 in the replay. The 0.17 gap on 2024 to 2026 is about 1.4 standard errors.
+- **Third-quarter points: no fault found.** 4.54 a team against 4.49 in the replay. The 0.17 gap seen earlier on 2024 to 2026 was not replayed here.
 - **Fourth-quarter points:** 6.42 against 6.33 in the replay, also within luck. The 6.87 against 6.57 seen on 2026 was not replayed here.
 
 ### Three changes
@@ -1434,6 +1434,7 @@ C did almost nothing. Only the three together had a full replay, so A and B alon
 
 - Chances at spreads of 2.5 and 3.5, where it should have helped most, did not improve: Brier 0.2082 to 0.2087 (z +1.0).
 - Made field goals per team, the base of kicker props, improved by 0.4% (z -2.5). That is too small to matter for a bet.
+- Overtime moved the wrong way: 5.7% of games to 4.6%, against a real 6.6%.
 - Prop chances moved by no more than two runs of the same engine would.
 
 ### For whoever tries next
