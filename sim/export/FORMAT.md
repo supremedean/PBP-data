@@ -1,6 +1,6 @@
 # Simulator output format, version 1
 
-Six kinds of file, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
+These files, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
 
 | File | Contents | Loaded |
 |---|---|---|
@@ -12,6 +12,7 @@ Six kinds of file, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
 | `data/sim/record.json` | Track record | When that page opens |
 | `data/sim/edges.json` | How past bets with an expected gain did | When an upcoming game's page opens |
 | `data/sim/plays.json`, `data/sim-nba/plays.json` | How the Best plays tab's rules did this season. Made by hand with `python -m sim.backtest.plays` and `python -m nba.plays` | When that tab opens |
+| `data/sim/reports/index.json`, `data/sim/reports/<game_id>.json` (and in `data/sim-nba`) | What happened next to what we said, see `reports/README.md` | When a finished game opens |
 
 `game_id` is the nflverse ID. `meta.espn` joins it to the site's schedule. Each file must stay under 300 KB.
 A reader refuses a `schema` it does not know. New optional fields do not change the number; renamed or removed ones do.
