@@ -1,6 +1,6 @@
 # Shared odds contract, `quote/1` (draft)
 
-For both simulators. Code and checks: `contract.py`. Made-up examples: `tests/fixtures.json`. Readers for the saved files are in `saved.py`. No simulator uses them yet.
+For both simulators. Code and checks: `contract.py`. Made-up examples: `tests/fixtures.json`. Readers for the saved files are in `saved.py`. The NFL simulator reads its prop lines through them.
 
 A record is **one book's one market for one subject, as read at one moment**. It holds only what the book offered. Model outputs stay in the
 simulators' own files and join on `(sport, event.id, subject.id, market, period, outcomes[].line)`.
@@ -37,7 +37,7 @@ Rules:
 | `history(props, games)` | `data/props.json` | Every saved move of each prop |
 | `game_lines(games)` | `data/schedule.js` | Spread, total and moneyline of games still to be played |
 | `kept(week, games)` | `data/sim/lines/*.json` | ESPN opening, seen and last lines (no prices) |
-| `nfl_lines(records, players, abbr, at)` | records | What `book_lines` in `sim/export` returns today |
+| `nfl_lines(records, players, abbr, at)` | records | What `book_lines` in `sim/export` returns |
 | `nba_board(records)` | records | What `board` in `nba/feed.py` returns today |
 
 `tests/test_parity.py` compares the last two with today's readers on the real saved files, so no number changes when a simulator switches.
@@ -51,5 +51,5 @@ What the saved files can't tell, so the records don't either:
 ## Moving the simulators over
 
 1. Readers and parity test: done, above. No requests, nothing published.
-2. Each simulator switches its own reader (`book_lines` in `sim/export`, `board` in `nba/feed.py`, `parse_odds` in `picks`). No projection math changes.
+2. Each simulator switches its own reader. No projection math changes. Done for the NFL's prop lines (`book_lines` in `sim/export`). Still to do: `board` in `nba/feed.py` and `parse_odds` in `picks`.
 3. Add the prop price fetch (PR 82) as one more source behind the same shape, with one credit budget shared by everything that uses the key.

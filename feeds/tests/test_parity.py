@@ -1,12 +1,12 @@
-"""The readers on the site's real saved files: the simulators would get the same lines and prices from records as they do today."""
+"""The readers on the site's real saved files: the simulators get the same lines and prices from records as from the files themselves."""
 import json
 
 from feeds import contract, saved
 from nba import feed
 from nba.export import book_line
 from sim.export.__main__ import book_lines
-from sim.ingest.ids import team as nflverse_team
-from sim.timeutil import utc
+from sim.ingest.ids import normalize, team as nflverse_team
+from sim.timeutil import iso, utc
 
 GAMES = saved.schedule()
 PROPS = json.loads((saved.ROOT / "data" / "props.json").read_text(encoding="utf-8"))
@@ -19,17 +19,29 @@ def nfl_games(props):
     return {e: g for e, g in props["games"].items() if g["lg"] == "nfl"}
 
 
+def straight(espn, players, abbr, at, props):
+    """The NFL simulator's own reader from before it used records, kept as the reference."""
+    ids, out, missed = {(abbr[p["team"]], normalize(p["name"])): p["id"] for p in players}, {}, set()
+    for x in props["games"].get(espn, {}).get("lines", []):
+        seen = [m for m in x["moves"] if utc(m[0]) <= at and m[1] is not None]
+        who = ids.get((nflverse_team(x["team"]), normalize(x["name"])))
+        if not who:
+            missed.add(x["name"])
+        elif seen:
+            t, value, over, under = seen[-1]
+            out[who, x["stat"]] = {"value": value, "open": x.get("open"), "at": iso(utc(t)), "book": "DraftKings", "price": [over, under] if over and under else None}
+    return out, sorted(missed)
+
+
 def check_nfl(props):
-    records = saved.history(props, GAMES)
     for espn, game in nfl_games(props).items():
         # Our players, as the simulator would have them: one for each name and team on the board.
         people = sorted({(x["name"], nflverse_team(x["team"])) for x in game["lines"]})
         abbr = {team: team for _, team in people}
         players = [{"id": f"p{i}", "name": name, "team": team} for i, (name, team) in enumerate(people[1:])]  # one left out, to be reported missed
-        mine = [r for r in records if r["event"]["id"] == espn]
         times = sorted({m[0] for x in game["lines"] for m in x["moves"]})
         for at in map(utc, ["2020-01-01T00:00:00Z", *times, game["at"]]):
-            assert saved.nfl_lines(mine, players, abbr, at) == book_lines(espn, players, abbr, at, path=_Saved(props))
+            assert book_lines(espn, players, abbr, at, path=_Saved(props)) == straight(espn, players, abbr, at, props)
 
 
 class _Saved:
@@ -55,6 +67,7 @@ def test_every_record_follows_the_contract():
 def test_nfl_lines_are_the_same():
     check_nfl(PROPS)
     check_nfl(BOARD)   # a line that went, and a move without prices
+    assert book_lines("no such game", [], {}, utc("2030-01-06T12:00:00Z"), path=_Saved(BOARD)) == ({}, [])
 
 
 def test_nba_lines_and_prices_are_the_same():
