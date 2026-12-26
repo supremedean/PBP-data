@@ -315,7 +315,9 @@
  .pvPair{display:grid;grid-template-columns:1fr 1fr;gap:16px}.pvPair>div{min-width:0}
  .pvCompare{display:grid;grid-template-columns:minmax(0,1fr);gap:14px 28px}#previewView .pvCompare :is(th,td){vertical-align:top}#previewView .pvCompare td{width:88px;white-space:nowrap;font-variant-numeric:tabular-nums}#previewView .pvCompare td.best{font-weight:750}#previewView .pvCompare td small{display:inline-block;width:30px;margin-left:4px;font-weight:480}
  #previewView .pvLine{white-space:nowrap}
- .pvChance{display:flex;justify-content:space-between;font-size:21px;font-weight:700;font-stretch:84%}.pvBar{display:flex;gap:3px;height:11px;margin-top:7px}.pvBar i{border-radius:3px;box-shadow:inset 0 0 0 1px var(--rule)}
+ .jumps{position:sticky;top:calc(55px + env(safe-area-inset-top));z-index:15;display:flex;margin:0 calc(50% - 50vw);padding:0 max(0px,calc(50vw - 624px));overflow-x:auto;scrollbar-width:none;background:var(--surface);border-bottom:1px solid var(--rule)}.jumps button{flex:1 0 auto;max-width:160px;min-height:var(--tap);padding:0 9px;color:var(--muted);font-size:14px;font-weight:650;text-align:center}
+#previewView h4{margin:10px 0 2px;font-size:var(--t2);color:var(--muted)}#previewView .pvAvg :is(th,td):not(:first-child){width:64px}
+.pvChance{display:flex;justify-content:space-between;font-size:21px;font-weight:700;font-stretch:84%}.pvBar{display:flex;gap:3px;height:11px;margin-top:7px}.pvBar i{border-radius:3px;box-shadow:inset 0 0 0 1px var(--rule)}
  .pvList li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.pvList span{text-align:right;color:var(--muted)}
 
  /* Dialogs, messages */
@@ -336,7 +338,7 @@
   #phoneTabs{position:static;display:flex;align-self:stretch;margin-left:16px;padding:0;border:0}#phoneTabs button{flex-direction:row;gap:8px;height:auto;padding:0 15px;font-size:var(--t3)}#phoneTabs svg{width:19px;height:19px}#phoneTabs [aria-current]{box-shadow:inset 0 -3px 0 #fff}
   #headerMenuPanel{right:max(16px,calc(50vw - 600px));width:330px;max-height:calc(100dvh - 80px);border-radius:0 0 var(--radius) var(--radius)}
   #leagueTabsBar{padding:0 11px}#toast{left:auto;bottom:16px}
-  #phoneGame,.pageTabs{top:61px}#phoneScore{padding:10px 24px}#phoneSections{padding:0 11px}#phoneSections button{flex:none;padding:0 20px}
+  #phoneGame,.pageTabs,.jumps{top:61px}#phoneScore{padding:10px 24px}#phoneSections{padding:0 11px}#phoneSections button{flex:none;padding:0 20px}
   .leagueRail,.tiles,#pfLog,#gameLog{margin-left:0;margin-right:0}.tiles{border:1px solid var(--rule)}#scoreboardContent>.chips,#quarterPills{margin:0;padding:0}
   #gameLog,#pfLog{border:1px solid var(--line);border-radius:var(--radius)}
   .tileLine{display:grid;gap:2px;padding-top:6px;border-top:1px solid var(--line)}.tileLine>span{display:grid;grid-template-columns:42px repeat(var(--n),1fr) 32px}.tileLine span span,.tileLine b:last-child{text-align:right}.tileLine b{color:var(--ink);font-weight:650}
