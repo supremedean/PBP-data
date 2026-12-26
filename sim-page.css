@@ -174,3 +174,7 @@
 .smEvery{table-layout:fixed;margin-bottom:16px}.smEvery :is(th,td):first-child{width:25%}.sim .smLink{min-height:44px;margin:-14px 0;color:var(--accent);font-weight:650;text-decoration:underline}
 @media(max-width:760px){.smStrips li{grid-template-columns:minmax(0,1fr) auto}.smStrips .smStrip{grid-area:2/1/3/3}}
 .smBooks{table-layout:fixed}.smBooks :is(th,td):first-child{width:40%;overflow-wrap:anywhere}.sim .smBest{padding:2px 6px;border-radius:var(--radius);background:var(--soft);color:var(--accent)}
+.smScorers th:first-child{width:44%}.smScorers td small,.smScorers th small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+.smScorers,.smLines{table-layout:fixed;width:100%}.smScorers :is(th,td),.smLines :is(th,td){white-space:normal;overflow-wrap:anywhere}.smLines th:first-child{width:34%}.smLines td small{display:block;font-size:12px;color:var(--muted)}.smBooksAll summary{min-height:44px;line-height:44px;cursor:pointer;color:var(--accent);font-weight:650}
+.sim .smFirsts td small{white-space:normal}
+.sim .smScorers td small,.smScorers td small{white-space:normal}
