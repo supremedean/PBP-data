@@ -1,6 +1,4 @@
-name: Check prop price access
-
-# Asks The Odds API for two lists that cost no credits. Shows whether the key works, how many credits are left and how many games are listed.
+name: Try prop prices on one game
 
 on:
   push:
@@ -11,25 +9,38 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  try:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q -r sim/requirements.txt
       - env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: |
-          python3 - <<'PY'
-          import json, os, sys, urllib.error, urllib.request
-          key = os.environ["ODDS_API_KEY"].strip()
-          if not key:
-              sys.exit("ODDS_API_KEY is not set for this repository")
-          for path in ("sports", "sports/americanfootball_nfl/events"):
-              try:
-                  with urllib.request.urlopen(f"https://api.the-odds-api.com/v4/{path}/?apiKey={key}", timeout=30) as r:
-                      rows, h = json.load(r), r.headers
-              except urllib.error.HTTPError as e:
-                  sys.exit(f"{path}: refused with {e.code}, {json.loads(e.read() or b'{}').get('error_code')}")
-              except Exception as e:
-                  sys.exit(f"{path}: {type(e).__name__}")
-              print(path, "rows", len(rows), "used", h["x-requests-used"], "left", h["x-requests-remaining"], "this call", h["x-requests-last"])
+          python - <<'PY'
+          import json
+          from collections import Counter
+          from datetime import datetime
+          from pathlib import Path
+          from sim import prices
+          from sim.export.__main__ import book_lines
+          from sim.timeutil import UTC, utc
+          now = datetime.now(UTC)
+          prices.RUN_LIMIT = 9
+          index = json.loads(Path("data/sim/index.json").read_text())["games"]
+          row = min((g for g in index if utc(g["kickoff"]) > now), key=lambda g: g["kickoff"])
+          prices.prepare([row["espn"]], now, Path("data/sim"))
+          got = prices.read(row["espn"], now)
+          print("game", row["game"], "props with a price", len(got[1]), dict(Counter(s for _, s in got[1])))
+          main = json.loads((Path("data/sim") / row["file"]).read_text())
+          abbr = {w: main["meta"][w]["abbr"] for w in ("home", "away")}
+          args = row["espn"], main["players"], abbr, now
+          before, after = book_lines(*args)[0], book_lines(*args, costs=got)[0]
+          print("our lines", dict(Counter(s for _, s in before)))
+          print("priced", dict(Counter(s for (_, s), x in after.items() if x["price"])))
+          print("no price", dict(Counter(s for (_, s), x in after.items() if not x["price"])))
           PY

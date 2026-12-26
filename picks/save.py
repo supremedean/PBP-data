@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from sim.priced import PRICED, numbers
+from sim.priced import PRICED, RANK_WITH_PRICES, numbers
 from sim.timeutil import EASTERN, UTC, iso, utc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -107,7 +107,7 @@ def prop_rows(main, first):
             shown = line["over"] / (1 - line["push"])
             sim = line["raw"] if line.get("raw") is not None else shown
             book = line["book_over"] if line.get("book_over") is not None else fair(a, b)
-            over, gap = edge(sim, book)
+            over, gap = edge(sim, book if nba or RANK_WITH_PRICES else None)
             under = 1 - line["over"] - line["push"]
             out.append({"id": f"prop|{p['id']}|{stat}", "kind": "prop", "player": p["id"], "name": p["name"], "team": main["meta"][p["team"]]["abbr"], "stat": stat, "side": "over" if over else "under", "line": line["value"],
                         "price": a if over else b, "other": b if over else a, "sim": r(sim if over else 1 - sim), "win": r(line["over"] if over else under), "lose": r(under if over else line["over"]),
@@ -128,7 +128,7 @@ def biggest(rows, nba):
     """Up to ten props for a game, one per player, by the size of the disagreement. Uses nothing but numbers from before the game."""
     def fits(x):
         under = x["other"] if x["side"] == "over" else x["price"]
-        return x["p_play"] >= PLAYS and (x["book"] is not None and under is not None if nba else x["stat"] in LISTED and (x["stat"] not in PRICED or under is not None))
+        return x["p_play"] >= PLAYS and (x["book"] is not None and under is not None if nba else x["stat"] in LISTED and (x["stat"] not in PRICED or RANK_WITH_PRICES and under is not None))
     best = {}
     for x in sorted(filter(fits, rows), key=lambda x: -x.get("_gap", apart(x))):
         best.setdefault(x["player"], x)
@@ -255,7 +255,7 @@ def save_game(league, main, odds, at, home=HOME, site=None, how="live"):
     season, week, _ = place(league, main)
     v = m.get("versions") or {}
     head = {"schema": 1, "league": league, "game": m["game"], "espn": m["espn"], "season": season, "week": week, "kickoff": m["kickoff"], "home": m["home"]["abbr"], "away": m["away"]["abbr"], "how": how, "as_of": m["as_of"], "saved": iso(at),
-            "sims": m["sims"], "model": {"code": v.get("code"), "params": v.get("params"), "trust": m.get("trust")}, "aimed": m.get("market") and {k: m["market"].get(k) for k in ("home_by", "total")}, "odds_at": (odds or {}).get("at"), "columns": COLUMNS}
+            "sims": m["sims"], "model": {"code": v.get("code"), "params": v.get("params"), "trust": m.get("trust")}, "aimed": m.get("market") and {k: m["market"].get(k) for k in ("home_by", "total")}, "odds_at": (odds or {}).get("at"), "props_at": m.get("prices_at"), "columns": COLUMNS}
     write(path, dump(head, [[x[k] for k in COLUMNS] for x in rows]))
     return rows
 
@@ -266,7 +266,7 @@ def listed(main, rows):
     """A game's ranked props as the page draws them."""
     m = main["meta"]
     return [{"id": x["id"], "game": m["game"], "kickoff": m["kickoff"], "as_of": m["as_of"], **{k: x[k] for k in ("player", "name", "team", "stat")}, "over": x["side"] == "over", **{k: x[k] for k in ("line", "price", "sim")},
-             "book": .5 if x["book"] is None else x["book"], "gap": r(x["_gap"]), "win": x["win"], "lose": x["lose"], "p_play": x["p_play"]} for x in rows if x.get("rank")]
+             "book": x["book"] if x["book"] is not None and (m.get("league") == "nba" or RANK_WITH_PRICES) else .5, "gap": r(x["_gap"]), "win": x["win"], "lose": x["lose"], "p_play": x["p_play"]} for x in rows if x.get("rank")]
 
 
 def day_list(old, candidates, at):

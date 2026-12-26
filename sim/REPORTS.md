@@ -1544,3 +1544,14 @@ In the test, the trees were trained only on seasons before the one being scored.
 The average did improve: attempts went from 1.6 too many to 0.1. But the misses on single games are far larger than that, and the shift made as many of them worse as better. The habit is real and too small to help. 2024 to 2026 was not run.
 
 Scripts, both replays and the quarterback patch are in `/mnt/project-files/sim-backtest/blend/`. The blend's replay is the baseline for later tests once it is live.
+
+## DraftKings prices on NFL player props
+
+ESPN has lines for NFL props but no prices. `sim/prices.py` buys them from The Odds API on Dean's free account: 500 credits a month, one credit per market per game.
+
+- **When.** Each game gets a final look in the last run before kickoff, and an early one up to 36 hours before while credits allow. The early look is skipped first.
+- **What.** Up to nine markets, most wanted first: catches, passing touchdowns, interceptions, receiving yards, rushing yards, passing yards, carries, completions, attempts. A full month of games leaves about six per game.
+- **Limits.** The last 50 credits are never spent, one run spends at most 150, and a failed request isn't repeated. What is left comes from the service's own count in every answer.
+- **Matching.** A price shows only when it is for the line we show. ESPN has no interception lines, so those come from the same source.
+- **Unchanged.** The simulation, the correction and which picks make a list. Interceptions with a line are now pulled toward it like the rest of their group. Having prices isn't evidence of an edge.
+- **Off switch.** Set the repository variable `PROP_PRICES` to `false`.

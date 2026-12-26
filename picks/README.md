@@ -16,9 +16,10 @@ Every prediction with a bet behind it, saved before the game starts and graded a
 - **Locked at kickoff.** Each run before the game rewrites its file, so the last run before kickoff is the official pick. After kickoff nothing writes to it.
 - **First published.** `first` keeps the first line, our chance and the prices from the first time each bet was published. It is never replaced.
 - **The day's ten.** One prop per player, by how far the simulator on its own is from the book. A pick stays, with its rank, once its game starts. Later runs only fill the other places, so a day never has more than ten.
-- **Props the book reprices are left off.** On catches, passing touchdowns and interceptions the book often changes the price instead of the line, so without prices they can look like edges when they aren't. They are still saved and graded, but get no place on a list until the feed has their prices (`sim/priced.py`). In force from the first run after 2026-12-26 04:00 UTC; picks locked before that keep their places.
+- **Props the book reprices are left off.** On catches, passing touchdowns and interceptions the book often changes the price instead of the line, so without prices they can look like edges when they aren't. They are still saved and graded, but get no place on a list, even when they have a price, until `RANK_WITH_PRICES` in `sim/priced.py` is switched on. In force from the first run after 2026-12-26 04:00 UTC; picks locked before that keep their places.
 - **A game's top props** (`rank`) follow the same rule, up to ten.
-- **Missing prices stay null.** The free feed has no NFL prop prices. `book` is null then too. Only in `days`, where the list needs a number to rank by, `book` is 0.5 for a line without prices.
+- **Missing prices stay null.** ESPN has no NFL prop prices. Those come from The Odds API (`sim/prices.py`), for as many props as the free credits allow and only for the exact line of the pick. `props_at` in the header says when they were read. `book` is null without a price.
+- **NFL prices don't choose picks yet.** `side`, `gap` and `rank` count every NFL line as even, with or without a price, and `days` holds 0.5 as `book`. So a pick's own `book` can be above its `sim`.
 - **`how`** is `live`, or `rebuilt` for games that started before this existed. Their numbers come from the last file published before kickoff. They have no ranks and no game prices, because neither was saved. Replayed games are never stored here.
 
 ## Columns of a pick

@@ -19,6 +19,7 @@ from ..ingest.ids import normalize, team as nflverse_team
 from ..ingest.store import Store
 from ..project import project
 from ..timeutil import iso, utc
+from .. import prices
 from . import game, out as missing, profile, replay, rerun, sample, stats
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,8 +55,11 @@ def site_game(espn, path=ROOT / "data" / "schedule.js"):
     return json.JSONDecoder().raw_decode(text, start)[0] if espn and start >= 0 else None
 
 
-def book_lines(espn, players, abbr, at, path=ROOT / "data" / "props.json"):
-    """DraftKings lines the site had saved by `at`, matched to our players by team and name."""
+def book_lines(espn, players, abbr, at, path=ROOT / "data" / "props.json", costs=(None, {})):
+    """DraftKings lines the site had saved by `at`, matched to our players by team and name. `costs` comes from sim/prices.py.
+
+    A price for another line than the one we show is left out.
+    """
     saved = json.loads(path.read_text(encoding="utf-8"))["games"].get(str(espn), {}) if path.exists() else {}
     ids, out, missed = {(abbr[p["team"]], normalize(p["name"])): p["id"] for p in players}, {}, set()
     for x in saved.get("lines", []):
@@ -66,6 +70,19 @@ def book_lines(espn, players, abbr, at, path=ROOT / "data" / "props.json"):
         elif seen:
             t, value, over, under = seen[-1]
             out[(who, x["stat"])] = {"value": value, "open": x.get("open"), "at": iso(utc(t)), "book": "DraftKings", "price": [over, under] if over and under else None}
+    names = {}
+    for p in players:
+        names.setdefault(normalize(p["name"]), []).append(p["id"])
+    when, found = costs
+    for (name, stat), (line, over, under) in found.items():
+        who = names.get(normalize(name), [])
+        if len(who) != 1:   # nobody we project, or two players with one name
+            continue
+        shown = out.get((who[0], stat))
+        if shown is None and stat in prices.UNLISTED:
+            shown = out[(who[0], stat)] = {"value": line, "open": None, "at": when, "book": "DraftKings", "price": None}
+        if shown and shown["value"] == line:
+            shown["price"] = [over, under]
     return out, sorted(missed)
 
 
@@ -127,7 +144,9 @@ def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "si
             # The page says so when one of these did not reach the projection.
             "unused": [k for k, used in (("market", p.line), ("weather", p.weather)) if not used],
             "out": [{"name": n, "team": w, "pos": q, "status": s} for w in ("home", "away") for n, q, s in out_list(view, game_id, abbr[w])]}
-    lines, missed = book_lines(espn, players, abbr, p.at)
+    costs = prices.read(espn, p.at)
+    lines, missed = book_lines(espn, players, abbr, p.at, costs=costs)
+    meta["prices_at"] = costs[0]
     steps = [(*STEPS.get(s["name"], (s["name"][0].upper() + s["name"][1:], "")), *s["score"], by_player(s["players"], slots, len(players))) for s in p.steps]
     settings = belief.load()
     # The correction was fitted on finished games, so a run dated before the last of them must not use it.

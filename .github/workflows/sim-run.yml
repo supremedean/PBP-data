@@ -107,6 +107,9 @@ jobs:
         if: steps.plan.outputs.work == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          # Player prop prices, see sim/prices.py. The variable PROP_PRICES set to "false" stops buying them.
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          PROP_PRICES: ${{ vars.PROP_PRICES }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

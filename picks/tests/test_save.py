@@ -54,13 +54,14 @@ def test_a_prop_is_saved_for_the_side_the_simulator_likes(run):
     assert x["price"] is None and x["book"] is None and x["open"] == 55.5
 
 
-def test_prices_give_the_books_chance_and_pushes_are_kept_apart(run):
+def test_prices_give_the_books_chance_and_pushes_are_kept_apart(run, monkeypatch):
     go, home = run
     go(KICK - hours(5), game(players=[player("1", .6, push=.1, price=[-150, 130])]))
     x = saved(home)["prop|1|RECY"]
     assert (x["side"], x["price"], x["other"]) == ("over", -150, 130) and x["book"] == pytest.approx(.5798, abs=1e-3)
     assert x["win"] + x["lose"] == pytest.approx(.9)
-    # The book is above the simulator here, so the bet is the under, at the under's price.
+    # The book is above the simulator here, so once prices count the bet is the under, at the under's price.
+    monkeypatch.setattr(save, "RANK_WITH_PRICES", True)
     go(KICK - hours(4), game(players=[player("1", .55, price=[-150, 130])]))
     x = saved(home)["prop|1|RECY"]
     assert (x["side"], x["price"], x["sim"]) == ("under", 130, .45)
@@ -136,7 +137,23 @@ def test_one_prop_per_player_and_only_likely_players(run):
     assert saved(home)["prop|2|RECY"]["rank"] is None   # still saved, not listed
 
 
-def test_props_the_book_reprices_are_saved_but_not_listed_without_a_price(run):
+def test_nfl_prices_are_saved_but_change_no_pick_and_no_list(run):
+    go, home = run
+    make = lambda price, **meta: game(players=[player("1", .55, price=price), player("2", .9, 2.5, stat="REC", price=price), player("3", .4, price=price)], **meta)
+    go(KICK - hours(5), make(None))
+    bare, before = saved(home), day(home)
+    go(KICK - hours(4), make([-150, 130], prices_at="2026-12-27T13:00:00Z"))
+    paid, after = saved(home), day(home)
+    assert json.loads((home / "nfl/2026-wk16/A.json").read_text())["props_at"] == "2026-12-27T13:00:00Z"
+    x = paid["prop|1|RECY"]
+    assert (x["side"], x["price"], x["other"]) == ("over", -150, 130) and x["book"] == pytest.approx(.5798, abs=1e-3)
+    drop = lambda rows, *keys: [{k: v for k, v in r.items() if k not in keys} for r in rows]
+    assert drop(paid.values(), "price", "other", "book") == drop(bare.values(), "price", "other", "book")
+    assert drop(after, "price") == drop(before, "price") and [r["price"] for r in after] == [130, -150]
+
+
+def test_props_the_book_reprices_need_a_price_to_be_listed_once_prices_count(run, monkeypatch):
+    monkeypatch.setattr(save, "RANK_WITH_PRICES", True)
     go, home = run
     go(KICK - hours(5), game(players=[player("1", .9, 2.5, stat="REC"), player("2", .9, 1.5, stat="PASSTD"), player("3", .6), player("4", .9, 2.5, stat="REC", price=[-150, 120])]))
     assert [(x["player"], x["stat"]) for x in day(home)] == [("4", "REC"), ("3", "RECY")]
