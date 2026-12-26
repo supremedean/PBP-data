@@ -57,6 +57,16 @@ def test_alternates_periods_and_stats_the_page_lacks_stay_out():
     assert page["players"] == {} and page["books"] == {}
 
 
+def test_game_lines_are_kept_from_the_home_side():
+    g = lambda market, side, price, line=None: Q(market, side, price, line, player=None)
+    page = publish.game_file(look(g("spreads", "away", -105, 3.5), g("spreads", "home", -115, -3.5), g("spreads", "home", 150, -7.5), g("totals", "over", -108, 44.5),
+                                  g("totals", "under", -112, 44.5), g("h2h", "home", -180), g("h2h", "away", 155), g("alternate_spreads", "home", 200, -9.5)), ROW, GAME)
+    assert page["game"] == {"SPREAD": [["fanduel", -3.5, -115, -105]], "TOTAL": [["fanduel", 44.5, -108, -112]], "ML": [["fanduel", None, -180, 155]]}
+    assert page["players"] == {} and page["books"] == {"fanduel": "FanDuel"}
+    even = publish.game_file(look(g("spreads", "away", -110, 0), g("spreads", "home", -110, 0)), ROW, GAME)
+    assert even["game"]["SPREAD"] == [["fanduel", 0, -110, -110]]
+
+
 def test_two_main_lines_keep_the_balanced_one():
     page = publish.game_file(look(*(Q("player_pass_yds", s, p, l) for l, o, u in ((200.5, -250, 190), (220.5, -112, -108), (240.5, 180, None)) for s, p in (("over", o), ("under", u)))), ROW, GAME)
     assert page["players"]["00-1"]["PASSY"] == [["fanduel", 220.5, -112, -108]]
@@ -72,7 +82,7 @@ def test_read_writes_only_leagues_with_games(root, tmp_path):
     source = Source([look(Q("player_pass_yds", "over", -110, 220.5))])
     assert publish.read(root, tmp_path / "out", source, NOW) == (1, 900)
     assert [a[0] for a in source.asked] == ["nfl"]
-    assert not [m for m in source.asked[0][1] if "alternate" in m or m in ("h2h", "spreads", "totals")]
+    assert not [m for m in source.asked[0][1] if "alternate" in m or m.startswith("team_totals")] and {"h2h", "spreads", "totals"} <= set(source.asked[0][1])
     assert json.loads((tmp_path / "out/nfl/1.json").read_text())["players"]["00-1"]
 
 

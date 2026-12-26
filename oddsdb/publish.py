@@ -1,12 +1,15 @@
-"""Current player prices for the website: `python -m oddsdb.publish --out DIR [--minutes 320] [--branch prices]`.
+"""Current prices for the website: `python -m oddsdb.publish --out DIR [--minutes 320] [--branch prices]`.
 
-One small file per coming game the simulator shows, with each book's main line and price for the stats on its player pages. No history and
+One small file per coming game the simulator shows, with each book's main spread, total and moneyline, and its main line for
+the stats on the player pages. No history and
 no alternates: those stay in the private database. The files go to a branch of their own that is replaced every time, so nothing piles up in
 the repository and the site isn't rebuilt. The key comes from PROPLINE_API_KEY.
 
     {"v": 1, "at": "2026-12-26T21:21:22Z", "kickoff": ..., "books": {"fanduel": "FanDuel"}, "players": {id: {"RECY": [["fanduel", 62.5, -110, -110]]}}}
 
 A row is book, line, over, under. A yes-only market such as a first touchdown has no line and its price stands in the over's place.
+The game's own markets are in "game", with the same rows: TOTAL is book, line, over, under. SPREAD is book, the home team's line, home price,
+away price, and ML is book, null, home price, away price. A price nobody shows is null, and a game without props has empty "players".
 """
 import argparse
 import json
@@ -31,6 +34,7 @@ from .match import NEAR, ROOT, TEAMS
 FOLDERS = {"nfl": "sim", "nba": "sim-nba"}
 YES = ("TD", "FIRST_TD", "FIRST_BASKET", "DOUBLE_DOUBLE")          # shown without the page having a line for them
 SPARE = 200                  # requests left for the Mac's collector, which shares the key
+GAME = ("SPREAD", "TOTAL", "ML")
 AHEAD = 7 * 86400            # games further off have no props
 CLOSE, OFTEN, SELDOM = 6 * 3600, 15 * 60, 30 * 60
 
@@ -64,33 +68,44 @@ class People:
         return next(iter(found)) if len(found) == 1 else None
 
 
+SIDES = {"over": 0, "yes": 0, "home": 0, "under": 1, "no": 1, "away": 1}
+
+
+def _rows(found):
+    """{key: [[book, line, first price, second price]]} from {(key, book): {line: [first, second]}}, one line for each book, in our order of books."""
+    out, order = {}, list(registry.BOOKS)
+    for (key, book), lines in sorted(found.items(), key=lambda x: order.index(x[0][1])):
+        # Two main lines at one book: the one whose two sides are priced most alike is the one it leads with.
+        line, (a, b) = min(lines.items(), key=lambda x: (1, 0) if None in x[1] else (0, abs(_even(x[1][0]) - _even(x[1][1]))))
+        out.setdefault(key, []).append([book, line, a, b])
+    return out
+
+
 def game_file(look, row, game):
     """What the site needs from one game's prices."""
-    people, shown, rows = People(game["players"]), {p["id"]: set(p["stats"]) for p in game["players"]}, {}
+    people, shown, props, lines = People(game["players"]), {p["id"]: set(p["stats"]) for p in game["players"]}, {}, {}
     for q in look.quotes:
         known = registry.lookup(look.source, look.league, q.raw_market)
-        if not known or known[1] != "game" or known[2] or not q.player or q.price is None or q.book not in registry.BOOKS:
+        if not known or known[1] != "game" or known[2] or q.price is None or q.book not in registry.BOOKS or q.side not in SIDES:
+            continue
+        side = SIDES[q.side]
+        if known[0] in GAME:
+            line = -q.line if q.side == "away" and q.line else q.line      # a spread is kept from the home team's side
+            lines.setdefault((known[0], q.book), {}).setdefault(line, [None, None])[side] = q.price
+            continue
+        if not q.player:
             continue
         who = people.find(q.player)
         if who is None or known[0] not in shown[who] and known[0] not in YES:
             continue
-        yes = q.side in ("yes", "no")
-        side = {"over": 0, "yes": 0, "under": 1, "no": 1}.get(q.side)
-        line = 0.5 if yes and known[0] == "TD" else q.line
-        if side is not None:
-            rows.setdefault((who, known[0], q.book), {}).setdefault(line, [None, None])[side] = q.price
+        line = 0.5 if q.side in ("yes", "no") and known[0] == "TD" else q.line
+        props.setdefault(((who, known[0]), q.book), {}).setdefault(line, [None, None])[side] = q.price
     players = {}
-    for (who, stat, book), lines in rows.items():
-        # Two main lines at one book: the one whose two sides are priced most alike is the one it leads with.
-        line, (over, under) = min(lines.items(), key=lambda x: (1, 0) if None in x[1] else (0, abs(_even(x[1][0]) - _even(x[1][1]))))
-        players.setdefault(who, {}).setdefault(stat, []).append([book, line, over, under])
-    order = list(registry.BOOKS)
-    for stats in players.values():
-        for found in stats.values():
-            found.sort(key=lambda r: order.index(r[0]))
-    used = {r[0] for stats in players.values() for found in stats.values() for r in found}
+    for (who, stat), found in _rows(props).items():
+        players.setdefault(who, {})[stat] = found
+    used = {book for _, book in (*props, *lines)}
     at = datetime.fromtimestamp(look.seen_at, timezone.utc)
-    return {"v": 1, "at": iso(at), "kickoff": row["kickoff"], "books": {b: registry.BOOKS[b] for b in order if b in used}, "players": players}
+    return {"v": 1, "at": iso(at), "kickoff": row["kickoff"], "books": {b: name for b, name in registry.BOOKS.items() if b in used}, "game": _rows(lines), "players": players}
 
 
 def _even(price):
@@ -106,7 +121,7 @@ def read(root, out, source, now):
         games = coming(root, league, now)
         if not games or left is not None and left <= SPARE:
             continue
-        markets = [m for m, (key, period, alternate) in registry.SOURCES[source.name][league].items() if period == "game" and not alternate and registry.subject_kind(key) == "player"]
+        markets = [m for m, (key, period, alternate) in registry.SOURCES[source.name][league].items() if period == "game" and not alternate and (key in GAME or registry.subject_kind(key) == "player")]
         try:
             looks, meta = source.odds(league, markets, list(names))
         except Error as e:
@@ -117,7 +132,7 @@ def read(root, out, source, now):
         for row, game in games:
             same = lambda x: normalize(TEAMS.get(x.home, x.home)) == normalize(row["home"]["name"]) and normalize(TEAMS.get(x.away, x.away)) == normalize(row["away"]["name"])
             look = next((x for x in looks if same(x) and abs(x.start_at - utc(row["kickoff"]).timestamp()) <= NEAR and not x.live), None)
-            if not look or not (page := game_file(look, row, game))["players"]:
+            if not look or not (page := game_file(look, row, game))["books"]:
                 continue
             path = Path(out) / league / f"{row['espn']}.json"
             path.parent.mkdir(parents=True, exist_ok=True)
