@@ -352,6 +352,18 @@ def test_an_unfinished_inactive_list_is_not_used():
     assert inputs.parse_sheet({**full, "away": []}) is None
 
 
+def test_a_player_is_out_only_if_the_injury_page_agrees(monkeypatch):
+    sheet = {"9": {"home": {"out": ["1", "2", "3", "4"], "in": ["5"], "qb": "5"}, "away": {"out": ["6"], "in": [], "qb": None}}}
+    news = {p: (status, "Knee", None) for p, status in (("1", "Out"), ("2", "Active"), ("3", "Questionable"), ("6", "Injured Reserve"))}
+    kept, dropped = inputs.confirmed(sheet, news)
+    assert dropped == 3 and kept["9"]["home"] == {"out": ["1"], "in": ["5"], "qb": "5"} and kept["9"]["away"]["out"] == ["6"]
+    assert inputs.confirmed(sheet, None) == (sheet, 0)
+    monkeypatch.setattr(inputs, "espn_injuries", lambda: iter([["espn", "1", None, "Out", None, "Knee", "2026-12-25T16:35Z", None], ["espn", "2", None, "Active", None, None, None, None]]))
+    assert inputs.fresh_news() == {"1": ("Out", "Knee", inputs.utc("2026-12-25T16:35Z"))}
+    monkeypatch.setattr(inputs, "espn_injuries", lambda: 1 / 0)
+    assert inputs.fresh_news() is None
+
+
 def test_inactives_and_starters_reach_the_projection_only_once_seen(store):
     from sim.models.usage import player_games
     early, at, games = without_week(store, 2025, 10)

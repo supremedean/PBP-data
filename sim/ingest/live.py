@@ -2,7 +2,8 @@
 
 Five things differ from a finished week in the nflverse files:
     rosters     the weekly file has no rows for a week until that week starts, so the newest roster is carried forward
-    inactives   nflverse adds them after the game; ESPN lists who is out and who starts at quarterback before it
+    inactives   nflverse adds them after the game; ESPN lists who is out and who starts at quarterback before it. That list can be wrong
+                until kickoff, so a player is out only if ESPN's injury page says so too
     quarterback until that list is out, the starter is the only quarterback DraftKings has passing lines for. The roster
                 file can still have him on the practice squad or behind someone else
     injuries    nflverse's file can miss a day's report until the next morning; ESPN's feed has a time on every entry
@@ -14,7 +15,7 @@ from datetime import timedelta
 
 import polars as pl
 
-from ..snapshot import CORE, get
+from ..snapshot import CORE, espn_injuries, get
 from ..timeutil import final_injury_report, iso, utc
 from .ids import team as nflverse_team
 from .weather import OUT as SKY
@@ -84,6 +85,20 @@ def sheets(espn_ids):
             return espn, None
     with ThreadPoolExecutor(4) as ex:
         return {k: v for k, v in ex.map(one, espn_ids) if v}
+
+
+def confirmed(found, news):
+    """The lists with only the players ESPN's injury page also has as out. Returns (lists, how many names were dropped).
+
+    On 2026-12-25 the lists of three games had 55 names. Eleven of those players took the field, and the injury page had none of the eleven as out.
+    A name that is dropped is not called in either: he keeps the status he had. Without the injury page (`news` is None) the lists are used as they are.
+    """
+    if news is None:
+        return found, 0
+    out = {p for p, (status, *_) in news.items() if NEWS.get(status) in ("Out", "Doubtful")}
+    kept = {espn: {side: {**s, "out": [p for p in s["out"] if p in out]} for side, s in sheet.items()} for espn, sheet in found.items()}
+    count = lambda lists: sum(len(s["out"]) for sheet in lists.values() for s in sheet.values())
+    return kept, count(found) - count(kept)
 
 
 def add_sheets(store, found, espn_to_gsis, now):
@@ -174,6 +189,17 @@ def read_news(folder):
             if source == "espn" and at:
                 out[player] = (status, injury, utc(at))
     return out
+
+
+def fresh_news():
+    """ESPN's injury page as it is now, in the form of read_news, or None if it can't be read. The saved copy can be an hour old, and most
+    inactives are added to the page in the quarter of an hour after the teams name them."""
+    try:
+        rows = [(player, (status, injury, utc(at))) for _, player, _, status, _, injury, at, *_ in espn_injuries() if at]
+    except Exception as err:
+        print(f"ESPN's injury page not available ({err})")
+        return None
+    return dict(rows) or None
 
 
 def keep_news(store, news, espn_to_gsis):
