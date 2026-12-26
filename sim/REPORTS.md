@@ -1392,6 +1392,61 @@ Tested 2026-12-26. **Missed its mark, so nothing changes on the site.** It predi
 
 The mark, scripts, code change and replay are in `/mnt/project-files/sim-backtest/uncertain-roles/`. The replay baseline is `injuries-step4/rb-carries/`, which used a carries pull of 0.47, 0.39 and 0.53 for 2021, 2022 and 2023.
 
+## Late-game scoring
+
+Tested 2026-12-26. **Missed its mark, so nothing changes on the site.** The simulator now has a known list of ways its last five minutes differ from real football, and fixing them made endings look more real. It did not make spreads, winners or props better. The mark was written before any change was built.
+
+### What was wrong
+
+From real games of 2015 to 2023:
+
+- **Too few games decided by 3.** Tied with 2:00 left, 81% of real games end 3 apart, against 52% in the simulator. In range and needing only a field goal, real teams run, kneel, drain the clock and kick. The simulator kept playing for touchdowns, and tied teams outside that range didn't hurry.
+- **Late first-half field goals.** Three causes: the clock ran out on teams already in range, teams went for it on fourth down in range 26% of the time against about 10%, and a penalty in the last 6 seconds often ended the half.
+- **Third-quarter points: no fault found.** 4.54 a team against 4.49 in the replay. The 0.17 gap seen earlier on 2024 to 2026 was not replayed here.
+- **Fourth-quarter points:** 6.42 against 6.33 in the replay, also within luck. The 6.87 against 6.57 seen on 2026 was not replayed here.
+
+### Three changes
+
+A: clock, fourth downs, kicks and penalties at the end of a half. B: playing for a winning field goal, tied or down 1 or 2. C: kneeling with a lead only when real teams do. Each alone, in a quicker run that was not aimed at the line again:
+
+| | Now | A | B | C | All three | Real |
+|---|---|---|---|---|---|---|
+| Decided by exactly 3 | 11.8% | 12.0% | 12.4% | 11.7% | 12.6% | 14.8% |
+| Within 3 | 20.7% | 20.9% | 22.2% | 20.6% | 22.0% | 25.0% |
+| Field goal tries, last 40 s of the half, per team | 0.183 | 0.205 | 0.185 | 0.184 | 0.206 | 0.233 |
+
+C did almost nothing. Only the three together had a full replay, so A and B alone were not checked for harm to other numbers.
+
+### Full replay of all three, 815 games, 2021 to 2023
+
+| Mark | Needed | Result |
+|---|---|---|
+| Decided by 3, and within 3 | Gap at least halved | 11.8% to 12.5% (real 14.8%), 20.8% to 21.9% (real 25.0%). About a quarter closed. **Missed** |
+| Chance given to the exact margin that happened | Better by more than 2 standard errors | 1.0% better (z -2.3). Met |
+| Late first-half field goal tries | Gap at least halved | 0.184 to 0.205 (real 0.233). 43% closed. **Missed** |
+| Fourth-quarter points | Gap at least halved | 6.42 to 6.41 (real 6.33). **Missed**, though the gap was within luck to begin with |
+| Nothing else worse by more than 2 standard errors | | Met: margin miss 0.0%, total miss -0.3% (z -1.8), win Brier 0.2141 to 0.2152 (z +1.6, the wrong way), betting stats and snaps 0.0%, made-up lines 0.2199 to 0.2198 (z -0.6) |
+| Engine tolerances | All ten | Met |
+
+2024 to 2026 was not run, because the test had already failed.
+
+**Is it worth it? No.**
+
+- Chances at spreads of 2.5 and 3.5, where it should have helped most, did not improve: Brier 0.2082 to 0.2087 (z +1.0).
+- Made field goals per team, the base of kicker props, improved by 0.4% (z -2.5). That is too small to matter for a bet.
+- Overtime moved the wrong way: 5.7% of games to 4.6%, against a real 6.6%.
+- Prop chances moved by no more than two runs of the same engine would.
+
+### For whoever tries next
+
+- About half of what is left of the 3-point gap comes from before the two-minute mark: simulated games are tied or 3 apart a little too rarely by then. The rest is still in the last two minutes.
+- Real overtime in 2021 to 2024 used the old rules, under which a first-drive touchdown won by 6. The engine plays today's rules, so a small part of the gap can't close.
+- The changes went through about ten rounds of adjusting on 2021 to 2023, so even these gains are on the kind side.
+- Both engines were given plays from 2015 to 2019 when fitting, because the new tables use seven seasons and the store starts in 2020.
+- The change was not copied to `sim-engine.js`, since it isn't shipping. That is needed before it ever could.
+
+The mark, scripts, engine change and both replays are in `/mnt/project-files/sim-backtest/late-game/`.
+
 ## Props the book reprices
 
 Built 2026-12-26 at Dean's choice, after a review of where the simulator adds anything to the book's line.
@@ -1419,6 +1474,6 @@ A side that wins 60% of the time is no edge if it costs -160.
 | All other props | 0.24949 | 0.24948 (z -0.1) |
 
 - The lists look worse in the replay, as they should: the easy wins without a price are gone. 55.0% is still not proof of profit, because prices are unknown here too.
-- The gain from splitting is within the bar the weekly refit uses (2.5 standard errors on later games), so this switch was made by hand and is logged that way in `data/picks/nfl/versions.jsonl`.
+- The gain from splitting is below the bar the weekly refit uses (2.5 standard errors on later games), so this switch was made by hand and is logged that way in `data/picks/nfl/versions.jsonl`.
 - An earlier test of a correction for every single stat missed its mark. This is one split, with a reason behind it.
 - The Track record page still shows the replayed weeks with the single correction. Live weeks use whatever each pick was published with.
