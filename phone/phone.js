@@ -3,7 +3,7 @@
 (async () => {
   const KEY = "pbp-phone", main = document.getElementById("phone"), esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const LEAGUES = [["nfl", "NFL"], ["nba", "NBA"], ["nhl", "NHL"], ["cfb", "College football"], ["cbb", "College basketball"], ["eng.1", "Premier League"], ["uefa.champions", "Champions League"], ["esp.1", "La Liga"], ["ita.1", "Serie A"], ["ger.1", "Bundesliga"], ["fra.1", "Ligue 1"], ["usa.1", "MLS"], ["mex.1", "Liga MX"], ["fifa.world", "World Cup"]];
-  const KINDS = [["injury", "Injuries that move a projection", "A main player is ruled out or back in, or anyone whose absence moves a teammate's projection by 15% or more."], ["top10", "Top 10 props are ready", "Once a day for each league, on days with games. These edges aren't proven."], ["big", "Big plays", "Touchdowns, turnovers, long plays and late lead changes, as in \"Today's big plays\" on Home."]];
+  const KINDS = [["injury", "Injuries that move a projection", "A main player is ruled out or back in, or anyone whose absence moves a teammate's projection by 15% or more."], ["top10", "Top 10 props are ready", "Once a day for each league, on days with games. These edges aren't proven."], ["big", "Big plays", "Touchdowns, turnovers, long plays and late lead changes, as in \"Today's big plays\" on Today."]];
   const app = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true, apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
   const canPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   let mine = null, url = "", publicKey = "", state = null, prompt = null;
