@@ -1,6 +1,6 @@
 # The odds database
 
-Collects sportsbook prices, keeps every change with its time, and archives them for backtests. The goal is $0 a month. It is built and tested, and **switched off**: it has never read a real answer. PropLine's free plan is the first source to test. The Odds API is an optional fallback, off unless a config names it. Nothing on the site reads it yet, and no simulator does.
+Collects sportsbook prices, keeps every change with its time, and archives them for backtests. The goal is $0 a month. It is built and tested, and **switched off**: it has read one real answer per league, from PropLine's free plan, and has not run on its own yet. PropLine is the source. The Odds API is an optional fallback, off unless a config names it. Nothing on the site reads it yet, and no simulator does.
 
 Prices never go in this repo. The repo is public, and the sources' terms bar passing their data on as a dataset. Everything is stored under `~/PlayByPlay/odds` on the Mac Mini, or wherever `PBP_ODDS_HOME` points.
 
@@ -75,6 +75,12 @@ A new `config.json` names PropLine and no fallback. A config without `source` ke
 
 One request brings every game of a league with every market group. At the target frequencies (each minute in the last hour, 5 minutes to 6 hours, 15 minutes to a day, then hourly) the usual calendar needs at most 287 requests a day for the NFL and 360 for the NBA, 647 together. That is under the 950 left after a reserve of 50. The count is ours or the server's, whichever leaves less. When it runs short, gaps widen, furthest games first. At the reserve it stops until 00:00 UTC. A `Retry-After` from the server is obeyed.
 
+### The first real answer
+
+2026-12-26, 21:21 UTC, both leagues at once: 219,297 prices for 35 games from all nine books. 218,700 were saved, 194 became issues, and the rest were suspended, outdated or listed twice. All 35 games matched, and 579 of 687 names. None of the two-way markets paid back more than it took, which a wrong side or line would cause. Reading the same answer again changed nothing. In Parquet it takes 5 bytes a price.
+
+The NFL answer was 2.8 MB on the wire and the NBA's 1.8 MB, so the busiest day comes to about 1.5 GB of the free 5 GB. Unpacked they are 66 and 43 MB. The books' prices were 15 seconds to 2 minutes old.
+
 ### Fallback
 
 Set `"fallback": "the-odds-api"` to have it run while PropLine has been failing for 15 minutes, has spent its day, or has no key. It stops when PropLine works again. It uses the `free` preset unless `fallback_preset` says otherwise. It is null in a new config.
@@ -94,8 +100,9 @@ Set `"fallback": "the-odds-api"` to have it run while PropLine has been failing 
 
 ## Known limits
 
-- No real answer from either source has been read yet. The adapters follow their documentation and have only seen made-up answers.
-- PropLine, unconfirmed: the outcomes of its yes-only scorer markets and of its 2+ and 3+ touchdown keys, and whether an N+ rung carries a `point`. What can't be read becomes an issue.
+- The Odds API's adapter has only seen made-up answers. PropLine's has read one real answer per league, so nothing is known yet about gaps, outages or how often prices really change.
+- Fanatics' defensive interception prices don't say what they are for, so they are left as issues.
+- Defenders, team defenses and players missing from the site's rosters stay unmatched, with their prices kept.
 - PropLine's theScore prices are its Ontario book's.
 - N+ rungs are stored as overs at N-0.5. Sacks come in halves, so their rungs are left as issues.
 - PropLine says it has no uptime promise.

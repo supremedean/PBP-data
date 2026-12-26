@@ -124,3 +124,30 @@ def test_bad_answers():
     with pytest.raises(Error) as caught:
         PropLine(KEY, opener).odds("nfl", ["h2h"], ["draftkings"])
     assert KEY not in "".join(traceback.format_exception(caught.value))
+
+
+def test_the_shapes_real_books_use():
+    """Shapes from the first real answer (2026-12-26), with made-up names and prices."""
+    side = lambda name, price, where, point=None: {**outcome(name, price, point), "side": where}
+    got, problems = read(
+        market("spreads", [side("HOM Team", 150, "home", -9.5), side("AWY Team", -180, "away", 9.5)], "alternate"),
+        market("player_anytime_td", [outcome("A Man", 300, description="A Man"), outcome("B Man", 400, description="")]),
+        market("player_anytime_td", [outcome("Over", 350, 0.5, "C Man"), outcome("Under", -500, 0.5, "C Man")]),
+        market("player_1st_td", [outcome("No", -9000, description="A Man")]),
+        market("player_2plus_td", [outcome("A Man", 900, description="A Man"), outcome("No", -400, description="B Man")], "milestone"),
+        market("player_last_td", [outcome("Yes", 800, description="Yes")], description="D Man - Last Player To Score"),
+        market("player_receptions", [outcome("To Make 5+ Catches", 120, description="A Man (HOM)"), outcome("5+ and 60+", 120, description="A Man")], "milestone"))
+    assert {k: q.price for k, q in got.items()} == {
+        ("alternate_spreads", "home", -9.5, None): 150, ("alternate_spreads", "away", 9.5, None): -180,
+        ("player_anytime_td", "yes", None, "A Man"): 300, ("player_anytime_td", "yes", None, "B Man"): 400,
+        ("player_anytime_td", "yes", None, "C Man"): 350, ("player_anytime_td", "no", None, "C Man"): -500,
+        ("player_1st_td", "no", None, "A Man"): -9000, ("player_2plus_td", "over", 1.5, "A Man"): 900, ("player_2plus_td", "under", 1.5, "B Man"): -400,
+        ("player_last_td", "yes", None, "D Man"): 800, ("player_receptions_milestone", "over", 4.5, "A Man"): 120}
+    assert len(problems) == 1
+
+
+def test_a_rung_offered_twice_keeps_the_better_price():
+    problems = []
+    rung = lambda price: market("player_receptions", [outcome("5+ Receptions", price, description="A Man")], "milestone")
+    look = parse(event(rung(-110), rung(105), rung(-105)), "nfl", ASKED, ["draftkings"], 100, problems)
+    assert [q.price for q in look.quotes] == [105] and not problems

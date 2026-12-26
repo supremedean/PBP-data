@@ -6,8 +6,9 @@ The key goes in a header, never in the address, and is not passed on if the serv
 PropLine tells rows of one key apart by `line_type`, `period` and `team`, so those are folded into the raw market name we store, in the same
 style as The Odds API's: `alternate_totals`, `player_points_alternate`, `player_points_milestone`, `team_totals_q1`.
 
-Unconfirmed, because no real answer has been read: the outcomes of the yes-only scorer markets and of the 2+ and 3+ touchdown keys (assumed
-name Yes or Over with the player in `description`), and whether a milestone rung carries a `point`. Anything else becomes an issue.
+Checked on one real answer per league (2026-12-26). The books write the same thing in different ways, so `_plain` puts them into one shape first:
+a scorer is Yes with a player, or just the player's name, or Over 0.5; a team can be "ATL Hawks", where `side` says which one it is; Bovada adds
+the team to a name, "Aaron Nesmith (IND)". Rungs carry no `point`. What can't be read becomes an issue.
 """
 import gzip
 import json
@@ -26,6 +27,7 @@ SPORTS = {"nfl": "football_nfl", "nba": "basketball_nba"}
 NAME = "propline"
 _PERIOD = re.compile(r"_(q[1-4]|h[12])$")
 _RUNG = re.compile(r"(\d{1,3}(?:,\d{3})+|\d+)\+(?!\S)")
+_TEAM = re.compile(r"\s*\([A-Z]{2,4}\)$")
 _HALVES = ("SACK",)          # counted in halves, so "N+" isn't the same as over N-0.5
 
 
@@ -57,16 +59,34 @@ def unavailable(outcome, market):
     return seen is not None and last is not None and seen < last
 
 
+def _plain(key, known, m, o, home, away):
+    """The outcome in the one shape common.quote reads."""
+    name, who = str(o.get("name")), str(o.get("description") or "")
+    if key in ("h2h", "spreads"):
+        return {**o, "name": {"home": home, "away": away}.get(o.get("side"), name)}
+    if not key.startswith(("player_", "team_first_")):
+        return o
+    if who in ("Yes", "No"):                                 # Hard Rock's first basket names the player only in the row's title
+        who = str(m.get("description") or "").partition(" - ")[0] if " - " in str(m.get("description")) else ""
+    yes = key in registry.RUNGS or known and known[0] in registry.YES_ONLY
+    if yes and o.get("point") is None and name not in ("Yes", "No", "Over", "Under") and who in ("", name):
+        name, who = "Yes", name
+    elif known and known[0] in registry.YES_ONLY and o.get("point") == 0.5 and name in ("Over", "Under"):
+        return {**o, "name": "Yes" if name == "Over" else "No", "description": _TEAM.sub("", who), "point": None}
+    return {**o, "name": name, "description": _TEAM.sub("", who)}
+
+
 def _rung(key, known, line_type, o):
     """The outcome as an over, for "N+" rungs. None when the count can't be read exactly."""
     name, point = str(o.get("name")), o.get("point")
     if key in registry.RUNGS:
         line = registry.RUNGS[key]
-        return {**o, "name": "Over", "point": line} if name in ("Yes", "Over") and point in (None, line) else None
+        side = {"Yes": "Over", "Over": "Over", "No": "Under", "Under": "Under"}.get(name)
+        return {**o, "name": side, "point": line} if side and point in (None, line) else None
     if line_type != "milestone" or name in ("Over", "Under"):
         return o
-    found = _RUNG.match(name)
-    n = int(found[1].replace(",", "")) if found else 0
+    found = _RUNG.findall(name)                              # "20+ Points", or "To Score 20+ Points"
+    n = int(found[0].replace(",", "")) if len(found) == 1 else 0
     if n < 1 or not known or known[0] in _HALVES or point not in (None, n, n - 0.5):
         return None
     return {**o, "name": "Over", "point": n - 0.5}
@@ -95,6 +115,7 @@ def parse(event, league, asked, books, seen_at, problems):
                     continue
                 if known and known[0] == "TEAM_TOTAL":
                     o = {**o, "description": team}
+                o = _plain(key, known, m, o, look.home, look.away)
                 read = _rung(key, known, line_type, o)
                 if read is None:
                     problems.append(f"{league} {raw} {book}: can't read the count from name={o.get('name')!r} point={o.get('point')!r}")
@@ -104,7 +125,21 @@ def parse(event, league, asked, books, seen_at, problems):
                     look.quotes.append(q)
                 else:
                     problems.append(f"{league} {raw} {book}: {why}")
+    look.quotes = _best_rungs(look.quotes)
     return look
+
+
+def _best_rungs(quotes):
+    """FanDuel lists some rungs in two places at two prices. Both can be bet, so the better one is kept."""
+    best, out = {}, []
+    for q in quotes:
+        if not q.raw_market.partition("_milestone")[1] or type(q.price) is not int:
+            out.append(q)
+            continue
+        key = (q.book, q.raw_market, q.player, q.side, q.line)
+        if key not in best or q.price > best[key].price:     # American prices rank the same way as payouts
+            best[key] = q
+    return out + list(best.values())
 
 
 def _number(headers, name):

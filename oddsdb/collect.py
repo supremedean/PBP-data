@@ -43,7 +43,7 @@ LIVE_FOR = 4 * 3600         # how long after the start a game is still looked at
 DEFAULTS = {"enabled": False, "notify": True, "min_free_gb": 5, "raw_days": 3, "volume": None, "site": None, "site_url": None,
             "backup": None, "keep_days": 30, "rate": 2, "events_every": 300}
 # A new config.json. One written before there was a `source` keeps meaning The Odds API, so these are never merged into it.
-NEW = {"source": "propline", "fallback": None, "preset": "propline", **DEFAULTS}
+NEW = {"source": "propline", "fallback": None, "preset": "propline", **DEFAULTS, "raw_days": 1}      # PropLine's answers come to 1.5 GB a day
 
 
 class Stop(Exception):
