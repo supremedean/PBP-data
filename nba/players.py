@@ -81,12 +81,14 @@ def teams(games, p, effects=True):
     """Engine inputs for a list of (game, sides, context) from features.walk, and the players in the order used."""
     G = len(games)
     t = Teams(rates=np.full((G, 2, LAST, len(RATES)), 1e-6), minutes=np.zeros((G, 2, LAST)), spread=np.zeros((G, 2, LAST)), starter=np.full((G, 2, LAST), .02), play=np.zeros((G, 2, LAST)),
-              shot=np.zeros((G, 2)), pace=np.ones(G), turnovers=np.ones((G, 2)), trips=np.ones((G, 2)), threes=np.ones((G, 2)), average=np.array(p["average"]))
+              shot=np.zeros((G, 2)), fit=np.ones((G, 2, LAST)), pace=np.ones(G), turnovers=np.ones((G, 2)), trips=np.ones((G, 2)), threes=np.ones((G, 2)), average=np.array(p["average"]))
     who = []
     for i, (game, sides, context) in enumerate(games):
         for j, (team, rows, feats) in enumerate(sides):
             keep, m, play, sd, st, r = side(feats, p)
             n = len(keep)
+            fit = np.array([1. if feats[k].get("first") else feats[k].get("chance", 1.) for k in keep])  # `play` counts it already
+            t.fit[i, j, :n], play = fit, play / np.maximum(fit, 1e-6)
             t.play[i, j, :n], t.minutes[i, j, :n], t.spread[i, j, :n], t.starter[i, j, :n], t.rates[i, j, :n] = play, m, sd, st, r
             t.rates[i, j, n:, R["ft"]] = .7
             who.append([(i, j, k, rows[x]) for k, x in enumerate(keep)])

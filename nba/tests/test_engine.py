@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from nba import players
-from nba.engine import B, RATES, R, Sim, Teams
+from nba.engine import B, RATES, R, Sim, Teams, draw_minutes
 
 
 def league_teams(games=2):
@@ -117,3 +117,31 @@ def test_late_fouls_do_not_pile_up_margins():
     s = Sim(league_teams(4), 4000, seed=21).run().score
     m = np.bincount(np.minimum(abs(s[:, 0] - s[:, 1]), 30), minlength=31) / len(s)
     assert m[9:11].sum() < 1.15 * m[6:8].sum()
+
+
+def test_day_to_day_players_can_sit_out():
+    # The rule that eight men always play once kept a day-to-day starter in every simulated game.
+    t = league_teams(1)
+    t.fit = np.ones_like(t.play)
+    t.fit[0, 0, [1, 4, 9]] = .85, .4, .2
+    m = draw_minutes(np.random.default_rng(1), t, np.zeros(20000, int))
+    share = (m[:, 0] > 0).mean(0)
+    assert share[1] == pytest.approx(.85, abs=.01) and share[4] == pytest.approx(.4, abs=.012) and share[9] < .2 + .01
+    assert ((m > 0).sum(-1) >= 8).all() and m.sum(-1) == pytest.approx(240, abs=.5)
+    # Teammates pick up his minutes.
+    out = m[:, 0, 1] == 0
+    assert m[out, 0, 0].mean() > m[~out, 0, 0].mean() and m[out, 0, 5].mean() > m[~out, 0, 5].mean() + 1
+
+
+def test_a_side_never_runs_out_of_men():
+    t = league_teams(1)
+    t.fit = np.full_like(t.play, .1)
+    m = draw_minutes(np.random.default_rng(1), t, np.zeros(2000, int))
+    assert ((m > 0).sum(-1) >= 8).all() and (m[:, :, 11:] == 0).all()
+
+
+def test_healthy_teams_draw_the_same_games_as_before():
+    t = league_teams(1)
+    a = draw_minutes(np.random.default_rng(3), t, np.zeros(50, int))
+    t.fit = np.ones_like(t.play)
+    assert (draw_minutes(np.random.default_rng(3), t, np.zeros(50, int)) == a).all()

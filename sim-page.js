@@ -438,6 +438,14 @@ const SimPage = (() => {
     if (week) return ROUNDS[+week[1]] || `Week ${+week[1]}`;
     return k === dayKey(Date.now() + 864e5) ? "Tomorrow" : dayName(k);
   }
+  // The top of each page, laid out like a league's page under Scores: the dark bar, the strip of weeks or days, then the title.
+  const dayText = (k, o) => new Date(k + "T12:00").toLocaleDateString("en-US", o), longDay = k => dayText(k, { weekday: "long", month: "long", day: "numeric" }), shortDay = k => dayText(k, { month: "short", day: "numeric" }), weekday = k => dayText(k, { weekday: "short" });
+  const titleHtml = (title, note, extra = "") => `<div class="smTitle"><div><h1>${esc(title)}</h1><p>${esc(note)}</p></div>${extra ? `<p>${extra}</p>` : ""}</div>`;
+  function railHtml(keys, pick, text) {
+    const at = keys.indexOf(pick), step = (to, sign, name) => `<button type="button" class="step" aria-label="${name}" ${to ? `data-step="${to}"` : "disabled"}>${sign}</button>`;
+    return `<div class="smRail" role="group" aria-label="${st.league === "nba" ? "Day" : "Week"}">${step(keys[at - 1], "‹", "Earlier")}<div class="smSlots">${keys.map(k => { const [top, sub] = text(k); return `<button type="button" data-slot="${k}" aria-pressed="${k === pick}"><b>${esc(top)}</b><small>${esc(sub)}</small></button>`; }).join("")}</div>${step(keys[at + 1], "›", "Later")}</div>`;
+  }
+  const topBar = () => `<div class="smTop"><div><div class="smTabs main" role="group" aria-label="Simulator">${[["games", "Games"], ["plays", "Best plays"], ["record", "Track record"]].map(([k, t]) => `<button type="button" data-top="${k}" ${st.top === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div><div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.league === k}">${t}</button>`).join("")}</div></div></div>`;
   // The saved row of a game, also when it has left the main list.
   async function findRow(ix, id) {
     const here = ix.games.find(g => g.game === id), key = here ? null : Object.keys(ix.past || {}).find(k => ix.past[k].includes(id));
@@ -456,20 +464,24 @@ const SimPage = (() => {
     for (const real of all) if (real.slot === pick && !rows.has(real.espn)) list.push({ real });
     list.sort((a, b) => (a.g || a.real).kickoff.localeCompare((b.g || b.real).kickoff));
     const done = list.filter(x => x.g && x.real?.final && !tied(x.real)), right = done.filter(x => rightWinner(x.g, x.real)).length, missing = list.filter(x => !x.g && !x.real.final && !x.real.live && !x.real.off).length;
-    const lead = done.length ? `<p class="smLead">We had the right winner in <b>${right} of ${done.length}</b> finished ${done.length === 1 ? "game" : "games"}.</p>` : "";
+    const lead = done.length ? `Right winner in <b>${right} of ${done.length}</b> finished ${done.length === 1 ? "game" : "games"}` : "";
+    // Games on each tab, counted from the schedule and the saved rows together.
+    const count = k => new Set([...all.filter(g => g.slot === k).map(g => g.espn), ...ix.games.filter(g => slotOf(g) === k).map(g => String(g.espn))]).size || ix.past?.[k]?.length || 0;
+    const nba = st.league === "nba", title = nba ? longDay(pick) : `NFL ${slotName(pick)}`, games = n => `${n} ${n === 1 ? "game" : "games"}`;
     const wait = missing ? `<p class="smNote">${missing === 1 ? "One game isn't" : `${missing} games aren't`} simulated yet. ${st.league === "nba" ? "An NBA game is simulated once its betting line is out, usually on the day of the game." : "NFL games are first simulated about a week before kickoff."}</p>` : "";
     const sims = list.find(x => x.g)?.g.sims, waiting = list.some(x => x.g && !x.real?.final && !x.real?.live);
-    return `<div class="smChips smSlots" role="group" aria-label="${st.league === "nba" ? "Day" : "Week"}">${slots.keys.map(k => `<button type="button" data-slot="${k}" aria-pressed="${k === pick}">${esc(slotName(k))}</button>`).join("")}</div>${lead}${wait}<div class="smGames">${list.map(x => gameRow(x.g, x.real, reports.has(String((x.g || x.real).espn)))).join("")}</div>${waiting ? `<p class="smNote">Games that haven't started show the average score and the fair price to win, from ${sims.toLocaleString()} sims of that game.</p>` : ""}${done.length ? `<p class="smNote">A green box means we picked the right winner, and a red one means we didn't. Finished games show the final score, with the average score we had before the game next to it.</p>` : ""}`;
+    return `${railHtml(slots.keys, pick, k => nba ? [shortDay(k), `${k === dayKey(Date.now()) ? "Today" : weekday(k)}, ${count(k)}`] : [slotName(k).replace("Week", "Wk"), games(count(k))])}${titleHtml(title, `${nba ? "NBA " : ""}Game Simulator, ${games(list.length)}`, lead)}${wait}<div class="smGames">${list.map(x => gameRow(x.g, x.real, reports.has(String((x.g || x.real).espn)))).join("")}</div>${waiting ? `<p class="smNote">Games that haven't started show the average score and the fair price to win, from ${sims.toLocaleString()} sims of that game.</p>` : ""}${done.length ? `<p class="smNote">A green box means we picked the right winner, and a red one means we didn't. Finished games show the final score, with the average score we had before the game next to it.</p>` : ""}`;
   }
   const tied = real => real.home.score === real.away.score, rightWinner = (g, real) => !tied(real) && (g.win.home > g.win.away) === (real.home.score > real.away.score);
   // One game in the list. g: our saved row, real: the same game in the site's schedule. Either can be missing.
   function gameRow(g, real, report = false) {
     const x = g || real, score = real && (real.final || real.live), tenth = v => +v.toFixed(1), ours = g && `${esc(byText(tenth(tenth(g.score[0]) - tenth(g.score[1])), g.home.abbr, g.away.abbr))}, total ${tenth(tenth(g.score[0]) + tenth(g.score[1]))}`;   // from the two scores in the row, so they always add up
-    const head = real?.off ? "Postponed" : real?.final ? `${when(x.kickoff)} · ${/OT/.test(real.text) ? "Final, overtime" : "Final"}` : real?.live ? real.text : real?.tbd && !g ? "Time not set" : when(x.kickoff);
-    const team = (w, i) => `<span class="smTeam">${badge(x[w])}<b>${esc(x[w].name)}</b><span>${g ? num(g.score[1 - i]) : ""}</span><strong>${score ? real[w].score : g ? px(g.win[w], 1 - g.win[w]) : ""}</strong></span>`;
+    const time = real?.tbd && !g ? "Time not set" : when(x.kickoff), status = real?.off ? "Postponed" : real?.final ? /OT/.test(real.text) ? "Final, overtime" : "Final" : real?.live ? `<b class="live">${esc(real.text || "Live")}</b>` : "Scheduled";
+    const lost = w => real?.final && real[w].score < real[w === "home" ? "away" : "home"].score;
+    const team = (w, i) => `<span class="smTeam${lost(w) ? " beaten" : ""}"><i style="background:${clubColor(x[w])}"></i><b>${esc(x[w].name)}</b><span>${g ? num(g.score[1 - i]) : ""}</span><strong>${score ? real[w].score : g ? px(g.win[w], 1 - g.win[w]) : ""}</strong></span>`;
     const verdict = g && real?.final && !tied(real) ? rightWinner(g, real) ? "hit" : "miss" : "";   // a tie is neither
     const meta = !g ? score ? "Not simulated before the game" : real.off ? "" : "Not simulated yet" : real?.final ? `<b class="${verdict}">${{ hit: "✓ Right winner", miss: "✗ Wrong winner" }[verdict] || "Tie"}</b> · we had ${ours}${report ? " · see the report" : ""}` : score ? `We had ${ours}` : `${ours} · ${g.lineups ? "starting lineups in · " : ""}as of ${esc(when(g.as_of))}`;
-    const inside = `<span class="smWhen">${esc(head)}</span>${["away", "home"].map(team).join("")}${meta ? `<span class="smMeta">${meta}</span>` : ""}`;
+    const inside = `<span class="smWhen"><span>${status}</span><span>${esc(time)}</span></span>${["away", "home"].map(team).join("")}${meta ? `<span class="smMeta">${meta}</span>` : ""}`;
     return g ? `<button type="button" class="smGame ${verdict}" data-game="${esc(g.game)}"${report ? ' data-open="report"' : ""}>${inside}</button>` : `<div class="smGame none">${inside}</div>`;
   }
   // Results come from the site's schedule, which its own score check keeps fresh. Redraws the list when a score on it changed.
@@ -952,18 +964,19 @@ const SimPage = (() => {
     if (!days.length && !last) return `<p class="smNote">No simulated games to pick from right now.</p>`;
     const pick = days.includes(st.day) || before[st.day] ? st.day : days.includes(today) ? today : open || last, past = [...new Set([before[pick] ? pick : null, last].filter(Boolean))].sort();
     const name = k => k === dayKey(Date.now() - 864e5) ? "Yesterday" : k === last ? `Last games, ${dayName(k)}` : dayName(k), chips = `<div class="smChips" role="group" aria-label="Day">${[...past, ...days].map(k => `<button type="button" data-day="${k}" aria-pressed="${k === pick}">${esc(name(k))}</button>`).join("")}</div>`;
+    const top = n => chips + titleHtml(`${st.league === "nba" ? "NBA" : "NFL"} Best Plays`, `${longDay(pick)}, ${n} simulated ${n === 1 ? "game" : "games"}`);
     const [tested, saved] = await Promise.all([get("plays.json").catch(() => null), get(picksFile(`days/${pick}.json`)).catch(() => null)]);
     if (before[pick]) {
       const rows = (await Promise.all([...before[pick]].map(id => findRow(ix, id).catch(() => null)))).filter(Boolean), found = new Map(reports.map(r => [r.game, r])), files = new Map(), reps = new Map();
       if (!rows.length) throw Object.assign(new Error("Check your connection."), { missing: true });
       await Promise.all(rows.flatMap(g => [get(g.file).then(d => files.set(g.game, d)).catch(() => null), found.has(g.game) ? get(found.get(g.game).file).then(r => reps.set(g.game, r)).catch(() => null) : null]));
       const stat = PROPS[leagueOf(rows[0])].includes(st.prop) ? st.prop : null;
-      return chips + doneHtml(pick, rows, dayDone(rows, files, reps, saved, stat), tested, stat);
+      return top(rows.length) + doneHtml(pick, rows, dayDone(rows, files, reps, saved, stat), tested, stat);
     }
     const rows = ix.games.filter(g => dayKey(g.kickoff) === pick), files = (await Promise.all(rows.map(g => get(g.file).catch(() => null)))).filter(Boolean);
     if (!files.length) throw Object.assign(new Error("Check your connection."), { missing: true });
     const times = files.map(d => d.meta.as_of).sort(), foot = `<p class="smFoot">${files.length} ${files.length === 1 ? "game" : "games"} · oldest run ${esc(when(times[0]))} · ${files[0].meta.sims.toLocaleString()} sims each</p>`;
-    return `${chips}${files.length < rows.length ? `<p class="smAlert">${rows.length - files.length} of ${rows.length} games couldn't be loaded, so these lists miss their players.</p>` : ""}<div class="smGrid">${aboveCard(files, foot, tested)}${leadersCard(files, foot)}${gapsCard(files, saved, foot, tested)}</div>`;
+    return `${top(files.length)}${files.length < rows.length ? `<p class="smAlert">${rows.length - files.length} of ${rows.length} games couldn't be loaded, so these lists miss their players.</p>` : ""}<div class="smGrid">${aboveCard(files, foot, tested)}${leadersCard(files, foot)}${gapsCard(files, saved, foot, tested)}</div>`;
   }
 
   // ---------- against the book ----------
@@ -1059,11 +1072,10 @@ const SimPage = (() => {
     const mine = ++turn;
     if (!["replay", "yours"].includes(st.tab) || st.player || st.top !== "games") stop();
     let head = "", body, sample = false;
-    const nav = `<div class="smTabs main" role="group" aria-label="Simulator"><button type="button" data-top="games" ${st.top === "games" ? 'aria-current="page"' : ""}>Games</button><button type="button" data-top="plays" ${st.top === "plays" ? 'aria-current="page"' : ""}>Best plays</button><button type="button" data-top="record" ${st.top === "record" ? 'aria-current="page"' : ""}>Track record</button></div><div class="smSeg smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.league === k}">${t}</button>`).join("")}</div>`;
-    if (!root.firstChild) root.innerHTML = `<h1>Game Simulator</h1><p class="smNote" role="status">Loading…</p>`;
+    if (!root.firstChild) root.innerHTML = `${st.game && st.top === "games" ? "" : topBar()}<p class="smNote" role="status">Loading…</p>`;
     charts.clear();
     try {
-      if (st.top === "record") { const [x, saved] = await Promise.all([get("record.json"), get(picksFile("record.json")).catch(() => null)]); sample = x.sample; body = savedHtml(saved) + recordHtml(x); }
+      if (st.top === "record") { const [x, saved] = await Promise.all([get("record.json"), get(picksFile("record.json")).catch(() => null)]); sample = x.sample; body = titleHtml(`${st.league === "nba" ? "NBA" : "NFL"} Track Record`, "How the simulator's saved picks and projections have done") + savedHtml(saved) + recordHtml(x); }
       else if (st.top === "plays") { const ix = await get("index.json"); sample = ix.sample; body = await playsHtml(ix); }
       else {
         const ix = await get("index.json"), row = st.game ? await findRow(ix, st.game) : null; sample = ix.sample;
@@ -1086,10 +1098,11 @@ const SimPage = (() => {
     }
     if (mine !== turn) return;
     const focus = document.activeElement && root.contains(document.activeElement) ? Object.entries(document.activeElement.dataset)[0] : null;
-    root.innerHTML = `${st.game && st.top === "games" ? "" : `<h1>Game Simulator</h1>${nav}`}${sampleBar(sample)}${head}${body}<p class="smNote smEnd">Every number is a chance or a range from simulated games, not a sure thing. Data: ${st.league === "nba" ? `<a href="https://sportsdataverse.org" rel="noopener">SportsDataverse</a> (CC BY 4.0), ESPN, DraftKings` : "nflverse, FTN Data, ESPN, Open-Meteo"}.</p>`;
+    root.innerHTML = `${st.game && st.top === "games" ? "" : topBar()}${sampleBar(sample)}${head}${body}<p class="smNote smEnd">Every number is a chance or a range from simulated games, not a sure thing. Data: ${st.league === "nba" ? `<a href="https://sportsdataverse.org" rel="noopener">SportsDataverse</a> (CC BY 4.0), ESPN, DraftKings` : "nflverse, FTN Data, ESPN, Open-Meteo"}.</p>`;
     if (focus) root.querySelector(`[data-${focus[0]}="${CSS.escape(focus[1])}"]`)?.focus({ preventScroll: true });
+    if (st.game && st.top === "games" && !st.player) globalThis.jumpBar?.(root);
     try { paint(); drawReplay(); } catch (e) { if (!renew?.()) throw e; return; }
-    for (const b of root.querySelectorAll(".smChips [aria-pressed=true]")) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 40;
+    for (const b of root.querySelectorAll(":is(.smChips,.smSlots) [aria-pressed=true]")) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 40;
     if (top) window.scrollTo(0, 0);
   }
   function go(next, top = true) { const before = hash(); Object.assign(st, next); if (hash() !== before) changed?.(hash()); return draw({ top }); }
@@ -1098,7 +1111,7 @@ const SimPage = (() => {
     const b = e.target.closest("button"); if (!b || !root.contains(b)) return;
     const d = b.dataset;
     if (d.league) go({ league: d.league, game: null, player: null, tab: "game", record: "all", prop: "all", day: null, slot: null });
-    else if (d.slot) go({ slot: d.slot }, false);
+    else if (d.slot || d.step) go({ slot: d.slot || d.step }, false);
     else if (d.top) go({ top: d.top, game: null, player: null, tab: "game", at: 0, sim: 0 });
     else if (d.game) go({ game: d.game, tab: d.open || "game", player: null, at: 0, sim: 0, target: "margin" });
     else if (d.tab) { if (d.tab !== st.tab) stop(); go({ tab: d.tab, player: null }); }

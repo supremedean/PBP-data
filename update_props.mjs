@@ -1,5 +1,5 @@
 // Saves DraftKings player lines and injury reports from ESPN for the Props tab.
-//   data/props.json         upcoming games: current line, prices, alternate lines, movement
+//   data/props.json         upcoming games: current line, prices, alternate lines, movement, and when each game's were last read
 //   data/injuries.json      league injury lists
 //   data/lines/<month>.json last listed line for finished games, used to grade the model
 import fs from "node:fs";
@@ -24,7 +24,7 @@ async function lines(lg, id) {
   return M.parseProps(lg, items);
 }
 const raw = fs.readFileSync("data/schedule.js", "utf8"), schedule = JSON.parse(raw.slice(raw.indexOf("push(") + 5, raw.lastIndexOf(")")));
-const before = load("data/props.json", { games: {} }), next = { updated: new Date(NOW).toISOString(), games: {} }, injuries = { updated: next.updated };
+const before = load("data/props.json", { games: {} }), next = { updated: new Date(NOW).toISOString(), games: {}, read: {} }, injuries = { updated: next.updated };
 let failed = 0;
 for (const lg of Object.keys(LEAGUES)) {
   const [sport, league, bucket, days] = LEAGUES[lg], all = Object.values(schedule[bucket] || {}).flat(), names = new Map();
@@ -37,7 +37,12 @@ for (const lg of Object.keys(LEAGUES)) {
   const upcoming = all.filter(g => { const t = Date.parse(g.startUtc); return g.statusName === "STATUS_SCHEDULED" && t > NOW && t < NOW + days * 864e5; });
   await pool(upcoming, 4, async g => {
     let found;
-    try { found = await lines(lg, g.id); } catch (err) { failed++; if (before.games[g.id]) next.games[g.id] = before.games[g.id]; return; }
+    try { found = await lines(lg, g.id); } catch (err) {
+      failed++;
+      // The old lines stay, with the time they were really read. A game saved before read times has none.
+      if (before.games[g.id]) { next.games[g.id] = before.games[g.id]; if (before.read?.[g.id]) next.read[g.id] = before.read[g.id]; }
+      return;
+    }
     const was = new Map((before.games[g.id]?.lines || []).map(l => [l.id + "|" + l.stat, l])), list = [];
     for (const [key, p] of Object.entries(found)) {
       const who = names.get(p.id);
@@ -46,7 +51,9 @@ for (const lg of Object.keys(LEAGUES)) {
       if (p.line !== null && (!last || last[1] !== p.line || last[2] !== p.over || last[3] !== p.under)) moves.push([next.updated, p.line, p.over, p.under]);
       list.push({ id: p.id, name: who[0], team: who[1], stat: p.stat, line: p.line, open: p.open ?? null, over: p.over ?? null, under: p.under ?? null, alts: p.alts, moves: moves.slice(-12) });
     }
-    if (list.length) next.games[g.id] = { lg, at: g.startUtc, lines: list.sort((a, b) => a.name.localeCompare(b.name) || a.stat.localeCompare(b.stat)) };
+    if (!list.length) return;
+    next.games[g.id] = { lg, at: g.startUtc, lines: list.sort((a, b) => a.name.localeCompare(b.name) || a.stat.localeCompare(b.stat)) };
+    next.read[g.id] = next.updated;
   });
   // Last listed lines for finished games, newest first, a batch each run.
   const files = new Map(), month = g => g.startUtc.slice(0, 7), file = m => { if (!files.has(m)) files.set(m, { data: load(`data/lines/${m}.json`, {}), changed: false }); return files.get(m); };
@@ -61,6 +68,7 @@ for (const lg of Object.keys(LEAGUES)) {
   for (const [m, f] of files) if (f.changed) save(`data/lines/${m}.json`, "{\n" + Object.keys(f.data).sort().map(id => JSON.stringify(id) + ":" + JSON.stringify(f.data[id])).join(",\n") + "\n}\n");
   console.log(`${lg}: ${Object.values(next.games).filter(g => g.lg === lg).length} of ${upcoming.length} upcoming games with lines, ${old.length} older games checked, ${injuries[lg]?.length || 0} injuries`);
 }
-save("data/props.json", `{"updated":${JSON.stringify(next.updated)},"months":${JSON.stringify(fs.existsSync("data/lines") ? fs.readdirSync("data/lines").filter(n => n.endsWith(".json")).map(n => n.slice(0, -5)).sort() : [])},"games":{\n${Object.keys(next.games).sort().map(id => JSON.stringify(id) + ":" + JSON.stringify(next.games[id])).join(",\n")}\n}}\n`);
+save("data/props.json", `{"updated":${JSON.stringify(next.updated)},"months":${JSON.stringify(fs.existsSync("data/lines") ? fs.readdirSync("data/lines").filter(n => n.endsWith(".json")).map(n => n.slice(0, -5)).sort() : [])},"read":${JSON.stringify(Object.fromEntries(Object.entries(next.read).sort()))},
+"games":{\n${Object.keys(next.games).sort().map(id => JSON.stringify(id) + ":" + JSON.stringify(next.games[id])).join(",\n")}\n}}\n`);
 save("data/injuries.json", JSON.stringify(injuries));
 console.log(`Props saved${failed ? `, ${failed} requests failed` : ""}`);

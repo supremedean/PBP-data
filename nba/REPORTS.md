@@ -101,6 +101,12 @@ Fitted by hand on 2023-24 to 2025-26, then run once on the 453 games of 2026-27 
 
 This was the fourth look at 2026-27. Finals of 4 to 6 points are now a little too common, 18% against 15%.
 
+## Day-to-day players could not sit out (fixed 2026-12-26)
+
+A team's eight likeliest players always got in, so that a side never runs out of men. A player's injury status was mixed into that ranking, so a day-to-day starter given an 85% chance could play in every simulated game. On 2026-12-26 the Wizards' file showed Kyshawn George and Anthony Davis at 100%. Injuries are now drawn first, and the eight are taken from those who can play. Rerun that afternoon, the two came out at 86%, and teammates pick up the minutes when one sits.
+
+Games without a listed player are simulated exactly as before, seed for seed. The backtest has no such players, because it treats injuries as known, so its numbers don't change. The 85%, 60% and 35% themselves are still guesses.
+
 ## Known gaps
 
 - Stars are still about 1 point low and heavy minutes about 2.7 minutes high (the few players simulated at 36 or more).

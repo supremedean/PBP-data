@@ -11,11 +11,13 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from feeds import saved as feed
+
 from ..backtest.players import finished
 from ..calibrate import trust as belief
 from ..engine.cast import CODES
 from ..features import context
-from ..ingest.ids import normalize, team as nflverse_team
+from ..ingest.ids import normalize
 from ..ingest.store import Store
 from ..project import project
 from ..timeutil import iso, utc
@@ -56,20 +58,13 @@ def site_game(espn, path=ROOT / "data" / "schedule.js"):
 
 
 def book_lines(espn, players, abbr, at, path=ROOT / "data" / "props.json", costs=(None, {})):
-    """DraftKings lines the site had saved by `at`, matched to our players by team and name. `costs` comes from sim/prices.py.
+    """DraftKings lines the site had saved by `at`, matched to our players by team and name. Read as shared records, see feeds/CONTRACT.md.
 
-    A price for another line than the one we show is left out.
+    `costs` comes from sim/prices.py. A price for another line than the one we show is left out.
     """
-    saved = json.loads(path.read_text(encoding="utf-8"))["games"].get(str(espn), {}) if path.exists() else {}
-    ids, out, missed = {(abbr[p["team"]], normalize(p["name"])): p["id"] for p in players}, {}, set()
-    for x in saved.get("lines", []):
-        seen = [m for m in x["moves"] if utc(m[0]) <= at and m[1] is not None]
-        who = ids.get((nflverse_team(x["team"]), normalize(x["name"])))
-        if not who:
-            missed.add(x["name"])
-        elif seen:
-            t, value, over, under = seen[-1]
-            out[(who, x["stat"])] = {"value": value, "open": x.get("open"), "at": iso(utc(t)), "book": "DraftKings", "price": [over, under] if over and under else None}
+    saved = json.loads(path.read_text(encoding="utf-8"))["games"] if path.exists() else {}
+    espn = str(espn)
+    out, missed = feed.nfl_lines(feed.history({"games": {espn: saved[espn]}} if espn in saved else {}, {}), players, abbr, at)
     names = {}
     for p in players:
         names.setdefault(normalize(p["name"]), []).append(p["id"])
@@ -83,7 +78,7 @@ def book_lines(espn, players, abbr, at, path=ROOT / "data" / "props.json", costs
             shown = out[(who[0], stat)] = {"value": line, "open": None, "at": when, "book": "DraftKings", "price": None}
         if shown and shown["value"] == line:
             shown["price"] = [over, under]
-    return out, sorted(missed)
+    return out, missed
 
 
 def people(cast):
