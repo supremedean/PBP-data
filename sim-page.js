@@ -22,7 +22,7 @@ const SimPage = (() => {
   }
   // American odds. Every price the site works out from a chance goes through betAt, so nothing else should convert one.
   const isPrice = v => Number.isFinite(v) && Math.abs(v) >= 100, implied = v => v < 0 ? -v / (100 - v) : 100 / (v + 100), pays = v => v < 0 ? 100 / -v : v / 100;
-  const odds = v => v == null ? "—" : (v < 0 ? "−" : "+") + Math.abs(v).toLocaleString("en-US");
+  const odds = v => v == null ? "—" : (v < 0 ? "−" : "+") + Math.abs(v);
   // Prices are worked out and written in odds.js, for the whole site.
   const { betAt, html: px, text: pxText } = typeof Odds === "undefined" ? require("./odds.js") : Odds;
   // The average result of betting 1 at a price, or null without one.
