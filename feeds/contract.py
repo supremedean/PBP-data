@@ -19,7 +19,7 @@ MARKETS = {**PROPS, **OTHER}
 PERIODS = ("game", "1H", "2H", "1Q", "2Q", "3Q", "4Q")
 PAIRS = ({"over", "under"}, {"home", "away"}, {"yes", "no"})
 SOURCES = ("espn", "the-odds-api", "nflverse")
-FLAGS = ("after_start", "stale", "one_sided", "sides_inferred", "unmatched", "closing_unproven", "synthetic")
+FLAGS = ("after_start", "stale", "one_sided", "sides_inferred", "unmatched", "closing_unproven", "no_read_time", "synthetic")
 # Proposed limits on the age of a read, to be tuned once the update job's real timing is known.
 STALE, STALE_NEAR, NEAR = timedelta(hours=6), timedelta(minutes=90), timedelta(hours=2)
 
@@ -49,7 +49,10 @@ def fair(record):
 
 def age_flags(record, at):
     """The flags that depend on when the record is used. `at` is the consumer's as-of time."""
-    start, read, at = utc(record["event"]["start_utc"]), utc(record["source_updated_utc"] or record["retrieved_utc"]), utc(at)
+    when = record["source_updated_utc"] or record["retrieved_utc"]
+    if not when:
+        return []
+    start, read, at = utc(record["event"]["start_utc"]), utc(when), utc(at)
     flags = []
     if read >= start:
         flags.append("after_start")
@@ -60,7 +63,7 @@ def age_flags(record, at):
 
 def usable(record, at):
     """Whether a pregame run dated `at` may use it: read by then, before the start, fresh, and matched to a subject."""
-    if utc(record["retrieved_utc"]) > utc(at):
+    if not record["retrieved_utc"] or utc(record["retrieved_utc"]) > utc(at):
         return False
     return not {"after_start", "stale", "unmatched"} & {*record["flags"], *age_flags(record, at)}
 
@@ -68,8 +71,8 @@ def usable(record, at):
 def problems(record):
     """What is wrong with a record. An empty list means it follows the contract."""
     out = []
-    need = {"schema", "sport", "event", "subject", "market", "name", "raw_key", "alternate", "period", "settlement", "book", "outcomes",
-            "source", "source_updated_utc", "retrieved_utc", "snapshot", "flags"}
+    need = {"schema", "sport", "event", "subject", "market", "name", "raw_key", "alternate", "period", "settlement", "book", "open_line",
+            "outcomes", "source", "source_updated_utc", "retrieved_utc", "snapshot", "flags"}
     if set(record) != need:
         return [f"fields missing or unknown: {sorted(need ^ set(record))}"]
     if record["schema"] != SCHEMA or record["sport"] not in ("nfl", "nba"):
@@ -78,7 +81,7 @@ def problems(record):
         out.append("market or name")
     if record["period"] not in PERIODS or record["source"] not in SOURCES or set(record["flags"]) - set(FLAGS):
         out.append("period, source or flags")
-    if not record["event"].get("id") or not record["event"].get("start_utc") or not record["retrieved_utc"] or not record["snapshot"]:
+    if not record["event"].get("id") or not record["event"].get("start_utc") or not (record["retrieved_utc"] or "no_read_time" in record["flags"]) or not record["snapshot"]:
         out.append("event, retrieval time or snapshot")
     subject = record["subject"]
     if subject.get("type") not in ("player", "team", "game"):
