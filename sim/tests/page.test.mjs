@@ -226,6 +226,12 @@ test("best plays skip players without enough games, a price or a likely role", (
   const [g] = P.gaps([nba]); assert.equal(g.over, false); near(g.sim, .6, 1e-9); near(g.book, .45, 1e-9); assert.equal(g.price, 105);
 });
 
+test("props the book reprices stay off the edges until there is a price", () => {
+  const x = (raw, price) => ({ mean: 3, q: [1, 2, 3, 4, 5], from: 2, n: [1, 0, 1], line: { value: 2.5, over: .5, push: 0, raw, price } }), make = stats => [{ meta: { league: "nfl" }, players: [{ id: "a", p_play: 1, stats }] }];
+  for (const s of ["REC", "PASSTD", "INT"]) { assert.equal(P.gaps(make({ [s]: x(.9) })).length, 0); assert.equal(P.gaps(make({ [s]: x(.9, [-150, 120]) })).length, 1); }
+  assert.equal(P.gaps(make({ REC: x(.9), RECY: x(.6) }))[0].stat, "RECY");
+});
+
 test("best plays links", () => {
   assert.deepEqual(P.readHash("#sim/plays"), { league: "nfl", top: "plays" });
   assert.deepEqual(P.readHash("#sim/nba/plays"), { league: "nba", top: "plays" });
@@ -247,6 +253,16 @@ test("the live record says how little a few picks prove, and leaves returns blan
   assert.match(a, /10 picks can't show whether this beats the book/); assert.match(a, /no prices/); assert.match(a, /Dec 25, 2026/); assert.doesNotMatch(a + b, /undefined|NaN/);
   assert.match(b, /made money by more than luck/); assert.match(b, /52% to 59%/); assert.match(b, /difference could be luck/); assert.match(b, /\+4\.0¢/);
   assert.match(P.savedHtml(null), /None have been graded yet/); assert.match(P.savedHtml({ groups: {} }), /None have been graded yet/);
+});
+
+test("how they play: standouts with their place, shares of the ball, and no promise", () => {
+  for (const [d] of games) {
+    const html = P.profileCard(d, ""), [away, home] = html.split('<h3 class="smClub">').slice(1);
+    assert.match(home, /points a game, 2nd highest/); assert.match(home, /Plays fast<small>[\d.]+ seconds between snaps<\/small><\/span><b>2nd lowest/); assert.match(home, /Rarely throws deep<small>\d+% of throws go 20\+ yards<\/small><\/span><b>lowest/);
+    assert.match(away, /Nothing stands out/); assert.match(away, /has started 3 of the team's 15 games/); assert.doesNotMatch(home.split("<details")[0], /has started/);
+    assert.match(html, /TE 1 18% \(out\)/); assert.match(html, /didn't play/); assert.match(html, /not a prediction/); assert.match(html, /FTN Data/);
+    assert.ok(!/undefined|NaN|null/.test(html));
+  }
 });
 
 test("who's out: how long, both records, and how few games they rest on", () => {

@@ -9,13 +9,14 @@ Every prediction with a bet behind it, saved before the game starts and graded a
 | `results/<season>-wk<week>.csv` | One row per graded pick with everything about it. This is the table to open in a spreadsheet |
 | `locks.jsonl` | A fingerprint of each game's picks when they were graded. Grading stops if a file no longer matches |
 | `record.json` | Totals for the Track record page, from live picks only |
-| `versions.jsonl` | Every version of the correction, and every comparison between two of them |
+| `versions.jsonl` | Every version of the correction (`priced` is the pair for the props the book reprices), and every comparison between two of them |
 
 ## Rules
 
 - **Locked at kickoff.** Each run before the game rewrites its file, so the last run before kickoff is the official pick. After kickoff nothing writes to it.
 - **First published.** `first` keeps the first line, our chance and the prices from the first time each bet was published. It is never replaced.
 - **The day's ten.** One prop per player, by how far the simulator on its own is from the book. A pick stays, with its rank, once its game starts. Later runs only fill the other places, so a day never has more than ten.
+- **Props the book reprices are left off.** On catches, passing touchdowns and interceptions the book often changes the price instead of the line, so without prices they can look like edges when they aren't. They are still saved and graded, but get no place on a list until the feed has their prices (`sim/priced.py`). In force from the first run after 2026-12-26 04:00 UTC; picks locked before that keep their places.
 - **A game's top props** (`rank`) follow the same rule, up to ten.
 - **Missing prices stay null.** The free feed has no NFL prop prices. `book` is null then too. Only in `days`, where the list needs a number to rank by, `book` is 0.5 for a line without prices.
 - **`how`** is `live`, or `rebuilt` for games that started before this existed. Their numbers come from the last file published before kickoff. They have no ranks and no game prices, because neither was saved. Replayed games are never stored here.
@@ -24,14 +25,14 @@ Every prediction with a bet behind it, saved before the game starts and graded a
 
 | Column | Meaning |
 |---|---|
-| `id` | `prop|player|stat`, `spread`, `total`, `winner` or `first_td|player` |
+| `id` | `prop|player|stat`, `spread`, `total`, `winner`, `first_td|player`, or for the NBA `first_basket|player` and `double_double|player` |
 | `side`, `line` | The bet: over, under, home, away or yes. A spread's line belongs to the picked team |
 | `price`, `other` | American odds for the picked side and for the other side |
 | `sim` | The simulator's own chance of the picked side, pushes left out |
 | `win`, `lose` | Corrected chances. What is missing from 1 is a push. The simulator has no correction for games and first touchdowns, so there they are its own |
 | `book` | The book's chance of the picked side with its cut removed |
 | `mean`, `own` | Projection after and before the correction. For spreads and winners it is the home margin |
-| `p_play` | Chance that he plays. All of a player's chances assume he does |
+| `p_play` | Chance that he plays, or that he starts for `first_basket`. All of a player's chances assume he does |
 | `open` | The book's opening line |
 | `rank` | Place in the game's top ten |
 | `model` | First touchdown only: the chance from the first touchdown model |
@@ -41,7 +42,7 @@ Every prediction with a bet behind it, saved before the game starts and graded a
 
 ## Results
 
-`result` is won, lost, push or void. A player who didn't play is void. `returned` is what a $1 bet won or lost, blank without a price. `close` is the last line seen before kickoff (NFL), or the line of the last run (NBA).
+`result` is won, lost, push or void. A player who didn't play is void, and so is a first basket bet on one who didn't start. `returned` is what a $1 bet won or lost, blank without a price. `close` is the last line seen before kickoff (NFL), or the line of the last run (NBA).
 `moved` is 1 when the line went the way we leaned when we first published the bet, -1 when it went the other way. `projection` holds the first touchdown model's chance on `first_td` rows.
 Rows are only added. When a league corrects a stat, a new row with the same `game` and `id` follows, marked `correction`, and the last one counts. The NFL is checked again for 8 days and the NBA for 3.
 

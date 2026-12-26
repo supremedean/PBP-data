@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
+from sim.priced import PRICED, numbers
 from sim.timeutil import EASTERN, UTC, iso, utc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -112,7 +113,7 @@ def prop_rows(main, first):
                         "price": a if over else b, "other": b if over else a, "sim": r(sim if over else 1 - sim), "win": r(line["over"] if over else under), "lose": r(under if over else line["over"]),
                         "book": None if book is None else r(book if over else 1 - book), "mean": x["mean"], "own": (line.get("own") or {}).get("mean"), "p_play": p["p_play"], "open": line.get("open"), "rank": None, "model": None,
                         "first": first.get(f"prop|{p['id']}|{stat}") or [main["meta"]["as_of"], line["value"], r(shown), a, b, "over" if over else "under"],
-                        "_gap": gap, "_list": p["p_play"] >= PLAYS and (book is not None and b is not None if nba else stat in LISTED)})
+                        "_gap": gap, "_list": p["p_play"] >= PLAYS and (book is not None and b is not None if nba else stat in LISTED and (stat not in PRICED or b is not None))})
     # Up to ten for the game, one per player, by the size of the disagreement.
     best = {}
     for x in sorted((x for x in out if x["_list"]), key=lambda x: -x["_gap"]):
@@ -164,6 +165,20 @@ def first_td_rows(main, model, first):
     return out
 
 
+def yes_rows(main, first):
+    """NBA players' chances of the first basket, if they start, and of a double-double, if they play."""
+    out = []
+    for p in main["players"]:
+        for kind, stat in (("first_basket", "FIRSTFG"), ("double_double", "DD")):
+            x, key = p.get(kind), f"{kind}|{p['id']}"
+            if not x:
+                continue
+            own = x.get("raw", x["p"])
+            out.append({**dict.fromkeys(COLUMNS), "id": key, "kind": kind, "player": p["id"], "name": p["name"], "team": main["meta"][p["team"]]["abbr"], "stat": stat, "side": "yes", "price": x["price"],
+                        "sim": own, "win": x["p"], "lose": r(1 - x["p"]), "p_play": x.get("starts", p["p_play"]), "first": first.get(key) or [main["meta"]["as_of"], None, x["p"], x["price"], None, "yes"]})
+    return out
+
+
 def dump(head, rows):
     """One row per line, so a change shows up as the rows that changed."""
     tight = lambda x: json.dumps(x, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
@@ -189,8 +204,8 @@ def seen_before(league, site, main, saved):
         return {f"prop|{k}": [*v, None, None, None] for k, v in (load(site / "past" / f"{m['espn']}.json") or {}).get("first", {}).items()}
     old = (load(site / f"{m['season']}-wk{m['week']:02d}" / "first.json") or {}).get(m["game"], {})
     # The correction leans a little to the under, so the simulator's own lean flips at its `lift`, not at even.
-    even = 1 / (1 + math.exp(-((m.get("trust") or {}).get("lift") or 0)))
-    return {f"prop|{k}": [*v, None, None, "over" if v[2] > even else "under"] for k, v in old.items()}
+    even = lambda k: 1 / (1 + math.exp(-numbers(m.get("trust") or {}, k.split("|")[1])[0]))
+    return {f"prop|{k}": [*v, None, None, "over" if v[2] > even(k) else "under"] for k, v in old.items()}
 
 
 def place(league, main):
@@ -220,6 +235,8 @@ def save_game(league, main, odds, at, home=HOME, site=None, how="live"):
     rows = prop_rows(main, first) + game_rows(main, odds, first)
     if league == "nfl":
         rows += first_td_rows(main, load(ROOT / "data" / "firsttd" / f"{m['season']}-wk{m['week']:02d}" / f"{m['game']}.json"), first)
+    else:
+        rows += yes_rows(main, first)
     if how != "live":  # nobody saw a list for these games
         for x in rows:
             x["rank"] = None

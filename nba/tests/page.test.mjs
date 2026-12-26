@@ -56,3 +56,13 @@ test("the game page shows edges with a warning that they have lost money", () =>
   assert.match(said, /<th scope="col">Bet at/); assert.match(said, /Warning: bets like these have lost money\.<\/b> We tested them on 2,205 games from 2023-24 to 2026-27.*−5\.0¢ on spreads, −2\.9¢ on totals and −11\.9¢ on picking winners.*not a pick/s);
   assert.doesNotMatch(P.oddsHtml(d, odds, {}, null), /Warning/);
 });
+
+test("first basket and double-double prices show what they assume", () => {
+  const [named, likely] = games.map(P.firstsHtml);
+  assert.match(named, /Both starting lineups are in/); assert.match(named, /DraftKings had no prices on first baskets or double-doubles/);
+  assert.match(likely, /Starters aren't confirmed yet/); assert.match(likely, /book \+450/); assert.match(likely, /These aren't picks/);
+  for (const h of [named, likely]) { assert.match(h, /refunds a bet on a player who doesn't start/); assert.doesNotMatch(h, /NaN|undefined|null|%<\/b>/); }
+  const p = games[0].players.find(p => p.first_basket);
+  assert.ok(named.includes(`<b>${P.odds(P.betAt(p.first_basket.p, 1 - p.first_basket.p))}</b>`));
+  assert.equal(P.firstsHtml({ ...games[0], players: games[0].players.map(({ first_basket, double_double, ...p }) => p) }), "");
+});

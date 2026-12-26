@@ -62,7 +62,7 @@ A distribution with a market line also has `line`:
 | Key | Contents |
 |---|---|
 | `schema`, `sample` | 1, and true for made-up data |
-| `meta` | `game`, `espn`, `season`, `week`, `kickoff`, `as_of`, `sims`, `seed`, `versions`, `neutral`, `venue`, `roof`, `home` and `away` (`abbr`, `name`, `color`), `market` (`home_by`, `total`, `at`, `book`), `weather` (`at` is when that forecast was made, which can be before this run if the weather service did not answer), `trust` (the correction toward the book, or null when it was not applied), `out` (`name`, `team`, `pos`, `status`), `unused` (inputs shown but not used in the projection), optional `inactives` (`at`, `home` and `away` lists of names) |
+| `meta` | `game`, `espn`, `season`, `week`, `kickoff`, `as_of`, `sims`, `seed`, `versions`, `neutral`, `venue`, `roof`, `home` and `away` (`abbr`, `name`, `color`), `market` (`home_by`, `total`, `at`, `book`), `weather` (`at` is when that forecast was made, which can be before this run if the weather service did not answer), `trust` (the correction toward the book: `lift` and `trust`, and in `priced` the pair for catches, passing touchdowns and interceptions; null when it was not applied), `out` (`name`, `team`, `pos`, `status`), `unused` (inputs shown but not used in the projection), optional `inactives` (`at`, `home` and `away` lists of names) |
 | `win` | `home`, `away`, `tie`, adding to 1, and `overtime` |
 | `margin`, `total` | Distributions, home minus away for margin. `line.over` on margin means the home team covers |
 | `score` | `home` and `away` distributions |
@@ -80,6 +80,10 @@ A distribution with a market line also has `line`:
 `{id, name, pos, group, status, injury, usual, missed, last_week, with, without, neither, other_qb, work}`. `usual` is his share of his side's snaps, `missed` the games in a row he has missed so far. `with` and `without` are the club's games this season with and without him,
 `{games, record: [won, lost, tied], points, allowed, yards_per_play, pass_share}`; yards are the opponent's for a defender, and `without` is null when there are none. `neither` counts games he only played a small part of, and `other_qb` the games without him that had another starting quarterback.
 `work` is `{stat: "targets"|"carries", own, moved: [{id, name, with, with_games, without, without_games}]}`, per game. `long` holds regulars with fewer than two games for the club this season, `others` names of the rest. The model reads none of this.
+
+**How they play** (`profile`, NFL only, optional, from three finished games on): `teams` is how many were ranked, `lately` how many games "recent" covers. `home` and `away` are each `{games, offense, defense, ball, starts}`.
+`offense` and `defense` map a stat to `[value, place, league average]`, place 1 being the highest value. They are plain season numbers, not adjusted for opponents. `ball.targets` and `ball.carries` list
+`{id, name, pos, out, games, share, recent}`: `out` if he is ruled out, doubtful or on a reserve list, his share of the team's total in the games he played this season, and in the team's last `lately` games (null if he played in none). `starts` counts games per starting quarterback. The model reads none of this. `play_action` and `blitz` come from FTN Data via nflverse (CC BY-SA 4.0) and need that credit.
 
 **Team stats:** `PLAYS ATT CMP PASSY RUSH RUSHY SACK TO FD`. `PASSY` is before sack yards, so it equals the receivers' total.
 
@@ -163,10 +167,11 @@ Written by hand with `python -m sim.backtest.edges <score files> --out data/sim/
 `data/sim-nba/` has the same layout, written by `nba/export.py`, and the page tells the two apart by `meta.league` (`"nba"`) and by game ids that start with `nba-`. What differs:
 
 - `kickoff` is the tip. `meta.lineups` (and `lineups` in the list) is true when the run used both announced starting fives. `meta.out[]` adds `injury` and `minutes`, his average over the team's last five games.
-- No weather, snaps, first touchdown or `setup`.
+- No weather, snaps, first touchdowns or `setup`.
 - Replay files hold 24 sims. `kinds` names the events and `codes[]` is `[side, kind, n]`: n is the points of a basket or a missed shot, and made + 10 x shots for free throws. Per sim, `k` is the code, `c` the seconds since the event before (or the start of the period), `a` the player's place in `names` and `w` the home team's chance of winning after it, in 90ths. The simulator has no shot locations, so the page makes them up and says so.
 - Player stats are MIN, PTS, REB, AST, 3PM, PRA, P+R, P+A, R+A, STL, BLK and TOV. `players[].minutes` is `{projected, recent}`.
 - `line.price` is `[over, under]` in American odds, `line.book_over` the chance in that price without the book's cut, and `line.raw` the simulator's own chance. When only "20 or more" prices exist, the line is the one nearest even and the under price is null. `alts` are `[line, over, push, price of the over]`.
+- `players[].first_basket` is `{p, starts, price}`: the chance that he makes the first field goal if he starts, the share of sims he starts in and DraftKings' price, or null. `players[].double_double` is `{p, raw, price}`: the chance shown, the simulator's own chance and the price. Either is left out when it is close to nothing or not known.
 - `joint.from` is where the first band starts. Lower scores are counted in it.
 - `past/<espn id>.json` keeps every prop's line, prices, raw chance and shown chance from the last run before the tip, plus `first`, the line and chance when we first published them. Game files are deleted after three days; these stay.
 - `graded.json` holds sums per graded game, and `record.json` is rebuilt from it and from `nba/params/backtest.json`. `crps` is null there.

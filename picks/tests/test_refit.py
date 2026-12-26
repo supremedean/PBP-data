@@ -38,6 +38,19 @@ def test_a_version_that_proves_nothing_is_dropped_after_four_weeks(tmp_path):
     assert [x["event"] for x in refit.read(f)] == ["in use", "new", "still waiting", "still waiting", "still waiting", "dropped", "new"]
 
 
+def test_the_nfl_correction_is_judged_with_the_numbers_of_each_prop(tmp_path):
+    import polars as pl
+    rng, stats = np.random.default_rng(2), np.array(["REC", "RECY"] * 3000)
+    raw = rng.uniform(.2, .8, 6000)
+    hit = rng.random(6000) < refit.sigmoid(np.where(stats == "REC", .8, 0) * refit.logit(raw))
+    d = pl.DataFrame({"game_id": [f"g{i // 60}" for i in range(6000)], "kickoff": [week(1)] * 6000, "stat": stats, "p_raw": raw, "hit": hit})
+    old = {"lift": 0., "trust": .4, "props": 9, "last_kickoff": iso(week(-2))}
+    new = {"lift": 0., "trust": 0., "priced": {"lift": 0., "trust": .8}, "props": 9, "last_kickoff": iso(week(0))}
+    f = tmp_path / "v.jsonl"
+    assert refit.nfl(f, old, week(0), d, lambda _: new) is None
+    assert refit.nfl(f, old, week(2), d, lambda _: new) == new
+
+
 def test_too_few_games_never_switch():
     d = refit.compare([.9] * 400, [.5] * 400, np.ones(400), np.repeat(range(5), 80))
     assert d["gap"] < 0 and d["range"] is None

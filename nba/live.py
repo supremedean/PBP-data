@@ -113,14 +113,20 @@ def one(task):
 
 
 def prepare(games, at):
-    """Everything known about each game right now: [(game, sides, context), extra facts, who is out, prop lines]."""
-    from . import feed, features, ingest
+    """Everything known about each game right now: [(game, sides, context), extra facts, who is out, prop lines, what `export.build` takes as extras]."""
+    from . import feed, features, first, ingest
     seasons = range(ingest.CURRENT - 2, ingest.CURRENT + 1)
     ingest.download(seasons, names=("players", "schedule"))
     known = features.load([ingest.CURRENT])[0]["game_id"].to_list()
     extra = feed.finished(at, set(known))
     state, _ = features.latest(seasons, extra)
     hurt, (props_at, board) = feed.injuries(), feed.board()
+    try:
+        ingest.download([ingest.CURRENT], names=("pbp",))
+        starts = first.current(ingest.CURRENT)
+    except Exception:  # first basket chances are an extra: without them the games still go out
+        print(f"::warning::no first basket chances: {traceback.format_exc(limit=2)}", flush=True)
+        starts = None
     out = []
     for g in games:
         lines, sides, facts, missing = board.get(g["game_id"], {}), [], {}, {}
@@ -132,7 +138,7 @@ def prepare(games, at):
             missing[w] = sorted(({**o, "usual": usual.get(o["player"], 0.)} for o in gone), key=lambda o: -o["usual"])
             sides.append((team, rows, feats)); facts |= more
         context = [(t, state.team(state.made, t), state.team(state.allowed, t)) for t, _, _ in sides]
-        out.append(((g, sides, context), facts, missing, lines))
+        out.append(((g, sides, context), facts, missing, lines, {"starts": starts, "prices": feed.specials(g["game_id"])}))
     print(f"{len(known)} games in the release files, {len(extra)} newer ones from ESPN", flush=True)
     return out, props_at
 
@@ -145,7 +151,7 @@ def simulate(jobs, folder, sims=SIMS, workers=None):
     at = now()
     ready, props_at = prepare([j.game for j in jobs], at)
     p, trust = players.params(), export.load_trust()
-    tasks = [(x, dict(p=p, facts=facts, outs=outs, lines=lines, at=iso(at), sims=sims, seed=x[0]["game_id"] % 2 ** 31, trust=trust, props_at=props_at, versions={"code": os.environ.get("GITHUB_SHA", "")[:7]})) for x, facts, outs, lines in ready]
+    tasks = [(x, dict(p=p, facts=facts, outs=outs, lines=lines, at=iso(at), sims=sims, seed=x[0]["game_id"] % 2 ** 31, trust=trust, props_at=props_at, versions={"code": os.environ.get("GITHUB_SHA", "")[:7]}, **extras)) for x, facts, outs, lines, extras in ready]
     done = []
     with ProcessPoolExecutor(min(workers or os.cpu_count(), len(tasks)), mp_context=get_context("spawn")) as pool:
         for (game, result, note), job in zip(pool.map(one, tasks), jobs):
