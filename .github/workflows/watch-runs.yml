@@ -1,0 +1,44 @@
+name: Watch for missed runs
+
+# Starts simulator runs that are due, and keeps one issue labeled run-alert open while something was missed or failed.
+# What counts as late is in sim/watch.py. To stop it, disable this workflow under Actions, or set the repository variable SIM_LIVE to "false".
+
+on:
+  schedule:
+    # GitHub drops many scheduled starts, so there are several an hour. Each takes well under a minute.
+    - cron: '2,17,32,47 * * * *'
+  # Also whenever another job ends, because those starts are not dropped. Waiting simulator runs start it every half hour as well.
+  workflow_run:
+    workflows: [Update PBP Data, First touchdown model, Update tennis, Simulate NFL games, Simulate NBA games]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Send a test alert
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch-runs
+
+jobs:
+  watch:
+    if: vars.SIM_LIVE != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TEST: ${{ inputs.test && '--test' || '' }}
+        run: python3 -m sim.watch --act $TEST

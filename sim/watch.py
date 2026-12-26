@@ -1,0 +1,209 @@
+"""Notices simulator runs that were missed or failed. The watch-runs workflow runs this. Standard library only.
+
+    python -m sim.watch            print what is wrong
+    python -m sim.watch --act      also start runs that are due, and keep one GitHub issue open while something is wrong
+
+GitHub drops many scheduled starts and reports none of them, and a game that can't be simulated leaves no trace on the site. So this
+compares what was published with what was planned, instead of trusting that a run took place.
+
+The issue is assigned to the owner of the repository, so GitHub emails them when it opens, when something new goes wrong and when it closes.
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+from datetime import datetime, timedelta
+
+from nba import live as nba
+
+from . import live, plan
+from .timeutil import EASTERN, UTC, iso, utc
+
+LATE = {"daily": timedelta(minutes=90), "injuries": timedelta(minutes=60), "pregame": timedelta(minutes=15)}   # how long after its planned time a result may take
+NBA_LATE = timedelta(minutes=45)   # the same for the NBA run three hours before the tip
+LOOK_BACK = timedelta(hours=36)    # how long a lost pregame run stays on the list
+FAILED_FOR = timedelta(hours=24)   # and a failed run
+SPACING, HURRY = timedelta(minutes=45), timedelta(minutes=10)   # least time between two starts of the same workflow; the short one close to a game
+LABEL = "run-alert"
+BAD = ("failure", "timed_out", "startup_failure")
+# What each workflow does, and how old its last good run may get. The simulators have no limit here: their games are checked one by one.
+WORKFLOWS = {
+    "sim-run.yml": ("NFL simulator or its grading", None),
+    "nba-run.yml": ("NBA simulator or its grading", None),
+    "update-pbp.yml": ("Site update (scores, lines and injuries)", timedelta(hours=9)),
+    "firsttd.yml": ("First touchdown model", timedelta(hours=30)),
+    "tennis.yml": ("Tennis update", timedelta(hours=30)),
+    "watch-runs.yml": ("This check", None),
+}
+
+
+def when(t):
+    t = t.astimezone(EASTERN)
+    return f"{t:%a %b} {t.day}, {t.hour % 12 or 12}:{t:%M %p} Eastern"
+
+
+def title(row):
+    return f"{row['away']['abbr']} at {row['home']['abbr']}"
+
+
+# ---- what is wrong. Each of these returns {key: sentence}; a key stays the same while the problem does
+
+def nfl_late(games, index, at):
+    """Coming games whose newest planned run should have been published by now."""
+    names, out = {str(r["espn"]): title(r) for r in index["games"]}, {}
+    missed = {}
+    for g in games:
+        past = [s for s in plan.slots(g) if s[0] + LATE[s[1]] <= at]
+        if past and not (g.done and g.done >= past[-1][0]):
+            missed.setdefault(past[-1], []).append(g)
+    for (slot, kind), late in sorted(missed.items()):
+        said = ", ".join(names.get(g.espn, f"ESPN game {g.espn}") for g in late)
+        what = {"daily": "daily run", "injuries": "evening run after the injury reports", "pregame": "pregame run"}[kind]
+        out[f"nfl {iso(slot)}"] = f"NFL {what} planned for {when(slot)} has not been published for {said}."
+    return out
+
+
+def nfl_lost(index, at):
+    """Games that kicked off without a run in their last 90 minutes, or without the inactive list."""
+    out, last = {}, timedelta(minutes=plan.PREGAME[0])
+    for r in index["games"]:
+        kickoff, done = utc(r["kickoff"]), utc(r["as_of"])
+        if not at - LOOK_BACK < kickoff <= at:
+            continue
+        if done < kickoff - last:
+            out[f"nfl lost {r['espn']}"] = f"NFL, {title(r)}: no pregame run. Its picks stand as they were on {when(done)}."
+        elif not r.get("inactives"):
+            out[f"nfl inactives {r['espn']}"] = f"NFL, {title(r)}: the last run, on {when(done)}, did not have the inactive list."
+    return out
+
+
+def nba_late(games, index, at):
+    """NBA games with a line whose run three hours before the tip is missing, or that tipped off without one."""
+    done, out, last = {int(r["espn"]): utc(r["as_of"]) for r in index["games"]}, {}, nba.SLOTS[-1]
+    for g in games:
+        if g["spread"] is not None and at < g["tip"] <= at + last - NBA_LATE and not (g["game_id"] in done and done[g["game_id"]] >= g["tip"] - last):
+            out[f"nba {g['game_id']}"] = f"NBA, {title(g)}: tip-off is {when(g['tip'])}, and the run planned three hours before it has not been published."
+    for r in index["games"]:
+        tip = utc(r["kickoff"])
+        if at - LOOK_BACK < tip <= at and utc(r["as_of"]) < tip - last:
+            out[f"nba {r['espn']}"] = f"NBA, {title(r)}: no run in the last three hours before the tip. Its picks stand as they were on {when(utc(r['as_of']))}."
+    return out
+
+
+def workflow_problems(runs, at):
+    """runs: {workflow file: its newest runs on main, newest first, as GitHub lists them}."""
+    out = {}
+    for file, (name, limit) in WORKFLOWS.items():
+        mine = runs.get(file, [])
+        failed = [r for r in mine if r["conclusion"] in BAD and at - utc(r["created_at"]) < FAILED_FOR]
+        if failed:   # one entry however often it fails, or a game that can't be simulated would send an email every hour
+            out[f"failed {file}"] = f"{name}: {len(failed)} failed run{'s' if len(failed) > 1 else ''} in the last day, the newest on {when(utc(failed[0]['created_at']))}. [What it said]({failed[0]['html_url']})"
+        good = next((utc(r["created_at"]) for r in mine if r["conclusion"] == "success"), None)
+        if limit and mine and (good is None or at - good > limit) and not any(r["status"] != "completed" for r in mine):
+            out[f"old {file}"] = f"{name}: no good run {f'since {when(good)}' if good else 'among its newest runs'}."
+    return out
+
+
+# ---- starting what is due
+
+def should_start(runs, at, close):
+    """Whether to start a workflow that has work: not while one is running or waiting, and not again right after a start that didn't help."""
+    if any(r["status"] != "completed" for r in runs):
+        return False
+    asked = max((utc(r["created_at"]) for r in runs if r["event"] == "workflow_dispatch"), default=None)
+    return asked is None or at - asked >= (HURRY if close else SPACING)
+
+
+def starts(nfl_games, nba_games, nba_index, runs, at):
+    """The simulator workflows to start now."""
+    out = []
+    if plan.LIVE and live.anything_due(nfl_games, at) and should_start(runs["sim-run.yml"], at, any(j.kind == "pregame" for j in plan.due(nfl_games, at))):
+        out.append("sim-run.yml")
+    if nba.LIVE and nba.anything_due(nba_games, nba_index, at) and should_start(runs["nba-run.yml"], at, any(g["tip"] - at < timedelta(hours=1) for g in nba_games)):
+        out.append("nba-run.yml")
+    return out
+
+
+# ---- GitHub
+
+def api(path, method="GET", **body):
+    r = subprocess.run(["gh", "api", "-X", method, f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}", *(["--input", "-"] if body else [])],
+                       input=json.dumps(body) if body else None, capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        raise RuntimeError(f"{method} {path}: {r.stderr.strip()}")
+    return json.loads(r.stdout or "null")
+
+
+def newest_runs():
+    """Runs of each workflow that count for the site: those on main, without the test runs of pull requests."""
+    return {f: [r for r in api(f"actions/workflows/{f}/runs?branch=main&per_page=50")["workflow_runs"] if r["event"] != "pull_request"] for f in WORKFLOWS}
+
+
+def read_keys(body):
+    found = re.search(r"<!-- keys (.*) -->", body or "")
+    return set(json.loads(found[1])) if found else set()
+
+
+def body_of(problems, at):
+    return "\n".join(["Something in the simulator's schedule went wrong. This list is kept up to date, and the issue closes by itself once it is empty.", "",
+                      *(f"- {problems[k]}" for k in sorted(problems)), "", f"Last change {when(at)}. A missed run is started again by itself if there is still time.",
+                      f"<!-- keys {json.dumps(sorted(problems))} -->"])
+
+
+def report(problems, at, call=api, owner=None):
+    """Opens, updates or closes the one alert issue. Comments only on something new, because each comment is an email."""
+    old = next(iter(call(f"issues?labels={LABEL}&state=open&per_page=1")), None)
+    known = read_keys(old["body"]) if old else set()
+    if not old and not problems or old and problems and known == set(problems):
+        return "no change"
+    if not old:
+        call("issues", "POST", title="Simulator runs need a look", body=body_of(problems, at), labels=[LABEL], assignees=[owner] if owner else [])
+        return "opened"
+    here = f"issues/{old['number']}"
+    if not problems:
+        call(f"{here}/comments", "POST", body=f"Nothing is late or failing any more, as of {when(at)}.")
+        call(here, "PATCH", state="closed", state_reason="completed")
+        return "closed"
+    call(here, "PATCH", body=body_of(problems, at))
+    if new := sorted(set(problems) - known):
+        call(f"{here}/comments", "POST", body="\n".join(["New:", "", *(f"- {problems[k]}" for k in new)]))
+        return "added"
+    return "shortened"
+
+
+# ---- the check
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--act", action="store_true", help="start what is due and keep the alert issue")
+    ap.add_argument("--test", action="store_true", help="add a made-up problem, to see whether the alert arrives. The next check clears it")
+    a = ap.parse_args()
+    at, problems = datetime.now(UTC).replace(microsecond=0), {}
+    index, nba_index = live.read_index(live.DATA), nba.read_index(nba.DATA)
+    games, runs = plan.games(at, index), newest_runs()
+    try:
+        from nba import feed
+        nba_games = feed.upcoming(at)
+    except Exception as e:   # ESPN being down must not hide the rest
+        print(f"NBA schedule not available: {e}")
+        nba_games = []
+    if a.act:
+        live.start_site_job(at)
+        for file in starts(games, nba_games, nba_index, runs, at):
+            print("starting", file)
+            subprocess.run(["gh", "workflow", "run", file, "--ref", "main", "-f", "publish=true"], check=True, timeout=60)
+    if plan.LIVE:
+        problems |= nfl_late(games, index, at) | nfl_lost(index, at)
+    if nba.LIVE:
+        problems |= nba_late(nba_games, nba_index, at)
+    problems |= workflow_problems(runs, at)
+    if a.test:
+        problems["test"] = "This is a test of the alert. Nothing is wrong."
+    print("\n".join(problems.values()) or "nothing is late or failing")
+    if a.act:
+        print("issue:", report(problems, at, owner=os.environ.get("GITHUB_REPOSITORY_OWNER")))
+
+
+if __name__ == "__main__":
+    main()

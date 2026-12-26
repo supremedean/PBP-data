@@ -135,6 +135,39 @@ def test_a_waiting_run_also_does_the_daily_run_on_the_way():
     assert ("16:30", "night", "pregame") in runs
 
 
+def test_a_start_shortly_before_the_evening_run_waits_for_it():
+    # On 2026-12-25 a run ended at 00:45 and left the 01:30 run to a start that might never come.
+    done = {"sunday": utc("2026-12-25T15:28Z")}
+    again, runs, *_ = play("2026-12-26T00:46Z", {"sunday": SUNDAY}, 320, begun=done)
+    assert runs == [("01:30", "sunday", "injuries")] and not again
+    # Too far ahead: this start ends, and says there is nothing to do.
+    assert play("2026-12-25T20:00Z", {"sunday": SUNDAY}, 320, begun=done)[1] == []
+    game = [Game("sunday", SUNDAY, done=done["sunday"])]
+    assert live.anything_due(game, utc("2026-12-26T00:46Z")) and not live.anything_due(game, utc("2026-12-25T20:00Z"))
+
+
+def test_a_crash_does_not_end_a_run_that_later_games_wait_for():
+    clock, calls, failed = Clock("2026-12-27T13:37Z"), [], {}
+
+    def work(jobs):
+        calls.append(iso(clock())[11:16])
+        if len(calls) <= 2:
+            raise RuntimeError("could not download")
+        last["1"] = clock()
+        return {"1": {}}
+    last = {}
+    state = lambda at: [Game("1", SUNDAY, last.get("1"), at >= SUNDAY - minutes(90))] if at < SUNDAY else []
+    live.loop(320, work, state, clock, clock.sleep, failed=failed)
+    assert calls == ["13:37", "13:38", "16:30", "17:30"]
+    assert failed == {("1", utc("2026-12-27T13:00Z")): 2}   # this is what turns the finished run red
+
+
+def test_new_code_hands_over_to_a_fresh_run():
+    versions, work = iter(["a", "b"]), []
+    clock = Clock("2026-12-27T13:37Z")
+    assert live.loop(320, work.append, lambda at: [Game("1", SUNDAY)], clock, clock.sleep, version=lambda: next(versions)) is True and work == []
+
+
 def test_the_sites_update_job_is_started_once_when_overdue(monkeypatch):
     monkeypatch.setenv("GITHUB_REPOSITORY", "someone/site")
     created, started = [utc("2026-12-25T02:00Z")], []
@@ -442,3 +475,22 @@ def test_news_is_read_from_old_and_new_rows(tmp_path):
             ["2026-12-26T04:00Z", "espn", "7", None, "Out", None, "Knee", "2026-12-25T20:00Z", "2027-01-03"]]
     (tmp_path / "2026-12.jsonl").write_text("\n".join(map(json.dumps, rows)) + "\n")
     assert inputs.read_news(tmp_path) == {"7": ("Out", "Knee", utc("2026-12-25T20:00Z"))}
+
+
+# ---- the forecast
+
+def test_a_game_keeps_its_last_forecast_when_the_weather_service_is_down(store, tmp_path):
+    games = store.table("schedule").filter((pl.col("season") == 2025) & (pl.col("week") == 10)).sort("game_id").head(3)
+    a, b, moved = games.iter_rows(named=True)
+    at, seen = games["kickoff"].min() - minutes(90), games["kickoff"].min() - timedelta(days=1)
+    sky = {"temp_c": 3.5, "wind_kmh": 30.0, "gust_kmh": 50.0, "precip_mm": 1.2, "snow_cm": 0.0, "at": iso(seen)}
+    folder = tmp_path / "2025-wk10"
+    folder.mkdir()
+    for g, kickoff in ((a, a["kickoff"]), (b, b["kickoff"]), (moved, moved["kickoff"] - timedelta(hours=3))):
+        (folder / f"{g['game_id']}.json").write_text(json.dumps({"meta": {"kickoff": iso(kickoff), "weather": sky}}))
+    new = {"game_id": b["game_id"], "kind": "live", "as_of": at, "temp_c": 9.0, "wind_kmh": 5.0, "gust_kmh": 9.0, "precip_mm": 0.0, "snow_cm": 0.0}
+    short = Store({"schedule": games, "weather": pl.DataFrame([new], schema=store.table("weather").schema)})
+    assert inputs.keep_forecasts(short, tmp_path, at) == [a["game_id"]]   # b has a new one, and the third game moved to other hours
+    kept = short.view(at).read("weather").filter(pl.col("game_id") == a["game_id"]).row(0, named=True)
+    assert kept["as_of"] == seen and kept["wind_kmh"] == 30.0
+    assert inputs.keep_forecasts(short, tmp_path / "none", at) == []

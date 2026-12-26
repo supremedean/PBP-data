@@ -5,7 +5,7 @@
     python -m sim.live --minutes 320 --publish  stay for the pregame runs in the next 320 minutes, and push each result
 
 GitHub often starts scheduled runs hours late, so a run that finds a pregame time in the next 11 hours waits for it instead of
-relying on another start. Only --publish touches git.
+relying on another start. It waits for a daily or evening run in the next 5 hours too. Only --publish touches git.
 """
 import argparse
 import json
@@ -30,10 +30,12 @@ MARGIN = timedelta(minutes=12)      # time a pregame run needs to finish
 REACH = timedelta(hours=11)         # wait for pregame times this far ahead, so an 8 am run on a game day covers the night game
 NEAR = timedelta(hours=5)           # what one run can wait for by itself
 TRIES = 2
+BREATH = timedelta(minutes=1)       # before trying again after a crash, such as a download that failed
 SITE_JOB = "update-pbp.yml"         # the site's own update job, which GitHub should start every 4 hours
 SITE_OVERDUE = timedelta(hours=5)
 FIRST_TD_JOB = "firsttd.yml"        # the first touchdown model, which must also run once inactives are out
-CHECK = timedelta(minutes=30)       # how often a waiting run looks at the site's job
+WATCH_JOB = "watch-runs.yml"        # looks for missed and failed runs, see sim/watch.py
+CHECK = timedelta(minutes=30)       # how often a waiting run looks at the site's job and starts the watch
 LEAST_PLAYERS = 6                   # a team with fewer projected players means its roster was missing
 EMPTY = {"schema": 1, "sample": False, "games": []}
 
@@ -106,7 +108,8 @@ def build_store():
     season = plan_season(at)
     seasons = range(season - 6, season + 1)
     versions = nflverse.download(seasons, season)
-    store = build.build(seasons, at, True, season)
+    store = build.build(seasons, at, True, None)
+    old_sky = live.keep_forecasts(store, DATA, at)
     filled = live.carry_rosters(store, at)
     soon = store.table("schedule").filter((pl.col("kickoff") > at) & (pl.col("kickoff") < at + timedelta(minutes=100)))
     ids = IdMap(nflverse.read("players"), nflverse.read("rosters", season)).espn
@@ -119,7 +122,7 @@ def build_store():
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     # The exporter reads this for the versions in each game file.
     (store.root / "meta.json").write_text(json.dumps({"built": at.isoformat(), "seasons": f"{seasons[0]}-{season}", "sources": versions}, indent=1, sort_keys=True))
-    print(f"store built in {(now() - at).seconds}s, {filled} rosters carried forward, {news} injury reports newer at ESPN, inactives known for {sorted(found) or 'no games'}", flush=True)
+    print(f"store built in {(now() - at).seconds}s, {filled} rosters carried forward, {news} injury reports newer at ESPN, inactives known for {sorted(found) or 'no games'}, no new forecast for {old_sky or 'no games'}", flush=True)
     return at, season, {"code": commit}, found, lost
 
 
@@ -242,7 +245,10 @@ def only_in_actions():
 
 def sync():
     """The newest site data and code. Anything uncommitted here is a download we can repeat."""
-    sh("git", "fetch", "-q", "origin", "main")
+    for i in range(TRIES + 1):
+        if sh("git", "fetch", "-q", "origin", "main", check=i == TRIES).returncode == 0:
+            break
+        time.sleep(5 * (i + 1))
     sh("git", "reset", "-q", "--hard", "origin/main")
 
 
@@ -322,34 +328,62 @@ def start_first_td(jobs, run=sh):
         return False
 
 
-def loop(minutes, work, state, clock=now, sleep=time.sleep, idle=lambda at: None):
+def start_watch(run=sh):
+    """Has the watch look at every run now. GitHub drops many of its own scheduled starts, but not the ones a run asks for."""
+    try:
+        run("gh", "workflow", "run", WATCH_JOB, "--ref", "main", timeout=60)
+    except Exception as e:   # the simulator must go on without it
+        print(f"could not start the watch: {e}", flush=True)
+
+
+def code_version():
+    """The code on disk. sync() can bring in newer code while a run waits, and a run must not mix the two."""
+    return subprocess.run(["git", "rev-parse", "HEAD:sim", "HEAD:picks", "HEAD:phone"], cwd=ROOT, capture_output=True, text=True).stdout
+
+
+def loop(minutes, work, state, clock=now, sleep=time.sleep, idle=lambda at: None, version=lambda: "", failed=None):
     """Does what is due, then waits for the next pregame time, and does any daily or evening run that comes up on the way.
 
     work(jobs) returns the games that worked. state(now) returns the plan's games. GitHub ends a job after six hours, so
     when the next pregame time is too late for this run, it waits until a fresh run could reach it and returns True: start one.
-    idle(now) is called every half hour of waiting.
+    It also returns True when the code changed while it waited. idle(now) is called every half hour of waiting.
+    `failed` counts the tries that failed, by game and planned time.
     """
-    end, failed = clock() + timedelta(minutes=minutes), {}
+    end, began = clock() + timedelta(minutes=minutes), version()
+    failed = {} if failed is None else failed
     while True:
         games = state(clock())
+        if version() != began:
+            print("the code changed, so a fresh run takes over", flush=True)
+            return True
         jobs = [j for j in plan.due(games, clock()) if failed.get((j.espn, j.slot), 0) < TRIES]
         if jobs:
-            good = work(jobs)
+            try:
+                good = work(jobs)
+            except Exception:   # one bad download must not end a run that later games are waiting for
+                traceback.print_exc()
+                good = {}
+                sleep(BREATH.total_seconds())
             for j in jobs:
                 if j.espn not in good:
                     failed[(j.espn, j.slot)] = failed.get((j.espn, j.slot), 0) + 1
             continue
         at = clock()
         ahead = plan.next_pregame(games, at)
-        if not minutes or ahead is None or ahead - at > REACH:
+        planned = plan.next_planned(games, at)
+        if not minutes or planned is None:
             return False
+        if ahead is None or ahead - at > REACH:
+            # No pregame time to wait for, but a daily or evening run this close should not depend on another start either.
+            if planned - at > NEAR:
+                return False
+            ahead = planned
         here = ahead + MARGIN <= end
         until = ahead if here else min(ahead - NEAR, end)
         # Other runs queue behind this one, so it must also do the planned runs that come before the pregame time.
-        planned = plan.next_planned(games, at)
         stop = planned if planned < until and planned + MARGIN <= end else until
         if stop > at:
-            print(f"waiting until {iso(stop)}, next pregame run at {iso(ahead)}", flush=True)
+            print(f"waiting until {iso(stop)}, for the run planned at {iso(ahead)}", flush=True)
         while (left := stop - clock()) > timedelta(0):
             idle(clock())
             sleep(min(left, CHECK).total_seconds())
@@ -358,9 +392,9 @@ def loop(minutes, work, state, clock=now, sleep=time.sleep, idle=lambda at: None
 
 
 def anything_due(games, at):
-    """Whether a run starting now has something to simulate or a pregame time to wait for."""
-    ahead = plan.next_pregame(games, at)
-    return bool(plan.due(games, at)) or bool(ahead and ahead - at <= REACH)
+    """Whether a run starting now has something to simulate or a planned time to wait for."""
+    ahead, planned = plan.next_pregame(games, at), plan.next_planned(games, at)
+    return bool(plan.due(games, at)) or bool(ahead and ahead - at <= REACH) or bool(planned and planned - at <= NEAR)
 
 
 def main():
@@ -407,10 +441,19 @@ def main():
             jobs = [j for j in jobs if names.get(j.espn) in a.games]
         ok = len(work(jobs)) == len(jobs) and bool(jobs)
         sys.exit(0 if ok else 1)
-    again = loop(a.minutes, work, state, idle=start_site_job if a.publish else lambda at: None)
+
+    def idle(at):
+        start_site_job(at)
+        start_watch()
+    failed = {}
+    again = loop(a.minutes, work, state, **(dict(idle=idle, version=code_version) if a.publish else {}), failed=failed)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"again={'true' if again else 'false'}\n")
+    if lost := sorted(f"{espn} at {iso(slot)}" for (espn, slot), n in failed.items() if n >= TRIES):
+        # The rest is published by now. Ending in red is what makes the failure visible.
+        print(f"::error::not simulated after {TRIES} tries (ESPN game id and planned time): {', '.join(lost)}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
