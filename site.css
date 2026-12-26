@@ -48,7 +48,7 @@
  .inlineField{display:flex;align-items:center;gap:8px;font-size:var(--t2);color:var(--muted)}
  .check{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:14px;font-weight:600}
  .seg{display:inline-flex;max-width:100%;padding:3px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-2)}
- .seg button{flex:1;min-height:42px;padding:0 14px;border-radius:4px;font-size:14px;font-weight:650;color:var(--muted);text-align:center;white-space:nowrap}
+ .seg button{flex:1;min-height:44px;padding:0 14px;border-radius:4px;font-size:14px;font-weight:650;color:var(--muted);text-align:center;white-space:nowrap}
  .seg button[aria-pressed=true]{background:var(--action);color:var(--on)}
  .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
  .chips::-webkit-scrollbar{display:none}
@@ -227,7 +227,7 @@
  .wpCross{position:absolute;top:0;bottom:0;width:1px;background:var(--muted);pointer-events:none}.wpDot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--surface);pointer-events:none}
  .wpTip,.chartTip{position:absolute;z-index:3;padding:7px 10px;border-radius:4px;background:var(--ink);color:var(--surface);font-size:var(--t1);line-height:1.45;pointer-events:none}.wpTip{top:6px;white-space:nowrap}
  #gameClips>div{display:flex;gap:8px;margin-top:6px;overflow-x:auto}#gameClips a{flex:0 0 220px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);font-size:14px;font-weight:600}
- #teamShortcuts{display:flex;flex-wrap:wrap;gap:0 18px}.teamLink{min-height:36px;color:var(--accent);font-weight:650;font-size:14px}
+ #teamShortcuts{display:flex;flex-wrap:wrap;gap:0 18px}.teamLink{min-height:44px;color:var(--accent);font-weight:650;font-size:14px}
  #boxSplitPills{margin:0 -14px 8px;padding:0 14px}#boxTeamTabs{display:flex}#boxScoreSection>.quiet{margin-bottom:8px}
  #boxScoreBody{margin:0 -14px;overflow-x:auto}#boxScoreBody>.chips{position:sticky;left:0;padding:0 14px 8px}
  #boxScoreBody table{width:100%;font-size:14px}#boxScoreBody :is(th,td){height:42px;padding:0 9px;border-top:1px solid var(--line);text-align:right;white-space:nowrap;font-stretch:88%}
@@ -236,7 +236,7 @@
  #boxScoreBody td[colspan]{max-width:none}
  .box-player-row{cursor:pointer}#boxScoreBody .box-player-row[aria-selected] td{background:var(--soft)}#boxScoreBody .total td{font-weight:750;background:var(--surface-2)}
  .dot{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;box-shadow:0 0 0 1px var(--line)}
- #boxScoreBody .pf-profile{min-height:40px}.playerPosition,#boxScoreBody small{font-size:var(--t1);color:var(--muted)}
+ #boxScoreBody .pf-profile{min-height:44px}.playerPosition,#boxScoreBody small{font-size:var(--t1);color:var(--muted)}
  .starterCue{display:inline-block;min-width:16px;border-radius:3px;background:var(--muted);color:var(--surface);font-size:11px;font-weight:750;line-height:16px;text-align:center}.starterNote{padding:0 14px 8px;font-size:var(--t1);color:var(--muted)}#clubLeaders .starterNote{padding-left:0}
  .boxTeams>div+div{margin-top:14px}
  #btnToggleInjury{display:flex;align-items:center;gap:10px;width:100%;min-height:30px}#injuryToggleLabel{margin-left:auto;color:var(--accent);font-size:14px;font-weight:650}#injuryReportBody{margin-top:10px}
@@ -360,6 +360,8 @@
   #tableHead,.logPlay{grid-template-columns:166px minmax(0,1fr) 122px 72px}
   .clubColumns [data-pane].offTab{display:none}
  }
+ @media(max-width:359px){.slTeam{font-size:15px;font-stretch:66%;gap:7px}.slGame{gap:0 8px;grid-template-columns:54px minmax(0,1fr) auto}}
+ @media(max-width:760px){.bp-jump{min-height:44px}}
  @media(hover:hover){.tile:hover,.lineChips button:hover,.box-player-row:hover td,#clubGames button:hover,.upRow:hover,.leaderRow:hover,.pvGame:hover,.recent:hover{background:var(--surface-2)}.slGame:hover{background:var(--board-2)}.bpCard:hover .bpText{text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px}}
  @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none;transition:none;scroll-behavior:auto}}
 }

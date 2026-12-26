@@ -1,6 +1,6 @@
 /* The phone page: adding the site to the home screen, and the switches for phone alerts. Colors come from site.css. */
 *{box-sizing:border-box;margin:0}
-[hidden]{display:none!important}
+[hidden],#phone [hidden][hidden][hidden]{display:none}
 body{min-height:100dvh;font-size:16px}
 .phHead{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--board);color:var(--board-ink)}
 .phHead img{border-radius:8px}
@@ -17,7 +17,7 @@ body{min-height:100dvh;font-size:16px}
 #phone button.plain{min-height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:var(--radius);background:var(--surface);color:var(--ink);font-size:15px;font-weight:600;cursor:pointer}
 button:disabled{opacity:.55}
 #phone input,#phone select{min-height:46px;padding:0 12px;border:1px solid var(--rule);border-radius:var(--radius);background:var(--surface);color:var(--ink);font-size:16px}
-#phone select{appearance:auto;-webkit-appearance:auto;background-image:none!important}
+#phone select{appearance:auto;-webkit-appearance:auto;background-image:none}
 #phone input[name=code]{width:100%}
 label.field{display:block;margin-top:16px;font-weight:600}
 label.field input{margin-top:6px}
@@ -42,8 +42,8 @@ label.field input{margin-top:6px}
 #phone th{text-align:left;font-weight:600}
 #phone :is(th,td){padding:9px 0;border-bottom:1px solid var(--line)}
 #phone td{text-align:right}
-.last{list-style:none;padding:0!important}
-.last li{margin:0!important;padding:10px 0!important;border-bottom:1px solid var(--line)}
+#phone .last{list-style:none;padding:0}
+#phone .last li{margin:0;padding:10px 0;border-bottom:1px solid var(--line)}
 .last small{display:block;color:var(--muted)}
 .foot{display:flex;gap:10px;flex-wrap:wrap;margin-top:28px}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,#phone *,#phone *::before,#phone *::after{transition:none}}
