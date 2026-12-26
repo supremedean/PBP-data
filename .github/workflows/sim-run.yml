@@ -21,6 +21,10 @@ on:
         description: Publish to the site (needs LIVE in sim/plan.py)
         type: boolean
         default: false
+      everything:
+        description: With publish, simulate every game of the coming week now, even if none is due. Planned runs still go ahead
+        type: boolean
+        default: false
       games:
         description: Trial run only. nflverse game ids separated by spaces, or empty for the coming week
         default: ''
@@ -77,7 +81,7 @@ jobs:
           ref: main
       # Most starts end here, within seconds.
       - id: plan
-        run: python3 -m sim.live --anything-due >> "$GITHUB_OUTPUT"
+        run: ${{ inputs.everything && 'echo work=true' || 'python3 -m sim.live --anything-due' }} >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
         if: steps.plan.outputs.work == 'true'
         with:
@@ -106,7 +110,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          python -u -m sim.live --minutes 320 --publish
+          python -u -m sim.live ${{ inputs.everything && '--all' || '--minutes 320' }} --publish
       - name: Start the next run if more pregame times are close
         # Also when one game failed above: the later ones still need their run.
         if: ${{ !cancelled() && steps.run.outputs.again == 'true' }}
