@@ -255,6 +255,16 @@ test("the live record says how little a few picks prove, and leaves returns blan
   assert.match(P.savedHtml(null), /None have been graded yet/); assert.match(P.savedHtml({ groups: {} }), /None have been graded yet/);
 });
 
+test("how they play: standouts with their place, shares of the ball, and no promise", () => {
+  for (const [d] of games) {
+    const html = P.profileCard(d, ""), [away, home] = html.split('<h3 class="smClub">').slice(1);
+    assert.match(home, /points a game, 2nd highest/); assert.match(home, /Plays fast<small>[\d.]+ seconds between snaps<\/small><\/span><b>2nd lowest/); assert.match(home, /Rarely throws deep<small>\d+% of throws go 20\+ yards<\/small><\/span><b>lowest/);
+    assert.match(away, /Nothing stands out/); assert.match(away, /has started 3 of the team's 15 games/); assert.doesNotMatch(home.split("<details")[0], /has started/);
+    assert.match(html, /TE 1 18% \(out\)/); assert.match(html, /didn't play/); assert.match(html, /not a prediction/); assert.match(html, /FTN Data/);
+    assert.ok(!/undefined|NaN|null/.test(html));
+  }
+});
+
 test("who's out: how long, both records, and how few games they rest on", () => {
   for (const [d] of games) {
     const html = P.absentCard(d, ""), out = d.absent.home.players.length ? d.absent.home : d.absent.away, [x] = out.players;
