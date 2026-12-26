@@ -227,9 +227,11 @@ test("best plays skip players without enough games, a price or a likely role", (
   const [g] = P.gaps([nba]); assert.equal(g.over, false); near(g.sim, .6, 1e-9); near(g.book, .45, 1e-9); assert.equal(g.price, 105);
 });
 
-test("props the book reprices stay off the edges until there is a price", () => {
+test("props the book reprices stay off the edges, and a price changes no NFL edge", () => {
   const x = (raw, price) => ({ mean: 3, q: [1, 2, 3, 4, 5], from: 2, n: [1, 0, 1], line: { value: 2.5, over: .5, push: 0, raw, price } }), make = stats => [{ meta: { league: "nfl" }, players: [{ id: "a", p_play: 1, stats }] }];
-  for (const s of ["REC", "PASSTD", "INT"]) { assert.equal(P.gaps(make({ [s]: x(.9) })).length, 0); assert.equal(P.gaps(make({ [s]: x(.9, [-150, 120]) })).length, 1); }
+  for (const s of ["REC", "PASSTD", "INT"]) { assert.equal(P.gaps(make({ [s]: x(.9) })).length, 0); assert.equal(P.gaps(make({ [s]: x(.9, [-150, 120]) })).length, 0); }
+  const [bare] = P.gaps(make({ RECY: x(.7) })), [paid] = P.gaps(make({ RECY: x(.7, [-150, 120]) }));
+  assert.equal(paid.price, -150); assert.deepEqual({ ...paid, d: 0, p: 0, price: null }, { ...bare, d: 0, p: 0, price: null });
   assert.equal(P.gaps(make({ REC: x(.9), RECY: x(.6) }))[0].stat, "RECY");
 });
 
@@ -339,7 +341,7 @@ test("a finished game's report and final box score", () => {
   const bare = P.reportHtml({ ...r, score, bets: [spread, { ...dog, side: "home" }].map(b => ({ ...b, price: null, book: null })) }, d);
   assert.match(bare, /Our spread and total picks/); assert.ok(!/moneyline|Biggest edges|Book<\/th>/.test(bare.split("Closest calls")[0]));
   // The sportsbook's lean, and why it is missing.
-  assert.match(html, /It's blank here because no free source has NFL prop prices/);
+  assert.match(html, /It's blank here because we had no prices for this game/);
   const priced = P.reportHtml({ ...r, props: { ...r.props, book_lean: { n: 1, right: 1, ours: 0 } }, players: [{ ...x, book: { side: "under", chance: .57, result: "won" } }] }, d);
   assert.match(priced, /<td>OVER<small>51%<\/small>.*?Lost.*?<td>UNDER<small>57%<\/small>.*?Won/); assert.match(priced, /the sportsbook was right on 1 and we were right on 0/);
   // A dot outside the range is a miss, and nothing leaves the strip.

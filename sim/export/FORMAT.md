@@ -57,7 +57,7 @@ A distribution with a market line also has `line`:
 "alts": [[49.5, 0.581, 0], ...]          // line, P(over), P(push)
 ```
 
-`price` is `[over, under]` in American odds when a source has it. ESPN has none for the NFL, so it is null and the page shows fair odds alone.
+`price` is `[over, under]` in American odds when a source has it. For the NFL it comes from The Odds API (`sim/prices.py`) and only when it is for this exact line. `meta.prices_at` says when it was read. Otherwise it is null and the page shows fair odds alone.
 
 ## Game file
 

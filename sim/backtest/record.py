@@ -3,7 +3,7 @@
     python -m sim.backtest.record --props projections.parquet --games scores_*.parquet [--out data/sim/record.json]
 
 Leave --props out and only the game part is filled in. Anything that cannot be measured is null, including the book's
-own Brier score, because no free source has NFL prop prices.
+own Brier score, because past NFL prop prices aren't free.
 """
 import argparse
 import json

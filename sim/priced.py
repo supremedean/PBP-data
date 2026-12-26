@@ -1,9 +1,12 @@
 """Props where the book usually moves the price instead of the line. Standard library only.
 
 A line of 2.5 catches can cost -160 on one side, so being far from even there is no edge until the price is known. These props stay off the
-lists of biggest edges while they have no price, and they get their own correction (sim/calibrate/trust.py).
+lists of biggest edges, and they get their own correction (sim/calibrate/trust.py).
 """
 PRICED = ("REC", "PASSTD", "INT")
+# False keeps the NFL lists as they were before we had prices: every line counts as even and the props above get no place. With True a price
+# sets the book's chance, and a priced prop can make a list. Dean decides. RANK_WITH_PRICES in sim-page.js must say the same.
+RANK_WITH_PRICES = False
 
 
 def numbers(settings, stat):

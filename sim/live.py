@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from multiprocessing import get_context
 from pathlib import Path
 
-from . import lists, plan
+from . import lists, plan, prices
 from .timeutil import UTC, iso, utc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -418,6 +418,7 @@ def main():
         if a.publish:
             sync()
             refresh()
+            prices.prepare([j.espn for j in jobs], now(), DATA)
         if a.quick:
             jobs = [plan.Job(j.espn, j.kickoff, j.slot, j.kind, plan.QUICK_SIMS, j.replay) for j in jobs]
         done = simulate(jobs)
