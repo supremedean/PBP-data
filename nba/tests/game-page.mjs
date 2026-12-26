@@ -13,7 +13,7 @@ for (const [name, width] of [["small", 320], ["phone", 390], ["desktop", 1280]])
   await page.goto(url);
   const open = hours => page.evaluate(([id, hours]) => previewGame("nba", { ...pfSchedule("nba").find(g => String(g.id) === id), startUtc: new Date(Date.now() + hours * 36e5).toISOString() }), [String(row.espn), hours]);
   await open(5);
-  const odds = page.locator("section:has(> .smOdds)"), night = page.locator("section:has(.smNight:not(.smFirsts))"), firsts = page.locator("section:has(.smFirsts)");
+  const odds = page.locator("section:has(> .smOdds)"), night = page.locator("section:has(.smNight:not(.smFirsts))"), firsts = page.locator("#previewView section:has(.smFirsts)");
   await page.waitForFunction(() => /odds read/.test(previewView.textContent));
   assert.equal(await odds.locator("tbody tr").count(), 6); assert.match(await odds.innerText(), /Warning: bets like these have lost money/); assert.match(await odds.innerText(), /Bet at/);
   assert.equal(await night.locator("tbody tr").count(), 18); assert.match(await night.innerText(), /lineups aren't announced yet/);
