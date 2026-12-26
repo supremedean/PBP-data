@@ -12,6 +12,7 @@ import numpy as np
 import polars as pl
 
 from feeds import saved as feed
+from news import changes
 
 from ..backtest.players import finished
 from ..calibrate import trust as belief
@@ -142,6 +143,10 @@ def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "si
     costs = prices.read(espn, p.at)
     lines, missed = book_lines(espn, players, abbr, p.at, costs=costs)
     meta["prices_at"] = costs[0]
+    # Lines from before a regular was ruled out would hold his teammates where they were.
+    if old := changes.outdated("nfl", espn, ROOT / "data" / "sim", p.at):
+        who = {x["id"] for x in players if x["team"] in old}
+        lines = {k: v for k, v in lines.items() if k[0] not in who}
     steps = [(*STEPS.get(s["name"], (s["name"][0].upper() + s["name"][1:], "")), *s["score"], by_player(s["players"], slots, len(players))) for s in p.steps]
     settings = belief.load()
     # The correction was fitted on finished games, so a run dated before the last of them must not use it.

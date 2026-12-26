@@ -1,0 +1,317 @@
+// Collects news and player availability for every league on the site. news/CONTRACT.md describes the files.
+//   node news/collect.mjs                         one read into data/news
+//   node news/collect.mjs --minutes 290 --publish stays while NFL or NBA games are close and pushes, in Actions only
+//   --out DIR writes somewhere else. ESPN_API, CLUB_URL, PBP_DATA and NOW are for tests.
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import "./model.js";
+import "./providers/espn.js";
+const M = globalThis.NewsModel, E = globalThis.NewsEspn;
+
+export const LIVE = true;   // false stops publishing. The repository variable NEWS_LIVE "false" does the same without a code change.
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SITE = process.env.ESPN_API || "https://site.api.espn.com/apis/site/v2/sports/";
+const CLUB = process.env.CLUB_URL || "https://github.com/nflverse/nflverse-data/releases/download/injuries/injuries_{}.csv";
+const DATA = process.env.PBP_DATA || path.join(ROOT, "data");
+const HOUR = 36e5, DAY = 864e5, MIN = 6e4, TOO_BIG = 290_000;
+const SOCCER = ["eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "uefa.champions", "usa.1", "uefa.europa", "eng.2", "ned.1", "por.1", "sco.1", "tur.1"];
+export const LEAGUES = {
+  nfl: { paths: ["football/nfl"], injuries: true, moves: true },
+  nba: { paths: ["basketball/nba"], injuries: true, moves: true },
+  cfb: { paths: ["football/college-football"] },
+  cbb: { paths: ["basketball/mens-college-basketball"] },
+  nhl: { paths: ["hockey/nhl"], injuries: true, moves: true },
+  soccer: { paths: SOCCER.map(c => "soccer/" + c) }
+};
+// A change can move a simulation this long before the game.
+const SOON = { nfl: 7 * DAY, nba: 36 * HOUR };
+
+const stamp = now => new Date(now).toISOString();
+const clock = () => Number(process.env.NOW || Date.now());
+const readJson = (file, empty) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return empty; } };
+const save = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + ".tmp", text); fs.renameSync(file + ".tmp", file); };
+
+async function get(url, count, as = "json") {
+  for (let i = 0; ; i++) {
+    const began = Date.now();
+    count.requests++;
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+      if (!r.ok) throw Error("HTTP " + r.status);
+      const body = await r.text();
+      count.bytes += Buffer.byteLength(body);
+      return as === "json" ? JSON.parse(body) : body;
+    } catch (err) {
+      count.failed++;
+      if (i >= 1) throw Error(err.name === "TimeoutError" ? "timed out" : err instanceof SyntaxError ? "not valid JSON" : err.cause?.code || err.message);
+      await new Promise(r => setTimeout(r, 800));
+    } finally { count.slowest_ms = Math.max(count.slowest_ms, Date.now() - began); }
+  }
+}
+
+// ---- the site's own schedule: team ids, and who plays when
+
+function embedded(name) {
+  try { const raw = fs.readFileSync(path.join(DATA, name), "utf8"); return JSON.parse(raw.slice(raw.indexOf("push(") + 5, raw.lastIndexOf(")"))); } catch { return {}; }
+}
+export function schedule() {
+  const s = embedded("schedule.js"), core = embedded("core.js");
+  const from = { nfl: "nflWeeks", nba: "nbaDays", cfb: "cfbWeeks", cbb: "cbbDays", nhl: "nhlDays" }, out = {};
+  for (const lg of Object.keys(LEAGUES)) {
+    const games = [...Object.values(s[from[lg]] || {}).flat(), ...(Array.isArray(core[lg]) ? core[lg] : [])], teams = {};
+    for (const g of games) for (const t of [g.away, g.home]) if (t?.id && t.abbr) teams[t.id] = t.abbr;
+    out[lg] = { teams, games };
+  }
+  return out;
+}
+const coming = (games, now) => games.filter(g => g.statusName === "STATUS_SCHEDULED" && Date.parse(g.startUtc) > now);
+
+// ---- one league
+
+const source = (old, coverage = "full") => coverage === "none" ? { ok: true, at: null, tried: null, error: null, count: 0, coverage } : { ok: false, at: old?.at || null, tried: null, error: null, count: old?.count || 0, coverage };
+const good = (s, now, count) => Object.assign(s, { ok: true, at: stamp(now), tried: stamp(now), error: null, count });
+const bad = (s, now, error) => Object.assign(s, { ok: false, tried: stamp(now), error });
+
+const plain = name => String(name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b/g, "").replace(/[^a-z]/g, "");
+const CLUB_ABBR = { LA: "LAR", WAS: "WSH" };
+
+function csv(text) {
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+    else if (c === '"') quoted = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell.replace(/\r$/, "")); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell || row.length) rows.push([...row, cell]);
+  const head = rows.shift() || [];
+  return rows.filter(r => r.length === head.length).map(r => Object.fromEntries(head.map((h, i) => [h, r[i]])));
+}
+
+// The clubs' own report for the latest week: {name|team: {status, practice}}.
+export function clubReport(text) {
+  const rows = csv(text);
+  if (!rows.length || !("report_status" in rows[0])) throw Error("not the injury report");
+  const week = Math.max(...rows.map(r => Number(r.week)).filter(Number.isFinite)), out = {};
+  const value = v => v && v !== "NA" ? v : null;
+  for (const r of rows) if (Number(r.week) === week) out[plain(r.full_name) + "|" + (CLUB_ABBR[r.team] || r.team)] = { status: value(r.report_status), practice: value(r.practice_status) };
+  return out;
+}
+
+// On reserve and out both mean he does not play, so they don't disagree.
+const same = (a, b) => a === b || [a, b].every(x => x === "out" || x === "reserve");
+
+function addClub(players, old, report, now) {
+  for (const [id, p] of Object.entries(players)) {
+    const was = old[id]?.club || null, row = report?.[plain(p.name) + "|" + p.team];
+    const club = !report ? was : !row ? null : { ...row, at: was && was.status === row.status && was.practice === row.practice ? was.at : stamp(now) };
+    const named = club?.status ? M.level(club.status) : null;
+    players[id] = { ...p, club, conflict: !!named && !same(named, p.level) };
+  }
+}
+
+export async function league(lg, old, sched, now, count) {
+  const spec = LEAGUES[lg], teams = sched[lg].teams;
+  const sources = { news: source(old?.sources?.news), injuries: source(old?.sources?.injuries, spec.injuries ? "full" : "none"), moves: source(old?.sources?.moves, spec.moves ? "full" : "none") };
+  let fresh = [], players = old?.players || {}, changes = [];
+
+  // News. Soccer asks several competitions, and counts as read when most of them answer.
+  const errors = [];
+  let rows = 0, answered = 0;
+  await Promise.all(spec.paths.map(async p => {
+    try {
+      const d = await get(`${SITE}${p}/news?limit=50`, count);
+      fresh.push(...E.items(lg, d, teams, now));
+      rows += d.articles.length; answered++;
+    } catch (err) { errors.push(spec.paths.length > 1 ? `${p.split("/")[1]}: ${err.message}` : err.message); }
+  }));
+  if (answered * 2 > spec.paths.length) good(sources.news, now, rows);
+  if (errors.length) bad(sources.news, now, errors.sort().join("; "));
+
+  let read = null;
+  if (spec.injuries) {
+    try {
+      read = E.players(lg, await get(`${SITE}${spec.paths[0]}/injuries`, count));
+      const was = { players: old?.players || {}, at: old?.sources?.injuries?.at || null }, r = M.refresh(was, read, now);
+      const listed = Object.values(read).filter(p => p.level !== "active").length;
+      if (r.suspect) bad(sources.injuries, now, `suspect: only ${listed} players, ${Object.keys(was.players).length} before`);
+      else {
+        ({ players, changes } = r);
+        good(sources.injuries, now, listed);
+        for (const c of changes) fresh.push(E.injuryItem(lg, c, c.player, now, c));
+        // Nothing is known about before the first read, so only recent entries are shown as items.
+        if (!was.at) for (const [id, p] of Object.entries(players)) if (p.at && now - Date.parse(p.at) <= 3 * DAY) fresh.push(E.injuryItem(lg, p, id, now));
+      }
+    } catch (err) { read = null; bad(sources.injuries, now, err.message); }
+  }
+
+  let club = null;
+  if (lg === "nfl" && Object.keys(players).length) {
+    const d = new Date(now), season = d.getUTCMonth() >= 5 ? d.getUTCFullYear() : d.getUTCFullYear() - 1;
+    try { club = clubReport(await get(CLUB.replace("{}", season), count, "text")); } catch (err) { console.log(`nfl club report skipped: ${err.message}`); }
+    players = { ...players };
+    addClub(players, old?.players || {}, club, now);
+  }
+
+  if (spec.moves) {
+    try {
+      const d = await get(`${SITE}${spec.paths[0]}/transactions?limit=100`, count);
+      const moves = E.moves(lg, d, now), known = Object.entries(read || old?.players || {}).map(([id, p]) => ({ id, name: p.name, team: p.team }));
+      // Transactions carry no player ids, so names are matched against the same team's injury list.
+      for (const m of moves) m.players = known.filter(p => m.teams.includes(p.team) && (" " + m.title + " ").includes(" " + p.name + " ")).map(p => ({ id: p.id, name: p.name }));
+      fresh.push(...moves);
+      good(sources.moves, now, d.transactions.length);
+    } catch (err) { bad(sources.moves, now, err.message); }
+  }
+
+  const items = M.mergeItems(old?.items, fresh, now);
+  for (const i of items) i.breaking = M.breaking(i, now);
+  const all = [...changes.slice().sort((a, b) => a.name.localeCompare(b.name)), ...(old?.changes || [])].filter(c => now - Date.parse(c.seen) <= 14 * DAY);
+  return { doc: { schema: 1, lg, updated: stamp(now), sources, items, players, changes: all }, changes };
+}
+
+// ---- files
+
+const row = x => JSON.stringify(x);
+const block = list => list.length ? `[\n${list.map(row).join(",\n")}\n]` : "[]";
+export function write(doc) {
+  const items = [...doc.items], changes = [...doc.changes];
+  for (;;) {
+    const players = Object.keys(doc.players).sort();
+    const text = `{"schema":1,"lg":${row(doc.lg)},"updated":${row(doc.updated)},\n"sources":${row(doc.sources)},\n"items":${block(items)},\n"players":${players.length ? `{\n${players.map(id => row(id) + ":" + row(doc.players[id])).join(",\n")}\n}` : "{}"},\n"changes":${block(changes)}}\n`;
+    // The page loads this file, so the oldest rows go first. The log keeps every change.
+    if (Buffer.byteLength(text) <= TOO_BIG || !changes.length && !items.length) return text;
+    if (changes.length > items.length) changes.splice(Math.floor(changes.length * .9)); else items.splice(Math.floor(items.length * .9));
+  }
+}
+// What a file says, apart from when it was read.
+const substance = doc => doc && row({ ...doc, updated: 0, sources: Object.fromEntries(Object.entries(doc.sources).map(([k, s]) => [k, { ...s, at: !!s.at, tried: 0 }])), items: doc.items, players: doc.players });
+
+export async function read(out, now = clock()) {
+  const began = Date.now(), count = { requests: 0, failed: 0, bytes: 0, slowest_ms: 0 }, sched = schedule(), changed = [], urgent = [];
+  await Promise.all(Object.keys(LEAGUES).map(async lg => {
+    const file = path.join(out, lg + ".json"), old = readJson(file, null);
+    try {
+      const { doc, changes } = await league(lg, old, sched, now, count), text = write(doc);
+      if (!old || substance(old) !== substance(JSON.parse(text)) || now - Date.parse(old.updated) >= 30 * MIN) save(file, text);
+      if (changes.length) {
+        const log = path.join(out, "log", `${lg}-${stamp(now).slice(0, 7)}.jsonl`);
+        fs.mkdirSync(path.dirname(log), { recursive: true });
+        fs.appendFileSync(log, changes.map(c => row(c) + "\n").join(""));
+        changed.push(...changes.map(c => ({ lg, ...c })));
+      }
+      // A first miss is noted on the player. It has to be saved, or the second read can't confirm it.
+      const missed = Object.entries(doc.players).filter(([id, p]) => p.gone && !old?.players?.[id]?.gone).map(([, p]) => p);
+      urgent.push(...pressing(lg, [...changes, ...missed], sched[lg].games, now));
+      console.log(`${lg}: ${doc.items.length} items, ${Object.keys(doc.players).length} listed players, ${changes.length} changes${Object.entries(doc.sources).filter(([, s]) => !s.ok).map(([k, s]) => `, ${k} failed (${s.error})`).join("")}`);
+    } catch (err) {
+      // One league never stops another.
+      console.log(`${lg} skipped: ${err.stack || err.message}`);
+    }
+  }));
+  const ms = Date.now() - began;
+  usage(out, now, { reads: 1, requests: count.requests, failed: count.failed, bytes: count.bytes, ms, slowest_ms: count.slowest_ms });
+  console.log(`read: ${count.requests} requests, ${count.failed} failed, ${Math.round(count.bytes / 1024)} KB, ${ms} ms`);
+  return { changes: changed, urgent, count: { ...count, ms }, sched };
+}
+
+export function pressing(lg, players, games, now) {
+  if (!SOON[lg]) return [];
+  const teams = new Set(coming(games, now).filter(g => Date.parse(g.startUtc) - now <= SOON[lg]).flatMap(g => [g.away.abbr, g.home.abbr]));
+  return players.filter(p => teams.has(p.team)).map(p => ({ lg, ...p }));
+}
+
+export function usage(out, now, add, extra = {}) {
+  const file = path.join(out, "usage.json"), u = readJson(file, { days: {} }), day = stamp(now).slice(0, 10);
+  const d = u.days[day] ||= { reads: 0, requests: 0, failed: 0, bytes: 0, ms: 0, slowest_ms: 0, commits: 0, runs_started: 0, ai: { calls: 0, tokens: 0, usd: 0 } };
+  for (const [k, v] of Object.entries(add)) d[k] = k === "slowest_ms" ? Math.max(d[k] || 0, v) : (d[k] || 0) + v;
+  u.days = Object.fromEntries(Object.entries(u.days).sort().slice(-30));
+  Object.assign(u, extra);
+  save(file, `{${u.committed ? `"committed":${row(u.committed)},` : ""}"days":{\n${Object.entries(u.days).map(([k, v]) => row(k) + ":" + row(v)).join(",\n")}\n}}\n`);
+}
+
+// ---- publishing, in Actions only
+
+export function nap(sched, now) {
+  const starts = ["nfl", "nba"].flatMap(lg => coming(sched[lg].games, now).map(g => Date.parse(g.startUtc) - now));
+  const next = Math.min(Infinity, ...starts);
+  return next <= 90 * MIN ? 5 * MIN : next <= 6 * HOUR ? 10 * MIN : 0;
+}
+export const due = (urgent, last, now) => urgent.length > 0 || !last || now - Date.parse(last) >= 28 * MIN;
+
+const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 120000, ...opts });
+const git = (...args) => run("git", args);
+
+// A simulator starts only if it says it has work. Its own rules decide what runs.
+function simulators(changes) {
+  return [["nfl", "sim.live", "sim-run.yml"], ["nba", "nba.live", "nba-run.yml"]].filter(([lg, module]) => {
+    if (!changes.some(c => c.lg === lg)) return false;
+    try { return run("python3", ["-m", module, "--anything-due"]).includes("work=true"); }
+    catch (err) { console.log(`could not ask ${module}: ${err.message.split("\n")[0]}`); return false; }
+  }).map(x => x[2]);
+}
+
+// Puts this run's files on the newest main. Nothing else writes data/news, so writing ours again is safe.
+export async function publish(changes, now) {
+  const folder = path.join(ROOT, "data/news");
+  const files = fs.readdirSync(folder, { recursive: true }).map(f => path.join(folder, f)).filter(f => /\.(json|jsonl)$/.test(f)).map(f => [f, fs.readFileSync(f, "utf8")]);
+  const restore = () => { for (const [f, text] of files) save(f, text); };
+  for (let i = 0; i < 4; i++) {
+    try {
+      git("fetch", "-q", "origin", "main");
+      git("reset", "-q", "--hard", "origin/main");
+      restore();
+      // Asked before the commit, so that the count of runs started is saved with it.
+      const start = simulators(changes);
+      usage(folder, now, { commits: 1, runs_started: start.length }, { committed: stamp(now) });
+      git("add", "data/news");
+      if (!git("diff", "--staged", "--name-only").trim()) return;
+      git("commit", "-q", "-m", `Update news: ${changes.length} changes`);
+      git("push", "-q", "origin", "HEAD:main");
+      for (const workflow of start) {
+        try { run("gh", ["workflow", "run", workflow, "--ref", "main", "-f", "publish=true"], { timeout: 60000 }); console.log(`started ${workflow}`); }
+        catch (err) { console.log(`could not start ${workflow}: ${err.message.split("\n")[0]}`); }
+      }
+      return;
+    } catch (err) {
+      console.log(`push try ${i + 1} failed: ${err.message.split("\n")[0]}`);
+      await new Promise(r => setTimeout(r, 3000 * (i + 1)));
+    }
+  }
+  // Keep our files for the next try.
+  restore();
+  throw Error("could not push after several tries");
+}
+
+async function main(argv) {
+  const value = name => argv.includes(name) ? argv[argv.indexOf(name) + 1] : null;
+  const publishing = argv.includes("--publish"), minutes = Number(value("--minutes") || 0), out = value("--out") ? path.resolve(value("--out")) : path.join(ROOT, "data/news");
+  if (publishing) {
+    if (process.env.GITHUB_ACTIONS !== "true") throw Error("--publish runs only in GitHub Actions: it resets the checkout");
+    if (value("--out")) throw Error("--publish writes data/news only");
+    if (!LIVE) return console.log("LIVE is false, nothing to do");
+  }
+  const end = Date.now() + minutes * MIN;
+  let pending = [], urgent = [];
+  for (;;) {
+    const now = clock(), r = await read(out, now);
+    pending.push(...r.changes);
+    urgent.push(...r.urgent);
+    if (publishing && due(urgent, readJson(path.join(out, "usage.json"), {}).committed, now)) {
+      try {
+        await publish(pending, now);
+        pending = []; urgent = [];
+      } catch (err) { console.log(err.message); if (!minutes) throw err; }
+    }
+    const wait = minutes ? nap(r.sched, clock()) : 0;
+    if (!wait || Date.now() + wait > end) return;
+    await new Promise(res => setTimeout(res, wait));
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv.slice(2));

@@ -97,6 +97,20 @@ def test_later_runs_replace_the_pick_but_keep_what_was_first_published(run):
     assert (x["side"], x["line"]) == ("under", 61.5) and x["first"][:3] == [iso(KICK - hours(6)), 58.5, .55]
 
 
+def test_a_prop_that_is_gone_for_one_run_keeps_its_first_line(run):
+    go, home = run
+    whole = lambda h, line: game(as_of=KICK - hours(h), players=[player("1", .7, line=line), player("2", .4)])
+    go(KICK - hours(5), whole(6, 58.5))
+    before = saved(home)["prop|1|RECY"]["first"]
+    go(KICK - hours(4), game(as_of=KICK - hours(4.5), players=[player("2", .4)]))
+    assert "prop|1|RECY" not in saved(home)
+    go(KICK - hours(3), game(as_of=KICK - hours(3.5), players=[player("2", .4)]))
+    go(KICK - hours(1), whole(2, 61.5))
+    x = saved(home)["prop|1|RECY"]
+    assert x["line"] == 61.5 and x["first"] == before
+    assert "gone" not in json.loads((home / "nfl/2026-wk16/A.json").read_text())
+
+
 def test_nothing_changes_after_kickoff(run):
     go, home = run
     go(KICK - hours(1), game())

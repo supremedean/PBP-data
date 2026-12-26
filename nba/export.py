@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from sim.calibrate.distribution import Recalibration, from_sims, logit, over, sigmoid
+from sim.export import scenarios
 from sim.export.game import SCHEMA, dist, r
 
 from . import double, first, replay
@@ -151,7 +152,7 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
     opener = first.of_sim(sim, 0, who, sides, game["spread"], starts) if starts else {}
     prices, twice = prices or {"first": {}, "double": {}}, double.params()
 
-    players, record, moves = [], {}, {}
+    players, record, moves, seated, plain_box = [], {}, {}, {}, {}
     for _, j, k, row in who:
         pid, box = row["player"], sim.box[:, j, k]
         on = box[:, B["SEC"]] > 0
@@ -188,6 +189,7 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
         if mine >= .01 or price:
             entry["double_double"] = {"p": r(double.shown(mine, price, twice), 4), "raw": r(mine, 4), "price": price}
         players.append(entry)
+        seated[name], plain_box[name] = on, {s: values(box, s) for s in entry["stats"]}
     side = lambda v: {"home": dist(v[:, 0]), "away": dist(v[:, 1])}
     quarters = sim.quarters.astype(int)
     band = np.clip((score - START) // STEP, 0, BANDS - 1)
@@ -209,6 +211,8 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
         "team": {w: {s: dist(sim.box[:, j, :, B[s]].sum(1).astype(int)) for s in TEAM} for j, w in enumerate(("home", "away"))},
         "players": players,
         "factors": {"labels": [s[0] for s in STEPS] + [LAST[0]], "notes": [s[1] for s in STEPS] + [LAST[1]], "margin": change(0), "total": change(1), "from": 0, "players": moves}}
+    if doubt := scenarios.build(players, seated, plain_box, {q["id"] for q in players if q["minutes"]["projected"] >= 12}):
+        main["scenarios"] = doubt
     row = {"game": key, "league": "nba", "espn": meta["espn"], "season": game["season"], "kickoff": meta["kickoff"], "as_of": at, "sims": sims, "home": meta["home"], "away": meta["away"], "sample": False,
            "file": f"games/{key}.json", "replay": f"games/{key}.replay.json", "win": main["win"], "home_by": r(margin.mean(), 1), "total": r(total.mean(), 1), "score": [r(v, 1) for v in score.mean(0)], "lineups": named}
     return main, row, replay.build(sim, who, meta), {"as_of": at, "lineups": named, "home_by": home_by, "total": game["total"], "win": main["win"]["home"], "bets": liked(game, score), "props": record, "health": health or {}}

@@ -1,0 +1,121 @@
+{
+ "injuries": [
+  {
+   "id": "3",
+   "injuries": [
+    {
+     "status": "Questionable",
+     "date": "2026-12-26T12:00Z",
+     "athlete": {
+      "displayName": "Alan Able",
+      "position": {
+       "abbreviation": "WR"
+      },
+      "team": {
+       "abbreviation": "CHI"
+      },
+      "links": [
+       {
+        "rel": [
+         "playercard"
+        ],
+        "href": "https://www.espn.com/nfl/player/_/id/101/x"
+       }
+      ]
+     },
+     "shortComment": "Able will undergo testing on his knee after a purple elephant incident, Ian Writer of Example Network reports.",
+     "longComment": "Zebra sentence that must never be saved anywhere at all.",
+     "details": {
+      "type": "Knee",
+      "side": "Left",
+      "returnDate": "2027-01-03"
+     }
+    },
+    {
+     "status": "Out",
+     "date": "2026-12-26T12:00Z",
+     "athlete": {
+      "displayName": "Ben Baker",
+      "position": {
+       "abbreviation": "WR"
+      },
+      "team": {
+       "abbreviation": "CHI"
+      },
+      "links": [
+       {
+        "rel": [
+         "playercard"
+        ],
+        "href": "https://www.espn.com/nfl/player/_/id/102/x"
+       }
+      ]
+     },
+     "shortComment": "Baker (knee) has been ruled out for the game according to a purple elephant, Dana Desk of the Bears' official site reports.",
+     "longComment": "Zebra sentence that must never be saved anywhere at all.",
+     "details": {
+      "type": "Knee",
+      "side": "Left",
+      "returnDate": "2027-01-03"
+     }
+    },
+    {
+     "status": "Injured Reserve",
+     "date": "2026-12-01T12:00Z",
+     "athlete": {
+      "displayName": "Carl Cole",
+      "position": {
+       "abbreviation": "WR"
+      },
+      "team": {
+       "abbreviation": "GB"
+      },
+      "links": [
+       {
+        "rel": [
+         "playercard"
+        ],
+        "href": "https://www.espn.com/nfl/player/_/id/103/x"
+       }
+      ]
+     },
+     "shortComment": "Head coach Sam Stone said the purple elephant will miss time.",
+     "longComment": "Zebra sentence that must never be saved anywhere at all.",
+     "details": {
+      "type": "Knee",
+      "side": "Left",
+      "returnDate": "2027-01-03"
+     }
+    },
+    {
+     "status": "Active",
+     "date": "2026-12-26T12:00Z",
+     "athlete": {
+      "displayName": "Dev Dunn",
+      "position": {
+       "abbreviation": "WR"
+      },
+      "team": {
+       "abbreviation": "GB"
+      },
+      "links": [
+       {
+        "rel": [
+         "playercard"
+        ],
+        "href": "https://www.espn.com/nfl/player/_/id/104/x"
+       }
+      ]
+     },
+     "shortComment": "Dunn practiced in full next to a purple elephant.",
+     "longComment": "Zebra sentence that must never be saved anywhere at all.",
+     "details": {
+      "type": "Knee",
+      "side": "Left",
+      "returnDate": "2027-01-03"
+     }
+    }
+   ]
+  }
+ ]
+}

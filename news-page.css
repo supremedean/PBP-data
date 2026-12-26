@@ -1,0 +1,39 @@
+/* News & Updates. The classes are doubled where the simulator's and the panels' own rules would otherwise win. */
+.np{min-width:0;overflow-wrap:anywhere}
+/* Room is held while the first files load, so what is below doesn't jump twice. */
+.np.npWaiting{min-height:220px}
+.np h2{margin:0 0 10px;font-size:var(--t4)}.np h3{margin:12px 0 6px;font-size:var(--t3)}.np h4{margin:10px 0 4px;font-size:var(--t2);color:var(--muted)}
+.np ul{list-style:none;margin:0;padding:0}
+.np small{font-size:var(--t1);font-weight:500;color:var(--muted)}
+.np a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.np .npNote,.np .npFoot{margin:6px 0 0;font-size:var(--t2);color:var(--muted)}.np .npFoot{margin-top:10px;font-size:var(--t1)}
+.np .npWarn,.np .npClash{color:var(--warn)}
+.npNow{margin:0;font-size:16px}.npNow span{display:block;font-size:14px;color:var(--muted)}
+.npTeams,.npFacts{display:grid;gap:0 24px;grid-template-columns:minmax(0,1fr)}
+.npFacts p{margin:0 0 4px;font-size:14px}
+.np .npHurt li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.npHurt li>:last-child{text-align:right}.npHurt li>:last-child small{display:block}
+/* Spelled out, because the simulator strips its buttons bare. */
+.np .npChips{margin:14px 0 4px}.np .npChips button{min-height:var(--tap);padding:0 13px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--muted);font-size:14px;font-weight:650}.np .npChips button[aria-pressed=true]{background:var(--action);border-color:var(--action);color:var(--on)}.np .npChips small{color:inherit}
+.np .moreRows{min-height:44px;border:1px solid var(--rule);border-radius:var(--radius);font-weight:680}
+.npRow{padding:10px 0;border-top:1px solid var(--line)}
+.np .npRow.hot{margin:0 -8px;padding:10px 8px;background:var(--warn-bg);box-shadow:inset 3px 0 0 var(--warn-line)}.np .npRow.hot :is(.npKind,.npFrom){color:var(--warn)}
+.npMeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0;font-size:var(--t1)}
+.npKind{color:var(--muted);font-weight:700;font-stretch:86%}
+.npWord{font-weight:650}.np .npWord.rumor{color:var(--warn)}
+.npTag{padding:1px 6px;border-radius:3px;background:var(--action);color:var(--on);font-weight:700}
+.np .npTitle{display:block;margin:0;padding:5px 0 3px;color:var(--ink);font-size:var(--t3);font-weight:620}
+.np a.npTitle{text-decoration-color:var(--rule)}
+.npFrom{margin:0;font-size:var(--t1);color:var(--muted)}
+.np summary{min-height:var(--tap);font-size:14px}
+.npSim,.npIf{margin-top:12px;border-top:2px solid var(--ink)}
+.npWhy li{padding:4px 0;font-size:14px}.npWhy small{display:block}.npTo{font-weight:650;white-space:nowrap}
+.npFigures{margin:6px 0}.npFigures div{padding:6px 0;border-top:1px solid var(--line);font-size:14px}.npFigures dt{font-size:var(--t1);color:var(--muted)}.npFigures dd{margin:0}
+.np .npMoves li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}.npMoves b{white-space:nowrap}
+.np .npSplit li{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}.npSplit li>:not(:first-child){text-align:right}.np .npSplit li.head{font-size:var(--t1);color:var(--muted)}
+.smCard.np h2{margin-bottom:10px}
+.teamMid>.np.wide{grid-column:1/-1}
+/* The game page: on phones it belongs to the Info tab. */
+#gameNews:empty{display:none}
+body:not([data-game-tab=info]) #explorerView #gameNews{display:none}
+@media(min-width:620px){.npTeams.two,.npFacts{grid-template-columns:repeat(2,minmax(0,1fr))}.npFacts>:only-child{grid-column:1/-1}}
+@media(min-width:1180px){body[data-game-tab] #explorerView #gameNews:not(:empty){display:block}.gameSide #gameNews{order:5}}

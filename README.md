@@ -37,6 +37,7 @@ Live updates, time zone, dark mode, alerts, track records, Import Data and the I
 - `test-props.mjs`: replays the season to grade the projections and writes `data/model-report.json`, shown under Track record.
 - `sim/`: the NFL simulator, in progress. See `sim/REPORTS.md`. Each upcoming game's page compares it with the odds. `data/sim/` holds its dated copies of lines and injury reports.
 - `phone.html`, `phone/`, `sw.js`: the home screen version and phone alerts, a test for now. See [`phone/README.md`](phone/README.md).
+- `news/`: headlines, injury lists and roster moves for every league, and the rule for simulating a game again when a player's availability changes. `news/collect.mjs` runs on its own schedule and writes `data/news/`. `news-page.js` draws News & Updates. See [`news/CONTRACT.md`](news/CONTRACT.md).
 - `nba/`: the NBA game simulator behind the NBA side of the Simulator tab. `nba/live.py` runs it on its own schedule and writes `data/sim-nba/`. See [`nba/REPORTS.md`](nba/REPORTS.md).
 - `oddsdb/`: a database of sportsbook prices and every change to them, for backtests. Built, switched off, and read by nothing yet. Prices stay out of this repo. See [`oddsdb/README.md`](oddsdb/README.md).
 - `tennis/`: results, ratings and serve stats behind the Tennis tab, written to `data/tennis/` twice a day. `tennis-page.js` and `tennis-page.css` draw the tab and read live scores from ESPN. The serve stats may not be used commercially. See [`tennis/REPORTS.md`](tennis/REPORTS.md).

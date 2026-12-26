@@ -1,0 +1,13 @@
+{
+ "transactions": [
+  {
+   "date": "2026-12-25T08:00Z",
+   "team": {
+    "id": "4",
+    "abbreviation": "CIN",
+    "name": "Bengals"
+   },
+   "description": "Activated LB Alex Ames from injured reserve. Acquired G Jim Roe Jr. from the L.A. Rams. Signed S Rex Young to the active roster."
+  }
+ ]
+}

@@ -9,6 +9,7 @@ These files, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
 | `data/sim/<season>-wk<week>/<game_id>.json` | Distributions, factors | When a game opens |
 | `data/sim/<season>-wk<week>/<game_id>-replay.json` | 200 stored sims, every play | When the replay opens |
 | `data/sim/<season>-wk<week>/engine.json` | The league tables for playing a game again | When a visitor runs a game |
+| `<game file>.updates.json` (without its `.json`) | The projection before and after a player's availability changed, see `news/CONTRACT.md`. `updates` in the index row names it | With News & Updates |
 | `data/sim/record.json` | Track record | When that page opens |
 | `data/sim/edges.json` | How past bets with an expected gain did | When an upcoming game's page opens |
 | `data/sim/plays.json`, `data/sim-nba/plays.json` | How the Best plays tab's rules did this season. Made by hand with `python -m sim.backtest.plays` and `python -m nba.plays` | When that tab opens |
@@ -73,6 +74,7 @@ A distribution with a market line also has `line`:
 | `first_td` | `other` (defense or return) and `none`; each player has a `first_td` |
 | `team` | `home` and `away`, each `{stat: dist}` |
 | `players` | Below |
+| `scenarios` | Optional. What a regular in doubt does to his teammates if he plays or sits, see `news/CONTRACT.md` |
 | `factors` | `margin`, `total` and `players[id][stat]`, each `[start, change, change, ...]` in the order of `labels`. Optional `from`: the step that player lists start at, because the first steps have no players in them |
 | `setup` | Optional. What a visitor's browser needs to play this game again, see "Playing a game again" |
 

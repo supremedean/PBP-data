@@ -1,0 +1,127 @@
+{
+ "articles": [
+  {
+   "id": 1,
+   "type": "HeadlineNews",
+   "headline": "Sources: Bears expected to sign Alan Able to extension",
+   "description": "A purple elephant description that must never be saved.",
+   "published": "2026-12-26T15:00:00Z",
+   "links": {
+    "web": {
+     "href": "https://www.espn.com/nfl/story/_/id/1"
+    }
+   },
+   "categories": [
+    {
+     "type": "team",
+     "teamId": 3,
+     "team": {
+      "abbreviation": "CHI"
+     }
+    },
+    {
+     "type": "athlete",
+     "athleteId": 101,
+     "description": "Alan Able"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "HeadlineNews",
+   "headline": "Week 16 fantasy football rankings",
+   "description": "A purple elephant description that must never be saved.",
+   "published": "2026-12-26T15:00:00Z",
+   "links": {
+    "web": {
+     "href": "https://www.espn.com/nfl/story/_/id/2"
+    }
+   },
+   "categories": []
+  },
+  {
+   "id": 3,
+   "type": "HeadlineNews",
+   "headline": "Premium piece about Alan Able",
+   "description": "A purple elephant description that must never be saved.",
+   "published": "2026-12-26T15:00:00Z",
+   "links": {
+    "web": {
+     "href": "https://www.espn.com/nfl/story/_/id/3"
+    }
+   },
+   "categories": [],
+   "premium": true
+  },
+  {
+   "id": 4,
+   "type": "HeadlineNews",
+   "headline": "Round-up of the whole league",
+   "description": "A purple elephant description that must never be saved.",
+   "published": "2026-12-26T15:00:00Z",
+   "links": {
+    "web": {
+     "href": "https://www.espn.com/nfl/story/_/id/4"
+    }
+   },
+   "categories": [
+    {
+     "type": "team",
+     "teamId": 1,
+     "team": {
+      "abbreviation": "ATL"
+     }
+    },
+    {
+     "type": "team",
+     "teamId": 2,
+     "team": {
+      "abbreviation": "BUF"
+     }
+    },
+    {
+     "type": "team",
+     "teamId": 3,
+     "team": {
+      "abbreviation": "CHI"
+     }
+    },
+    {
+     "type": "team",
+     "teamId": 4,
+     "team": {
+      "abbreviation": "CIN"
+     }
+    },
+    {
+     "type": "team",
+     "teamId": 5,
+     "team": {
+      "abbreviation": "CLE"
+     }
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "Preview",
+   "headline": "Bears preview with no game",
+   "description": "A purple elephant description that must never be saved.",
+   "published": "2026-12-26T15:00:00Z",
+   "links": {
+    "web": {
+     "href": "https://www.espn.com/nfl/story/_/id/5"
+    }
+   },
+   "categories": [
+    {
+     "type": "team",
+     "teamId": 3,
+     "team": {
+      "abbreviation": "CHI"
+     }
+    }
+   ]
+  }
+ ]
+}

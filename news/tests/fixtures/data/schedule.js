@@ -1,0 +1,1 @@
+(window.PBP_DATA??=[]).push({"nflWeeks": {"16": [{"id": "900", "startUtc": "2026-12-27T18:00Z", "statusName": "STATUS_SCHEDULED", "away": {"id": "3", "abbr": "CHI"}, "home": {"id": "9", "abbr": "GB"}}]}});

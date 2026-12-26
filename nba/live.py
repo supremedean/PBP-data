@@ -4,7 +4,8 @@
     python -m nba.live --all                    every game with a line in the next day and a half, due or not
     python -m nba.live --minutes 320 --publish  stay for the games in the next 320 minutes, and push each result
 
-A game is simulated once its betting line is out, again on the day, and a last time when both starting lineups are announced. Only
+A game is simulated once its betting line is out, again on the day, and a last time when both starting lineups are announced. In between,
+only the games with a player whose availability changed are simulated again (news/changes.py). Only
 --publish touches git, and only inside GitHub Actions. The NFL runs in sim/live.py use other files and another queue.
 """
 import argparse
@@ -18,6 +19,7 @@ from collections import namedtuple
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from news import changes, effects
 from sim import lists
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,8 +56,8 @@ def read_index(folder):
 
 # ---- what is due
 
-def due(games, index, at, lineups_out):
-    """The games to simulate now. `lineups_out(game)` is only asked close to the tip."""
+def due(games, index, at, lineups_out, news=None):
+    """The games to simulate now. `lineups_out(game)` is only asked close to the tip. news is {ESPN id: changes} from news.changes.pending."""
     done, jobs = {int(g["espn"]): g for g in index["games"]}, []
     for g in games:
         left, old = g["tip"] - at, done.get(g["game_id"])
@@ -72,6 +74,9 @@ def due(games, index, at, lineups_out):
         slots = [g["tip"] - s for s in SLOTS if g["tip"] - s <= at]
         if slots and (last is None or last < max(slots)):
             jobs.append(Job(g, "planned"))
+        elif last and (news or {}).get(str(g["game_id"])):
+            # The newest change is part of the kind, so a failed try doesn't stop later news.
+            jobs.append(Job(g, "news " + max(c["seen"] for c in news[str(g["game_id"])])))
     return jobs
 
 
@@ -141,6 +146,9 @@ def prepare(games, at):
             sides.append((team, rows, feats)); facts |= more
             reports |= health.seen({r["player"] for r in rows} | {o["player"] for o in gone}, hurt, more, lines, iso(at))
         context = [(t, state.team(state.made, t), state.team(state.allowed, t)) for t, _, _ in sides]
+        # Lines from before a regular was ruled out would hold his teammates where they were.
+        old = {f["player"] for w, (_, _, feats) in zip(("home", "away"), sides) if w in changes.outdated("nba", g["game_id"], DATA, at) for f in feats}
+        lines = {k: v for k, v in lines.items() if k[0] not in old}
         out.append(((g, sides, context), facts, missing, lines, {"starts": starts, "prices": feed.specials(g["game_id"]), "health": reports}))
     print(f"{len(known)} games in the release files, {len(extra)} newer ones from ESPN", flush=True)
     return out, props_at
@@ -200,28 +208,29 @@ def take(rows, source, target, at):
 
 # ---- the loop
 
-def anything_due(games, index, at):
+def anything_due(games, index, at, news=None):
     """Whether a run starting now has something to do or a game to wait for."""
     look = next_look(games, index, at)
-    return bool(due(games, index, at, lambda g: True)) or bool(look and look - at <= REACH)
+    return bool(due(games, index, at, lambda g: True, news)) or bool(look and look - at <= REACH)
 
 
 def code_version():
     """The code on disk. sync() can bring in newer code while a run waits, and a run must not mix the two."""
-    return subprocess.run(["git", "rev-parse", "HEAD:nba", "HEAD:sim", "HEAD:feeds", "HEAD:picks", "HEAD:phone"], cwd=ROOT, capture_output=True, text=True).stdout
+    return subprocess.run(["git", "rev-parse", "HEAD:nba", "HEAD:sim", "HEAD:feeds", "HEAD:picks", "HEAD:phone", "HEAD:news"], cwd=ROOT, capture_output=True, text=True).stdout
 
 
-def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version=lambda: "", idle=lambda: None, failed=None):
+def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version=lambda: "", idle=lambda: None, failed=None, news=None):
     """Does what is due, then waits for the next lineups. Returns True when a fresh run should take over: games are still ahead as
-    this run's time ends, or the code changed while it waited. idle() is called every half hour of waiting. `failed` counts the tries that failed."""
+    this run's time ends, or the code changed while it waited. idle() is called every half hour of waiting. `failed` counts the tries that failed.
+    news(now) returns the changes for `due`, read again every 10 minutes."""
     end, began = clock() + timedelta(minutes=minutes), version()
-    failed = {} if failed is None else failed
+    failed, rested = {} if failed is None else failed, clock()
     while True:
         games, index = state(clock())
         if version() != began:
             print("the code changed, so a fresh run takes over", flush=True)
             return True
-        jobs = [j for j in due(games, index, clock(), lineups_out) if failed.get((j.game["game_id"], j.kind), 0) < 2]
+        jobs = [j for j in due(games, index, clock(), lineups_out, news(clock()) if news else None) if failed.get((j.game["game_id"], j.kind), 0) < 2]
         if jobs:
             try:
                 good = {int(r["espn"]) for r in work(jobs)}
@@ -239,6 +248,11 @@ def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version
         if max(look, clock() + LOOK) > end:
             return True
         until = max(look, clock() + LOOK)
+        if news and until > clock() + changes.LOOK:
+            until = clock() + changes.LOOK
+            if clock() >= rested + CHECK:
+                idle()
+                rested = clock()
         print(f"waiting until {iso(until)}", flush=True)
         while (left := until - clock()) > timedelta(0):
             if left >= CHECK:
@@ -256,7 +270,8 @@ def main():
     ap.add_argument("--anything-due", action="store_true", help="only say whether there is work, for the workflow")
     a = ap.parse_args()
     if a.anything_due:
-        return print(f"work={'true' if LIVE and anything_due(feed.upcoming(now()), read_index(DATA), now()) else 'false'}")
+        index = read_index(DATA)
+        return print(f"work={'true' if LIVE and anything_due(feed.upcoming(now()), index, now(), changes.safe('nba', index['games'], DATA, now())) else 'false'}")
     if a.publish:
         if os.environ.get("GITHUB_ACTIONS") != "true" or not LIVE:
             raise SystemExit("--publish throws away uncommitted changes, so it only runs inside GitHub Actions while LIVE is True")
@@ -274,6 +289,7 @@ def main():
 
             def change():
                 news.note("nba", rows, OUT, DATA)
+                effects.record("nba", rows, OUT, DATA)
                 take(rows, OUT, DATA, now())
                 picks.publish("nba", rows, odds)
             publish(f"Update NBA simulations for {len(rows)} game{'s' if len(rows) != 1 else ''}", change, ("data/sim-nba", "data/picks/nba", "data/alerts/nba.json"))
@@ -290,7 +306,7 @@ def main():
         jobs = [Job(g, "by hand") for g in state(now())[0] if g["spread"] is not None]
         sys.exit(0 if not jobs or len(work(jobs)) == len(jobs) else 1)
     failed = {}
-    again = loop(a.minutes, work, state, feed.lineups_out, **(dict(version=code_version, idle=start_watch) if a.publish else {}), failed=failed)
+    again = loop(a.minutes, work, state, feed.lineups_out, **(dict(version=code_version, idle=start_watch, news=lambda at: changes.safe("nba", read_index(DATA)["games"], DATA, at)) if a.publish else {}), failed=failed)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"again={'true' if again else 'false'}\n")
