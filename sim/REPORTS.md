@@ -1268,4 +1268,4 @@ Each idea was a correction to the full replay's own projections (with the runnin
 - **Step 7.** With two linemen out, backs ran for about 11% less than projected (z -2.2), but the size differed too much between seasons to improve the projection. Worth another look with more seasons.
 - **Step 8.** The groups are small, so only large effects would show. Practice trend through the week still can't be tested: free past data keeps only the final status. Daily changes have been saved since December 25, so it can be tested after a season.
 
-About 90 comparisons were made. The scripts are `g1.py`, `g2.py` and `s58.py`, next to the marks in `/mnt/project-files/sim-backtest/injuries-step4/`.
+82 comparisons were made. The scripts are `g1.py`, `g2.py` and `s58.py`, next to the marks in `/mnt/project-files/sim-backtest/injuries-step4/`.
