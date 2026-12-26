@@ -98,6 +98,15 @@ Set `"fallback": "the-odds-api"` to have it run while PropLine has been failing 
     python -m oddsdb.archive check         hash every archived file again
     python -m oddsdb.archive restore-check open the newest backup and check it
 
+## Current prices for the website
+
+`publish.py` gives the site each book's current main line and price for the players on the simulator's pages. `.github/workflows/player-prices.yml` runs it on GitHub, so it works without the Mac. It asks PropLine once per league every 15 minutes when a game starts within 6 hours, and every 30 otherwise.
+
+- The files go to the `prices` branch, `nfl/<ESPN id>.json` and `nba/<ESPN id>.json`. That branch holds one commit and is replaced every time: no history, no alternates, and nothing on main. The format is at the top of `publish.py`.
+- It uses the same PropLine account as the Mac, from the repository secret `PROPLINE_API_KEY`, and stops for the day with 200 requests left so the collector can finish.
+- A game leaves when it starts. A name that fits no player, or more than one, is left out.
+- To stop it, set the repository variable `PLAYER_PRICES` to `false`.
+
 ## Known limits
 
 - The Odds API's adapter has only seen made-up answers. PropLine's has read one real answer per league, so nothing is known yet about gaps, outages or how often prices really change.
