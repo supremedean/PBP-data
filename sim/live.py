@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from multiprocessing import get_context
 from pathlib import Path
 
-from . import plan
+from . import lists, plan
 from .timeutil import UTC, iso, utc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -215,12 +215,9 @@ def keep_first(file):
 
 
 def write_index(folder, index, at):
-    """Drops finished games from the list. Their main files stay for grading; their replays go."""
-    gone = [g for g in index["games"] if utc(g["kickoff"]) < at - KEEP]
-    for g in gone:
-        if g.get("replay"):
-            (folder / g["replay"]).unlink(missing_ok=True)
-    index["games"] = sorted((g for g in index["games"] if g not in gone), key=lambda g: (g["kickoff"], g["game"]))
+    """Moves finished games to the list of their week. Their main files stay for grading and looking back; their replays go."""
+    lists.shelve(folder, index, [g for g in index["games"] if utc(g["kickoff"]) < at - KEEP])
+    index["games"].sort(key=lambda g: (g["kickoff"], g["game"]))
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "index.json").write_text(json.dumps(index, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
 

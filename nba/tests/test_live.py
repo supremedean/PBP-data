@@ -145,7 +145,9 @@ def test_nothing_is_published_after_the_tip(tmp_path, files):
     live.take([row], tmp_path / "raw", tmp_path / "site", live.utc(row["kickoff"]) - timedelta(minutes=9))
     assert (tmp_path / "site" / row["file"]).exists()
     live.take([], tmp_path / "raw", tmp_path / "site", live.utc(row["kickoff"]) + timedelta(days=4))
-    assert live.read_index(tmp_path / "site")["games"] == [] and not (tmp_path / "site" / row["file"]).exists() and (tmp_path / "site" / "past" / "900.json").exists()
+    index, day = live.read_index(tmp_path / "site"), live.lists.group(row)
+    assert index["games"] == [] and index["past"] == {day: [row["game"]]} and (tmp_path / "site" / "lists" / f"{day}.json").exists()
+    assert (tmp_path / "site" / row["file"]).exists() and not (tmp_path / "site" / row["replay"]).exists() and (tmp_path / "site" / "past" / "900.json").exists()
 
 
 # ---- who is available

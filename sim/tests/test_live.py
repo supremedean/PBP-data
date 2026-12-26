@@ -238,7 +238,11 @@ def test_a_run_without_a_replay_keeps_the_old_one_and_old_games_leave_the_list(t
     [row] = live.read_index(site)["games"]
     assert row["replay"] == "wk/A-replay.json" and json.loads((site / row["file"]).read_text())["meta"]["as_of"] == "2026-12-27T16:31:00Z"
     live.write_index(site, live.read_index(site), SUNDAY + timedelta(days=5))
-    assert live.read_index(site)["games"] == [] and (site / "wk/A.json").exists() and not (site / "wk/A-replay.json").exists()
+    index, [kept] = live.read_index(site), json.loads((site / "lists/2026-wk16.json").read_text())["games"]
+    assert index["games"] == [] and (site / "wk/A.json").exists() and not (site / "wk/A-replay.json").exists()
+    assert index["past"] == {"2026-wk16": ["A"]} and kept == {**row, "replay": None}
+    live.write_index(site, index, SUNDAY + timedelta(days=6))
+    assert live.read_index(site)["past"] == index["past"]
 
 
 def test_the_tables_for_playing_a_game_again_are_published_once_a_week(tmp_path):
