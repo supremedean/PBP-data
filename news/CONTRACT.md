@@ -75,7 +75,7 @@ The page also asks ESPN for headlines when it opens, so those are newer than the
    "score": [[home, away] before, after], "win": [home before, after], "before_at", "players": [[id, name, team, stat, before, after], ..]}, ..],
  "baseline": {"at", "home_by", "total", "score", "win", "players": {id: {"name", "team", "stats": {stat: mean}}}}}
 ```
-`unlined` names teams whose player lines were left out because they were read before the news: both simulators pull a player most of the way to his line, so an old one would undo the change. It ends with the next run that has newer lines. `baseline` is the last projection published before the first change and never changes after that. The game's index row names the file as `updates`. `why` can hold a change without a `url` that the simulator saw at ESPN before the collector did.
+`unlined` names teams whose player lines were left out because they were read before the news: both simulators pull a player most of the way to his line, so an old one would undo the change. It ends with the next run that has newer lines. If a game's last run before the start is such a run, that team's props have no line and are not graded. That should be rare, because every run reads the lines again first. The first line of each prop is kept through it. `baseline` is the last projection published before the first change and never changes after that. The game's index row names the file as `updates`. `why` can hold a change without a `url` that the simulator saw at ESPN before the collector did.
 A before and after can also include a move of the betting line or weather, so `line` is there to show it.
 
 ## `scenarios` in a game file
