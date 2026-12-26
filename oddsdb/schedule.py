@@ -5,7 +5,10 @@ nearest first, the last one with within=None for anything further out. `open` is
 (None: as soon as the game is listed). `last` asks for one look inside the final ten minutes even when the gap is longer than that.
 `lines` is one request for all games of a league; the other groups cost their markets for each game.
 
-    python -m oddsdb.schedule      prints the expected credits per month of each preset
+PropLine counts requests per UTC day instead, and one request brings a whole league with every group, so its budget is separate (DAILY,
+DayBudget). Credits and requests are never mixed.
+
+    python -m oddsdb.schedule      prints the expected credits per month of each preset, and PropLine's requests a day
 """
 import copy
 import math
@@ -40,16 +43,28 @@ PRESETS = {
 }
 
 
+# PropLine's free plan: `size` requests each UTC day.
+DAILY = {"propline": {"source": "propline", "size": 1000, "reserve": 50, "leagues": ["nfl", "nba"], "groups": {g: _group(TARGET) for g in ORDER}}}
+
+
 def preset(name):
-    if name not in PRESETS:
-        raise ValueError(f"no preset called {name!r}: {', '.join(PRESETS)}")
-    return {"enabled": False, "preset": name, "books": list(registry.SOURCE_BOOKS["the-odds-api"].values()), "live": None, **copy.deepcopy(PRESETS[name])}
+    found = PRESETS.get(name) or DAILY.get(name)
+    if not found:
+        raise ValueError(f"no preset called {name!r}: {', '.join([*DAILY, *PRESETS])}")
+    source = found.get("source", "the-odds-api")
+    return {"enabled": False, "preset": name, "source": source, "books": list(registry.SOURCE_BOOKS[source].values()), "live": None, **copy.deepcopy(found)}
 
 
 def load(config):
     """A config file's settings over its preset. A group given in the file changes only the keys it names."""
-    out = preset(config.get("preset", "free"))
+    out = preset(config.get("preset") or ("propline" if config.get("source") == "propline" else "free"))
+    if config.get("source") not in (None, out["source"]):
+        raise ValueError(f"preset {out['preset']!r} is for {out['source']}, not {config['source']!r}")
+    if config.get("fallback") not in (None, "propline", "the-odds-api"):
+        raise ValueError(f"no source called {config['fallback']!r}")
     for k, v in config.items():
+        if k in ("source", "preset"):
+            continue
         if k == "groups":
             for name, group in v.items():
                 out["groups"].setdefault(name, _group(TARGET, on=False)).update(group)
@@ -58,8 +73,18 @@ def load(config):
     return out
 
 
-def markets(group, league):
-    return registry.GROUPS[group][league]
+def fallback(config):
+    """The settings of the fallback the config names, or None. It has its own preset (`fallback_preset`), books and groups."""
+    name = config.get("fallback")
+    if not name or name == config["source"]:
+        return None
+    out = load({"source": name, "preset": config.get("fallback_preset") or ("propline" if name == "propline" else "free"), "live": config.get("live")})
+    out["leagues"] = [x for x in out["leagues"] if x in config["leagues"]]
+    return out
+
+
+def markets(group, league, source="the-odds-api"):
+    return registry.groups(source)[group][league]
 
 
 def regions(books):
@@ -207,12 +232,7 @@ class Budget:
         for by in bands_cost(config, games).values():
             for w, credits in by.items():
                 planned[w] = planned.get(w, 0) + credits * fraction
-        self.factors = {}
-        short = sum(planned.values()) - max(0, (left or 0) - self.reserve)
-        for w in sorted(planned, key=lambda w: -(w or math.inf)):
-            take = min(max(0, short), planned[w] * (1 - 1 / MAX_STRETCH))
-            self.factors[w] = planned[w] / (planned[w] - take) if planned[w] else 1
-            short -= take
+        self.factors = stretch(planned, sum(planned.values()) - max(0, (left or 0) - self.reserve))
 
     def factor(self, within):
         return self.factors.get(within, 1) if self.left is not None else 1
@@ -222,6 +242,77 @@ class Budget:
         if self.left is None:
             return False
         return self.left - cost >= self.reserve + (0 if last_look else self.keep)
+
+
+def stretch(planned, short):
+    """{within: how much wider its gap gets} to save `short` of what is planned, taking from the furthest band first."""
+    out = {}
+    for w in sorted(planned, key=lambda w: -(w or math.inf)):
+        take = min(max(0, short), planned[w] * (1 - 1 / MAX_STRETCH))
+        out[w] = planned[w] / (planned[w] - take) if planned[w] else 1
+        short -= take
+    return out
+
+
+# ---- requests per UTC day (PropLine)
+def day_start(now):
+    return int(now // DAY * DAY)
+
+
+def league_looks(groups, starts, t, end):
+    """[(time, within)] of the requests one league needs from `t` to `end` for games starting at `starts`."""
+    starts, out, last = sorted(set(starts)), [], None
+    while t < end:
+        i = bisect_right(starts, t)
+        if i == len(starts):
+            break
+        found = [(due, s, g) for s in starts[i:i + 2] for g in groups if (due := next_due(last, s, g, t)) is not None]
+        if not found:                             # nothing more before the next start
+            t = starts[i]
+            continue
+        due, s, g = min(found, key=lambda f: f[:2])
+        if due > t:
+            t = due
+            continue
+        within = band(s - t, g)
+        out.append((t, within and within[0]))
+        last, t = t, t + 1
+    return out
+
+
+def day_requests(config):
+    """{league: the most requests any UTC day of the usual calendar needs}."""
+    groups, out = [g for g in config["groups"].values() if g.get("on", True)], {}
+    for league in config["leagues"]:
+        days = {}
+        for t, _ in league_looks(groups, calendar(league), 0, MONTH):
+            days[t // DAY] = days.get(t // DAY, 0) + 1
+        out[league] = max(days.values(), default=0)
+    return out
+
+
+class DayBudget:
+    """What may be asked for until the quota comes back at 00:00 UTC.
+
+    `spare` is what is left above the reserve. One request per start time still to come today is kept for its last look. When the day's plan
+    costs more than what is spare, gaps are widened starting with the furthest band.
+    """
+    def __init__(self, config, spare, now, starts):
+        """`starts` is {league: start times of the games listed}."""
+        self.spare, end = max(0, spare), day_start(now) + DAY
+        groups = [g for g in config["groups"].values() if g.get("on", True)]
+        self.keep = sum(len({s for s in times if now < s < end}) for times in starts.values()) if any(g.get("last") for g in groups) else 0
+        planned = {}
+        for times in starts.values():
+            for _, w in league_looks(groups, times, now, end):
+                planned[w] = planned.get(w, 0) + 1
+        self.factors = stretch(planned, sum(planned.values()) - self.spare)
+
+    def factor(self, within):
+        return self.factors.get(within, 1)
+
+    def allow(self, last_look=False):
+        return self.spare >= 1 + (0 if last_look else self.keep)
 
 
 def table():
@@ -238,3 +329,6 @@ def table():
 
 if __name__ == "__main__":
     print(table())
+    for name, p in DAILY.items():
+        by = day_requests(preset(name))
+        print(f"{name}: at most {sum(by.values())} of {p['size']:,} requests a day (" + ", ".join(f"{k} {v}" for k, v in by.items()) + ")")

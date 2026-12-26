@@ -47,9 +47,10 @@ cat <<DONE
 
 Installed. It stays off until both of these are done:
 
-1. Store your key yourself (it asks for the key; this script never sees it):
-       security add-generic-password -a "\$USER" -s playbyplay-odds-api -w
-2. Set "enabled": true, and the preset you pay for, in
+1. Store your PropLine key yourself (it asks for the key; this script never sees it):
+       security add-generic-password -a "\$USER" -s playbyplay-propline -w
+   Only if config.json names The Odds API, as "source" or "fallback", store its key as playbyplay-odds-api.
+2. Set "enabled": true in
        $DATA/config.json
    then start it again:
        launchctl kickstart -k gui/$UID/$LABEL

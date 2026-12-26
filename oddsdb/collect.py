@@ -1,6 +1,8 @@
 """The service that collects prices: `python -m oddsdb.collect [--once] [--config FILE] [--home DIR]`.
 
-It does nothing unless the config says `enabled` and a key is found (ODDS_API_KEY, else the macOS Keychain item playbyplay-odds-api).
+It does nothing unless the config says `enabled` and a key is found for a source the config names (`source`, and `fallback` if set):
+PROPLINE_API_KEY or the macOS Keychain item playbyplay-propline, ODDS_API_KEY or playbyplay-odds-api. No other key is looked for.
+A fallback runs only while the source has been failing for 15 minutes, has spent its day's requests, or has no key.
 There is no queue to keep: what is due comes from the games the source lists and the last good poll of each in the database, so a restart
 or a sleeping computer loses nothing. Closest start first. A failing request backs off, and a failing source is rested without stopping others.
 """
@@ -26,27 +28,35 @@ from pathlib import Path
 
 from . import db as odds
 from . import match, schedule
-from .adapters.the_odds_api import Error, Meta, TheOddsAPI
+from .adapters.common import Error, Meta
+from .adapters.propline import PropLine
+from .adapters.the_odds_api import TheOddsAPI
 from .quote import Look
 
 SITE_FILES = ("data/schedule.js", "data/core.js", "data/props.json")
-SERVICE = "playbyplay-odds-api"
+# source: (environment variable, Keychain item, adapter)
+KEYS = {"propline": ("PROPLINE_API_KEY", "playbyplay-propline", PropLine), "the-odds-api": ("ODDS_API_KEY", "playbyplay-odds-api", TheOddsAPI)}
+FALLBACK_AFTER = 900        # how long the source must be failing before a named fallback is used
+IDLE = 3600                 # PropLine: how often to look for games when none are listed
 LIVE_FOR = 4 * 3600         # how long after the start a game is still looked at, when `live` is set
 # Settings the collector reads beyond the preset's (schedule.load). A new config.json holds these, switched off.
-DEFAULTS = {"enabled": False, "preset": "free", "notify": True, "min_free_gb": 5, "raw_days": 3, "volume": None, "site": None, "site_url": None,
+DEFAULTS = {"enabled": False, "notify": True, "min_free_gb": 5, "raw_days": 3, "volume": None, "site": None, "site_url": None,
             "backup": None, "keep_days": 30, "rate": 2, "events_every": 300}
+# A new config.json. One written before there was a `source` keeps meaning The Odds API, so these are never merged into it.
+NEW = {"source": "propline", "fallback": None, "preset": "propline", **DEFAULTS}
 
 
 class Stop(Exception):
     """A reason to end the program, not to wait."""
 
 
-def find_key(env=os.environ, run=subprocess.run, platform=sys.platform):
-    key = env.get("ODDS_API_KEY", "").strip()
+def find_key(env=os.environ, run=subprocess.run, platform=sys.platform, source="the-odds-api"):
+    variable, service, _ = KEYS[source]
+    key = env.get(variable, "").strip()
     if key or platform != "darwin":
         return key or None
     try:
-        got = run(["security", "find-generic-password", "-s", SERVICE, "-w"], capture_output=True, text=True, timeout=30)
+        got = run(["security", "find-generic-password", "-s", service, "-w"], capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError):
         return None
     return got.stdout.strip() or None if got.returncode == 0 else None
@@ -67,8 +77,14 @@ def read_config(path):
     path = Path(path)
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(DEFAULTS, indent=1) + "\n", encoding="utf-8")
-    return schedule.load({**DEFAULTS, **json.loads(path.read_text(encoding="utf-8"))})
+        path.write_text(json.dumps(NEW, indent=1) + "\n", encoding="utf-8")
+    return settings(path)
+
+
+def settings(path):
+    """The same, writing nothing: a missing file reads as a new one."""
+    path = Path(path)
+    return schedule.load({**DEFAULTS, **json.loads(path.read_text(encoding="utf-8"))} if path.exists() else NEW)
 
 
 def last_good(conn, ref_id, markets, books):
@@ -112,7 +128,9 @@ class Backoff:
 class Collector:
     def __init__(self, home, config, adapters, key="", clock=time.time, monotonic=time.monotonic, sleep=None, rng=random.random,
                  opener=urllib.request.urlopen, disk_usage=shutil.disk_usage, ismount=os.path.ismount, run=subprocess.run):
-        self.home, self.config, self.adapters, self.key = Path(home), config, list(adapters), key
+        self.home, self.config, self.adapters = Path(home), config, list(adapters)
+        self.keys = [k for k in ([key] if isinstance(key, str) else key) if k]
+        self.fallback = schedule.fallback(config)
         self.stop = threading.Event()
         self.clock, self.monotonic, self.sleep = clock, monotonic, sleep or self.stop.wait
         self.opener, self.disk_usage, self.ismount, self.run_command = opener, disk_usage, ismount, run
@@ -120,13 +138,14 @@ class Collector:
         self.db = self.inode = self.lock = self.matcher = self.matched = self.log_handler = self.said = None
         self.had_db, self.last_request, self.site_checked, self.health_checked, self.sequence = False, None, None, 0, 0
         self.listed, self.listed_at, self.left, self.breaker, self.factors = {}, {}, {}, {}, {}
+        self.left_day, self.paused, self.failing, self.spent = {}, {}, {}, set()
         self.logger = logging.Logger("odds")
 
     # ---- storage
     def log(self, what, **more):
         line = json.dumps({"at": datetime.fromtimestamp(self.clock(), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "what": what, **more}, default=str)
-        if self.key:
-            line = line.replace(self.key, "***")
+        for key in self.keys:
+            line = line.replace(key, "***")
         if self.log_handler:
             self.logger.info(line)
         else:
@@ -188,7 +207,8 @@ class Collector:
             size += f.stat().st_size if f.exists() else 0
         sizes = state.get("sizes", {})
         sizes.setdefault(datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%d"), size)
-        state.update(at=int(now), status=status, sizes=dict(sorted(sizes.items())[-60:]), left={**state.get("left", {}), **self.left}, factors=self.factors)
+        state.update(at=int(now), status=status, sizes=dict(sorted(sizes.items())[-60:]), left={**state.get("left", {}), **self.left},
+                     left_day={**state.get("left_day", {}), **self.left_day}, factors=self.factors)
         listed = state.get("listed", {})
         for name in {a for a, _ in self.listed}:
             listed[name] = [e["ref"] for (a, _), events in self.listed.items() if a == name for e in events]
@@ -246,7 +266,7 @@ class Collector:
     def request(self, adapter, what, call, ref_id=None, cost=0):
         """One rate-limited request. Returns (result, Meta), or None after noting the failure."""
         name, now = adapter.name, self.clock()
-        if self.stop.is_set() or now < self.backoff.until((name,), now):
+        if self.stop.is_set() or now < self.backoff.until((name,), now) or now < self.paused.get(name, 0):
             return None
         if self.last_request is not None and (wait := self.last_request + 1 / self.config["rate"] - self.monotonic()) > 0:
             self.sleep(wait)
@@ -258,13 +278,15 @@ class Collector:
             result, meta = call()
         except Error as e:
             meta, error, code, retry = e.meta, str(e), e.code, e.retry
+            if e.after:                                  # the server said how long, so nothing is asked of it before then
+                self.paused[name] = self.clock() + min(e.after, schedule.DAY)
         except (sqlite3.Error, OSError):
             raise
         except Exception as e:                           # a fault in one adapter must not stop the others
             meta, error, code, retry = Meta(), type(e).__name__, None, True
         now = self.clock()
         if meta.left is not None:
-            self.left[name] = meta.left
+            self.left[name], self.left_day[name] = meta.left, schedule.day_start(now)
         for why in meta.problems:
             odds.issue(self.db, "outcome", f"{name}: {why}"[:300], int(now))
         self.save_raw(meta, what, now)
@@ -272,8 +294,10 @@ class Collector:
             self.backoff.ok(key)
             self.backoff.ok((name,))
             self.breaker.pop(name, None)
+            self.failing.pop(name, None)
             return result, meta
         odds.log_poll(self.db, name, int(now), False, ref_id, ms=meta.ms, bytes=meta.bytes, cost=meta.cost, error=f"{code or ''} {error}".strip())
+        self.failing.setdefault(name, now)
         wait = self.backoff.fail(key, now, 0 if retry else 3600)
         self.log("request failed", source=name, request="/".join(map(str, what)), code=code, error=error, wait=round(wait))
         if code == 429:                                  # too fast: the whole source pauses
@@ -294,7 +318,9 @@ class Collector:
         day = self.home / "raw" / datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%d")
         day.mkdir(parents=True, exist_ok=True)
         self.sequence += 1
-        raw = meta.raw.replace(self.key.encode(), b"***") if self.key else meta.raw
+        raw = meta.raw
+        for key in self.keys:
+            raw = raw.replace(key.encode(), b"***")
         (day / f"{int(now)}-{'-'.join(str(w) for w in what)}-{self.sequence}.json.gz".replace("/", "_")).write_bytes(gzip.compress(raw))
 
     def fetch_events(self, adapter, league):
@@ -334,8 +360,90 @@ class Collector:
             extra = {}
         return extra, totals
 
+    def config_for(self, adapter):
+        return self.fallback if self.fallback and adapter.name == self.config["fallback"] else self.config
+
+    def needed(self, adapter, now):
+        """False for a named fallback while the source is doing its work."""
+        if not self.fallback or adapter.name != self.config["fallback"]:
+            return True
+        first = self.config["source"]
+        if all(a.name != first for a in self.adapters) or first in self.spent:
+            return True
+        return first in self.failing and now - self.failing[first] >= FALLBACK_AFTER
+
+    def spare(self, adapter, now):
+        """Requests left above the reserve today: our own count, or the server's when it is lower."""
+        config, today = self.config_for(adapter), schedule.day_start(now)
+        used = self.db.execute("SELECT coalesce(sum(p.cost), 0) FROM poll p JOIN source s ON s.id = p.source_id WHERE s.key=? AND p.at>=?", (adapter.name, today)).fetchone()[0]
+        left = config["size"] - used
+        if self.left_day.get(adapter.name) == today:
+            left = min(left, self.left[adapter.name])
+        return left - config["reserve"]
+
+    def buy_slate(self, adapter, league):
+        """One request for everything about a league's games."""
+        config = self.config_for(adapter)
+        markets, books = self.slate_markets(config, league), config["books"]
+        got = self.request(adapter, (league, "odds"), lambda: adapter.odds(league, markets, books), cost=1)
+        if not got:
+            return
+        looks, meta = got
+        seen, there = int(self.clock()), {x.ref for x in looks}
+        missing = [Look(adapter.name, league, e["ref"], e["home"], e["away"], e["start_at"], seen, list(markets), list(books))
+                   for e in self.listed.get((adapter.name, league), []) if e["ref"] not in there and e["start_at"] > seen]
+        self.listed[adapter.name, league] = [{"ref": x.ref, "home": x.home, "away": x.away, "start_at": x.start_at} for x in looks]
+        self.listed_at[adapter.name, league] = seen
+        extra, totals = self.record(looks + missing, meta)
+        if extra:
+            odds.log_poll(self.db, adapter.name, seen, True, **extra)
+        self.log("slate", source=adapter.name, league=league, games=len(looks), left=meta.left, **totals)
+
+    @staticmethod
+    def slate_markets(config, league):
+        return [m for g in schedule.ORDER if config["groups"].get(g, {}).get("on") for m in schedule.markets(g, league, config["source"])]
+
+    def slate_jobs(self, adapter, now):
+        """jobs() for a source with a daily quota: at most one request a league, due when any of its games is."""
+        config, name, out, soonest = self.config_for(adapter), adapter.name, [], now + 30
+        spare = self.spare(adapter, now)
+        if spare <= 0:
+            if name not in self.spent:
+                self.log("day's requests spent", source=name, resumes="00:00 UTC")
+            self.spent.add(name)
+            return out, soonest
+        self.spent.discard(name)
+        coming = {lg: [e for e in self.listed.get((name, lg), []) if e["start_at"] > now and now >= self.backoff.until((name, "game", e["ref"]), now)]
+                  for lg in config["leagues"]}
+        budget = schedule.DayBudget(config, spare, now, {lg: [e["start_at"] for e in events] for lg, events in coming.items()})
+        self.factors = {str(w or 0): round(f, 2) for w, f in budget.factors.items()}
+        refs = dict(self.db.execute("SELECT r.ref, r.id FROM event_ref r JOIN source s ON s.id = r.source_id WHERE s.key=?", (name,)).fetchall())
+        on = [g for g in config["groups"].values() if g.get("on", True)]
+        for league, events in coming.items():
+            if now < self.backoff.until((name, league, "odds"), now):
+                continue
+            markets, at_listed = self.slate_markets(config, league), self.listed_at.get((name, league))
+            due, final, start = False, False, float("inf")
+            if at_listed is None or not events and not 0 <= now - at_listed < IDLE:
+                due = True
+            for e in events:
+                last = last_good(self.db, refs.get(e["ref"]), markets, config["books"])
+                for group in on:
+                    at = schedule.next_due(last, e["start_at"], group, now, budget.factor)
+                    if at is None:
+                        continue
+                    if at > now:
+                        soonest = min(soonest, at)
+                        continue
+                    due, start = True, min(start, e["start_at"])
+                    final = final or bool(group.get("last")) and e["start_at"] - now <= schedule.LAST and (last is None or last < e["start_at"] - schedule.LAST)
+            if due and budget.allow(final):
+                budget.spare -= 1
+                out.append((start, (name, league, "odds"), lambda lg=league: self.buy_slate(adapter, lg)))
+        return out, soonest
+
     def buy_lines(self, adapter, league, events):
-        markets, books = schedule.markets("lines", league), self.config["books"]
+        markets, books = schedule.markets("lines", league), self.config_for(adapter)["books"]
         cost = len(markets) * schedule.regions(books)
         got = self.request(adapter, (league, "lines"), lambda: adapter.lines(league, books), cost=cost)
         if not got:
@@ -351,7 +459,7 @@ class Collector:
         self.log("lines", source=adapter.name, league=league, games=len(looks), cost=meta.cost, left=meta.left, **totals)
 
     def buy_event(self, adapter, league, e, ref_id, markets):
-        books = self.config["books"]
+        books = self.config_for(adapter)["books"]
         cost = len(markets) * schedule.regions(books)
         got = self.request(adapter, (league, e["ref"]), lambda: adapter.props(league, e["ref"], markets, books), ref_id=ref_id, cost=cost)
         if not got:
@@ -366,19 +474,21 @@ class Collector:
     # ---- what is due
     def jobs(self, adapter, now):
         """([(start, run)] due now, the next time something will be)."""
-        name, out, soonest = adapter.name, [], now + 30
-        books, live = self.config["books"], self.config.get("live")
+        if getattr(adapter, "daily", False):
+            return self.slate_jobs(adapter, now)
+        config, name, out, soonest = self.config_for(adapter), adapter.name, [], now + 30
+        books, live = config["books"], config.get("live")
         after = now - LIVE_FOR if live else now
         coming = {lg: [e for e in self.listed.get((name, lg), []) if e["start_at"] > after and now >= self.backoff.until((name, "game", e["ref"]), now)]
-                  for lg in self.config["leagues"]}
+                  for lg in config["leagues"]}
         known = {lg: sum(now < e["start_at"] < schedule.month_end(now) for e in events) for lg, events in coming.items()}
-        budget = schedule.Budget(self.config, self.left.get(name), now, known)
+        budget = schedule.Budget(config, self.left.get(name), now, known)
         self.factors = {str(w or 0): round(f, 2) for w, f in budget.factors.items()}
         refs = dict(self.db.execute("SELECT r.ref, r.id FROM event_ref r JOIN source s ON s.id = r.source_id WHERE s.key=?", (name,)).fetchall())
 
         def due(group, league, e):
             """(is it due, is it the last look)."""
-            cfg = self.config["groups"][group]
+            cfg = config["groups"][group]
             last = last_good(self.db, refs.get(e["ref"]), schedule.markets(group, league), books)
             if e["start_at"] <= now:                     # only listed here when `live` is set
                 return (now if last is None or now - last >= live else last + live), False
@@ -387,7 +497,7 @@ class Collector:
             return at, final and schedule.gap(e["start_at"] - now, cfg) is not None
 
         r, wanted = schedule.regions(books), []      # (start, backoff key, [(markets, cost, is it the last look)], what to run)
-        on = [g for g in schedule.ORDER if self.config["groups"].get(g, {}).get("on")]
+        on = [g for g in schedule.ORDER if config["groups"].get(g, {}).get("on")]
         for league, events in coming.items():
             if "lines" in on:
                 found = [(e, *due("lines", league, e)) for e in events]
@@ -440,13 +550,23 @@ class Collector:
         try:
             self.refresh_site(now)
             self.match()
+            active = []
             for adapter in self.adapters:
-                for league in self.config["leagues"]:
+                if self.needed(adapter, now):
+                    active.append(adapter)
+                else:                                    # forget its games, so health doesn't call them late
+                    for league in self.config["leagues"]:
+                        self.listed[adapter.name, league] = []
+                        self.listed_at.pop((adapter.name, league), None)
+            for adapter in active:
+                if getattr(adapter, "daily", False):
+                    continue                             # its one request lists the games too
+                for league in self.config_for(adapter)["leagues"]:
                     at = self.listed_at.get((adapter.name, league))
                     if (at is None or not 0 <= now - at < self.config["events_every"]) and now >= self.backoff.until((adapter.name, league, "events"), now):
                         self.fetch_events(adapter, league)
             due, soonest = [], self.clock() + 30
-            for adapter in self.adapters:
+            for adapter in active:
                 found, at = self.jobs(adapter, self.clock())
                 due, soonest = due + found, min(soonest, at)
             due.sort(key=lambda j: j[0])                 # closest start first
@@ -543,11 +663,15 @@ def main(argv=None, env=os.environ, opener=urllib.request.urlopen):
     if not config["enabled"]:
         say(f"off: `enabled` is false in {path}")
         return 0
-    key = find_key(env)
-    if not key:
-        say(f"off: no key (set ODDS_API_KEY or add the Keychain item {SERVICE})")
+    names = list(dict.fromkeys(n for n in (config["source"], config.get("fallback")) if n))
+    keys = {n: k for n in names if (k := find_key(env, source=n))}
+    for n in names:
+        if n not in keys:
+            say(f"no key for {n} (set {KEYS[n][0]} or add the Keychain item {KEYS[n][1]})")
+    if not keys:
+        say("off: no key")
         return 0
-    collector = Collector(home, config, [TheOddsAPI(key, opener)], key=key, opener=opener)
+    collector = Collector(home, config, [KEYS[n][2](k, opener) for n, k in keys.items()], key=list(keys.values()), opener=opener)
     collector.stop = stop
     collector.sleep = stop.wait
     try:

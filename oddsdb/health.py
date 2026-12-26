@@ -57,14 +57,17 @@ def report(conn, home, config, now=None):
     out["books"] = {b: round(len(have_book.get(b, ())) / len(games), 3) if games else None for b in sorted({*config["books"], *have_book})}
     out["markets"] = {m: round(len(v) / len(games), 3) for m, v in sorted(have_market.items())}
 
-    factors, stale = state.get("factors", {}), []
+    factors, stale, other = state.get("factors", {}), [], schedule.fallback(config)
     for g in games:
-        for name, group in config["groups"].items():
+        used = config if g["source"] == config["source"] else other
+        if used is None:                             # a source the config no longer names
+            continue
+        for name, group in used["groups"].items():
             found = schedule.band(g["start_at"] - now, group)
-            if not found or g["league"] not in config["leagues"]:
+            if not found or g["league"] not in used["leagues"]:
                 continue
             expected = found[1] * factors.get(str(found[0] or 0), 1)
-            last = collect.last_good(conn, g["id"], registry.GROUPS[name][g["league"]], config["books"])
+            last = collect.last_good(conn, g["id"], registry.groups(used["source"])[name][g["league"]], used["books"])
             if last is None or now - last > 2 * expected + 120:
                 stale.append({"game": f"{g['away']} at {g['home']}", "group": name, "age": None if last is None else now - last, "expected": round(expected)})
     out["stale"] = stale
@@ -93,8 +96,19 @@ def report(conn, home, config, now=None):
     out["db_bytes"], out["bytes_per_day"] = size, round((sizes[-1][1] - sizes[0][1]) / days) if days else None
     out["disk_free_gb"] = round(shutil.disk_usage(home).free / 1e9, 1)
     month = int(datetime.fromtimestamp(now, timezone.utc).replace(day=1, hour=0, minute=0, second=0, microsecond=0).timestamp())
-    left = [v for v in state.get("left", {}).values() if v is not None]
-    out["credits"] = {"left": min(left) if left else None, "spent_this_month": conn.execute("SELECT coalesce(sum(cost), 0) FROM poll WHERE at >= ? AND at <= ?", (month, now)).fetchone()[0]}
+    named = {c["source"]: c for c in (config, other) if c}
+    spent = lambda source, since: conn.execute("SELECT coalesce(sum(p.cost), 0) FROM poll p JOIN source s ON s.id = p.source_id WHERE s.key=? AND p.at>=? AND p.at<=?", (source, since, now)).fetchone()[0]
+    left = state.get("left", {})
+    out["source"] = config["source"]
+    out["source_last_good"] = conn.execute("SELECT max(p.at) FROM poll p JOIN source s ON s.id = p.source_id WHERE s.key=? AND p.ok=1 AND p.at<=?", (config["source"], now)).fetchone()[0]
+    out["credits"] = out["today"] = None
+    if "the-odds-api" in named:
+        out["credits"] = {"left": left.get("the-odds-api"), "spent_this_month": spent("the-odds-api", month)}
+        out["reserve"] = named["the-odds-api"]["reserve"]
+    if "propline" in named:
+        used, size = spent("propline", schedule.day_start(now)), named["propline"]["size"]
+        server = left.get("propline") if state.get("left_day", {}).get("propline") == schedule.day_start(now) else None
+        out["today"] = {"used": used, "size": size, "reserve": named["propline"]["reserve"], "left": size - used if server is None else min(size - used, server)}
 
     a = conn.execute("SELECT count(*) AS n, max(written_at) AS written, sum(verified_at IS NULL) AS unverified, min(CASE WHEN verified_at IS NULL THEN written_at END) AS oldest FROM archive").fetchone()
     out["archive"] = {"games": a["n"], "last_written": a["written"], "unverified": a["unverified"] or 0, "oldest_unverified": a["oldest"]}
@@ -134,8 +148,13 @@ def problems(report):
         out.append(f"{r['duplicates']} saved prices repeat the one before, which should never happen.")
     if r["disk_free_gb"] < r["min_free_gb"]:
         out.append(f"Only {r['disk_free_gb']} GB of disk is free.")
-    if r["credits"]["left"] is not None and r["credits"]["left"] <= r["reserve"]:
+    if r["credits"] and r["credits"]["left"] is not None and r["credits"]["left"] <= r["reserve"]:
         out.append(f"Only {r['credits']['left']} credits are left, which is inside the reserve.")
+    if r["today"] and r["today"]["left"] <= r["today"]["reserve"]:
+        out.append(f"Only {r['today']['left']} requests are left today, which is inside the reserve. They come back at 00:00 UTC.")
+    last = r["source_last_good"]
+    if r["last_good"] is not None and r["upcoming"] and (last is None or now - last > 2 * 3600):
+        out.append(f"{r['source']} has had no good request " + ("yet." if last is None else f"since {_stamp(last)}."))
     a = r["archive"]
     if a["oldest_unverified"] and now - a["oldest_unverified"] > 2 * 86400:
         out.append(f"{a['unverified']} archived games are still not verified.")
@@ -168,7 +187,9 @@ def notify(found, home, now, run=subprocess.run, platform=sys.platform):
 
 
 def show(r, found):
-    q, c = r["requests"], r["credits"]
+    q, c, d = r["requests"], r["credits"], r["today"]
+    quota = [f"  requests today       {d['left']} of {d['size']} left, {d['used']} used"] if d else []
+    quota += [f"  credits              {c['left']} left, {c['spent_this_month']} spent this month"] if c else []
     growth = "unknown" if r["bytes_per_day"] is None else f"{r['bytes_per_day'] / 1e6:.1f} MB"
     share = lambda d: ", ".join(f"{k} {v:.0%}" for k, v in d.items() if v is not None) or "none"
     lines = [f"Odds collection at {_stamp(r['at'])}: {r['upcoming']} upcoming games",
@@ -176,7 +197,7 @@ def show(r, found):
              f"  books                {share(r['books'])}", f"  markets              {share(r['markets'])}",
              f"  late looks           {len(r['stale'])}", f"  unmatched            {len(r['unmatched_games'])} games, {len(r['unmatched_players'])} players",
              f"  database             {r['db_bytes'] / 1e6:.1f} MB, {growth} a day, {r['disk_free_gb']} GB disk free",
-             f"  credits              {c['left']} left, {c['spent_this_month']} spent this month",
+             f"  source               {r['source']}, last good request {_stamp(r['source_last_good']) if r['source_last_good'] else 'none'}", *quota,
              f"  archive              {r['archive']['games']} games, {r['archive']['unverified']} unverified; last backup {_stamp(r['backup']['last']) if r['backup']['last'] else 'none'}", ""]
     return "\n".join(lines + [f"PROBLEM: {p}" for p in found] + ([] if found else ["All well."]))
 
@@ -192,7 +213,7 @@ def main(argv=None):
     try:
         if why := collect.unavailable(home):
             raise OSError(why)
-        config = schedule.load({**collect.DEFAULTS, **(json.loads(path.read_text(encoding="utf-8")) if path.exists() else {})})
+        config = collect.settings(path)
         if why := collect.unavailable(home, config["volume"]):
             raise OSError(why)
         conn = odds.connect(home / "odds.db", create=False)

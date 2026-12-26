@@ -7,4 +7,4 @@ LABEL=com.playbyplay.odds
 launchctl bootout "gui/$UID/$LABEL" 2>/dev/null || true
 rm -f "$HOME/Library/LaunchAgents/$LABEL.plist"
 echo "Removed. Your data stays in ${PBP_ODDS_HOME:-$HOME/PlayByPlay/odds}."
-echo 'To delete the key too: security delete-generic-password -s playbyplay-odds-api'
+echo 'To delete a key too: security delete-generic-password -s playbyplay-propline (or playbyplay-odds-api)'

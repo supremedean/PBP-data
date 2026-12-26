@@ -1,4 +1,5 @@
-"""The Odds API v4 (https://the-odds-api.com/liveapi/guides/v4/, read 2026-12-26). Standard library only.
+"""The Odds API v4 (https://the-odds-api.com/liveapi/guides/v4/, read 2026-12-26). Standard library only. The optional fallback: it runs
+only when a config names it.
 
 `events` is free. `lines` is one request for every game of a league (markets x regions credits), `props` one game (returned markets x regions).
 Up to ten books count as one region. The key is part of every address, so no address, and no error that could quote one, ever leaves this file.
@@ -8,33 +9,14 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass, field
-
-from sim.timeutil import utc
 
 from .. import registry
-from ..quote import Look, Quote
+from . import common
+from .common import Error, Meta, when
 
 API = "https://api.the-odds-api.com/v4/sports/"
 SPORTS = {"nfl": "americanfootball_nfl", "nba": "basketball_nba"}
 NAME = "the-odds-api"
-
-
-@dataclass
-class Meta:
-    ms: int = 0
-    bytes: int = 0
-    cost: int | None = None
-    left: int | None = None
-    problems: list = field(default_factory=list)   # what couldn't be understood, never dropped quietly
-    raw: bytes = b""
-
-
-class Error(Exception):
-    """A failed request. `code` is the HTTP status or None; `retry` says whether asking again can help."""
-    def __init__(self, text, code=None, retry=True, meta=None):
-        super().__init__(text)
-        self.code, self.retry, self.meta = code, retry, meta or Meta()
 
 
 def _count(meta, headers):
@@ -45,65 +27,18 @@ def _count(meta, headers):
             pass
 
 
-def _when(value):
-    try:
-        return int(utc(value).timestamp())
-    except (ValueError, TypeError):
-        return None
-
-
-def _price(v):
-    return int(v) if isinstance(v, float) and v.is_integer() else v
-
-
-def _quote(league, book, market, o, home, away, updated):
-    """(Quote, None), or (None, why) for an outcome we don't understand."""
-    name, who, line = o.get("name"), o.get("description"), o.get("point")
-    if line is not None and type(line) not in (int, float):
-        return None, f"line {line!r}"
-    known = registry.lookup(NAME, league, market)
-    make = lambda side, **kw: (Quote(book, market, side, _price(o.get("price")), line, updated_at=updated, **kw), None)
-    if not known:                  # db.record reports the market itself
-        return make(str(name).lower(), player=who)
-    key = known[0]
-    if known[2] and line is None and key != "ML":          # an alternate is told apart by its line
-        return None, f"an alternate without a line, name={name!r} description={who!r}"
-    if key in ("ML", "ML3", "SPREAD"):
-        side = "home" if name == home else "away" if name == away else "draw" if name == "Draw" and key != "SPREAD" else None
-        if side and (key != "SPREAD" or line is not None):
-            return make(side)
-    else:
-        side = name.lower() if name in (("Over", "Under") if key in ("TOTAL", "TEAM_TOTAL") else ("Over", "Under", "Yes", "No")) else None
-        if side and key == "TOTAL" and line is not None:
-            return make(side)
-        if side and key == "TEAM_TOTAL":
-            team = "home" if who == home else "away" if who == away else None
-            if team and line is not None:
-                return make(side, team=team)
-        elif side and key != "TOTAL":
-            return make(side, player=who)
-    return None, f"outcome name={name!r} description={who!r} point={line!r}"
-
-
 def parse(event, league, asked, books, seen_at, problems):
     """One event object as a Look, or None when it doesn't say which game it is."""
     names = registry.SOURCE_BOOKS[NAME]
-    try:
-        ref, home, away = str(event["id"]), event["home_team"], event["away_team"]
-    except (KeyError, TypeError):
-        problems.append(f"{league}: an event without id or teams")
+    look = common.look(NAME, event, league, asked, books, seen_at, problems)
+    if not look:
         return None
-    start = _when(event.get("commence_time"))
-    if start is None:
-        problems.append(f"{league} game {ref}: start time {event.get('commence_time')!r}")
-        return None
-    look = Look(NAME, league, ref, home, away, start, seen_at, list(asked), list(books), live=seen_at >= start)
     for b in event.get("bookmakers") or []:
         book = names.get(b.get("key"), str(b.get("key")))
         for m in b.get("markets") or []:
-            market, updated = str(m.get("key")), _when(m.get("last_update"))
+            market, updated = str(m.get("key")), when(m.get("last_update"))
             for o in m.get("outcomes") or []:
-                q, why = _quote(league, book, market, o, home, away, updated)
+                q, why = common.quote(NAME, league, book, market, o, look.home, look.away, updated)
                 if q:
                     look.quotes.append(q)
                 else:
@@ -113,7 +48,7 @@ def parse(event, league, asked, books, seen_at, problems):
 
 def parse_history(payload, league, markets, books):
     """(Look or None, problems) from a historical event answer {timestamp, previous_timestamp, next_timestamp, data}; seen when the snapshot was taken."""
-    problems, at = [], _when(payload.get("timestamp"))
+    problems, at = [], when(payload.get("timestamp"))
     if at is None:
         return None, [f"{league}: a snapshot without a time"]
     return parse(payload.get("data") or {}, league, markets, books, at, problems), problems
@@ -156,7 +91,7 @@ class TheOddsAPI:
             raise Error("unexpected answer", meta=meta)
         out = []
         for e in data:
-            start = _when(e.get("commence_time")) if isinstance(e, dict) else None
+            start = when(e.get("commence_time")) if isinstance(e, dict) else None
             if start is None or not all(e.get(k) for k in ("id", "home_team", "away_team")):
                 meta.problems.append(f"{league}: an event we can't read")
                 continue

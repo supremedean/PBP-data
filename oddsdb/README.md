@@ -1,8 +1,8 @@
 # The odds database
 
-Collects sportsbook prices, keeps every change with its time, and archives them for backtests. It is built and tested, and **switched off**: it needs a paid plan with The Odds API, which Dean hasn't chosen. Nothing on the site reads it yet, and no simulator does.
+Collects sportsbook prices, keeps every change with its time, and archives them for backtests. The goal is $0 a month. It is built and tested, and **switched off**: it has never read a real answer. PropLine's free plan is the first source to test. The Odds API is an optional fallback, off unless a config names it. Nothing on the site reads it yet, and no simulator does.
 
-Prices never go in this repo. The repo is public, and the source's terms bar offering its data as a feed or as files. Everything is stored under `~/PlayByPlay/odds` on the Mac Mini, or wherever `PBP_ODDS_HOME` points.
+Prices never go in this repo. The repo is public, and the sources' terms bar passing their data on as a dataset. Everything is stored under `~/PlayByPlay/odds` on the Mac Mini, or wherever `PBP_ODDS_HOME` points.
 
 This file covers the pipeline, storage and operations. [SOURCES.md](SOURCES.md) covers where prices may come from, [MARKETS.md](MARKETS.md) every market, and [`feeds/CONTRACT.md`](../feeds/CONTRACT.md) the record the simulators read. Results of backtests stay in `sim/REPORTS.md` and `nba/REPORTS.md`.
 
@@ -15,10 +15,12 @@ This file covers the pipeline, storage and operations. [SOURCES.md](SOURCES.md) 
 |---|---|
 | `registry.py` | Every market's key and name, and what each source calls it. Site names still come from `feeds/contract.py` |
 | `quote.py` | `Look` and `Quote`, all an adapter has to produce |
-| `adapters/the_odds_api.py` | The one source so far. A new source is one file like it, plus its names in `registry.py` |
+| `adapters/propline.py` | PropLine, the source a new config names |
+| `adapters/the_odds_api.py` | The Odds API, the optional fallback |
+| `adapters/common.py` | What the adapters share. A new source is one file like them, plus its names in `registry.py` |
 | `db.py` | Tables, `record`, `board(ref, at)` and `last_pregame` |
 | `match.py` | Ties games and players to ours, from the site's own files |
-| `schedule.py` | When to look and what it costs. `python -m oddsdb.schedule` prints the credits |
+| `schedule.py` | When to look and what it costs. `python -m oddsdb.schedule` prints The Odds API's credits and PropLine's requests a day |
 | `collect.py` | The service |
 | `health.py` | What is wrong right now. Exit code 1 if anything is |
 | `archive.py` | Parquet, verification, backup, pruning |
@@ -60,10 +62,26 @@ To move to another drive or computer: stop the service, copy the whole folder, s
 
     bash oddsdb/mac/install.sh       sets up a launchd agent; it starts at login, restarts after a crash and keeps the Mac awake
 
-It stays off until `enabled` is true in `config.json` and the key is in the Keychain. Only the owner of the key should type it. Presets: `lean` fits 20,000 credits a month, `standard` 100,000, `full` 5,000,000. Don't use `free` while `sim/prices.py` spends the free credits.
+It stays off until `enabled` is true in `config.json` and a key is found for a source the config names. Only the owner of a key should type it.
+
+| Source | Keychain item | Or variable | Preset |
+|---|---|---|---|
+| `propline` | `playbyplay-propline` | `PROPLINE_API_KEY` | `propline`: 1,000 requests a UTC day, the free plan |
+| `the-odds-api` | `playbyplay-odds-api` | `ODDS_API_KEY` | `free`, `lean` (20,000 credits a month), `standard` (100,000), `full` (5,000,000) |
+
+A new `config.json` names PropLine and no fallback. A config without `source` keeps meaning The Odds API. A key for a source the config doesn't name is never looked for. Don't use The Odds API's `free` preset while `sim/prices.py` spends the free credits.
+
+### PropLine's day
+
+One request brings every game of a league with every market group. At the target frequencies (each minute in the last hour, 5 minutes to 6 hours, 15 minutes to a day, then hourly) the usual calendar needs at most 287 requests a day for the NFL and 360 for the NBA, 647 together. That is under the 950 left after a reserve of 50. The count is ours or the server's, whichever leaves less. When it runs short, gaps widen, furthest games first. At the reserve it stops until 00:00 UTC. A `Retry-After` from the server is obeyed.
+
+### Fallback
+
+Set `"fallback": "the-odds-api"` to have it run while PropLine has been failing for 15 minutes, has spent its day, or has no key. It stops when PropLine works again. It uses the `free` preset unless `fallback_preset` says otherwise. It is null in a new config.
 
 | Setting | Meaning |
 |---|---|
+| `source`, `fallback`, `fallback_preset` | Where from |
 | `enabled`, `preset`, `groups`, `books` | What to collect |
 | `backup` | A folder on another drive. Without it there is no backup |
 | `volume` | Set it when the database is on an external drive. The service then waits when that drive is missing |
@@ -76,7 +94,11 @@ It stays off until `enabled` is true in `config.json` and the key is in the Keyc
 
 ## Known limits
 
-- No real answer from the service has been read yet. The adapter follows its documentation and has only seen made-up answers.
+- No real answer from either source has been read yet. The adapters follow their documentation and have only seen made-up answers.
+- PropLine, unconfirmed: the outcomes of its yes-only scorer markets and of its 2+ and 3+ touchdown keys, and whether an N+ rung carries a `point`. What can't be read becomes an issue.
+- PropLine's theScore prices are its Ontario book's.
+- N+ rungs are stored as overs at N-0.5. Sacks come in halves, so their rungs are left as issues.
+- PropLine says it has no uptime promise.
 - The installer passed a syntax check but has not run on a Mac.
 - A starting agent needs the user to be logged in. After a power cut that means automatic login, or logging in once.
 - Games from past seasons aren't in the site's schedule. Give the importer `--games` and `--players` files for them.
