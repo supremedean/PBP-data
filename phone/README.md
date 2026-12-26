@@ -8,7 +8,6 @@
 | `sw.js` | Shows an alert, opens the right page when it is tapped and counts the tap. It keeps no copies of the site |
 | `phone/news.py` | Compares each new simulation with the one it replaces and notes injuries that matter in `data/alerts/` |
 | `phone/sender/`, `wrangler.jsonc` | The sender, on Cloudflare's free plan. `core.js` decides what to send, `push.js` encrypts and signs it |
-| `phone/sender.json` | The sender's address. Empty means it isn't set up, and the phone page says so |
 
 ## Alerts
 
@@ -20,7 +19,7 @@
 
 ## Private things
 
-The sender makes its own push keys and keeps them, the phones' push addresses and the counts in its own storage at Cloudflare. None of that is ever in this repo. The setup code is a secret in Cloudflare. After ten wrong codes nobody can connect for an hour.
+The sender makes its own push keys and keeps them, the phones' push addresses and the counts in its own storage at Cloudflare. None of that is ever in this repo, and neither is the sender's address, because it carries the account's name. The phone keeps it. The setup code is a secret in Cloudflare. After ten wrong codes nobody can connect for an hour.
 
 ## Setting it up
 
@@ -28,10 +27,9 @@ The sender makes its own push keys and keeps them, the phones' push addresses an
 2. Workers & Pages, Create, import a Git repository, and pick this one. Keep the name `pbp-alerts` and the suggested settings, then deploy.
 3. In the Worker's Settings, under Variables and Secrets, add a **Secret** named `SETUP_CODE` with a long code of your own.
 4. In Settings, Build, set the watch paths to include `phone/*`, `alerts.js` and `wrangler.jsonc`, so data updates don't start builds.
-5. Put the Worker's address in `phone/sender.json`, without a slash at the end.
-6. On the phone, open `phone.html` and follow it.
+5. On the phone, open `phone.html`, follow it, and type the Worker's address and the setup code.
 
-To stop all alerts, delete the Worker or empty `phone/sender.json` and disconnect on the phone page.
+To stop all alerts, disconnect on the phone page or delete the Worker.
 
 ## Tests
 

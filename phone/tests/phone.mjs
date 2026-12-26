@@ -15,7 +15,6 @@ const need = createRequire(import.meta.url), { chromium } = need("playwright"), 
 const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", json: "application/json", png: "image/png", woff2: "font/woff2", webmanifest: "application/manifest+json" }, notes = { schema: 1, alerts: [] };
 const server = createServer(async (q, r) => {
   const path = decodeURIComponent(new URL(q.url, "http://x").pathname).replace(/^\/site\//, "");
-  if (path === "phone/sender.json") return r.setHeader("content-type", "application/json").end(JSON.stringify({ url: "http://localhost:8787" }));
   if (path === "data/alerts/nfl.json") return r.setHeader("content-type", "application/json").end(JSON.stringify(notes));
   try { const body = await readFile(new URL("../../" + path, import.meta.url)); r.setHeader("content-type", TYPES[path.split(".").at(-1)] || "text/plain").end(body); } catch { r.statusCode = 404; r.end(); }
 }).listen(8123);
@@ -64,7 +63,7 @@ for (const [name, ua, has, not] of [["iphone", IPHONE, "Add to Home Screen", "Ch
 }
 
 const { page, context } = await open({ app: true, ua: IPHONE }), errorsHere = page.locator(".say");
-await page.goto(URL_); await page.locator("input[name=code]").fill("wrong"); await page.locator("button.go").click(); await until(async () => /isn't right/.test(await errorsHere.innerText()), "the wrong code message");
+await page.goto(URL_); await page.locator("input[name=code]").fill("wrong"); await page.locator("input[name=sender]").fill("example.com"); await page.locator("button.go").click(); await until(async () => /ends in workers\.dev/.test(await errorsHere.innerText()), "the wrong address message"); await page.locator("input[name=sender]").fill(" http://localhost:8787/ "); await page.locator("button.go").click(); await until(async () => /isn't right/.test(await errorsHere.innerText()), "the wrong code message");
 assert.ok(await fits(page)); await shot(page, "setup");
 await page.locator("input[name=code]").fill("a code"); await page.locator("button.go").click(); await page.locator("#test").waitFor(); assert.match(await errorsHere.first().innerText(), /Alerts are on/);
 

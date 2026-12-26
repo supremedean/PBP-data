@@ -18,6 +18,9 @@
     if (!res.ok) throw Object.assign(Error(data.error || "The alert sender had a problem. Try again in a minute."), { status: res.status });
     return data;
   }
+  // The sender's address is kept on the phone and in no public file, because it carries the owner's account name. sw.js reads it from the cache.
+  const address = text => { try { const u = new URL(/^https?:\/\//i.test(text.trim()) ? text.trim() : "https://" + text.trim()); return u.protocol === "https:" && /\.workers\.dev$/.test(u.hostname) || u.hostname === "localhost" ? u.origin : ""; } catch { return ""; } };
+  const tell = async () => { try { await (await caches.open("pbp-phone")).put("phone/sender", new Response(url)); } catch {} };
   const say = (text, bad = false) => { const el = main.querySelector(".say"); if (el) { el.textContent = text; el.classList.toggle("bad", bad); } };
   const bytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
   const worker = async () => { await navigator.serviceWorker.register("sw.js"); return navigator.serviceWorker.ready; };
@@ -45,13 +48,16 @@
   // ---- connecting
 
   function setup() {
-    const old = !canPush ? "This phone can't receive alerts from a website. An iPhone needs iOS 16.4 or later (Settings, General, Software Update)." : !url ? "The alert sender isn't set up yet, so alerts can't be turned on. The rest of the site works." : "";
+    const old = !canPush ? "This phone can't receive alerts from a website. An iPhone needs iOS 16.4 or later (Settings, General, Software Update)." : "";
     main.innerHTML = `<h1>Turn on phone alerts</h1><p>Injuries that move a projection, the day's top 10 props and big plays, even when the site is closed.</p>
-${old ? `<p class="say">${old}</p>` : `<p class="soft">This is a test for now, so it needs the setup code.</p><form><label class="field">Setup code<input name="code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><button class="go">Turn on alerts</button></form><p class="say" role="status"></p>`}
+${old ? `<p class="say">${old}</p>` : `<p class="soft">This is a test for now, so it needs the sender's address and the setup code.</p><form><label class="field">Sender address<input name="sender" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="name.account.workers.dev" required></label><label class="field">Setup code<input name="code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><button class="go">Turn on alerts</button></form><p class="say" role="status"></p>`}
 <div class="foot"><button type="button" class="plain" id="skip">Not now, open the site</button></div>`;
     main.querySelector("#skip").onclick = () => { mine = mine || {}; save(); location.href = "index.html"; };
     const form = main.querySelector("form");
     if (!form) return;
+    // The key is fetched as soon as the address is in, so that nothing slow stands between the tap and the phone's own question.
+    const find = async () => { const to = address(form.sender.value); if (!to) throw Error("That address doesn't look right. It ends in workers.dev."); if (to !== url || !publicKey) { url = to; publicKey = ""; publicKey = (await ask("/key")).key; } };
+    form.sender.onchange = () => find().then(() => say(""), err => say(err.message, true));
     form.onsubmit = async e => {
       e.preventDefault();
       const code = form.code.value, b = form.querySelector("button");
@@ -60,9 +66,11 @@ ${old ? `<p class="say">${old}</p>` : `<p class="soft">This is a test for now, s
         // Phones only show their permission question right after a tap, so it comes before anything slow.
         if (await Notification.requestPermission() !== "granted") throw Error(apple ? "Notifications are blocked. Turn them on in Settings, Notifications, Play by Play, then try again." : "Notifications are blocked. Allow them for this site in your phone's settings, then try again.");
         say("Connecting…");
-        const reg = await worker(), sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(publicKey ||= (await ask("/key")).key) });
+        await find();
+        const reg = await worker(), sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(publicKey) });
         const got = await ask("/pair", { method: "POST", body: { code, sub: sub.toJSON(), settings: { tz: Intl.DateTimeFormat().resolvedOptions().timeZone } } });
-        mine = { token: got.token, endpoint: sub.endpoint, settings: got.settings }; save(); state = got;
+        await tell();
+        mine = { token: got.token, sender: url, endpoint: sub.endpoint, settings: got.settings }; save(); state = got;
         settings(); say("Alerts are on. Send yourself a test below.");
       } catch (err) { say(err.message, true); b.disabled = false; }
     };
@@ -110,14 +118,15 @@ ${state.last.length ? `<h2>Latest</h2><ul class="last">${state.last.map(x => `<l
 
   // ---- which of these to show
 
+  url = mine?.sender || "";
   // Opened from the home screen by a phone that has made its choice: on to the site, after a short check of its push address.
   if (app && mine && location.hash !== "#settings") {
-    if (mine.token) try { await Promise.race([fetch("phone/sender.json").then(r => r.json()).then(x => { url = x.url; return renew(); }), new Promise(r => setTimeout(r, 1200))]); } catch {}
+    if (mine.token) try { await Promise.race([renew(), new Promise(r => setTimeout(r, 1200))]); } catch {}
     return location.replace("index.html");
   }
   if (!app && (apple || !mine) && location.hash !== "#settings") return install();
-  try { url = (await (await fetch("phone/sender.json", { cache: "no-cache" })).json()).url; if (url) publicKey = (await ask("/key")).key; } catch {}
-  if (!mine?.token) return setup();
+  if (!mine?.token || !url) return setup();
+  tell();
   try { state = await ask("/me"); mine.settings = state.settings; save(); settings(); if (!state.connected) mine.endpoint = ""; renew().catch(() => {}); } catch (err) {
     if (err.status === 401) { mine = {}; save(); setup(); say(err.message, true); } else main.innerHTML = `<h1>Phone alerts</h1><p class="say bad">${esc(err.message)}</p><div class="foot"><button type="button" class="plain" onclick="location.reload()">Try again</button></div>`;
   }
