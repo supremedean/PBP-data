@@ -1360,3 +1360,34 @@ The other 11 failed too.
 - The first run of the width test had a scoring bug that hid gains from widening. It was fixed without touching the marks. Before the fix, longest completion failed and receiving yards passed.
 
 The marks and scripts are in `/mnt/project-files/sim-backtest/per-stat/`.
+
+## A more flexible playing-time model for uncertain roles
+
+Tested 2026-12-26. **Missed its mark, so nothing changes on the site.** It predicts snaps better, but too little of that reaches the numbers people bet on. The mark was written before any result.
+
+**What was tested.** Small boosted trees on top of today's snap formula, using inputs the simulator already has. It was judged on backs, receivers and tight ends who were listed as questionable, or who played at least 25 points more of the snaps than usual last game. Nobody off a short game was included.
+
+**First gate, snaps only, 2021 to 2023: passed.** Trained on earlier weeks only, with teams filled to a full set of players as the simulator does. Eleven versions were compared: five new ways to set the expected share, each with and without a wider spread for these players, and today's formula with the wider spread. The best cut the snap miss by 1.9% (z -5.1).
+
+**Second gate, full replay, 2021 to 2023: failed.**
+
+| Mark, for these players unless noted | Needed | Result |
+|---|---|---|
+| Miss on snaps | At least 1% less, by more than 2 standard errors | -1.7% (z -5.0). Met |
+| Miss on targets, catches, receiving yards, carries and rushing yards together | Less by more than 2 standard errors | -0.25% (z -1.3). **Missed** |
+| Chances at a line (Brier, made-up lines) | No worse, for them and for everyone | 0.21433 to 0.21421 (z -0.2); everyone 0.21980 to 0.21958 (z -1.3). Met |
+| Other players | Not worse | -0.9% on snaps, -0.18% on betting stats. Met |
+| Results inside the 80% range | 77% to 83%, or no further out than today | Snaps 75.0% to 76.1%, the rest 79% to 81%. Met |
+
+2024 to 2026 was not run, because the test had already failed.
+
+| Miss, new against today | Snaps | Targets | Receiving yards | Carries | Rushing yards |
+|---|---|---|---|---|---|
+| Questionable | -0.4% | -0.1% | 0.0% | +1.1% | +0.8% |
+| Role just jumped | -2.7% | -0.9% | -0.8% | +0.5% | +0.7% |
+
+- **Questionable players: no gain.** Nothing the simulator knows separates those who will play a normal game from those who won't.
+- **A jump in playing time: a small gain for receivers' snaps and targets.** Carries got slightly worse in all three seasons, within noise.
+- **Not judged, seen afterward:** the betting stats improved a little for everyone (-0.22%, z -3.8) and more after a short game (-1.2%, z -3.3, about 100 to 400 players a stat). The chances at a line barely moved. This would need its own mark, and the gain is too small to expect better picks.
+
+The mark, scripts, code change and replay are in `/mnt/project-files/sim-backtest/uncertain-roles/`. The replay baseline is `injuries-step4/rb-carries/`, which used a carries pull of 0.47, 0.39 and 0.53 for 2021, 2022 and 2023.
