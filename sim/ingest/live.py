@@ -176,6 +176,12 @@ def read_news(folder):
     return out
 
 
+def keep_news(store, news, espn_to_gsis):
+    """Saves ESPN's entries as they are, for the game page. Unlike a club's report, they name the injury of players on reserve."""
+    rows = [(espn_to_gsis[p], status, injury, at) for p, (status, injury, at) in news.items() if p in espn_to_gsis]
+    store.put("news", pl.DataFrame(rows, schema={"gsis_id": pl.String, "status": pl.String, "injury": pl.String, "as_of": AS_OF}, orient="row"))
+
+
 def add_news(store, news, espn_to_gsis, now):
     """Puts ESPN's newer injury news into the store as seen now, for each player's next game only. Returns how many reports changed.
 

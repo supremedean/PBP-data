@@ -114,7 +114,9 @@ def build_store():
     soon = store.table("schedule").filter((pl.col("kickoff") > at) & (pl.col("kickoff") < at + timedelta(minutes=100)))
     ids = IdMap(nflverse.read("players"), nflverse.read("rosters", season)).espn
     found = live.add_sheets(store, live.sheets(soon["espn"].to_list()), ids, at)
-    news = live.add_news(store, live.read_news(DATA / "injuries"), ids, at)
+    saved = live.read_news(DATA / "injuries")
+    live.keep_news(store, saved, ids)
+    news = live.add_news(store, saved, ids, at)
     listed = ROOT / "data" / "props.json"
     week = store.table("schedule").filter((pl.col("kickoff") > at) & (pl.col("kickoff") < at + plan.AHEAD + timedelta(days=1)) & ~pl.col("game_id").is_in(list(found)))
     lost = live.add_passers(store, live.listed_passers(json.loads(listed.read_text(encoding="utf-8")) if listed.exists() else {}, week["espn"].to_list()), ids, at)

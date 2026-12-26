@@ -248,3 +248,13 @@ test("the live record says how little a few picks prove, and leaves returns blan
   assert.match(b, /made money by more than luck/); assert.match(b, /52% to 59%/); assert.match(b, /difference could be luck/); assert.match(b, /\+4\.0¢/);
   assert.match(P.savedHtml(null), /None have been graded yet/); assert.match(P.savedHtml({ groups: {} }), /None have been graded yet/);
 });
+
+test("who's out: how long, both records, and how few games they rest on", () => {
+  for (const [d] of games) {
+    const html = P.absentCard(d, ""), out = d.absent.home.players.length ? d.absent.home : d.absent.away, [x] = out.players;
+    assert.ok(html.includes(x.name) && html.includes("Out (hamstring)") && html.includes("Missed the last 2 games, last played in week 14"));
+    assert.ok(html.includes("<b>1–1</b>, 19.5") && html.includes("<b>7–5</b>, 24.1") && html.includes("Only 2 games without him"));
+    assert.ok(html.includes("hasn't played without him") && html.includes("hasn't said who is out") && html.includes("Out nearly all season"));
+    assert.ok(!/undefined|NaN|null/.test(html));
+  }
+});
