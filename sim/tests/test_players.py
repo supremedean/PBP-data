@@ -138,6 +138,27 @@ def test_history_never_sees_its_own_game():
     assert a[6].select(seen).equals(b[6].select(seen)) and not a[7].select(seen).equals(b[7].select(seen))
 
 
+def test_recent_runs_compare_a_back_with_what_was_expected_of_him():
+    """Two backs expected to split the runs evenly. The first got 15 of 20, then a game with too few runs to count, then the next game."""
+    start, rows = datetime(2024, 9, 1, tzinfo=UTC), []
+    for i, runs in enumerate([(15, 5), (3, 0), (None, None)]):
+        rows += [{"game_id": f"g{i}", "team": "H", "gsis_id": p, "group": "RB", "season": 2024, "kickoff": start + timedelta(days=7 * i), "p_active": 1.0, "snap_share": 0.5, "carries_per_snap": 0.3, "carries": r, "played_game": r is not None} for p, r in zip("ab", runs)]
+    d = us.recent_runs(pl.DataFrame(rows, schema_overrides={"carries": pl.Float64})).sort("gsis_id", "game_id")
+    assert d["run_part"].to_list() == [0.5] * 6
+    assert d["run_miss"].to_list() == [0, 0.25, 0.25, 0, -0.25, -0.25]
+
+
+@pytest.mark.skipif(not (ROOT / "schedule.parquet").exists(), reason="no local store")
+def test_only_backs_missing_a_regular_teammate_get_the_recent_split(monkeypatch):
+    store, game = Store(), "2024_15_BUF_DET"
+    view = store.view(pregame(store.table("schedule").filter(pl.col("game_id") == game)["kickoff"][0]))
+    now = us.Usage(view, 2024, first_season=2022).players
+    monkeypatch.setattr(us, "RUN_PULL", 0.0)
+    d = now.join(us.Usage(view, 2024, first_season=2022).players.select("game_id", "gsis_id", plain="carries_per_snap"), on=["game_id", "gsis_id"])
+    moved = d.filter(pl.col("carries_per_snap") != pl.col("plain"))
+    assert len(moved) and (moved["group"] == "RB").all() and moved["regular_out"].all()
+
+
 @pytest.mark.skipif(not (ROOT / "schedule.parquet").exists(), reason="no local store")
 def test_later_rows_never_change_the_players():
     from sim.models.league import SEASONS, fit

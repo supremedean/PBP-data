@@ -17,6 +17,10 @@ RATE_HALF_LIFE = 4   # games, for the recent rate per snap
 # Long memory per snap rate: half-life in games, snaps of the typical rate for the role each player starts with, and how many
 # snaps of the long-run rate the recent rate starts with. Chosen on 2021 to 2023 by how well they predict the next game's count.
 RATES = {"targets": (12, 100, 800), "carries": (40, 50, 100)}
+REGULAR = 0.45       # usual share of snaps that makes a missing back, receiver or tight end a regular
+GONE = ["INA", "RES", "PUP", "RSR", "SUS"]  # roster statuses of players who can't play that day
+RUN_HALF_LIFE = 3    # games
+RUN_PULL = 0.47      # how far a back's part of the team's running back carries follows his recent games while a regular is out; fitted on 2021 to 2023
 CLOSE = 10           # yards from the end zone where usage changes
 CLOSE_PULL = 8       # chances near the goal line that each player starts with at his normal share
 COUNTS = ["targets", "carries", "close_targets", "close_carries"]
@@ -95,6 +99,28 @@ def crowd(df):
     team = team.with_columns(pl.col("used").ewm_mean(half_life=6, ignore_nulls=True).forward_fill().shift(1).over("team", "group").alias("normal")).with_columns(pl.col("normal").fill_null(pl.col("used").mean().over("group")))
     df = df.join(team.select("team", "group", "game_id", "normal"), on=["team", "group", "game_id"], how="left")
     return df.with_columns(pl.col("claim").sum().over("team", "group", "game_id").alias("claimed")).with_columns((pl.col("normal") / pl.max_horizontal("claimed", 0.2)).log().clip(-1, 1.5).alias("room"))
+
+
+def regulars_out(view, df):
+    """Teams that play a game without a regular back, receiver or tight end: one row per game_id and team."""
+    gone = view.latest("rosters", ["game_id", "gsis_id"]).filter(pl.col("position").is_in([p for p, g in GROUPS.items() if g in SKILL]) & pl.col("status").is_in(GONE)).select("game_id", "team", "gsis_id")
+    unlikely = df.filter(pl.col("group").is_in(SKILL) & (pl.col("status") == "ACT") & (pl.col("p_active") < 0.5)).select("game_id", "team", "gsis_id")
+    games = df.select("game_id", "team", "season", "kickoff").unique()
+    away = pl.concat([gone, unlikely]).join(games, on=["game_id", "team"]).sort("kickoff")
+    who = ["gsis_id", "team", "season"]
+    played = df.filter(pl.col("offense_pct").is_not_null()).sort("gsis_id", "kickoff").select(*who, "kickoff", pl.col("offense_pct").rolling_median(5, min_samples=2).over(who).alias("usual")).drop_nulls("usual").sort("kickoff")
+    away = away.join_asof(played, on="kickoff", by=who, allow_exact_matches=False)
+    return away.filter(pl.col("usual") >= REGULAR).select("game_id", "team").unique(maintain_order=True)
+
+
+def recent_runs(df):
+    """Each back's expected part of his team's running back carries, and how far his recent parts this season were from it."""
+    team = ["game_id", "team"]
+    d = df.filter((pl.col("group") == "RB") & (pl.col("p_active") > 0)).with_columns((pl.col("snap_share") * pl.col("carries_per_snap") * pl.col("p_active")).alias("run_part"))
+    d = d.with_columns(pl.col("run_part") / pl.col("run_part").sum().over(team), pl.col("carries").sum().over(team).alias("runs"))
+    # A handful of runs says nothing about how they are split.
+    d = d.with_columns(pl.when(pl.col("played_game") & (pl.col("runs") >= 5)).then(pl.col("carries") / pl.col("runs") - pl.col("run_part")).alias("miss")).sort("gsis_id", "kickoff")
+    return d.select("game_id", "gsis_id", "run_part", pl.col("miss").ewm_mean(half_life=RUN_HALF_LIFE, ignore_nulls=True).forward_fill().shift(1).over("gsis_id", "season").fill_null(0.0).alias("run_miss"))
 
 
 class Curve:
@@ -190,13 +216,18 @@ class Usage:
         settled = pl.col("share_usual").fill_null(0) >= ESTABLISHED
         self.table["QB"] = np.stack([points((1000 * starters.filter(m)["offense_pct"]).round().cast(pl.Int64)) for m in (~settled, settled)])
         shares[group == "QB"] = 0.97
-        df = df.with_columns(pl.Series("snap_share", shares))
+        df = everyone = df.with_columns(pl.Series("snap_share", shares))
         past = df.filter(pl.col("played_game") & (pl.col("status") == "ACT")).with_columns(pl.Series("bin", share_bin(df.filter(pl.col("played_game") & (pl.col("status") == "ACT"))["snap_share"]) // 3))
         usual = past.group_by("group", "bin").agg(*[(pl.col(c).sum() / pl.col("offense_snaps").sum()).alias(f"role_{c}") for c in RATES])
-        df = df.filter(~pl.col("played_game")).with_columns(pl.Series("bin", share_bin(df.filter(~pl.col("played_game"))["snap_share"]) // 3)).join(usual, on=["group", "bin"], how="left")
+        df = df.with_columns(pl.Series("bin", share_bin(df["snap_share"]) // 3)).join(usual, on=["group", "bin"], how="left", maintain_order="left")
         total = lambda name, weight: pl.col(name).fill_null(0) * pl.col(weight)
         long = {c: (total(f"long_{c}", f"weight_{c}") + k * pl.col(f"role_{c}")) / (total(f"longsnaps_{c}", f"weight_{c}") + k) for c, (_, k, _) in RATES.items()}
         df = df.with_columns([((total(f"m_{c}", "weight") + k * long[c]) / (total("m_offense_snaps", "weight") + k)).alias(f"{c}_per_snap") for c, (_, _, k) in RATES.items()])
+        # With a regular out, the split of the runs in recent games says more than the player's own longer history.
+        df = df.join(recent_runs(df), on=["game_id", "gsis_id"], how="left", maintain_order="left").filter(~pl.col("played_game"))
+        df = df.join(regulars_out(view, everyone).with_columns(pl.lit(True).alias("regular_out")), on=["game_id", "team"], how="left", maintain_order="left").with_columns(pl.col("regular_out").fill_null(False))
+        moved = (1 + RUN_PULL * pl.col("run_miss") / pl.col("run_part")).clip(0.25, 4)
+        df = df.with_columns(pl.when("regular_out", pl.col("run_part") > 0).then(pl.col("carries_per_snap") * moved).otherwise("carries_per_snap").alias("carries_per_snap"))
         # Share of the chances near the goal line, relative to his share everywhere.
         for c in RATES:
             typical = past.filter(pl.col("group").is_in(SKILL))[f"close_{c}"].sum() / past.filter(pl.col("group").is_in(SKILL))[c].sum()
