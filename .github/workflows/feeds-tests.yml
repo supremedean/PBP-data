@@ -2,7 +2,7 @@ name: Odds data tests
 
 on:
   pull_request:
-    paths: ['feeds/**', 'data/props.json', 'data/schedule.js', 'odds.js', 'sim/export/**', 'sim/ingest/ids.py', 'nba/export.py', 'nba/feed.py', '.github/workflows/feeds-tests.yml']
+    paths: ['feeds/**', 'data/props.json', 'data/schedule.js', 'odds.js', 'update_props.mjs', 'props-model.js', 'sim/export/**', 'sim/ingest/ids.py', 'nba/export.py', 'nba/feed.py', '.github/workflows/feeds-tests.yml']
   workflow_dispatch:
 
 permissions:
@@ -20,4 +20,7 @@ jobs:
           cache: pip
           cache-dependency-path: sim/requirements.txt
       - run: pip install -r sim/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - run: python -m pytest -q feeds
