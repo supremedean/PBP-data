@@ -418,7 +418,7 @@ def report(row, main, saved, happened, at, graded=()):
     for x in picks.rows_of(saved):
         if x["kind"] in ("spread", "total", "winner"):
             actual, result = grade.settle(x, t)
-            bets.append({k: x[k] for k in ("kind", "side", "line", "price", "book")} | {"chance": round(x["win"] / (x["win"] + x["lose"]), 4), "result": result})
+            bets.append({k: x[k] for k in ("kind", "side", "line", "price")} | {"book": x["book"] if picks.is_price(x["price"]) and picks.is_price(x["other"]) else None, "chance": round(x["win"] / (x["win"] + x["lose"]), 4), "result": result})
     m, slim = main["meta"], lambda l: [{k: v for k, v in x.items() if k not in ("aim", "chance")} for x in l]
     liked = "home" if main["win"]["home"] >= main["win"]["away"] else "away"
     return {"schema": 1, "sample": False, "league": league, "game": row["game"], "espn": row["espn"], "kickoff": saved["kickoff"], "as_of": m["as_of"], "sims": m["sims"], "how": saved["how"], "built": iso(at), "source": "official" if graded else "espn",

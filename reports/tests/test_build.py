@@ -109,6 +109,13 @@ def test_the_biggest_leans_are_chosen_before_the_game(main, saved, happened):
     assert [x[0] for x in got()] == ["w", "z", "q"]   # the saved list's own rule: furthest from the book, and only likely players
 
 
+def test_a_game_line_shows_the_books_chance_only_with_both_prices(main, saved, happened):
+    rows = saved["rows"]
+    rows[4] = pick(id="spread", kind="spread", side="away", line=3.5, price=-102, other=-117, book=.4836)
+    rows[5] = pick(id="total", kind="total", side="under", line=45.5, price=-110, book=.5)   # the cut would be a guess
+    assert {b["kind"]: b["book"] for b in make(main, saved, happened)["bets"]} == {"spread": .4836, "total": None, "winner": None}
+
+
 def test_the_sportsbooks_lean_needs_both_prices(main, saved, happened):
     saved["rows"][0] = prop("q", "PASSY", "over", 239.5, price=120, other=-150, book=.43)    # it liked the under, and 120 yards is under
     saved["rows"][1] = prop("w", "RECY", "under", 40.5, price=-110, other=-110, book=.5)

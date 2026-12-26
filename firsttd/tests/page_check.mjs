@@ -70,7 +70,7 @@ let tab = true; // the First TD tab is off on the site, so the page is served wi
 const server = http.createServer((req, res) => {
   const name = decodeURIComponent(new URL(req.url, "http://x").pathname).slice(1) || "index.html", send = (body, type) => { res.writeHead(200, { "content-type": type, "cache-control": "no-store" }); res.end(body); };
   // One simulated game, so the simulator has something to show whatever week it is.
-  if (name === "data/sim/index.json") return send(JSON.stringify({ schema: 1, sample: false, games: [{ game: "2026_16_BUF_DEN", espn: "401873142", kickoff: iso(now + 9 * HOUR), as_of: iso(now), sims: 10000, home: { abbr: "DEN", name: "Denver Broncos" }, away: { abbr: "BUF", name: "Buffalo Bills" }, file: "2026-wk16/2026_16_BUF_DEN.json", win: { home: .4, away: .6, tie: 0 }, home_by: -3, total: 52, score: [24, 27] }] }), TYPES[".json"]);
+  if (name === "data/sim/index.json") return send(JSON.stringify({ schema: 1, sample: false, games: [{ game: "2026_16_BUF_DEN", espn: "401873142", season: 2026, week: 16, kickoff: iso(now + 9 * HOUR), as_of: iso(now), sims: 10000, home: { abbr: "DEN", name: "Denver Broncos" }, away: { abbr: "BUF", name: "Buffalo Bills" }, file: "2026-wk16/2026_16_BUF_DEN.json", win: { home: .4, away: .6, tie: 0 }, home_by: -3, total: 52, score: [24, 27] }] }), TYPES[".json"]);
   if (name.startsWith("data/firsttd/")) { const d = fixture(name.slice(13)); if (d) return send(JSON.stringify(d), TYPES[".json"]); res.writeHead(404); return res.end(); }
   const template = path.join(site, "template.html");
   if (name === "index.html" && fs.existsSync(template)) return send(fs.readFileSync(template, "utf8").replace("FIRST_TD_TAB=false", "FIRST_TD_TAB=" + tab).replace("__PBP_HISTORY_MONTHS__", JSON.stringify(fs.readdirSync(path.join(site, "data/history")).filter(n => n.endsWith(".json")).map(n => n.slice(0, -5)).sort())), TYPES[".html"]);
@@ -208,7 +208,7 @@ try {
   // The site as it is, with the tab off.
   tab = false;
   { const v = await open({ width: 390, height: 844 }, false, "America/New_York"), at = async hash => { await v.page.goto(base + "?o" + hash.length + hash); await v.page.waitForSelector("#simView:not(.hidden) h1"); return v.page.url(); };
-    await v.page.goto(base); await v.page.click('#phoneTabs [data-go="research"]'); await v.page.waitForSelector("#simView [data-game]");
+    await v.page.goto(base); await v.page.click('#phoneTabs [data-go="research"]'); await v.page.click('#simView [data-slot="2026-wk16"]'); await v.page.waitForSelector("#simView [data-game]");
     check("Player Props and First TD have no buttons anywhere", await v.page.locator(':is(#researchButton,#firsttdButton,#homeResearch,[data-go=props],[data-go=firsttd]):visible').count() === 0 && !/First TD/.test(await v.page.locator("#simView .smTabs").innerText()) && await v.page.locator("#phoneTabs button:visible").count() === 4);
     check("old First TD links open the simulator", (await at("#firsttd/record")).endsWith("#sim") && (await at("#firsttd/game/2026_16_BUF_DEN")).endsWith("#sim/2026_16_BUF_DEN/game") && (await at("#firsttd/player/2026_16_BUF_DEN/" + SIMMED)).endsWith(`#sim/2026_16_BUF_DEN/player/${SIMMED}/TD`) && !v.errors.length, v.errors.join()); await v.context.close(); }
   // The section on a simulated game and on the page of a game that hasn't started.
