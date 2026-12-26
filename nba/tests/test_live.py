@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import pytest
 
-from nba import export, feed, live, record, sample
+from nba import export, feed, health, live, record, sample
 
 AT = datetime(2027, 1, 9, 12, 0, tzinfo=timezone.utc)
 
@@ -165,6 +165,37 @@ def test_injury_reports_decide_who_is_available(monkeypatch):
     monkeypatch.setattr(feed, "sheet", lambda g, t: (set(range(2, 11)), {2, 5, 6, 7, 8}))
     _, facts, _ = feed.available({"game_id": 1, "tip": AT}, 9, hurt, lines)
     assert facts[2] == {"chance": 1., "status": None, "first": 1.} and facts[9]["first"] == 0
+
+
+def test_injury_reports_are_kept_and_compared_with_who_played(tmp_path, files):
+    hurt = {1: ("Out", "Left Knee", "2027-03-01"), 2: ("Day-To-Day", "Back", None), 99: ("Out", "Foot", None)}
+    lines = {(p, "PTS"): {} for p in (2, 5, 6, 7, 8)}
+    seen = health.seen(set(range(1, 11)), hurt, {2: {"chance": .85}}, lines, "t")
+    assert seen == {"1": ["t", "Out", "Left Knee", "2027-03-01", 0, 0.], "2": ["t", "Day-To-Day", "Back", None, 1, .85]}
+    assert health.seen({1, 2}, hurt, {2: {"chance": .6}}, {(2, "PTS"): {}}, "t")["2"][4:] == [None, .6]
+
+    main, row, replay, past = files[0]
+    tip = live.utc(row["kickoff"])
+    ago = lambda hours: live.iso(tip - timedelta(hours=hours))
+
+    def publish(hours, reports):
+        live.save(tmp_path / "raw", main, row, replay, past | {"as_of": ago(hours), "health": {p: [ago(hours), *v] for p, v in reports.items()}})
+        live.take([row], tmp_path / "raw", tmp_path, tip - timedelta(hours=hours))
+        return json.loads((tmp_path / "past" / f"{row['espn']}.json").read_text())["health"]
+
+    day, out = ["Day-To-Day", "Back", None, 1, .85], ["Out", "Back", None, 0, 0.]
+    publish(36, {"2": day, "3": day})
+    assert publish(10, {"2": day, "3": day}) == {"2": [[ago(36), *day]], "3": [[ago(36), *day]]}  # nothing changed
+    kept = publish(3, {"2": out})
+    assert kept == {"2": [[ago(36), *day], [ago(3), *out]], "3": [[ago(36), *day], [ago(3), None, "", None, None, None]]}
+    assert publish(.3, {"3": day})["3"][-1] == [ago(.3), *day]
+    # The newest report from two hours before the tip counts, and a player off the list by then doesn't.
+    assert health.cases(tmp_path, {int(row["espn"]): {2: 20.}}) == [("Out", 0, 0., True)]
+    assert health.cases(tmp_path, {}) == []
+    due = json.loads((tmp_path / "past" / f"{row['espn']}.json").read_text()) | {"health": {"4": [[ago(3), "Out", "Back", None, 1, .85]]}}
+    (tmp_path / "past" / f"{row['espn']}.json").write_text(json.dumps(due))
+    assert health.cases(tmp_path, {int(row["espn"]): {2: 20.}}) == [("Out, due back", 1, .85, False)]
+    assert health.table([("Out", 0, 0., False), ("Day-To-Day", 1, .85, True), ("Day-To-Day", 1, .85, False)]) == [("Day-To-Day", 1, 2, .85, .5), ("Out", 0, 1, 0., 0.)]
 
 
 # ---- the track record
