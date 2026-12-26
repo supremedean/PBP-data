@@ -1,0 +1,7 @@
+{"schema":1,"league":"nba","game":"nba-401910195","espn":"401910195","season":2027,"week":10,"kickoff":"2026-12-27T20:30:00Z","columns":["player","name","stat","line","over","mean","books","same","apart","flags"],
+"paired":{"sim_at":"2026-12-26T23:39:16Z","at":"2026-12-26T23:40:08Z","saved":"2026-12-26T23:43:03Z","shapes":"2026-12-26","yes":[["5174983","Aday Mara",0.1429,1,null,"FIRST_BASKET"],["4871144","Alperen Sengun",0.1724,1,null,"FIRST_BASKET"],["4684740","Amen Thompson",0.1176,1,null,"FIRST_BASKET"],["5241364","Bennett Stirtz",0.0909,1,null,"FIRST_BASKET"],["2991230","Fred VanVleet",0.0909,1,null,"FIRST_BASKET"],["4432639","Jabari Smith Jr.",0.1111,1,null,"FIRST_BASKET"],["4683778","Jared McCain",0.1333,1,null,"FIRST_BASKET"],["3133626","Kenrich Williams",0.1,1,null,"FIRST_BASKET"],["3202","Kevin Durant",0.1429,1,null,"FIRST_BASKET"]],"rows":[
+
+]},
+"last":{"sim_at":"2026-12-26T23:39:16Z","at":"2026-12-26T23:40:08Z","saved":"2026-12-26T23:43:03Z","shapes":"2026-12-26","yes":[["5174983","Aday Mara",0.1429,1,null,"FIRST_BASKET"],["4871144","Alperen Sengun",0.1724,1,null,"FIRST_BASKET"],["4684740","Amen Thompson",0.1176,1,null,"FIRST_BASKET"],["5241364","Bennett Stirtz",0.0909,1,null,"FIRST_BASKET"],["2991230","Fred VanVleet",0.0909,1,null,"FIRST_BASKET"],["4432639","Jabari Smith Jr.",0.1111,1,null,"FIRST_BASKET"],["4683778","Jared McCain",0.1333,1,null,"FIRST_BASKET"],["3133626","Kenrich Williams",0.1,1,null,"FIRST_BASKET"],["3202","Kevin Durant",0.1429,1,null,"FIRST_BASKET"]],"rows":[
+
+]}}
