@@ -115,8 +115,8 @@ def test_published_prices_are_kept_until_the_next_look(tmp_path):
 
 
 def test_a_price_needs_the_same_line_and_one_player_of_that_name(tmp_path):
-    lines = [{"name": n, "team": "BUF", "stat": "REC", "open": 4.5, "moves": [["2026-12-26T01:00Z", 4.5, None, None]]} for n in ("Al Bo Jr.", "Cy Do", "Ed Fo")]
-    (tmp_path / "props.json").write_text(json.dumps({"games": {"7": {"lines": lines}}}))
+    lines = [{"id": n, "name": n, "team": "BUF", "stat": "REC", "open": 4.5, "moves": [["2026-12-26T01:00Z", 4.5, None, None]]} for n in ("Al Bo Jr.", "Cy Do", "Ed Fo")]
+    (tmp_path / "props.json").write_text(json.dumps({"games": {"7": {"lg": "nfl", "at": "2026-12-27T18:00Z", "lines": lines}}}))
     players = [{"id": i, "name": n, "team": t} for i, n, t in (("1", "Al Bo", "home"), ("2", "Cy Do", "home"), ("3", "Ed Fo", "home"), ("4", "Ed Fo", "away"))]
     found = {("Al Bo", "REC"): (4.5, -150, 120), ("Cy Do", "REC"): (5.5, -110, -110), ("Ed Fo", "REC"): (4.5, -120, 100), ("Al Bo", "INT"): (.5, 105, -135), ("Al Bo", "RECY"): (50.5, -110, -110)}
     out, _ = book_lines("7", players, {"home": "BUF", "away": "NE"}, NOW, tmp_path / "props.json", ("2026-12-26T13:00:00Z", found))
