@@ -318,6 +318,10 @@ test("a finished game's report and final box score", () => {
   assert.ok(!P.reportHtml({ ...r, how: "live" }, d).includes("Not part of our live record")); assert.ok(!/undefined|NaN/.test(html + box));
   assert.match(box, /<b>90<\/b><small>\d+<\/small>/); assert.match(box, /New Guy.*?<b>8<\/b><small>—<\/small>/s);
   assert.match(html, /OVER 200\.5.*?Chance 61%, book 50%.*?<b>90<\/b>.*?Lost.*?UNDER 200\.5.*?Didn't play/s); assert.match(html, /worked out afterwards by the same rule/); assert.match(html, /Closest calls and biggest misses/); assert.ok(!P.reportHtml({ ...r, worst: [] }, d).includes("biggest misses"));
+  // Edges are the game lines with a book chance, the biggest gap first, and an underdog can lead.
+  const bets = [{ kind: "total", side: "under", line: 45.5, price: -110, book: .5, chance: .52, result: "won" }, { kind: "winner", side: "away", line: null, price: 140, book: .4, chance: .48, result: "lost" }];
+  assert.match(P.reportHtml({ ...r, bets }, d), /Biggest edges.*?to win<small>[^<]*140, 8\.0 points apart.*?48\.0%<\/td><td>40\.0%.*?Lost.*?UNDER 45\.5<small>[^<]*2\.0 points apart.*?Won/s);
+  assert.match(html, /We didn't save the sportsbook's prices before this game/);
   // The sportsbook's lean, and why it is missing.
   assert.match(html, /It's blank here because no free source has NFL prop prices/);
   const priced = P.reportHtml({ ...r, props: { ...r.props, book_lean: { n: 1, right: 1, ours: 0 } }, players: [{ ...x, book: { side: "under", chance: .57, result: "won" } }] }, d);

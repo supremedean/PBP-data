@@ -90,6 +90,7 @@ def test_counts_and_results(main, saved, happened):
     p = r["props"]
     assert (p["n"], p["in"], p["decided"], p["right"], p["right_expected"]) == (3, 0, 3, 0, pytest.approx(1.65, abs=.06))
     assert (p["closer"], p["line_closer"]) == (1, 2)   # only the quiet end's 25 beat the line of 25.5
+    assert all(b["book"] is None for b in r["bets"])
     assert {b["kind"]: b["result"] for b in r["bets"]} == {"spread": "won", "total": "won", "winner": "won"}
     assert r["favorite"] == {"side": "home", "chance": .6, "won": True}
     assert [x["id"] for x in r["leans"]] == ["q"] and r["best"] == []

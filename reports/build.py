@@ -22,7 +22,7 @@ SITES, HOME = picks.SITES, picks.HOME
 OVER = {"nfl": timedelta(minutes=150), "nba": timedelta(minutes=110)}   # the earliest a game can be over
 NFL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event={}"
 PLAYERS = "https://github.com/nflverse/nflverse-data/releases/download/players/players.parquet"
-FORMAT = 3    # raise it when a report gains something, and the games still in the list get theirs written again
+FORMAT = 4    # raise it when a report gains something, and the games still in the list get theirs written again
 EVEN = .005   # a sportsbook this close to 50% leans neither way
 SHOWN = 400   # games in the list the page loads
 SINGLE = {"nfl": None, "nba": ("PTS", "REB", "AST", "3PM", "STL", "BLK")}   # NBA sums like points + rebounds repeat the others, so they are left out
@@ -418,7 +418,7 @@ def report(row, main, saved, happened, at, graded=()):
     for x in picks.rows_of(saved):
         if x["kind"] in ("spread", "total", "winner"):
             actual, result = grade.settle(x, t)
-            bets.append({k: x[k] for k in ("kind", "side", "line", "price")} | {"chance": round(x["win"] / (x["win"] + x["lose"]), 4), "result": result})
+            bets.append({k: x[k] for k in ("kind", "side", "line", "price", "book")} | {"chance": round(x["win"] / (x["win"] + x["lose"]), 4), "result": result})
     m, slim = main["meta"], lambda l: [{k: v for k, v in x.items() if k not in ("aim", "chance")} for x in l]
     liked = "home" if main["win"]["home"] >= main["win"]["away"] else "away"
     return {"schema": 1, "sample": False, "league": league, "game": row["game"], "espn": row["espn"], "kickoff": saved["kickoff"], "as_of": m["as_of"], "sims": m["sims"], "how": saved["how"], "built": iso(at), "source": "official" if graded else "espn",
