@@ -1,21 +1,20 @@
 /* Big play alerts: the bell, its panel and the banners. */
-#alertsButton{position:relative;display:inline-grid;place-items:center;flex:none;width:32px;height:32px;color:#fff;background:#ffffff13;border-radius:var(--radius)}
-#alertsButton svg{width:18px;height:18px}
+#alertsButton{position:relative;display:grid;place-items:center;flex:none;width:44px;height:44px;color:#fff}
 #alertsButton.on{color:var(--now)}
-#alertsButton:not([data-count=""])::after{content:attr(data-count);position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--now);color:#17262b;font-size:11px;line-height:17px;font-weight:700;text-align:center}
-#alertsPanel{position:fixed;z-index:60;top:52px;right:12px;width:340px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 72px);overflow:auto;overscroll-behavior:contain;padding:14px;background:var(--pp-surface);color:var(--pp-text);border:1px solid var(--pp-border);border-radius:var(--radius);box-shadow:0 12px 32px #0005}
+#alertsButton:not([data-count=""])::after{content:attr(data-count);position:absolute;top:3px;right:2px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--now);color:#17262b;font-size:11px;line-height:17px;font-weight:700;text-align:center}
+#alertsPanel{position:fixed;z-index:60;top:58px;right:12px;width:340px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 72px);overflow:auto;overscroll-behavior:contain;padding:14px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 12px 32px #0005}
 #alertsPanel[hidden]{display:none}
 .alHead{display:flex;align-items:center;justify-content:space-between}
 .alHead h2{font-size:17px;font-weight:700}
-.alHead button{width:40px;height:40px;margin:-8px -8px -8px 0;font-size:22px;color:var(--pp-text-muted)}
+.alHead button{width:40px;height:40px;margin:-8px -8px -8px 0;font-size:22px;color:var(--muted)}
 #alertsPanel h3{margin:14px 0 6px;font-size:13px;font-weight:700}
-.alNote{margin:6px 0 10px;font-size:13px;line-height:1.4;color:var(--pp-text-muted)}
-.alNote a{color:var(--pp-accent);font-weight:600;text-decoration:underline}
+.alNote{margin:6px 0 10px;font-size:13px;line-height:1.4;color:var(--muted)}
+.alNote a{color:var(--accent);font-weight:600;text-decoration:underline}
 .alPick{display:flex;flex-wrap:wrap;gap:6px}
-.alPick button{min-height:38px;padding:0 12px;font-size:13px;font-weight:600;border:1px solid var(--rule);border-radius:var(--radius);background:var(--pp-surface);color:var(--pp-text)}
+.alPick button{min-height:44px;padding:0 12px;font-size:13px;font-weight:600;border:1px solid var(--rule);border-radius:var(--radius);background:var(--surface);color:var(--ink)}
 .alPick button[aria-pressed=true]{background:var(--action);border-color:var(--action);color:var(--on)}
 .alList{display:flex;flex-direction:column}
-.alList .alOpen{padding:10px 0;border-top:1px solid var(--pp-border)}
+.alList .alOpen{padding:10px 0;border-top:1px solid var(--line)}
 .alOpen{display:flex;flex-direction:column;gap:3px;width:100%;min-width:0;text-align:left;color:inherit}
 .alTop{display:flex;justify-content:space-between;gap:10px;font-size:12px}
 .alTop b{letter-spacing:.02em}
@@ -23,10 +22,10 @@
 .alText{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
 .alScore{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
 #alertStack{position:fixed;z-index:55;top:calc(56px + env(safe-area-inset-top));right:12px;width:340px;max-width:calc(100vw - 24px);display:flex;flex-direction:column;gap:8px;pointer-events:none}
-.alert{display:flex;align-items:flex-start;pointer-events:auto;background:var(--board);color:var(--board-text);border:1px solid var(--board-line);border-radius:var(--radius);box-shadow:0 8px 24px #0006;animation:alIn .25s ease-out}
+.alert{display:flex;align-items:flex-start;pointer-events:auto;background:var(--board);color:var(--board-ink);border:1px solid var(--board-line);border-radius:var(--radius);box-shadow:0 8px 24px #0006;animation:alIn .25s ease-out}
 .alert .alOpen{padding:11px 0 11px 13px}
 .alert .alTop b{color:var(--now)}
 .alClose{flex:none;width:42px;height:42px;font-size:20px;color:var(--board-muted)}
 @keyframes alIn{from{transform:translateY(-14px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.alert{animation:none}}
-@media(max-width:760px){#alertsButton{width:40px;height:40px}#alertStack{left:12px;right:12px;width:auto}#alertsPanel{left:12px;width:auto;max-height:calc(100dvh - 140px)}}
+@media(max-width:760px){#alertStack{left:12px;right:12px;width:auto}#alertsPanel{left:12px;width:auto;max-height:calc(100dvh - 140px)}}

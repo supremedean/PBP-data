@@ -1,19 +1,24 @@
 // Player Props tab. Uses the site's helpers from index.html and PropModel from props-model.js.
 // NFL projections come from the simulator's files in data/sim. A game without a usable file gets PropModel's own projection.
-const researchRoot = document.getElementById("researchView"), researchButton = document.getElementById("researchButton");
+// researchRoot is set in index.html, which lists this tab among the parts of Research.
 const M = PropModel;
 const pp = { tab: "board", lg: "", game: "all", stat: "all", side: "any", sort: "gap", book: true, q: "", limit: 40, detail: null, span: "all", games: 10, pos: "", saved: { games: {} }, injuries: {}, report: null, archive: {}, index: new Map(), rows: null, ready: false, custom: new Map(), filters: false, open: new Map(), live: new Map(), liveOff: false, sims: new Map(), simIndex: null, simRecord: null, simReady: false, simAt: 0 };
 const statName = (lg, s) => ({ PTS: "Points", REB: "Rebounds", AST: "Assists", "3PM": "Threes", STL: "Steals", BLK: "Blocks", PRA: "Pts + Reb + Ast", "P+R": "Pts + Reb", "P+A": "Pts + Ast", "R+A": "Reb + Ast", PASSY: "Passing yards", CMP: "Completions", ATT: "Pass attempts", PASSTD: "Passing TDs", RUSHY: "Rushing yards", RUSH: "Carries", RECY: "Receiving yards", REC: "Receptions" })[s] || s;
-const chance = v => v == null || !Number.isFinite(v) ? "—" : v > .99 ? ">99%" : v < .01 ? "<1%" : pct(v);
+const chance = v => Odds.text(v), likely = v => Odds.pct(v).replace("<", "&lt;");
 const shortStat = (lg, s) => ({ PASSY: "Pass yds", RUSHY: "Rush yds", RECY: "Rec yds", ATT: "Pass atts", PASSTD: "Pass TDs", PRA: "P+R+A" })[s] || statName(lg, s);
-const pct = v => v == null || !Number.isFinite(v) ? "—" : Math.round(v * 100) + "%", odds = v => v == null ? "—" : v > 0 ? "+" + v : "−" + Math.abs(v);
+const pct = v => v == null || !Number.isFinite(v) ? "—" : Math.round(v * 100) + "%", odds = Odds.show;
 const esc = escapeHtml;
 const spreadOf = g => { const o = g?.odds, m = String(o?.details || "").match(/^(\S+) ([+-]?\d+(?:\.\d+)?)$/); if (!(o?.ou > 0)) return null; if (/^(EVEN|PK)/i.test(o.details || "")) return { total: o.ou, homeBy: 0 }; return m && Math.abs(m[2]) < 60 ? { total: o.ou, homeBy: m[1] === g.home.abbr ? -m[2] : +m[2] } : null; };
 const clockText = iso => { const f = formatWallClock(iso, "auto"); return f.dateStr.replace(/, \d{4}$/, "") + ", " + f.short + " " + f.tz; };
 
-function propsState() { return { tab: pp.tab, lg: pp.lg, detail: pp.detail }; }
-function propsHash() { const d = pp.detail; return d ? "#props/" + [d.lg, d.game, d.team, d.name, d.stat].map(encodeURIComponent).join("/") : pp.tab === "board" ? "#props" : "#props/" + pp.tab; }
+// The board's sort and filters travel in the address, so a view can be shared: #props?lg=nba&stat=PTS&sort=l10
+const FILTERS = { lg: "", stat: "all", game: "all", side: "any", sort: "gap", q: "" };
+const propsFilters = () => { const q = new URLSearchParams(Object.entries(FILTERS).filter(([k, d]) => String(pp[k]) !== d).map(([k]) => [k, pp[k]])); if (!pp.book) q.set("book", "0"); return q.toString(); };
+function propsState() { return { tab: pp.tab, lg: pp.lg, detail: pp.detail, filters: propsFilters() }; }
+function propsHash() { const d = pp.detail, q = propsFilters(); return d ? "#props/" + [d.lg, d.game, d.team, d.name, d.stat].map(encodeURIComponent).join("/") : pp.tab === "board" ? "#props" + (q ? "?" + q : "") : "#props/" + pp.tab; }
 function readPropsHash(hash) {
+  const cut = hash.indexOf("?");
+  if (cut >= 0) return { ...readPropsHash(hash.slice(0, cut)), filters: hash.slice(cut + 1) };
   const p = hash.split("/").slice(1).map(v => { try { return decodeURIComponent(v); } catch { return ""; } });
   if (p.length >= 5 && M.STATS[p[0]]?.includes(p[4])) return { tab: "board", lg: p[0], detail: { lg: p[0], game: p[1], team: p[2], name: p[3], stat: p[4] } };
   return { tab: ["matchups", "injuries", "record"].includes(p[0]) ? p[0] : "board" };
@@ -119,16 +124,35 @@ function simNote(rows) {
 function boardHtml() {
   const { lg } = pp, games = propGames(lg), { rows, lined, total } = shownRows(), shown = rows.slice(0, pp.limit);
   const priced = rows.some(r => r.market !== null), n = changedFilters(), pick = (key, label, list, value) => `<label${["game", "side", "sort"].includes(key) ? ' class="extra"' : ""}>${label}<select data-pp="${key}">${options(list, value)}</select></label>`;
-  const filters = `<div class="ppFilters board ${pp.filters ? "open" : ""}"><label class="find">Find<input data-pp="q" type="search" placeholder="Player or team" value="${esc(pp.q)}"></label><button type="button" class="ppMoreFilters" data-filters aria-expanded="${pp.filters}">Filters${n ? " · " + n : ""}</button>${pick("lg", "League", [["nba", "NBA"], ["nfl", "NFL"]], lg)}${pick("stat", "Stat", [["all", "All stats"], ...M.STATS[lg].map(s => [s, statName(lg, s)])], pp.stat)}${pick("game", "Game", [["all", "Next games"], ...games.map(g => [g.id, g.away.abbr + " @ " + g.home.abbr + " · " + when(g)])], pp.game)}${pick("side", "Side", [["any", "Over or under"], ["over", "Over"], ["under", "Under"]], pp.side)}${pick("sort", "Sort by", [["gap", priced ? "Difference" : "Our chance"], ["l10", "Last 10"], ["l5", "Last 5"], ["all", "Season"], ["avg", "Average"]], pp.sort)}
-  <label class="ppCheck extra"><input type="checkbox" data-pp="book" ${pp.book ? "checked" : ""} ${lined ? "" : "disabled"}> Only players with a DraftKings line</label></div>`;
+  const filters = `<div class="ppFind"><label class="find">Find<input data-pp="q" type="search" placeholder="Player or team" value="${esc(pp.q)}"></label><button type="button" class="ppMoreFilters plain" data-filters aria-expanded="${pp.filters}">Filters${n ? ` (${n})` : ""}</button></div><div class="ppFilters board ${pp.filters ? "open" : ""}"><h2 class="sheetOnly">Filters</h2>${pick("lg", "League", [["nba", "NBA"], ["nfl", "NFL"]], lg)}${pick("stat", "Stat", [["all", "All stats"], ...M.STATS[lg].map(s => [s, statName(lg, s)])], pp.stat)}${pick("game", "Game", [["all", "Next games"], ...games.map(g => [g.id, g.away.abbr + " @ " + g.home.abbr + ", " + when(g)])], pp.game)}${pick("side", "Side", [["any", "Over or under"], ["over", "Over"], ["under", "Under"]], pp.side)}${pick("sort", "Sort by", [["gap", priced ? "Edge" : "Our price"], ["l10", "Last 10"], ["l5", "Last 5"], ["all", "Season"], ["avg", "Average"]], pp.sort)}
+  <label class="ppCheck extra"><input type="checkbox" data-pp="book" ${pp.book ? "checked" : ""} ${lined ? "" : "disabled"}> Only players with a DraftKings line</label><button type="button" class="primary sheetOnly" data-filters>Show ${rows.length} ${rows.length === 1 ? "line" : "lines"}</button></div>`;
   if (simWaiting()) return filters + SIM_WAIT;
   if (!games.length) return filters + `<p class="ppNote">No upcoming ${lg.toUpperCase()} games in the schedule right now.</p>`;
-  return filters + `<p class="ppNote tight">${freshness()} ${!lined ? "Until lines are posted, each player is compared with his own middle result." : pp.sort !== "gap" ? "" : !priced ? "No DraftKings prices here, so these are ranked by our chance." : bigGapNote()}${simNote(rows)}</p>` + (rows.length ? `<div class="ppList"><div class="ppRow ppHead" aria-hidden="true"><span>Player</span><span class="wide">Line</span><span>Proj.</span><span class="wide">Last 5</span><span>Last 10</span><span class="wide">Season</span><span>Chance</span><span class="wide">DraftKings</span><span class="wide">Diff.</span></div>${shown.map(r => {
-    const over = r.lean === null ? r.l10 >= .5 : r.lean > 0, side = v => v == null ? null : over ? v : 1 - v, word = over ? "Over" : "Under", check = r.gap !== null && Math.abs(r.gap) >= .12 || farFromBook(r);
-    const label = `${r.name}, ${word.toLowerCase()} ${r.line} ${statName(lg, r.stat)}, projection ${r.p ? r.p.mean.toFixed(1) : "none"}, our chance ${esc(chance(side(r.model)))}, ${r.market === null ? "no DraftKings price" : "DraftKings " + pct(side(r.market))}, hit in ${pct(side(r.l10))} of last 10${r.status ? ", " + r.status.status : ""}${check ? ", check news" : ""}`;
-    return `<button type="button" class="ppRow" data-open="${esc(r.id)}" aria-label="${esc(label)}"><span><strong>${esc(r.name)}</strong><b class="thin">${word} ${r.line} ${esc(shortStat(lg, r.stat))}</b><small>${esc(r.team)} ${r.home ? "vs" : "@"} ${esc(r.opp)}${r.own === null ? " · no line" : ""}${pp.sims.size && lg === "nfl" && r.p && !r.p.dist ? " · season average" : ""}${lineMoved(r) ? ` · was ${r.p.dist.line.value}` : ""}${r.status ? ` · <em>${esc(r.status.status)}</em>` : check ? " · <em>Check news</em>" : ""}</small></span><span class="wide"><b>${word} ${r.line}</b><small>${esc(statName(lg, r.stat))}</small></span><span>${r.p ? r.p.mean.toFixed(1) : "—"}</span><span class="wide ${heat(side(r.l5))}">${pct(side(r.l5))}</span><span class="${heat(side(r.l10))}">${pct(side(r.l10))}</span><span class="wide ${heat(side(r.all))}">${pct(side(r.all))}</span><span><b>${chance(side(r.model))}</b>${r.market === null ? "" : `<small class="thin">DK ${pct(side(r.market))}</small>`}</span><span class="wide">${pct(side(r.market))}</span><span class="wide"><b>${r.gap === null ? "—" : "+" + Math.round(Math.abs(r.gap) * 100) + "%"}</b></span></button>`;
+  return filters + `<p class="ppNote tight">${freshness()} ${!lined ? "Until lines are posted, each player is compared with his own middle result." : pp.sort !== "gap" ? "" : !priced ? "No DraftKings prices here, so these are ranked by our chance." : bigGapNote()}${simNote(rows)}</p>` + (rows.length ? `<div class="ppList"><div class="ppRow ppHead" aria-hidden="true"><span>Player and line</span><span>Book</span><span>Fair</span><span class="ppHits"><span>Edge</span><span>Proj.</span><span>Last 5</span><span>Last 10</span><span>Season</span></span></div>${shown.map(r => {
+    const over = r.lean === null ? r.l10 >= .5 : r.lean > 0, side = v => v == null ? null : over ? v : 1 - v, word = over ? "Over" : "Under", flag = newsFlag(r), ours = side(r.model), price = r.own !== null && r.line === r.own ? over ? r.book.over : r.book.under : null;
+    const label = `${r.name}, ${word.toLowerCase()} ${r.line} ${statName(lg, r.stat)}, projection ${r.p ? r.p.mean.toFixed(1) : "none"}, our fair price ${chance(ours)}, ${price == null ? "no DraftKings price" : "DraftKings " + odds(price)}, hit in ${pct(side(r.l10))} of last 10${r.status ? ", " + r.status.status : ""}${flag ? ", " + flag : ""}`;
+    const rate = (n, v) => `<span class="${heat(side(v))}"><small>${n}</small>${pct(side(v))}</span>`;
+    return `<button type="button" class="ppRow" data-open="${esc(r.id)}" aria-label="${esc(label)}"><span><strong>${esc(r.name)}</strong><b class="ppLineName">${word} ${r.line} ${esc(shortStat(lg, r.stat))}</b><small>${esc(r.team)} ${r.home ? "vs" : "@"} ${esc(r.opp)}${r.own === null ? ", no line" : ""}${pp.sims.size && lg === "nfl" && r.p && !r.p.dist ? ", season average" : ""}${lineMoved(r) ? `, was ${r.p.dist.line.value}` : ""}${ours == null ? "" : `. Needs ${odds(Odds.need(ours))} or better`}</small>${r.status || flag ? `<em class="flag">${esc(r.status ? r.status.status : flag)}</em>` : ""}</span><span class="ppNum"><b>${odds(price)}</b></span><span class="ppNum">${Odds.html(ours)}</span><span class="ppHits"><span><small>Edge</small>${r.gap === null ? "—" : "+" + Math.round(Math.abs(r.gap) * 100) + "%"}</span><span><small>Proj.</small>${r.p ? r.p.mean.toFixed(1) : "—"}</span>${rate("Last 5", r.l5)}${rate("Last 10", r.l10)}${rate("Season", r.all)}</span></button>`;
   }).join("")}${rows.length > shown.length ? `<button type="button" class="ppMore" data-more>Show more (${rows.length - shown.length})</button>` : ""}</div>` : `<p class="ppNote">${total ? "No players match those filters." : "Not enough saved games yet."}</p>`)
-  + `<p class="ppNote"><b>Chance</b> is how often our projection says that side hits. <b>${priced ? "DK" : "DraftKings"}</b> is the chance in DraftKings' prices after taking out its cut.${rows.some(r => r.own !== null && r.market === null) ? " Some lines come without prices, so there's nothing to compare." : ""}</p>`;
+  + `<p class="ppNote"><b>Fair</b> is the price at which our chance breaks even. <b>Needs</b> adds a ${Math.round(Odds.CUSHION * 100)}% cushion, because our chance can be wrong. <b>Edge</b> is our chance less the one in DraftKings' prices after taking out its cut.${rows.some(r => r.own !== null && r.market === null) ? " Some lines come without prices, so there's nothing to compare." : ""}</p>`;
+}
+// The model's own warning about a line. A version of the model with roleChange gets its wording.
+function newsFlag(r) {
+  if (r.shift ?? (M.roleChange && r.own !== null && r.line === r.own && M.roleChange(r.model, r.gap))) return "Role may have changed";
+  return r.gap !== null && Math.abs(r.gap) >= .12 || farFromBook(r) ? "Check news" : "";
+}
+// Our price for one player's current lines, for the player page. Null when a line has moved or there is nothing to go on.
+async function fairLines(lg, g, team, name, lines) {
+  if (!pp.ready || !historyLoaded) await (pp.loading ??= loadPropsData());
+  if (lg === "nfl" && !pp.sims.has(String(g.id))) { const file = await simGame(g.id).catch(() => null); if (file && M.simUsable(file)) pp.sims.set(String(g.id), file); }
+  const out = {};
+  for (const l of lines) {
+    const r = propRow(lg, g, g.home.abbr === team, name, l.stat);
+    if (!r || r.model === null || r.own !== l.line) continue;
+    const over = r.lean > 0;
+    out[l.stat] = { side: over ? "Over" : "Under", chance: over ? r.model : 1 - r.model, book: over ? r.book.over : r.book.under, check: newsFlag(r) };
+  }
+  return Object.keys(out).length ? out : null;
 }
 function splitRow(name, list, r, extra = "") {
   if (!list.length) return "";
@@ -153,7 +177,7 @@ function simDetail(r, home) {
   const { player, dist, sim } = r.p, share = player.snap_share, whole = v => Math.round(v * 100) + "%", line = dist.line?.value, notes = [];
   if (share) notes.push(`Expected to play ${whole(share.projected)} of his team's snaps${share.recent == null ? "" : `, against ${whole(share.recent)} lately`}.`);
   if (player.reasons?.length) notes.push(player.reasons.map(esc).join(". ") + ".");
-  if (player.p_play < .95) notes.push(`He plays in ${chance(player.p_play)} of the simulations, and these numbers count only those.`);
+  if (player.p_play < .95) notes.push(`He plays in ${likely(player.p_play)} of the simulations, and these numbers count only those.`);
   if (lineMoved(r)) notes.push(`DraftKings had ${line} when we ran this and has ${r.own} now, so trust our chance less until the next run.`);
   const out = (sim.out || []).filter(p => p.team === (home ? "home" : "away"));
   if (out.length) notes.push(`Out or doubtful: ${out.map(p => esc(p.name)).join(", ")}.`.replace("..", "."));
@@ -161,7 +185,7 @@ function simDetail(r, home) {
 }
 function detailHtml() {
   const d = pp.detail, g = pfSchedule(d.lg).find(g => String(g.id) === d.game);
-  const back = `<button type="button" class="ppBack" data-back>← All props</button>`;
+  const back = `<button type="button" class="ppBack" data-back>All props</button>`;
   if (!g) return back + `<p class="ppNote">That game isn't in the schedule anymore.</p>`;
   if (simWaiting()) return back + SIM_WAIT;
   const home = g.home.abbr === d.team, r = propRow(d.lg, g, home, d.name, d.stat, true), { lg } = d;
@@ -178,19 +202,19 @@ function detailHtml() {
   const stats = M.STATS[lg].filter(s => s === r.stat || bookFor(lg, d.game, d.team, d.name, s)?.line != null || r.log.reduce((a, e) => a + M.value(e.line, s), 0) / r.log.length >= M.FLOOR[s]);
   const alts = (r.book?.alts || []).filter(a => r.p && a[0] > 0), ww = withWithout(r), moves = r.book?.moves || [], outs = hurtList(lg, r.team).filter(isOut);
   const over = r.lean === null || r.lean > 0, side = v => v == null ? null : over ? v : 1 - v, word = over ? "over" : "under", close = r.gap !== null && Math.abs(r.gap) < .03;
-  const verdict = !full || r.model === null ? "" : `<p class="ppVerdict">${close ? `<b>We're close to DraftKings.</b> We give the ${word} ${chance(side(r.model))}; its prices imply ${pct(side(r.market))}.` : r.market !== null ? `<b>We like the ${word} ${r.line} more than DraftKings does.</b> We give it ${chance(side(r.model))}; its prices imply ${pct(side(r.market))}.` : `<b>${even ? `It's close to even at ${r.line}.` : `We lean ${word} ${r.line}.`}</b> We give ${even ? "the " + word : "it"} ${chance(side(r.model))}. ${r.own !== null && r.line !== r.own ? "This isn't DraftKings' line, so there's no price to compare." : "There's no DraftKings price to compare."}`}${r.gap !== null && Math.abs(r.gap) >= .12 ? " <em>Check news:</em> a difference this big often means something we can't see." : farFromBook(r) ? " <em>Check news:</em> on its own our simulation was far from DraftKings' line, which often means something it can't see." : ""}</p>`;
+  const verdict = !full || r.model === null ? "" : `<p class="ppVerdict">${close ? `<b>We're close to DraftKings.</b> We give the ${word} ${chance(side(r.model))}; without its cut, DraftKings is at ${chance(side(r.market))}.` : r.market !== null ? `<b>We like the ${word} ${r.line} more than DraftKings does.</b> We give it ${chance(side(r.model))}; without its cut, DraftKings is at ${chance(side(r.market))}.` : `<b>${even ? `It's close to even at ${r.line}.` : `We lean ${word} ${r.line}.`}</b> We give ${even ? "the " + word : "it"} ${chance(side(r.model))}. ${r.own !== null && r.line !== r.own ? "This isn't DraftKings' line, so there's no price to compare." : "There's no DraftKings price to compare."}`}${r.gap !== null && Math.abs(r.gap) >= .12 ? " <em>Check news:</em> a difference this big often means something we can't see." : farFromBook(r) ? " <em>Check news:</em> on its own our simulation was far from DraftKings' line, which often means something it can't see." : ""}</p>`;
   const place = p => { const [i, n] = rank(p); return i > n / 2 ? (n - i ? ordinal(n - i + 1) + " fewest" : "Fewest") : i > 1 ? ordinal(i) + " most" : "Most"; };
   return `${back}<section class="ppCard ppTop"><div class="nameLine">${nameBadge(r.name, club.color)}<div><h1>${esc(r.name)}</h1><p>${esc(r.team)} ${home ? "vs" : "@"} ${esc(r.opp)} · ${esc(started ? "Started" : whenText(g))}${spreadOf(g) ? ` · <span class="keep">${esc(g.odds.details)}</span>, total ${g.odds.ou}` : ""}</p></div></div>
   ${r.status ? `<p class="ppAlert"><b>${esc(r.status.status)}</b> ${esc(r.status.injury)}</p>` : ""}
   <div class="ppChips" role="group" aria-label="Stat">${stats.map(s => `<button type="button" data-stat="${esc(s)}" aria-pressed="${s === r.stat}">${esc(statName(lg, s))}</button>`).join("")}</div>
   ${verdict}
-  <div class="ppBig"><div><small>Line</small><input id="ppLine" type="number" inputmode="decimal" step="0.5" min="0" value="${x.line}" aria-label="Line, type any number"><small>${!full ? "for this period" : r.own === null ? "no DraftKings line" : r.line === r.own ? "DraftKings" : `<button type="button" class="ppReset" data-reset>Reset to ${r.own}</button>`}</small></div><div><small>Projection</small><strong>${full && r.p ? r.p.mean.toFixed(1) : "—"}</strong><small>average ${(full ? r.avg : list.length ? list.reduce((a, i) => a + i.v, 0) / list.length : 0).toFixed(1)}</small></div><div><small>Our chance: ${word}</small><strong>${full ? chance(side(r.model)) : "—"}</strong><small>${full && r.model !== null ? "fair price " + odds(M.american(side(r.model))) : "full game only"}</small></div><div><small>DraftKings: ${word}</small><strong>${full ? pct(side(r.market)) : "—"}</strong><small>${!full ? "full game only" : !r.book?.over ? "no prices" : `${r.line === r.own ? "" : "at " + r.own + ": "}O ${odds(r.book.over)} · U ${odds(r.book.under)}`}</small></div></div></section>
+  <div class="ppBig"><div><small>Line</small><input id="ppLine" type="number" inputmode="decimal" step="0.5" min="0" value="${x.line}" aria-label="Line, type any number"><small>${!full ? "for this period" : r.own === null ? "no DraftKings line" : r.line === r.own ? "DraftKings" : `<button type="button" class="ppReset" data-reset>Reset to ${r.own}</button>`}</small></div><div><small>Projection</small><strong>${full && r.p ? r.p.mean.toFixed(1) : "—"}</strong><small>average ${(full ? r.avg : list.length ? list.reduce((a, i) => a + i.v, 0) / list.length : 0).toFixed(1)}</small></div><div><small>Fair price: ${word}</small><strong>${full ? Odds.html(side(r.model)) : "—"}</strong><small>${full && r.model !== null ? `needs ${odds(Odds.need(side(r.model)))} or better` : "full game only"}</small></div><div><small>DraftKings: ${word}</small><strong>${full && r.line === r.own ? odds(over ? r.book?.over : r.book?.under) : full && r.market !== null ? pct(side(r.market)) : "—"}</strong><small>${!full ? "full game only" : !r.book?.over ? "no prices" : `${r.line === r.own ? "" : "at " + r.own + ": "}O ${odds(r.book.over)} · U ${odds(r.book.under)}`}</small></div></div></section>
   <div class="ppCols"><section class="ppCard ppResults"><div class="ppBar"><h2>Results</h2><div><select data-pd="span" aria-label="Period">${options(periods, pp.span)}</select><select data-pd="games" aria-label="Games shown">${options([[10, "Last 10"], [20, "Last 20"]], pp.games)}</select></div></div><div class="rsBars ${bars.length > 10 ? "tight" : ""}" role="img" aria-label="${esc(`Last ${bars.length}, oldest first: ` + bars.map(b => `${b.v} ${b.e.home ? "vs" : "at"} ${b.e.opp}, ${b.v > x.line ? "over" : "under"}`).join("; "))}">${bars.map(b => `<div class="${b.v > x.line ? "over" : ""}" style="height:${Math.max(1, b.v / max * 82)}%" title="${esc(pfDate.format(new Date(b.e.at)) + " " + (b.e.home ? "vs " : "@ ") + b.e.opp + ": " + b.v)}"><b>${b.v}</b><small>${b.e.home ? "vs" : "@"}<br>${esc(b.e.opp)}</small></div>`).join("")}<hr style="bottom:${x.line / max * 82}%"><i style="bottom:${x.line / max * 82}%">${x.line}</i></div>
   <table class="ppSplits"><thead><tr><th>Over ${x.line}</th><th>Hits</th><th>Rate</th><th>Average</th></tr></thead><tbody>${splitRow("Last 5", list.slice(0, 5), x)}${splitRow("Last 10", list.slice(0, 10), x)}${splitRow("Season", list, x)}${splitRow("vs " + esc(r.opp), vs, x)}</tbody></table>
   ${fold("splits", "More splits", `<table class="ppSplits"><tbody>${splitRow("Last 20", list.length > 10 ? list.slice(0, 20) : [], x)}${splitRow("Home", list.filter(i => i.e.home), x)}${splitRow("Away", list.filter(i => !i.e.home), x)}${splitRow("Favored", list.filter(i => info(i.e) > 0), x)}${splitRow("Underdog", list.filter(i => info(i.e) !== null && info(i.e) < 0), x)}${lg === "nba" ? splitRow("No rest day", list.filter(i => rest(i.e) < 1.6), x) : ""}${full && booked.length >= 3 ? `<tr><th>Against that game's line</th><td>${booked.filter(b => b.i.v > b.l).length} of ${booked.length}</td><td>${pct(booked.filter(b => b.i.v > b.l).length / booked.length)}</td><td></td></tr>` : ""}</tbody></table>`)}<p class="ppNote">Under five games, treat a rate as a hint.</p></section>
   <div class="ppStack">${r.p ? `<section class="ppCard ppHow"><h2>How we got ${r.p.mean.toFixed(1)}</h2><table><tbody>${r.p.steps.map(([n, v], i) => `<tr><th>${esc(n)}</th><td>${i ? (v - r.p.steps[i - 1][1] >= 0 ? "+" : "−") + Math.abs(v - r.p.steps[i - 1][1]).toFixed(1) : v.toFixed(1)}</td></tr>`).join("")}</tbody></table>${r.p.minutes ? `<p class="ppNote">Expected minutes: ${r.p.minutes.toFixed(0)}. Last five: ${r.log.slice(-5).reverse().map(e => Math.round(e.line.MIN)).join(", ")}.</p>` : ""}${sim ? simDetail(r, home) : outs.length ? `<p class="ppNote">Counted as out: ${outs.map(i => esc(i.name)).join(", ").replace(/\.$/, "")}.</p>` : ""}</section>` : ""}
   ${def ? `<section class="ppCard"><h2>${esc(r.opp)} defense</h2><table><tbody><tr><th>${esc(statName(lg, r.stat))} allowed</th><td>${def.average.toFixed(1)} a game</td><td>${place("")} of ${rank("")[1]}</td></tr>${posDef ? `<tr><th>To ${({ G: "guards", F: "forwards", C: "centers" })[pos] || pos}</th><td>${posDef.average.toFixed(1)} a game</td><td>${place(pos)}</td></tr>` : ""}</tbody></table></section>` : ""}
-  ${alts.length ? `<section class="ppCard">${fold("alts", "Alternate lines", `<table><thead><tr><th>${esc(statName(lg, r.stat))}</th><th>Price</th><th>Break-even</th><th>Our chance</th><th>Season</th></tr></thead><tbody>${alts.map(([n, price]) => { const need = M.implied(price), m = sim ? M.simAtLeast(sim.dist, n) : M.atLeast(lg, r.stat, r.p.mean, n); return `<tr><th>${n}+</th><td>${odds(price)}</td><td>${pct(need)}</td><td>${chance(m)}</td><td>${pct(r.values.filter(v => v >= n).length / r.values.length)}</td></tr>`; }).join("")}</tbody></table><p class="ppNote">Break-even is how often it has to hit for that price to pay off.</p>`)}</section>` : ""}
+  ${alts.length ? `<section class="ppCard">${fold("alts", "Alternate lines", `<table><thead><tr><th>${esc(statName(lg, r.stat))}</th><th>Book</th><th>Fair</th><th>Break-even</th><th>Season</th></tr></thead><tbody>${alts.map(([n, price]) => { const need = M.implied(price), m = sim ? M.simAtLeast(sim.dist, n) : M.atLeast(lg, r.stat, r.p.mean, n); return `<tr><th>${n}+</th><td>${odds(price)}</td><td>${Odds.html(m)}</td><td>${pct(need)}</td><td>${pct(r.values.filter(v => v >= n).length / r.values.length)}</td></tr>`; }).join("")}</tbody></table><p class="ppNote">Break-even is how often it has to hit for that price to pay off.</p>`)}</section>` : ""}
   ${ww.length ? `<section class="ppCard">${fold("mates", "Without a teammate", `<table><thead><tr><th>Teammate</th><th>Games out</th><th>Without</th><th>With</th></tr></thead><tbody>${ww.map(w => `<tr><th>${esc(w.n)}${w.out ? " <em>out</em>" : ""}</th><td>${w.off}</td><td>${w.without.toFixed(1)}</td><td>${w.on.toFixed(1)}</td></tr>`).join("")}</tbody></table>`)}</section>` : ""}
   ${moves.length ? `<section class="ppCard">${fold("moves", "Line movement", `<table><tbody>${r.book.open != null ? `<tr><th>Opened</th><td>${r.book.open}</td><td></td></tr>` : ""}${[...moves].reverse().slice(0, 6).map(m => `<tr><th>${esc(clockText(m[0]))}</th><td>${m[1]}</td><td>${m[2] ? `O ${odds(m[2])} · U ${odds(m[3])}` : ""}</td></tr>`).join("")}</tbody></table>`)}</section>` : ""}
   <div class="ppLinks">${sim && simListed(d.game) ? `<button type="button" data-sim="${esc("#sim/" + [sim.sim.game, "player", sim.player.id, r.stat].map(encodeURIComponent).join("/"))}">See every result</button>` : ""}<button type="button" data-player>Player page</button><button type="button" data-preview-game>Game preview</button></div></div></div>
@@ -307,9 +331,15 @@ async function refreshLines() {
 }
 setInterval(refreshLines, 60000);
 setInterval(() => { if (state.view === "research" && !document.hidden) loadSims(); }, 60000);
+function readFilters(text) {
+  const q = new URLSearchParams(text), lg = q.get("lg");
+  if (["nba", "nfl"].includes(lg)) pp.lg = lg;
+  pp.stat = M.STATS[pp.lg]?.includes(q.get("stat")) ? q.get("stat") : "all"; pp.game = /^\d+$/.test(q.get("game") || "") ? q.get("game") : "all";
+  pp.side = ["over", "under"].includes(q.get("side")) ? q.get("side") : "any"; pp.sort = ["l10", "l5", "all", "avg"].includes(q.get("sort")) ? q.get("sort") : "gap"; pp.q = (q.get("q") || "").slice(0, 40); pp.book = q.get("book") !== "0"; pp.rows = null;
+}
 function openResearch(restore = false, to = null) {
   if (!PLAYER_PROPS) { state.view = "home"; if (restore) replaceAppHistory(); else pushAppHistory(); render(); return; } // the tab is off, so old links go home
-  if (to) { pp.tab = to.tab || "board"; if (to.lg && to.lg !== pp.lg) { pp.lg = to.lg; pp.game = "all"; pp.stat = "all"; pp.rows = null; } pp.detail = to.detail || null; }
+  if (to) { pp.tab = to.tab || "board"; if (to.lg && to.lg !== pp.lg) { pp.lg = to.lg; pp.game = "all"; pp.stat = "all"; pp.rows = null; } pp.detail = to.detail || null; if (to.filters != null && !to.detail) readFilters(to.filters); }
   else if (!restore) { pp.tab = "board"; pp.detail = null; }
   if (!pp.lg) pp.lg = ["nba", "nfl"].map(l => [l, propGames(l)[0]]).filter(v => v[1]).sort((a, b) => Date.parse(a[1].startUtc) - Date.parse(b[1].startUtc))[0]?.[0] || "nba";
   state.view = "research";
@@ -318,8 +348,7 @@ function openResearch(restore = false, to = null) {
   if (!pp.ready || !historyLoaded) (pp.loading ??= loadPropsData()).then(refreshLines); else refreshLines();
 }
 const openProp = detail => { pp.detail = detail; pp.span = "all"; pushAppHistory(); drawResearch(); window.scrollTo(0, 0); refreshLines(); };
-researchButton.onclick = document.getElementById("homeResearch").onclick = () => openResearch();
-researchRoot.addEventListener("input", ev => { if (ev.target.dataset.pp === "q") { pp.q = ev.target.value; pp.limit = 40; drawResearch(); } });
+researchRoot.addEventListener("input", ev => { if (ev.target.dataset.pp === "q") { pp.q = ev.target.value; pp.limit = 40; drawResearch(); replaceAppHistory(); } });
 researchRoot.addEventListener("change", ev => {
   const el = ev.target;
   if (el.id === "ppLine") {
@@ -331,7 +360,7 @@ researchRoot.addEventListener("change", ev => {
   pp[key] = key === "book" ? el.checked : el.value; pp.limit = 40;
   if (key === "lg") { pp.game = "all"; pp.stat = "all"; pp.pos = ""; pp.q = ""; }
   if (["lg", "game", "stat"].includes(key)) pp.rows = null;
-  drawResearch(); refreshLines();
+  drawResearch(); replaceAppHistory(); refreshLines();
 });
 researchRoot.addEventListener("toggle", ev => { if (ev.target.dataset?.fold) pp.open.set(ev.target.dataset.fold, ev.target.open); }, true);
 researchRoot.addEventListener("click", ev => {

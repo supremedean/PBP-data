@@ -6,14 +6,16 @@ import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright"), [, , site, plain, shots] = process.argv;
 const browser = await chromium.launch();
+// Phones keep the league behind the Filters button.
+async function league(page) { const b = page.locator("#researchView [data-filters]"), phone = await b.isVisible(); if (phone) await b.click(); await page.selectOption("[data-pp=lg]", "nfl"); if (phone) await page.keyboard.press("Escape"); }
 async function open(url, width, before) {
   const page = await (await browser.newContext({ viewport: { width, height: 820 }, hasTouch: width < 800, isMobile: width < 800, deviceScaleFactor: 2 })).newPage(), errors = [];
   page.on("pageerror", e => errors.push(e.message));
   // Only the site itself, so ESPN's live lines cannot change the result.
   await page.route(u => u.host !== new URL(url).host, r => r.abort());
   await before?.(page);
-  await page.goto(url + "#props"); await page.waitForSelector("[data-pp=lg]");
-  await page.selectOption("[data-pp=lg]", "nfl"); await page.waitForSelector(".ppRow[data-open]", { timeout: 30000 });
+  await page.goto(url + "#props"); await page.waitForSelector("[data-pp=lg]", { state: "attached" });
+  await league(page); await page.waitForSelector(".ppRow[data-open]", { timeout: 30000 });
   const text = async s => (await page.locator(s).first().innerText());
   const fits = async name => assert.deepEqual(await page.evaluate(wide => [[...document.querySelectorAll("#researchView > *")].some(e => e.getBoundingClientRect().right > wide + 1 && !e.matches(".ppTabs")) ? "runs off the screen" : "", ...[...document.querySelectorAll("#researchView button")].filter(b => b.offsetParent && b.getBoundingClientRect().height < 43).map(b => "small button: " + b.textContent)].filter(Boolean), width), [], `${name} at ${width}px`);
   const rows = () => page.locator(".ppRow[data-open]").evaluateAll(l => l.map(r => [r.dataset.open, r.innerText]));
@@ -56,7 +58,7 @@ for (const width of [320, 390, 1200]) {
 }
 { // A shared link opens straight on the player.
   const page = await (await browser.newContext()).newPage(); await page.route(u => u.host !== new URL(site).host, r => r.abort());
-  await page.goto(site + "#props"); await page.waitForSelector("[data-pp=lg]"); await page.selectOption("[data-pp=lg]", "nfl"); await page.waitForSelector(".ppRow[data-open]");
+  await page.goto(site + "#props"); await page.waitForSelector("[data-pp=lg]", { state: "attached" }); await league(page); await page.waitForSelector(".ppRow[data-open]");
   await page.locator(".ppRow[data-open]").first().click(); await page.waitForSelector(".ppTop"); const url = page.url(), was = await page.locator(".ppBig").innerText();
   const again = await page.context().newPage(); await again.route(u => u.host !== new URL(site).host, r => r.abort()); await again.goto(url); await again.waitForSelector(".ppBig"); assert.equal(await again.locator(".ppBig").innerText(), was); console.log("shared link works");
 }

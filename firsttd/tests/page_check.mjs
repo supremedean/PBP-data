@@ -114,8 +114,8 @@ try {
   }
 
   const { page, errors, context } = await open({ width: 1280, height: 900 }, false, "Europe/London"), text = s => page.locator(s).first().innerText();
-  await page.goto(base); await page.click("#firsttdButton"); await page.waitForSelector(".ftRow [data-player]");
-  check("header button opens the tab", page.url().endsWith("#firsttd") && await page.getAttribute("#firsttdButton", "aria-pressed") === "true");
+  await page.goto(base + "#sim"); await page.click("#firsttdButton"); await page.waitForSelector(".ftRow [data-player]");
+  check("the Research switch opens it", page.url().endsWith("#firsttd") && await page.getAttribute("#firsttdButton", "aria-pressed") === "true");
   const edges = (await page.locator(".ftRow:not(.ftHead) .ftEdge b").allInnerTexts()).map(v => Number(v.replace("−", "-").replace("$", "")));
   check("board is sorted by gain per $1", edges.length > 5 && edges.every((v, i) => !i || v <= edges[i - 1]), edges.join());
   await page.click('[data-market="anytime"]'); await page.selectOption('[data-ft="pos"]', "TE");
@@ -148,7 +148,7 @@ try {
   await page.goBack(); await page.waitForSelector("#firsttdView:not(.hidden) .ftHist"); check("back from the play returns", page.url().includes("#firsttd/game/"));
 
   { const old = await context.newPage(); await old.goto(base + "#props/injuries"); check("an old Player Props link lands on the home page", await old.locator("#homeView:visible").count() === 1 && await old.locator("#researchView.hidden").count() === 1 && !old.url().includes("#props")); await old.close(); }
-  await page.click("#leagueBtnNfl"); check("the NFL tab still opens", await page.locator("#scoreboardView:not(.hidden)").count() === 1 && await page.locator("#firsttdView.hidden").count() === 1, page.url());
+  await page.click("#phoneTabs [data-go=scores]"); await page.click("#leagueBtnNfl"); check("the NFL tab still opens", await page.locator("#scoreboardView:not(.hidden)").count() === 1 && await page.locator("#firsttdView.hidden").count() === 1, page.url());
   await page.click("#btnGoHome"); check("Home still opens", await page.locator("#homeView:not(.hidden)").count() === 1);
 
   await page.goto(base + "?k#firsttd"); await page.waitForSelector(".ftBoard"); await page.focus('#firsttdView [data-tab="games"]'); await page.keyboard.press("Tab"); await page.keyboard.press("Shift+Tab");
@@ -181,7 +181,7 @@ try {
     const model = (await v.page.locator(".ftRow:not(.ftHead)>span:nth-child(2)").allInnerTexts()).map(odds);
     check(`${label}, no prices: ranked by our chance and says why`, model.every((x, i) => !i || x >= model[i - 1]) && /No free source/.test(await v.page.locator("#firsttdView").innerText()) && await v.page.locator(".ftHead", { hasText: "No-vig" }).count() === 0);
     check(`${label}, no prices: a price can be typed`, await v.page.locator(".ftPrice").first().isVisible() && await wide(v.page) <= 0);
-    if (label === "phone") { const f = v.page.locator(".ftPrice").first(); await f.fill("+1000"); await f.press("Enter"); await v.page.waitForTimeout(80); await v.page.click('#phoneTabs [data-go="home"]'); check("phone tabs switch away", await v.page.locator("#homeView:not(.hidden)").count() === 1); await v.page.click('#phoneTabs [data-go="firsttd"]'); check("phone tab opens it", await v.page.locator('#phoneTabs [data-go="firsttd"][aria-current=page]').count() === 1); }
+    if (label === "phone") { const f = v.page.locator(".ftPrice").first(); await f.fill("+1000"); await f.press("Enter"); await v.page.waitForTimeout(80); await v.page.click('#phoneTabs [data-go="today"]'); check("phone tabs switch away", await v.page.locator("#homeView:not(.hidden)").count() === 1); await v.page.click('#phoneTabs [data-go="research"]'); check("the Research tab comes back to it", await v.page.locator("#firsttdButton[aria-pressed=true]").count() === 1); }
     if (shots) await v.page.screenshot({ path: path.join(shots, `${label}-no-prices.png`) });
     await v.context.close();
   }
@@ -195,7 +195,7 @@ try {
     check(`${at}: the board has every upcoming game and no started one`, await rows().filter({ hasText: "Wk 17" }).count() > 0 && await rows().filter({ hasText: "GB @ CHI" }).count() > 0 && await rows().filter({ hasText: "LAR" }).count() === 0 && /1 started/.test(await all()), JSON.stringify([await rows().filter({ hasText: "Wk 17" }).count(), await rows().filter({ hasText: "GB @ CHI" }).count(), await rows().filter({ hasText: "LAR" }).allInnerTexts(), (await all()).slice(0, 500)]));
     check(`${at}: a player who is out isn't on the board`, await rows().filter({ hasText: "KC Player 2" }).count() === 0);
     check(`${at}: defense and no touchdown are listed`, await rows().filter({ hasText: "KC defense or special teams" }).count() === 1 && await rows().filter({ hasText: "No touchdown" }).count() === 3);
-    if (size.width < 700) await v.page.click("[data-filters]");
+    if (size.width < 700) await v.page.click("#firsttdView [data-filters]");
     await v.page.selectOption('[data-ft="dir"]', "2026-wk17"); await v.page.waitForFunction(() => /1 game ·/.test(document.getElementById("firsttdView").textContent));
     check(`${at}: a week can be picked`, await rows().filter({ hasText: "GB" }).count() === 0 && await rows().count() > 10);
     await v.page.goto(base + "?w#firsttd/game/2026_17_KC_LV"); await v.page.waitForSelector(".ftLadder"); const game = await all();
@@ -208,8 +208,8 @@ try {
   // The site as it is, with the tab off.
   tab = false;
   { const v = await open({ width: 390, height: 844 }, false, "America/New_York"), at = async hash => { await v.page.goto(base + "?o" + hash.length + hash); await v.page.waitForSelector("#simView:not(.hidden) h1"); return v.page.url(); };
-    await v.page.goto(base); await v.page.click('#phoneTabs [data-go="sim"]'); await v.page.waitForSelector("#simView [data-game]");
-    check("Player Props and First TD have no buttons anywhere", await v.page.locator(':is(#researchButton,#firsttdButton,#homeResearch,[data-go=props],[data-go=firsttd]):visible').count() === 0 && !/First TD/.test(await v.page.locator("#simView .smTabs").innerText()) && await v.page.locator("#phoneTabs button:visible").count() === 9);
+    await v.page.goto(base); await v.page.click('#phoneTabs [data-go="research"]'); await v.page.waitForSelector("#simView [data-game]");
+    check("Player Props and First TD have no buttons anywhere", await v.page.locator(':is(#researchButton,#firsttdButton,#homeResearch,[data-go=props],[data-go=firsttd]):visible').count() === 0 && !/First TD/.test(await v.page.locator("#simView .smTabs").innerText()) && await v.page.locator("#phoneTabs button:visible").count() === 4);
     check("old First TD links open the simulator", (await at("#firsttd/record")).endsWith("#sim") && (await at("#firsttd/game/2026_16_BUF_DEN")).endsWith("#sim/2026_16_BUF_DEN/game") && (await at("#firsttd/player/2026_16_BUF_DEN/" + SIMMED)).endsWith(`#sim/2026_16_BUF_DEN/player/${SIMMED}/TD`) && !v.errors.length, v.errors.join()); await v.context.close(); }
   // The section on a simulated game and on the page of a game that hasn't started.
   for (const [label, size, dark] of [["phone", { width: 390, height: 844 }, false], ["small phone, dark", { width: 320, height: 640 }, true], ["desktop", { width: 1280, height: 900 }, false]]) {
