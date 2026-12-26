@@ -2115,7 +2115,7 @@ async function showClub(lg,team,restore=false){
   for(const b of controls.children)b.setAttribute("aria-pressed",b.dataset.period===period);
   const usable=records.filter(r=>period==="all"||r.splits);
   const query=pfNormalize(search.value);
-  const rows=[...names].filter(n=>!query||pfNormalize(n).includes(query)).map(name=>{
+  const rows=[...names].filter(n=>(!x.roster||x.roster.has(pfNormalize(n)))&&(!query||pfNormalize(n).includes(query))).map(name=>{
    const stats=Object.fromEntries(keys.map(k=>[k,0]));
    let gp=0,minGames=0;const seen=new Set();
    for(const {box,splits} of usable){
@@ -2151,6 +2151,7 @@ async function showClub(lg,team,restore=false){
  }
  leaders.onclick=e=>{const b=e.target.closest("[data-leader]");if(b)pfStart({lg,team,name:b.dataset.leader});};
  drawRoster();
+ if(teamId)currentRoster(lg,teamId).then(r=>{if(r&&x===activeTeam){x.roster=r;drawTeamPanels(x);drawRoster();}});
  async function load(){
   while(missing.length&&activeTeam===x&&state.view==="team"){
    const g=missing.shift();
@@ -3340,7 +3341,7 @@ function drawTeamPanels(x){
  const row=(n,v,note)=>`<tr><th>${n}</th><td>${v}${note?` <span class="rankNote">${note}</span>`:""}</td></tr>`;
  const leaders=[];
  if(historyLoaded||teamCache.size){
-  const people=previewPlayers(lg,team);
+  const people=previewPlayers(lg,team,x.roster);
   for(const [k,label] of previewStats[lg].slice(0,3)){const p=[...people].sort((a,b)=>b.season[k]-a.season[k])[0];if(p&&p.season[k]>0)leaders.push({p,k,label});}
  }
  const nextHtml=first?(()=>{const h=first.home.abbr===team,o=h?first.away:first.home,live=startedGame(first),sp=first.odds?fmtSpreadPair(first):null;return `<strong>${h?"vs":"@"} ${e(o.name||o.abbr)}</strong><p class="when">${e(whenText(first))}${o.rec?" · "+e(o.rec):""}</p>${sp&&first.odds.ou!=null?`<p class="when">${e(team)} ${h?sp.home:sp.away} · Total ${Number(first.odds.ou)}</p>`:""}<button type="button" class="go" data-up="0">${live?"Open live game":"Game preview"}</button>${next.length>1?`<div style="margin-top:12px">${next.slice(1,4).map((g,i)=>{const hh=g.home.abbr===team;return `<button type="button" class="upRow" data-up="${i+1}"><b>${hh?"vs":"@"} ${e((hh?g.away:g.home).name)}</b><span>${e(whenText(g))}</span></button>`}).join("")}</div>`:""}`;})():'<p class="quiet">No upcoming game in the schedule yet.</p>';
@@ -3395,13 +3396,32 @@ function lineRecords(lg,team,list){
 }
 const previewStats={nba:[["PTS","PTS"],["REB","REB"],["AST","AST"],["3PM","3PM"]],cbb:[["PTS","PTS"],["REB","REB"],["AST","AST"],["3PM","3PM"]],nhl:[["PTS","PTS"],["G","G"],["A","A"],["SOG","SOG"]],nfl:[["PASSY","Pass Yds"],["RUSHY","Rush Yds"],["RECY","Rec Yds"],["REC","Rec"]]};
 previewStats.cfb=previewStats.nfl;
-function previewPlayers(lg,team){
+// Who is on a team right now, from ESPN: normalized name, then whether he can play. Null when ESPN can't be read or has no list.
+// The saved lists keep every team a player had this season, so they can't tell who has left.
+const teamRosters=new Map();
+function readRoster(data){
+ const names=new Map();
+ for(const group of data?.athletes||[])for(const p of group.items||[group]){
+  if(!p.displayName)continue;
+  const away=/injuredReserve/i.test(group.position||""),status=p.injuries?.[0]?.status||"";
+  names.set(pfNormalize(p.displayName),!/practiceSquad|suspended/i.test(group.position||"")&&!/^(out|injured reserve|suspen)/i.test(status)&&(!away||/questionable|doubtful/i.test(status)));
+ }
+ return names.size>4?names:null;
+}
+function currentRoster(lg,id){
+ const key=lg+id;
+ if(!teamRosters.has(key))teamRosters.set(key,fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[lg][1]+"/teams/"+encodeURIComponent(id)+"/roster",{signal:AbortSignal.timeout(8000)}).then(r=>{if(!r.ok)throw Error("Unavailable");return r.json();}).then(readRoster).catch(()=>{teamRosters.delete(key);return null;}));
+ return teamRosters.get(key);
+}
+// roster: from currentRoster. playing: also leave out anyone who can't play now. Without a roster the saved list of teams decides.
+function previewPlayers(lg,team,roster=null,playing=false){
  const dir=pfDirectory(lg),keys=previewStats[lg].map(k=>k[0]),people=new Map();
  for(const {g} of finishedGames(lg,team)){
   const box=EMBEDDED_DATA.teamLines?.[g.id]?.[team]||teamCache.get(g.id)?.box?.[team];
   if(!box)continue;
   for(const [name,line] of Object.entries(box)){
-   if(dir[name]&&!dir[name].includes(team))continue;
+   const here=roster?.get(pfNormalize(name));
+   if(roster?here===undefined||playing&&!here:dir[name]&&!dir[name].includes(team))continue;
    if(!people.has(name))people.set(name,[]);
    people.get(name).push(line);
   }
@@ -3558,7 +3578,7 @@ function drawPreview(){
  ${chance?`<section class="pvWide"><h2>To win</h2><div class="pvChance"><span>${e(g.away.abbr)} ${Odds.html(chance.away)}</span><span>${e(g.home.abbr)} ${Odds.html(chance.home)}</span></div><div class="pvBar" aria-hidden="true"><i style="flex:${chance.away};background:${clubColor(g.away.color)}"></i><i style="flex:${chance.home};background:${clubColor(g.home.color)}"></i></div><p class="pvNote">Fair prices before the game, ${chance.from}</p></section>`:""}
  ${trends.length?`<section class="pvWide"><h2>Recent form against today's lines</h2><div class="pvGrid" style="margin:0">${[true,false].map(over=>{const list=trends.filter(t=>t.over===over).slice(0,8);return `<div class="pvScroll"><h3>${over?"OVER":"UNDER"}</h3>${list.length?`<table><thead><tr><th>Player</th><th>Line</th><th>Last 5</th></tr></thead><tbody>${list.map(t=>`<tr><td><button type="button" class="pvPlayer" data-team="${t.team===g.away.abbr?0:1}" data-name="${e(t.name)}">${e(t.name)}</button></td><td class="pvLine"><b>${t.line}</b> ${e(t.label)}</td><td class="pvHits"><b>${t.hits} of 5</b><small>${t.values.join(", ")}</small></td></tr>`).join("")}</tbody></table>`:`<p class="pvNote">None right now.</p>`}</div>`}).join("")}</div><p class="pvNote">DraftKings lines from ESPN, compared with each player's last five games, newest first. This is past results, not a prediction. Lines move, so check the current number.</p></section>`:""}
  ${x.sim&&!started&&lg==="nba"?`<section class="pvWide">${SimPage.playersHtml(x.sim)}</section>${SimPage.firstsHtml(x.sim)?`<section class="pvWide">${SimPage.firstsHtml(x.sim)}</section>`:""}`:""}
- <section class="pvWide"><h2>Player averages</h2><div class="pvGrid" style="margin:0">${teams.map((t,i)=>{const list=previewPlayers(lg,t.abbr);return `<div class="pvScroll"><h3>${e(t.name||t.abbr)}</h3>${list.length?`<table><thead><tr><th>Player</th><th>GP</th>${stats.map(k=>`<th>${k[1]}</th>`).join("")}</tr></thead><tbody>${list.map(p=>`<tr><td><button type="button" class="pvPlayer" data-team="${i}" data-name="${e(p.name)}">${e(p.name)}</button></td><td>${p.gp}</td>${stats.map(([k])=>`<td>${p.season[k]||p.recent[k]?p.season[k].toFixed(1)+`<small>${p.recent[k].toFixed(1)}</small>`:"—"}</td>`).join("")}</tr>`).join("")}</tbody></table>`:`<p class="pvNote">${x.loading?"Loading box scores…":"No box scores on file yet."}</p>`}</div>`}).join("")}</div><p class="pvNote">Top number is the season average. The smaller number is the last five games played. Tap a player for their game log.</p></section>
+ <section class="pvWide"><h2>Player averages</h2><div class="pvGrid" style="margin:0">${teams.map((t,i)=>{const list=x.rosters?previewPlayers(lg,t.abbr,x.rosters[i],true).filter(p=>!x.injuries.some(n=>n.team===t.abbr&&/^(out|injured reserve|suspen)/i.test(n.status||"")&&pfNormalize(n.name)===pfNormalize(p.name))):[];return `<div class="pvScroll"><h3>${e(t.name||t.abbr)}</h3>${list.length?`<table><thead><tr><th>Player</th><th>GP</th>${stats.map(k=>`<th>${k[1]}</th>`).join("")}</tr></thead><tbody>${list.map(p=>`<tr><td><button type="button" class="pvPlayer" data-team="${i}" data-name="${e(p.name)}">${e(p.name)}</button></td><td>${p.gp}</td>${stats.map(([k])=>`<td>${p.season[k]||p.recent[k]?p.season[k].toFixed(1)+`<small>${p.recent[k].toFixed(1)}</small>`:"—"}</td>`).join("")}</tr>`).join("")}</tbody></table>`:`<p class="pvNote">${x.loading||!x.rosters?"Loading box scores…":"No box scores on file yet."}</p>`}</div>`}).join("")}</div><p class="pvNote">Top number is the season average. The smaller number is the last five games played. Tap a player for their game log. ${x.rosters?.some(r=>!r)?"We couldn't check today's rosters, so someone who has left may still be listed.":"Only players on the current roster are listed, without anyone who is out."}</p></section>
  ${teamComparison(x,recs,lines)}
  <section class="pvWide"><h2>Recent games</h2><div class="pvPair">${teams.map((t,i)=>`<div><h3>${e(t.name||t.abbr)}</h3>${recs[i].slice(0,5).map(game).join("")||'<p class="pvNote">No finished games on file.</p>'}</div>`).join("")}</div></section>
  ${met.length?`<section class="pvWide"><h2>Earlier meetings (${e(g.away.abbr)} result)</h2>${met.map(game).join("")}</section>`:""}</div>`;
@@ -3577,6 +3597,7 @@ async function previewGame(lg,g,restore=false){
  state.view="preview";state.league=lg;
  if(!restore)pushAppHistory();
  render();window.scrollTo(0,0);
+ Promise.all([g.away,g.home].map(t=>currentRoster(lg,t.id))).then(r=>{if(preview===x){x.rosters=r;drawPreview();}});
  loadChance(lg,g).then(c=>{if(c&&preview===x){x.chance=c;drawPreview();}}).catch(()=>{});
  if(lg==="nfl")pagesReady.then(()=>Promise.all([firstTdFor(g.id,g.away.abbr,g.home.abbr).catch(()=>null),simGame(g.id).catch(()=>null),simFile("edges.json").catch(()=>null)])).then(([f,sim,test])=>{if((f||sim)&&preview===x){x.firstTd=f;x.sim=sim;x.simTest=test;drawPreview();}});
  if(lg==="nba")pagesReady.then(()=>Promise.all([simGame(g.id,lg),simFile("edges.json",lg).catch(()=>null)])).then(([sim,test])=>{if(sim&&preview===x){x.sim=sim;x.simTest=test;drawPreview();}}).catch(()=>{});
