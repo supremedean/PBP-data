@@ -43,7 +43,7 @@ All ten tolerances still pass. With 2026 held out of the fit, completion rate mi
 
 ## Still open
 
-- Late field goals are still short of the real number. Real drives get into range from midfield more often in the last 75 seconds than the engine's do. I have not found why.
+- Late field goals are still short of the real number. Real drives get into range from midfield more often in the last 75 seconds than the engine's do. The causes were found later, on 2026-12-26: see "Late-game scoring" in [REPORTS.md](../REPORTS.md). Fixing them closed 43% of what was left, and did not ship.
 - First downs run about 3% high in every quarter (18.4 against 17.8), as before.
 - Third-quarter points moved further from the real number (4.65 against 4.82). On 2021 to 2023 they matched (4.50 against 4.49).
 
