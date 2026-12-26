@@ -401,3 +401,13 @@ test("matchup lists: one row per player, the right side of neutral, strongest fi
 test("the matchups page has its own address, for a week or a day", () => {
   assert.equal(P.readHash("#sim/matchups/2026-wk16").day, "2026-wk16"); assert.equal(P.readHash("#sim/nba/matchups").league, "nba"); assert.equal(P.readHash("#sim/matchups/nonsense").day, null);
 });
+
+test("game prices: best per side at the usual line, and nothing without a game key", () => {
+  const costs = { v: 1, at: "2026-12-27T11:00:00Z", kickoff: "2026-12-27T18:00:00Z", books: { a: "Book A", b: "Book B" }, players: {}, game: { SPREAD: [["a", -2.5, -120, 100], ["b", -2.5, -105, -115]], ML: [["a", null, -180, 155], ["b", null, -170, 140]] } };
+  const h = P.bookLinesHtml(costs, "AWY", "HOM");
+  assert.match(h, /AWY \+2\.5<\/th><td><b>\+100<\/b><\/td><td>Book A/);
+  assert.match(h, /HOM −2\.5<\/th><td><b>−105<\/b><\/td><td>Book B/);
+  assert.match(h, /AWY moneyline<\/th><td><b>\+155<\/b>/);
+  assert.doesNotMatch(h, /Over |NaN|undefined/);
+  assert.equal(P.bookLinesHtml({ ...costs, game: undefined }, "AWY", "HOM"), "");
+});

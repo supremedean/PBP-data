@@ -3308,7 +3308,8 @@ function drawPlayerOverview(x){
   html+=`<section class="panel nextUp"><h2>${live?"Playing now":"Next game"}</h2><strong>${home?"vs":"@"} ${e(opp.name||opp.abbr)}</strong><p class="when">${e(whenText(next))}</p>${hurt?`<p class="flag"><b>${e(hurt.status||"Listed")}</b> ${e(hurt.injury||"")}</p>`:""}<button type="button" class="primary" data-next>${live?"Open live game":"Game preview"}</button></section>`;
   if(x.prices)html+=pricesPanel(x.prices);
   html+=newsSlot;
-  if(lines.length)html=`<section class="panel lineCard"><h2>Current lines</h2><div class="lineChips">${lines.map(l=>`<button type="button" data-line-stat="${e(l.stat)}" data-line="${l.line}"><span class="lcName"><b>${l.line} ${e(l.label)}</b>${l.fair?.check?`<span class="flag">${e(l.fair.check)}</span>`:""}</span><span class="lcPrice">${l.fair?Odds.edge(l.fair.chance,l.fair.book,l.fair.side):""}</span><span class="lcRates">${[["Last 5",l.five],["Last 10",l.ten],["Season",l.all]].map(([n,[h,of]])=>`<span>${n} <b>${h} of ${of}</b></span>`).join("")}</span></button>`).join("")}</div><p class="quiet">Counts are games over the line. DraftKings lines from ESPN, so check the current number.${x.fair?" The fair price is our own estimate and hasn't beaten the book.":""} Tap a line to see it charted.</p></section>`+html;
+  const best=l=>{if(!x.prices)return "";const books=SimPage.booksFor(x.prices.costs,x.prices.id,l.stat),found=[["over","Over"],["under","Under"]].map(([side,word])=>{const top=SimPage.bestAt(books,l.line,side);return top?`${word} <b>${Odds.show(top[side])}</b> ${e(top.book)}`:"";}).filter(Boolean);return found.length?`<span class="lcBest">Best: ${found.join(" · ")}</span>`:"";};
+  if(lines.length)html=`<section class="panel lineCard"><h2>Current lines</h2><div class="lineChips">${lines.map(l=>`<button type="button" data-line-stat="${e(l.stat)}" data-line="${l.line}"><span class="lcName"><b>${l.line} ${e(l.label)}</b>${l.fair?.check?`<span class="flag">${e(l.fair.check)}</span>`:""}</span><span class="lcPrice">${l.fair?Odds.edge(l.fair.chance,l.fair.book,l.fair.side):""}</span>${best(l)}<span class="lcRates">${[["Last 5",l.five],["Last 10",l.ten],["Season",l.all]].map(([n,[h,of]])=>`<span>${n} <b>${h} of ${of}</b></span>`).join("")}</span></button>`).join("")}</div><p class="quiet">Counts are games over the line. DraftKings lines from ESPN, so check the current number.${x.fair?" The fair price is our own estimate and hasn't beaten the book.":""} Tap a line to see it charted.</p></section>`+html;
  }
  if(!next)html+=newsSlot;
  if(log.length){
@@ -3558,6 +3559,18 @@ function simOdds(x){
  const g=x.g,o=g.odds||{},home=fmtSpreadPair(g).home,num=v=>v==null?undefined:Number(v);
  return SimPage.oddsHtml(x.sim,{spread:home==="PK"?0:home==="—"?null:Number(home),total:o.ou>0?Number(o.ou):null,awaySpread:num(o.awaySpOdds),homeSpread:num(o.homeSpOdds),awayWin:num(o.awayML),homeWin:num(o.homeML),over:num(o.overOdds),under:num(o.underOdds)},{book:String(o.prov||"").replace("Draft Kings","DraftKings"),at:x.oddsAt},x.simTest);
 }
+// Every book's player prices for a game that hasn't started.
+function previewPrices(x){
+ if(x.costsAsked||!(Date.parse(x.g.startUtc)>Date.now()))return;
+ x.costsAsked=true;
+ simPrices(x.lg,x.g.id).then(SimPage.goodPrices).then(costs=>{if(costs&&preview===x){x.costs=costs;drawPreview();}}).catch(()=>{});
+}
+// The best price for one side of a line shown by name, or nothing.
+function trendPrice(x,t,over){
+ const found=x.costs&&x.sim?x.sim.players.filter(p=>pfNormalize(p.name)===pfNormalize(t.name)):[],side=over?"over":"under";
+ const best=found.length===1&&SimPage.bestAt(SimPage.booksFor(x.costs,found[0].id,t.stat),t.line,side);
+ return best?`<small>${Odds.show(best[side])} ${escapeHtml(best.book)}</small>`:"";
+}
 // Each team's averages per game, from final scores and saved box scores. Keys: f points, a points allowed, f1 and a1 before halftime
 // (the first period in hockey), and for each box score stat for_X and against_X.
 const comparedStats={nfl:["PASSY","RUSHY","PASSTD","RUSHTD","INT"],nba:["REB","AST","3PM","TOV"],nhl:["SOG","PIM"]};
@@ -3658,11 +3671,13 @@ function drawPreview(){
  <div class="pvGrid">
  <section${x.sim&&!started?"":' class="pvWide"'}><h2>Game odds</h2>${o?buildOdds6BoxHtml(g):`<p class="pvNote">${x.loading?"Checking for odds…":"No odds listed yet."}</p>`}</section>
  ${x.sim&&!started?`<section>${simOdds(x)}</section>`:""}
+ ${!started&&SimPage.bookLinesHtml?.(x.costs,g.away.abbr,g.home.abbr)||""?`<section class="pvWide">${SimPage.bookLinesHtml(x.costs,g.away.abbr,g.home.abbr)}</section>`:""}
  <section class="pvWide np" data-news><h2>News &amp; Updates</h2>${teams.map(t=>{const hurt=x.injuries.filter(n=>n.team===t.abbr);return `<h3>${e(t.abbr)} injuries</h3>${hurt.length?`<ul class="pvList">${hurt.slice(0,14).map(n=>`<li><strong>${e(n.name)} ${n.pos?"· "+e(n.pos):""}</strong><span>${e([n.status,n.injury].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>`:`<p class="pvNote">${x.loading?"Checking ESPN…":"Injury report unavailable right now."}</p>`}`}).join("")}</section>
  ${x.firstTd?`<section class="pvWide ftSection">${firstTdSection(x.firstTd,x.sim)}</section>`:""}
  ${chance?`<section class="pvWide"><h2>To win</h2><div class="pvChance"><span>${e(g.away.abbr)} ${Odds.html(chance.away)}</span><span>${e(g.home.abbr)} ${Odds.html(chance.home)}</span></div><div class="pvBar" aria-hidden="true"><i style="flex:${chance.away};background:${clubColor(g.away.color)}"></i><i style="flex:${chance.home};background:${clubColor(g.home.color)}"></i></div><p class="pvNote">Fair prices before the game, ${chance.from}</p></section>`:""}
- ${trends.length?`<section class="pvWide"><h2>Recent form against today's lines</h2><div class="pvGrid" style="margin:0">${[true,false].map(over=>{const list=trends.filter(t=>t.over===over).slice(0,8);return `<div class="pvScroll"><h3>${over?"OVER":"UNDER"}</h3>${list.length?`<table><thead><tr><th>Player</th><th>Line</th><th>Last 5</th></tr></thead><tbody>${list.map(t=>`<tr><td><button type="button" class="pvPlayer" data-team="${t.team===g.away.abbr?0:1}" data-name="${e(t.name)}">${e(t.name)}</button></td><td class="pvLine"><b>${t.line}</b> ${e(t.label)}</td><td class="pvHits"><b>${t.hits} of 5</b><small>${t.values.join(", ")}</small></td></tr>`).join("")}</tbody></table>`:`<p class="pvNote">None right now.</p>`}</div>`}).join("")}</div><p class="pvNote">DraftKings lines from ESPN, compared with each player's last five games, newest first. This is past results, not a prediction. Lines move, so check the current number.</p></section>`:""}
- ${x.sim&&!started&&lg==="nba"?`<section class="pvWide">${SimPage.playersHtml(x.sim)}</section>${SimPage.firstsHtml(x.sim)?`<section class="pvWide">${SimPage.firstsHtml(x.sim)}</section>`:""}`:""}
+ ${trends.length?`<section class="pvWide"><h2>Recent form against today's lines</h2><div class="pvGrid" style="margin:0">${[true,false].map(over=>{const list=trends.filter(t=>t.over===over).slice(0,8);return `<div class="pvScroll"><h3>${over?"OVER":"UNDER"}</h3>${list.length?`<table><thead><tr><th>Player</th><th>Line</th><th>Last 5</th></tr></thead><tbody>${list.map(t=>`<tr><td><button type="button" class="pvPlayer" data-team="${t.team===g.away.abbr?0:1}" data-name="${e(t.name)}">${e(t.name)}</button></td><td class="pvLine"><b>${t.line}</b> ${e(t.label)}${trendPrice(x,t,over)}</td><td class="pvHits"><b>${t.hits} of 5</b><small>${t.values.join(", ")}</small></td></tr>`).join("")}</tbody></table>`:`<p class="pvNote">None right now.</p>`}</div>`}).join("")}</div><p class="pvNote">DraftKings lines from ESPN, compared with each player's last five games, newest first. This is past results, not a prediction. Lines move, so check the current number.</p></section>`:""}
+ ${x.sim&&!started&&lg==="nba"?`<section class="pvWide">${SimPage.playersHtml(x.sim)}</section>${SimPage.firstsHtml(x.sim,x.costs)?`<section class="pvWide">${SimPage.firstsHtml(x.sim,x.costs)}</section>`:""}`:""}
+ ${x.sim&&x.costs&&!started&&lg==="nfl"&&SimPage.scorersHtml(x.sim,x.costs)?`<section class="pvWide">${SimPage.scorersHtml(x.sim,x.costs)}</section>`:""}
  <section class="pvWide"><h2>Player averages</h2><div class="pvGrid" style="margin:0">${teams.map((t,i)=>{const list=x.rosters?previewPlayers(lg,t.abbr,x.rosters[i],true).filter(p=>!x.injuries.some(n=>n.team===t.abbr&&/^(out|injured reserve|suspen)/i.test(n.status||"")&&pfNormalize(n.name)===pfNormalize(p.name))):[];return `<div class="pvScroll"><h3>${e(t.name||t.abbr)}</h3>${list.length?averageTables(lg,list,i):`<p class="pvNote">${x.loading||!x.rosters?"Loading box scores…":"No box scores on file yet."}</p>`}</div>`}).join("")}</div><p class="pvNote">Top number is the season average. The smaller number is the last five games played. Tap a player for their game log. ${x.rosters?.some(r=>!r)?"We couldn't check today's rosters, so someone who has left may still be listed.":"Only players on the current roster are listed, without anyone who is out."}</p></section>
  ${teamComparison(x,recs,lines)}
  <section class="pvWide"><h2>Recent games</h2><div class="pvPair">${teams.map((t,i)=>`<div><h3>${e(t.name||t.abbr)}</h3>${recs[i].slice(0,5).map(game).join("")||'<p class="pvNote">No finished games on file.</p>'}</div>`).join("")}</div></section>
@@ -3696,6 +3711,7 @@ async function previewGame(lg,g,restore=false){
  render();window.scrollTo(0,0);
  Promise.all([g.away,g.home].map(t=>currentRoster(lg,t.id))).then(r=>{if(preview===x){x.rosters=r;drawPreview();}});
  loadChance(lg,g).then(c=>{if(c&&preview===x){x.chance=c;drawPreview();}}).catch(()=>{});
+ if(["nfl","nba"].includes(lg))pagesReady.then(()=>previewPrices(x));
  if(lg==="nfl")pagesReady.then(()=>Promise.all([firstTdFor(g.id,g.away.abbr,g.home.abbr).catch(()=>null),simGame(g.id).catch(()=>null),simFile("edges.json").catch(()=>null)])).then(([f,sim,test])=>{if((f||sim)&&preview===x){x.firstTd=f;x.sim=sim;x.simTest=test;drawPreview();}});
  if(lg==="nba")pagesReady.then(()=>Promise.all([simGame(g.id,lg),simFile("edges.json",lg).catch(()=>null)])).then(([sim,test])=>{if(sim&&preview===x){x.sim=sim;x.simTest=test;drawPreview();}}).catch(()=>{});
  if(Date.parse(g.startUtc)>Date.now())loadProps(lg,g).then(list=>{if(preview===x){x.props=list;if(!x.loading)drawPreview();}}).catch(()=>{});

@@ -111,7 +111,7 @@ This doesn't change the finding above: the closing line already holds points and
 - **Change:** the player's average against this opponent compared with an average one, times the share that came true (never more than all of it).
 - **Score:** where that change sits among the usual changes for the same market, 0 to 100, 50 neutral. It is not a chance to beat a line.
 - **Confidence:** High from a proof of 4, Moderate from 3, Low from 2. It drops a level when he is less than 80% to play.
-- **NFL:** 4,000 sims of each version is about right, and a full week takes a little over a minute on four cores.
+- **NFL:** 4,000 sims of each version is about right, and a full week takes about two minutes on GitHub.
 
 ## What the package does
 
