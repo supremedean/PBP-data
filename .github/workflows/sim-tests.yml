@@ -2,7 +2,7 @@ name: Simulator tests
 
 on:
   pull_request:
-    paths: ['sim/**', 'sim-page.*', 'sim-engine.js', 'live-page.js', 'alerts.js', 'props-*', 'fetch_and_build.py', '.github/workflows/sim-tests.yml']
+    paths: ['sim/**', 'feeds/**', 'sim-page.*', 'sim-engine.js', 'live-page.js', 'alerts.js', 'props-*', 'fetch_and_build.py', '.github/workflows/sim-tests.yml']
   workflow_dispatch:
 
 permissions:
