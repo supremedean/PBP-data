@@ -96,18 +96,48 @@ ESPN can't be reached from where this was built. `sim/tests/alerts.mjs` (its mad
 
 ## Results
 
-> **TO FILL IN before release.** Nothing below has a result yet.
+Checked on December 25, 2026 against `main` at `e8a51b7`.
 
-- **Timestamps by hand** (one NBA, one NFL, one live): TO FILL IN
-- **Timestamps against the old site** (time text, order, flags, gaps): TO FILL IN after the merge
-- **Old links and vault flags:** TO FILL IN after the merge
-- **Load speed against the old site:** TO FILL IN
-- **Test counts:** TO FILL IN
-- **GitHub test runs:** TO FILL IN
-- **Contrast, light and dark:** TO FILL IN
+**Timestamps against the old site.** 18 saved games (8 NBA, 4 NFL, 6 NHL) in both time zone modes: 36 views and 12,768 rows, with no differences in time text, order, flags or gaps.
+
+**Timestamps by hand.** ESPN's raw UTC times were converted to Eastern separately and compared with every row on the page. No row was wrong. Flagged rows show a range or "Time unavailable", with the reason and ESPN's own time.
+
+| Game | Rows | Match ESPN's time | Flagged |
+| --- | --- | --- | --- |
+| NBA, CLE at WSH, final | 471 | 466 | 5 |
+| NFL, ATL at PIT, final | 189 | 188 | 1 |
+| Live, replayed CLE at WSH plays | 330 | 326 | 4 |
+
+Examples:
+
+| Play | ESPN's raw time | Shown |
+| --- | --- | --- |
+| NBA opening tip | 2026-12-24T00:10:54Z | 7:10:54 PM EST |
+| NBA last play | 2026-12-24T02:27:25Z | 9:27:25 PM EST |
+| NBA, flagged | 2026-12-24T00:24:48Z | 7:25:44–7:25:59 PM EST, with the reason |
+| NFL | 2026-09-13T17:59:59Z | 1:59:59 PM EDT |
+| NFL end of game, flagged | 2026-09-13T20:10:13Z | Time unavailable, with the reason |
+| Live | 2026-12-24T01:48:42Z | 8:48:42 PM EST |
+
+**Old links, vault flags and live updates.** 25 old links open the same view and address as before. All 8 mixes of the three flags show and hide the right things. A replayed live update added 30 plays without moving the page or closing an open play.
+
+**Load speed.** Home page, middle of 7 loads, with the processor slowed 4 times and a 1.6 Mbps connection:
+
+| | Old | New |
+| --- | --- | --- |
+| First paint | 896 ms | 760 ms |
+| Page ready | 9,834 ms | 9,580 ms |
+| Fully loaded | 9,875 ms | 9,591 ms |
+
+**Tests.** 63 of 63 page tests and 203 of 203 First TD checks pass. Python results are the same as on `main`. Eight simulator tests can't run where this was built because their data can't be downloaded; they pass on GitHub.
+
+**Contrast.** 17 screens in light and dark had no text under 4.5:1. Chart text, menus, disabled controls and team color badges weren't covered.
 
 ## Left undone
 
 - Live games were tested with saved plays replayed as if live, not with ESPN's real feed.
 - "Role may have changed" waits for the model on `props-usage-phase1`.
 - Today still lists its games twice, with the second list folded.
+- First basket, double-double and team profile sections were checked with sample games, because no saved game has those numbers yet.
+- The phone alerts page has no dark mode. The old one had none either.
+- `sim/tests/props-phone.mjs` stops at "simulated games, run", as it does on the old site, so its later steps are untested.
