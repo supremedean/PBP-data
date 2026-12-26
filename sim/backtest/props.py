@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ..calibrate import distribution as ds
+from ..calibrate import distribution as ds, trust
 from ..ingest import nflverse
 from ..ingest.ids import IdMap
 from ..ingest.store import Store
@@ -176,8 +176,8 @@ def trust_lines(rows, projections, line="last"):
     """Pulls each projection toward the book's line by as much as earlier props say it should."""
     def change(past):
         d = settled(past, line)
-        lift, trust = ds.fit_trust(d[f"p_{line}"], d["hit"]) if len(d) else (0.0, 0.0)
-        return lambda r: (r["low"], r["probs"]) if r[line] is None else ds.toward_line(r["low"], np.asarray(r["probs"], float), r[line], lift, trust)
+        settings = trust.fit(d[f"p_{line}"], d["hit"], d["stat"])
+        return lambda r: trust.apply(r["low"], r["probs"], r[line], settings, r["stat"])
     return walk(rows, projections, change)
 
 

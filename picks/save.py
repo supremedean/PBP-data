@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
+from sim.priced import PRICED, numbers
 from sim.timeutil import EASTERN, UTC, iso, utc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -112,7 +113,7 @@ def prop_rows(main, first):
                         "price": a if over else b, "other": b if over else a, "sim": r(sim if over else 1 - sim), "win": r(line["over"] if over else under), "lose": r(under if over else line["over"]),
                         "book": None if book is None else r(book if over else 1 - book), "mean": x["mean"], "own": (line.get("own") or {}).get("mean"), "p_play": p["p_play"], "open": line.get("open"), "rank": None, "model": None,
                         "first": first.get(f"prop|{p['id']}|{stat}") or [main["meta"]["as_of"], line["value"], r(shown), a, b, "over" if over else "under"],
-                        "_gap": gap, "_list": p["p_play"] >= PLAYS and (book is not None and b is not None if nba else stat in LISTED)})
+                        "_gap": gap, "_list": p["p_play"] >= PLAYS and (book is not None and b is not None if nba else stat in LISTED and (stat not in PRICED or b is not None))})
     # Up to ten for the game, one per player, by the size of the disagreement.
     best = {}
     for x in sorted((x for x in out if x["_list"]), key=lambda x: -x["_gap"]):
@@ -189,8 +190,8 @@ def seen_before(league, site, main, saved):
         return {f"prop|{k}": [*v, None, None, None] for k, v in (load(site / "past" / f"{m['espn']}.json") or {}).get("first", {}).items()}
     old = (load(site / f"{m['season']}-wk{m['week']:02d}" / "first.json") or {}).get(m["game"], {})
     # The correction leans a little to the under, so the simulator's own lean flips at its `lift`, not at even.
-    even = 1 / (1 + math.exp(-((m.get("trust") or {}).get("lift") or 0)))
-    return {f"prop|{k}": [*v, None, None, "over" if v[2] > even else "under"] for k, v in old.items()}
+    even = lambda k: 1 / (1 + math.exp(-numbers(m.get("trust") or {}, k.split("|")[1])[0]))
+    return {f"prop|{k}": [*v, None, None, "over" if v[2] > even(k) else "under"] for k, v in old.items()}
 
 
 def place(league, main):

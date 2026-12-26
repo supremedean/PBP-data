@@ -13,6 +13,7 @@ import json
 import math
 from datetime import timedelta
 
+from sim.priced import numbers
 from sim.timeutil import iso, utc
 
 from . import save as picks
@@ -144,7 +145,7 @@ def grade_game(g, t, day_ranks, at):
             continue
         actual, result = done
         close = t.close.get(x["id"], x["line"])
-        out.append({"league": g["league"], "season": g["season"], "week": g["week"], "game": g["game"], "kickoff": g["kickoff"], "how": g["how"], "as_of": g["as_of"], "model": f"{m['code'] or ''}/{m['params'] or ''}", "trust": (m["trust"] or {}).get("trust"),
+        out.append({"league": g["league"], "season": g["season"], "week": g["week"], "game": g["game"], "kickoff": g["kickoff"], "how": g["how"], "as_of": g["as_of"], "model": f"{m['code'] or ''}/{m['params'] or ''}", "trust": numbers(m["trust"] or {}, x["stat"])[1],
                     **{k: x[k] for k in ("id", "kind", "name", "team", "stat", "side", "line", "price", "sim", "win", "lose", "book", "p_play")}, "projection": x["model"] if x["kind"] == "first_td" else x["mean"], "game_rank": x["rank"], "day_rank": day_ranks.get((g["game"], x["id"])),
                     "first_line": x["first"][1], "first_side": x["first"][5], "close": close, "moved": None if result == "void" else moved(x, close, g["as_of"]), "actual": actual, "result": result, "returned": returned(result, x["price"]), "graded": iso(at), "note": None})
     return out

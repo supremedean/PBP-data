@@ -226,6 +226,12 @@ test("best plays skip players without enough games, a price or a likely role", (
   const [g] = P.gaps([nba]); assert.equal(g.over, false); near(g.sim, .6, 1e-9); near(g.book, .45, 1e-9); assert.equal(g.price, 105);
 });
 
+test("props the book reprices stay off the edges until there is a price", () => {
+  const x = (raw, price) => ({ mean: 3, q: [1, 2, 3, 4, 5], from: 2, n: [1, 0, 1], line: { value: 2.5, over: .5, push: 0, raw, price } }), make = stats => [{ meta: { league: "nfl" }, players: [{ id: "a", p_play: 1, stats }] }];
+  for (const s of ["REC", "PASSTD", "INT"]) { assert.equal(P.gaps(make({ [s]: x(.9) })).length, 0); assert.equal(P.gaps(make({ [s]: x(.9, [-150, 120]) })).length, 1); }
+  assert.equal(P.gaps(make({ REC: x(.9), RECY: x(.6) }))[0].stat, "RECY");
+});
+
 test("best plays links", () => {
   assert.deepEqual(P.readHash("#sim/plays"), { league: "nfl", top: "plays" });
   assert.deepEqual(P.readHash("#sim/nba/plays"), { league: "nba", top: "plays" });

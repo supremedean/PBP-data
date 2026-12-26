@@ -251,11 +251,25 @@ def test_track_record_has_every_field_the_page_reads(graded, games):
     assert record.build(now=KICK)["stats"] == [] and record.build(now=KICK)["games"] is None
 
 
+def test_props_the_book_reprices_get_their_own_correction():
+    from sim.calibrate import trust
+    rng = np.random.default_rng(3)
+    n, raw = 20_000, rng.uniform(0.2, 0.8, 40_000)
+    stat = np.array(["RECY"] * n + ["REC"] * n)
+    real = 1 / (1 + ((1 - raw) / raw) ** np.where(stat == "REC", 0.6, 0.1))
+    s = trust.fit(raw, rng.random(2 * n) < real, stat)
+    assert s["trust"] == pytest.approx(0.1, abs=0.05) and s["priced"]["trust"] == pytest.approx(0.6, abs=0.06)
+    p, over = np.append(np.full(6, 0.05), np.full(15, 0.7 / 15)), lambda stat, s: ds.over(*trust.apply(0, p, 5.5, s, stat), 5.5)
+    assert over("REC", s) > over("RECY", s) + 0.05
+    old = {"lift": s["lift"], "trust": s["trust"]}  # files from before the split
+    assert over("REC", old) == over("RECY", old)
+
+
 def test_the_saved_trust_correction_keeps_a_whole_distribution():
     from sim.calibrate import trust
     s, p = trust.load(), np.full(21, 1 / 21)
     assert 0 <= s["trust"] <= 1 and abs(s["lift"]) < 0.5
-    low, q = trust.apply(0, p, 5.5, s)
+    low, q = trust.apply(0, p, 5.5, s, "RECY")
     raw, now = ds.over(0, p, 5.5), ds.over(low, q, 5.5)
     assert abs(np.sum(q) - 1) < 1e-6 and 0.5 - 0.05 < now < raw  # pulled toward an even chance
-    assert trust.apply(0, p, None, s)[1] is p  # no line, no change
+    assert trust.apply(0, p, None, s, "RECY")[1] is p  # no line, no change

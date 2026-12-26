@@ -13,6 +13,8 @@ from pathlib import Path
 
 import polars as pl
 
+from ..priced import PRICED
+
 PICKS = 10     # biggest gaps kept for each day, one per player
 GAMES = 3      # games a player needs before his average means something
 ABOVE = 0.10   # how far over his average a projection has to be
@@ -61,7 +63,7 @@ def main():
     projections = check(pl.read_parquet(a.projections).filter(c("stat").is_in(LISTED)), store)
     truth = actuals(store, sorted(set(projections["game_id"].str.slice(0, 4).cast(pl.Int32))))
     rows = grade(projections, truth, book_lines(store))
-    props = settled(rows).select(c("gsis_id").alias("player"), "stat", c("kickoff").alias("tip"), c("p_last").alias("sim"), pl.lit(.5).alias("book"), "hit")
+    props = settled(rows).filter(~c("stat").is_in(PRICED)).select(c("gsis_id").alias("player"), "stat", c("kickoff").alias("tip"), c("p_last").alias("sim"), pl.lit(.5).alias("book"), "hit")
     shown = rows.select("game_id", "gsis_id", "stat", "mean", c("last").alias("line"))
     results = truth.join(shown, on=["game_id", "gsis_id", "stat"], how="left").select(c("gsis_id").alias("player"), "stat", c("kickoff").alias("tip"), c("value").cast(pl.Float64), "mean", "line")
     save(summary(props, results), a.out)

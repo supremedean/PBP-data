@@ -1391,3 +1391,34 @@ Tested 2026-12-26. **Missed its mark, so nothing changes on the site.** It predi
 - **Not judged, seen afterward:** the betting stats improved a little for everyone (-0.22%, z -3.8) and more after a short game (-1.2%, z -3.3, about 100 to 400 players a stat). The chances at a line barely moved. This would need its own mark, and the gain is too small to expect better picks.
 
 The mark, scripts, code change and replay are in `/mnt/project-files/sim-backtest/uncertain-roles/`. The replay baseline is `injuries-step4/rb-carries/`, which used a carries pull of 0.47, 0.39 and 0.53 for 2021, 2022 and 2023.
+
+## Props the book reprices
+
+Built 2026-12-26 at Dean's choice, after a review of where the simulator adds anything to the book's line.
+
+**The finding.** On catches, passing touchdowns and interceptions the book often changes the price instead of the line, and no free source has NFL prop prices. Nearly all of the simulator's apparent edge was there. Every week from week 5 was scored with a correction fitted on earlier weeks, against a flat lean for each stat. The two groups were chosen after a first look at the results, and 2026 has been graded many times, so this is a lead and not proof.
+
+| 2026, last lines | Props | Simulator's gain in Brier | Share of its disagreement worth believing |
+|---|---|---|---|
+| Catches, passing touchdowns, interceptions | 3,050 | -0.0034 (z -3.9) | 0.47 |
+| All other props | 7,996 | -0.0001 (z -0.4) | 0.15 |
+
+A side that wins 60% of the time is no edge if it costs -160.
+
+**What changed**
+- Those three stats get no place on the day's ten or a game's top props until they have a price. They are still simulated, saved and graded (`sim/priced.py`).
+- One correction became two: 0.42 for those three, 0.15 for the rest (0.245 for all before). The weekly refit fits and judges both together.
+
+**What it did to the numbers**
+
+| | Before | After |
+|---|---|---|
+| Ten biggest gaps a day, replayed: won | 56.8% of 500 | 55.0% of 500 (unders 59.3%, overs 42.5%) |
+| Brier, all props, weeks 5 to 16 | 0.24882 | 0.24860 (z -1.9) |
+| The three stats | 0.24680 | 0.24591 (z -2.1) |
+| All other props | 0.24949 | 0.24948 (z -0.1) |
+
+- The lists look worse in the replay, as they should: the easy wins without a price are gone. 55.0% is still not proof of profit, because prices are unknown here too.
+- The gain from splitting is within the bar the weekly refit uses (2.5 standard errors on later games), so this switch was made by hand and is logged that way in `data/picks/nfl/versions.jsonl`.
+- An earlier test of a correction for every single stat missed its mark. This is one split, with a reason behind it.
+- The Track record page still shows the replayed weeks with the single correction. Live weeks use whatever each pick was published with.

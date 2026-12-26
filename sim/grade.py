@@ -20,7 +20,7 @@ import polars as pl
 from picks import refit as correction
 
 from .backtest import lines, props, record
-from .calibrate import distribution as ds, trust
+from .calibrate import trust
 from .ingest.store import Store
 from .live import DATA, now, only_in_actions, publish, sync
 from .timeutil import utc
@@ -86,19 +86,18 @@ def saved(folder, name):
 
 def finished_props(live, raw, kept):
     """Every finished prop with the simulator's chance from before the correction: the backtest's, and live ones at the line they were published next to."""
-    d = live.join(raw, on=["game_id", "gsis_id", "stat"]).filter(c("value") != c("line")).select("game_id", "kickoff", c("p_raw"), (c("value") > c("line")).alias("hit"))
+    d = live.join(raw, on=["game_id", "gsis_id", "stat"]).filter(c("value") != c("line")).select("game_id", "kickoff", "stat", c("p_raw"), (c("value") > c("line")).alias("hit"))
     if kept is not None:
         old = props.settled(kept).join(live.select("game_id").unique(), on="game_id", how="anti")
-        d = pl.concat([d, old.select("game_id", "kickoff", c("p_raw").cast(pl.Float64), "hit")])
+        d = pl.concat([d, old.select("game_id", "kickoff", "stat", c("p_raw").cast(pl.Float64), "hit")])
     return d
 
 
 def refit(d):
-    """The correction's two numbers from finished props, or None if there are too few."""
+    """The correction's numbers from finished props, or None if there are too few."""
     if len(d) < LEAST_PROPS:
         return None
-    lift, much = ds.fit_trust(d["p_raw"], d["hit"])
-    return {"lift": round(float(lift), 4), "trust": round(float(much), 4), "props": len(d), "last_kickoff": d["kickoff"].max().isoformat()}
+    return {**trust.fit(d["p_raw"], d["hit"], d["stat"]), "props": len(d), "last_kickoff": d["kickoff"].max().isoformat()}
 
 
 def grade(store, folder, old_model=props.old_model, force=False):

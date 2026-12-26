@@ -9,13 +9,14 @@ Every prediction with a bet behind it, saved before the game starts and graded a
 | `results/<season>-wk<week>.csv` | One row per graded pick with everything about it. This is the table to open in a spreadsheet |
 | `locks.jsonl` | A fingerprint of each game's picks when they were graded. Grading stops if a file no longer matches |
 | `record.json` | Totals for the Track record page, from live picks only |
-| `versions.jsonl` | Every version of the correction, and every comparison between two of them |
+| `versions.jsonl` | Every version of the correction (`priced` is the pair for the props the book reprices), and every comparison between two of them |
 
 ## Rules
 
 - **Locked at kickoff.** Each run before the game rewrites its file, so the last run before kickoff is the official pick. After kickoff nothing writes to it.
 - **First published.** `first` keeps the first line, our chance and the prices from the first time each bet was published. It is never replaced.
 - **The day's ten.** One prop per player, by how far the simulator on its own is from the book. A pick stays, with its rank, once its game starts. Later runs only fill the other places, so a day never has more than ten.
+- **Props the book reprices are left off.** On catches, passing touchdowns and interceptions the book often changes the price instead of the line, so without prices they can look like edges when they aren't. They are still saved and graded, but get no place on a list until the feed has their prices (`sim/priced.py`). In force from the first run after 2026-12-26 04:00 UTC; picks locked before that keep their places.
 - **A game's top props** (`rank`) follow the same rule, up to ten.
 - **Missing prices stay null.** The free feed has no NFL prop prices. `book` is null then too. Only in `days`, where the list needs a number to rank by, `book` is 0.5 for a line without prices.
 - **`how`** is `live`, or `rebuilt` for games that started before this existed. Their numbers come from the last file published before kickoff. They have no ranks and no game prices, because neither was saved. Replayed games are never stored here.
