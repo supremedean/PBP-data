@@ -106,7 +106,7 @@ This was the fourth look at 2026-27. Finals of 4 to 6 points are now a little to
 - Stars are still about 1 point low and heavy minutes about 2.7 minutes high (the few players simulated at 36 or more).
 - Overtime comes up in 3.8% of games against about 4.7% in regulation ties. The endgame is too simple.
 - Totals spread 18.9 points against a real 17.8.
-- First basket, double-doubles and quarter props are not exported.
+- Quarter props are not exported.
 - Games without a betting line are simulated from player rates alone and have not been tested.
 
 ## Commands
@@ -153,7 +153,30 @@ Built 2026-12-25 (`nba/edges.py`). ESPN keeps each game's closing prices: 4,413 
 - **Tracked live from 2026-12-25.** Each run saves every bet with an expected gain, with its price, before the tip (`bets` in `data/sim-nba/past`). `nba/record.py` grades them the next morning and the Track record page shows the total. The groups were fixed beforehand: all bets, each market, and clear favorites to win (the book says 60% or more). The last group went 35-10 in the past test (+14.9¢, range −3.5 to +33.4) and was picked out after seeing the results, so only live games can confirm it.
 - The simulator was tuned on 2025-26, so this test is kind to it if anything.
 
+## First basket and double-doubles
+
+Built 2026-12-26 at Dean's ask. Tuned on 2023-24 to 2025-26, then scored on 453 games of 2026-27 (`python -m nba.specials 2027`), as if both lineups were out. The marks below were written down first.
+
+**First basket** (`nba/first.py`). Every first basket but one since 2022-23 went to a starter. A starter's chance is his side's chance times his share of it. The side's chance comes from who jumps and the spread: the team that shoots first scores first 64% of the time. His share comes from his shots in the first four minutes, how often he made his team's first basket before, and how well he shoots. The simulated games only decide who starts, because their opening minutes look like any others.
+
+**Double-doubles** (`nba/double.py`). Counted in the simulated games, then stretched slightly, because real ones came in a little more often than simulated ones (8.3% against 7.6%).
+
+| Mark, on 2026-27 | First basket | Double-doubles |
+|---|---|---|
+| Log loss better than a simple guess by 2 standard errors | Passed: +0.036 ± 0.013 a game over 10% each | Passed: +0.024 ± 0.003 a player over his own past rate |
+| Every bucket of 150 or more within 2 points or 2.5 standard errors | Passed, furthest 1.9 | Passed narrowly: said 34%, happened 28%, 2.3 |
+| Against DraftKings' closing price with its cut removed | +0.009 ± 0.007, level | −0.004 ± 0.002, worse |
+| Return on bets we expected to gain | +5.8¢ ± 12.0 on 622 | −21.4¢ ± 7.2 on 1,388 |
+
+- DraftKings keeps about 15% on first baskets and more on double-doubles. Betting every one returned −13.8¢ and −34.6¢ per $1. **There is no proven edge in either.**
+- Double-doubles with a price are therefore shown at 20% of the way from the book's chance to ours, which scored the same as the book. That weight and the size of the cut were read off 2026-27 itself, so only later games can confirm them. First basket chances are our own.
+- Prices come from ESPN's `propBets` feed, provider 100, which keeps them for finished games back to April 2026.
+- DraftKings' [house rules](https://massgaming.com/wp-content/uploads/DraftKings-House-Rules-8.18.25.pdf) (August 2025): a player who doesn't start is refunded, and free throws are not field goals. So the price assumes he starts.
+- Before lineups are out, chances given that he starts are as good (said 10.0%, happened 10.0%, every bucket within 1.6), but players we were sure would start did so 98% of the time, and those at 91% only 77%. The page says "may not start" below 95%, and always that starters aren't confirmed.
+- Live, `first.json` holds what every player did up to last season, and each run adds this season from the play-by-play file (10 MB). If that download fails, games go out without first basket chances.
+- Both are in the saved picks (`first_basket`, `double_double`) and graded each morning. Refit in October with `python -m nba.first`, after adding the finished season to `SEASONS`.
+
 ## Next
 
 1. Fit the day-to-day chances once a few weeks of `past/` files exist.
-2. First basket, double-doubles and quarter props.
+2. Quarter props.

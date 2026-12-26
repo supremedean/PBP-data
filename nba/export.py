@@ -10,7 +10,7 @@ import numpy as np
 from sim.calibrate.distribution import Recalibration, from_sims, logit, over, sigmoid
 from sim.export.game import SCHEMA, dist, r
 
-from . import replay
+from . import double, first, replay
 from .backtest import actual
 from .engine import B
 from .features import STATS
@@ -133,8 +133,10 @@ def liked(game, score):
     return [{k: b[k] if k in ("market", "side", "line", "price") else r(float(b[k]), 4) for k in ("market", "side", "line", "price", "sim", "book", "said")} for b in rows if b["said"] > 0]
 
 
-def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=None):
-    """(game file, index entry, replay file, record of every prop for grading). x is (game, sides, context), as nba.features.walk yields it."""
+def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=None, starts=None, prices=None):
+    """(game file, index entry, replay file, record of every prop for grading). x is (game, sides, context), as nba.features.walk yields it.
+
+    starts is a first.History and prices what feed.specials gives. Without starts there are no first basket chances."""
     game, sides, _ = x
     sim, who = simulate([x], p, seed, sims, trials=(250, 250, 500, 5000), log=True)
     score = sim.score.astype(int)
@@ -144,6 +146,9 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
     pull = trust["lineups"] if named else trust["trust"]
     feats = {f["player"]: f for _, _, fs in sides for f in fs}
     usual = {t: ", ".join(o["name"] for o in outs[w] if o.get("usual", 0) >= 10) for w, (t, _, _) in zip(("home", "away"), sides)}
+
+    opener = first.of_sim(sim, 0, who, sides, game["spread"], starts) if starts else {}
+    prices, twice = prices or {"first": {}, "double": {}}, double.params()
 
     players, record, moves = [], {}, {}
     for _, j, k, row in who:
@@ -176,6 +181,11 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
             path = [b[2].get(pid, {}).get(s) for b in before]
             if None not in path and s != "MIN":
                 moves.setdefault(name, {})[s] = [r(path[0], 2)] + [r(b - a, 2) for a, b in zip(path, path[1:])] + ([r(v[on].mean() - plain, 2)] if line else [])
+        if opener.get(pid, (0, 0))[1] >= .05:
+            entry["first_basket"] = {"p": r(opener[pid][0], 4), "starts": r(opener[pid][1]), "price": prices["first"].get(pid)}
+        mine, price = double.own(box[on], twice), prices["double"].get(pid)
+        if mine >= .01 or price:
+            entry["double_double"] = {"p": r(double.shown(mine, price, twice), 4), "raw": r(mine, 4), "price": price}
         players.append(entry)
     side = lambda v: {"home": dist(v[:, 0]), "away": dist(v[:, 1])}
     quarters = sim.quarters.astype(int)

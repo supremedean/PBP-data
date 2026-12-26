@@ -14,6 +14,8 @@ from .net import CURRENT, NBA_TEAMS, get
 ROOT = Path(__file__).resolve().parents[1]
 SITE = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/"
 ROSTER = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events/{0}/competitions/{0}/competitors/{1}/roster?limit=50"
+SPECIAL_ODDS = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events/{0}/competitions/{0}/odds/100/propBets?limit=1000"  # 100 is DraftKings
+SPECIALS = {"First Basket": "first", "To Record a Double Double": "double"}
 EASTERN = ZoneInfo("America/New_York")
 # Chance that a player with this status plays. Free data has no history of these reports, so they are estimates, not fits.
 CHANCE = {"probable": .9, "questionable": .55, "day-to-day": .6, "doubtful": .2}
@@ -63,6 +65,21 @@ def events(first, last):
                         "prices": prices(o) if sane else None, "spread": float(line[0]) if sane else None, "total": float(line[1]) if sane else None, "book": (o.get("provider") or {}).get("name", "").replace("Draft Kings", "DraftKings"),
                         "state": e["status"]["type"]["name"], "venue": (c.get("venue") or {}).get("fullName"), "neutral": bool(c.get("neutralSite"))})
         day += timedelta(days=1)
+    return out
+
+
+def specials(game):
+    """DraftKings' prices on the first basket and on double-doubles: {"first": {player id: price}, "double": {...}}. Empty when it has none yet."""
+    out = {name: {} for name in SPECIALS.values()}
+    try:
+        items = ask(SPECIAL_ODDS.format(game)).get("items", [])
+    except OSError:  # also ESPN's 404 before the book has opened them
+        return out
+    for x in items:
+        name, who = SPECIALS.get((x.get("type") or {}).get("name")), re.search(r"/athletes/(\d+)", (x.get("athlete") or {}).get("$ref", ""))
+        text = str(((x.get("odds") or {}).get("american") or {}).get("value") or "").replace("+", "").upper()
+        if name and who and (text == "EVEN" or re.fullmatch(r"-?\d{3,6}", text)):
+            out[name][int(who[1])] = 100 if text == "EVEN" else int(text)
     return out
 
 

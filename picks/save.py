@@ -165,6 +165,20 @@ def first_td_rows(main, model, first):
     return out
 
 
+def yes_rows(main, first):
+    """NBA players' chances of the first basket, if they start, and of a double-double, if they play."""
+    out = []
+    for p in main["players"]:
+        for kind, stat in (("first_basket", "FIRSTFG"), ("double_double", "DD")):
+            x, key = p.get(kind), f"{kind}|{p['id']}"
+            if not x:
+                continue
+            own = x.get("raw", x["p"])
+            out.append({**dict.fromkeys(COLUMNS), "id": key, "kind": kind, "player": p["id"], "name": p["name"], "team": main["meta"][p["team"]]["abbr"], "stat": stat, "side": "yes", "price": x["price"],
+                        "sim": own, "win": x["p"], "lose": r(1 - x["p"]), "p_play": x.get("starts", p["p_play"]), "first": first.get(key) or [main["meta"]["as_of"], None, x["p"], x["price"], None, "yes"]})
+    return out
+
+
 def dump(head, rows):
     """One row per line, so a change shows up as the rows that changed."""
     tight = lambda x: json.dumps(x, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
@@ -221,6 +235,8 @@ def save_game(league, main, odds, at, home=HOME, site=None, how="live"):
     rows = prop_rows(main, first) + game_rows(main, odds, first)
     if league == "nfl":
         rows += first_td_rows(main, load(ROOT / "data" / "firsttd" / f"{m['season']}-wk{m['week']:02d}" / f"{m['game']}.json"), first)
+    else:
+        rows += yes_rows(main, first)
     if how != "live":  # nobody saw a list for these games
         for x in rows:
             x["rank"] = None

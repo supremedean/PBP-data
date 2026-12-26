@@ -4814,7 +4814,7 @@ function drawPreview(){
  <div class="pvGrid">
  ${chance?`<section class="pvWide"><h2>Win probability</h2><div class="pvChance"><span>${e(g.away.abbr)} ${pc(chance.away)}</span><span>${pc(chance.home)} ${e(g.home.abbr)}</span></div><div class="pvBar" aria-hidden="true"><i class="${chance.away>=chance.home?"lead":""}" style="flex:${chance.away}"></i><i class="${chance.home>chance.away?"lead":""}" style="flex:${chance.home}"></i></div><p class="pvNote">Before the game · ${chance.from}</p></section>`:""}
  ${x.sim&&!started?`<section class="pvWide">${simOdds(x)}</section>`:""}
- ${x.sim&&!started&&lg==="nba"?`<section class="pvWide">${SimPage.playersHtml(x.sim)}</section>`:""}
+ ${x.sim&&!started&&lg==="nba"?`<section class="pvWide">${SimPage.playersHtml(x.sim)}</section>${SimPage.firstsHtml(x.sim)?`<section class="pvWide">${SimPage.firstsHtml(x.sim)}</section>`:""}`:""}
  ${x.firstTd?`<section class="pvWide ftSection">${firstTdSection(x.firstTd,x.sim)}</section>`:""}
  <section><h2>Game odds</h2>${o?`<table><thead><tr><th>${e(o.prov||"")}</th><th>Spread</th><th>Moneyline</th><th>Total</th></tr></thead><tbody>${teams.map((t,i)=>`<tr><th>${e(t.abbr)}</th><td>${i?sp.home:sp.away}</td><td>${fmtAmer(i?o.homeML:o.awayML)}</td><td>${o.ou==null?"—":(i?"U ":"O ")+Number(o.ou)}</td></tr>`).join("")}</tbody></table>`:`<p class="pvNote">${x.loading?"Checking for odds…":"No odds listed yet."}</p>`}</section>
  <section><h2>Team comparison</h2><table><thead><tr><th></th>${teams.map(t=>`<th>${e(t.abbr)}</th>`).join("")}</tr></thead><tbody>

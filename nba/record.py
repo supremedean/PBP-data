@@ -193,6 +193,14 @@ def finished(espn):
     return (final["home"], final["away"]), {r["player"]: {s: actual(r, s) for s in STATS} for rs in feed.box_rows(s).values() for r in rs if r["minutes"] > 0}
 
 
+def opening(espn):
+    """(who made the first field goal, who started) in a finished game, as player ids. None for the first if the plays aren't out."""
+    from . import feed
+    s = feed.ask(f"{feed.SITE}summary?event={espn}")
+    made = next((x for x in s.get("plays") or [] if x.get("scoringPlay") and not x["type"]["text"].startswith("Free Throw") and x.get("participants")), None)
+    return made and int(made["participants"][0]["athlete"]["id"]), {x["player"] for rows in feed.box_rows(s).values() for x in rows if x["starter"]}
+
+
 def results(folder, done):
     """Final box scores of the listed games that have not been graded."""
     out = {}
