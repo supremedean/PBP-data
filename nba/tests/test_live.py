@@ -232,3 +232,16 @@ def test_win_chance_follows_the_lead_and_the_clock():
     assert at(2880., 0) == pytest.approx(.5, abs=.05)
     assert at(1440., 10) < at(300., 10) < at(30., 10) and at(1440., 10) > .65 and at(30., 10) > .97
     assert at(600., -5) < .5 < at(600., 5)
+
+
+def test_the_saved_board_is_read_as_lines_and_prices(tmp_path):
+    entry = {"name": "A", "team": "NY", "moves": []}
+    lines = [entry | {"id": "7", "stat": "PTS", "line": 20.5, "open": 19.5, "over": -110, "under": -120, "alts": [[25, 180]]},
+             entry | {"id": "8", "stat": "STL", "line": None, "open": None, "over": None, "under": None, "alts": [[1, -236]]}]
+    file = tmp_path / "props.json"
+    file.write_text(json.dumps({"updated": "2026-12-26T11:31:46.458Z", "games": {"5": {"lg": "nba", "at": "2026-12-26T18:00Z", "lines": lines}, "6": {"lg": "nfl", "at": "2026-12-26T18:00Z", "lines": lines}}}))
+    at, board = feed.board(file)
+    assert at == "2026-12-26T11:31:46.458Z" and list(board) == [5] and set(board[5]) == {(7, "PTS"), (8, "STL")}
+    assert board[5][7, "PTS"] == {"line": 20.5, "open": 19.5, "over": -110, "under": -120, "alts": [[25, 180]]}
+    assert board[5][8, "STL"]["line"] is None and board[5][8, "STL"]["alts"] == [[1, -236]]
+    assert feed.board(tmp_path / "none.json") == (None, {})
