@@ -1319,3 +1319,44 @@ Each idea was a correction to the full replay's own projections (with the runnin
 - **Step 8.** The groups are small, so only large effects would show. Practice trend through the week still can't be tested: free past data keeps only the final status. Daily changes have been saved since December 25, so it can be tested after a season.
 
 82 comparisons were made. The scripts are `g1.py`, `g2.py` and `s58.py`, next to the marks in `/mnt/project-files/sim-backtest/injuries-step4/`.
+
+## A correction and a range width for each prop type
+
+Tested 2026-12-26. **Nothing changes on the site.** The separate correction missed its mark. One range width passed, but for a stat the site doesn't show. The marks were written before scoring.
+
+### A separate correction for each stat
+
+Today one correction covers every prop. The test gave each stat its own, pulled toward the shared one by as much as past weeks said the stats really differ. Weeks 5 to 15 of 2026 were each scored with numbers fitted on earlier weeks only, against the shared correction fitted the same way: 11,046 props with real lines.
+
+| Mark | Needed | Result |
+|---|---|---|
+| Brier score, all props | Better by more than 2 standard errors | 0.24882 to 0.24863, 1.9 standard errors. **Missed** |
+| No stat with 300 props clearly worse | None worse by more than 2 | Met |
+| Bets put at 52.4% or better | Win at least as often | 54.4% both ways, on 6,982 bets against 6,817. Met |
+
+- **Nearly all of the gain is passing touchdowns.** Without them the gain is 0.00002 (0.5 standard errors). This split was made after seeing the result. The passing touchdown line is almost always 0.5, 1.5 or 2.5, and the book sets the odds instead of moving the line. The simulator can beat "even chance" there without knowing anything the odds don't. We have no odds to check that.
+- **The differences seen earlier are mostly noise.** Trust alone was 0.38 for receptions, -0.13 for attempts and 0.11 for completions, but the last two are uncertain by about 0.4 either way. After the pull they are 0.35, 0.09 and 0.18.
+- **It doesn't remove false edges.** Slightly more props pass 52.4%, not fewer.
+- **Same method, made-up lines, 2022 to 2026:** no gain on 52,625 props (0.7 standard errors). That says nothing about the book.
+- **2026 isn't a clean test.** It prompted the idea and has been looked at many times.
+- **The weekly check could rarely approve this.** It gives a new version four weeks, about 4,000 props. A gain this size would be about 1.2 standard errors by then, and it asks for 2.5.
+
+### A range width for each stat
+
+Each stat's distribution was stretched or narrowed, leaving the chance at the book's line alone. Widths were fitted on 2021 to 2023, scoring each season with the other two, then checked on 2024 to 2026 and on 2026 players with a real line. Share of results inside the 80% range, on the players people bet on:
+
+| Stat | 2021-23 | 2024-26 | 2026, real lines | Verdict |
+|---|---|---|---|---|
+| Longest completion | 74.8 to 79.4 | 73.8 to 78.1 | 74.3 to 79.8 | **Passed**: 13% wider |
+| Pass attempts | 76.5 to 81.3 | 74.0 to 79.2 | 82.1 to 85.7 | Failed: average miss (CRPS) got worse in 2021-23, and too wide on real lines |
+| Completions | 76.7 to 81.0 | 74.3 to 78.7 | 80.3 to 84.4 | Failed the same way |
+| Rushing attempts | 80.8 to 80.2 | 82.5 to 82.0 | 86.5 to 86.0 | Failed: no gain in 2021-23 |
+
+The other 11 failed too.
+
+- **Longest completion isn't published.** The site shows longest catch and longest rush only, so there is nothing to widen. If it is ever added, stretch it by 0.886 (`Recalibration(0, 0.886)`).
+- **Rushing attempts are only too wide for players with a real line** (86.5%), not for all regular runners (82.5%). One width for the stat can't fix that.
+- **A width applied before the correction would be the same as a different trust at the book's line,** so width can't improve the chances we price.
+- The first run of the width test had a scoring bug that hid gains from widening. It was fixed without touching the marks. Before the fix, longest completion failed and receiving yards passed.
+
+The marks and scripts are in `/mnt/project-files/sim-backtest/per-stat/`.
