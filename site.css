@@ -152,7 +152,8 @@
  .week-strip button[aria-pressed=true]{background:var(--action)}.week-strip button[aria-pressed=true] *{color:var(--on)}
  .part{margin:20px 0 8px}.part small{color:var(--muted);font-weight:500}
  #scoreboardContent>.chips{margin:0 -14px;padding:0 14px}
- .tiles{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;margin:0 -14px;background:var(--rule);border-block:1px solid var(--rule)}
+ .tiles>*{box-shadow:0 0 0 1px var(--rule)}
+ .tiles{overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr);gap:1px;margin:0 -14px;background:var(--surface);border-block:1px solid var(--rule)}
  .chips+.tiles{margin-top:12px}
  .tile{display:flex;flex-direction:column;gap:5px;min-width:0;padding:11px 14px 12px;background:var(--surface)}
  .tileTop{display:flex;justify-content:space-between;gap:10px;font-size:var(--t2);color:var(--muted)}.tileTop b{color:var(--ink);font-weight:650}.tileTop b.live{color:var(--now-ink)}
