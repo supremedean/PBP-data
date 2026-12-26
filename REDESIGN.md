@@ -133,9 +133,11 @@ Examples:
 
 **Contrast.** 17 screens in light and dark had no text under 4.5:1. Chart text, menus, disabled controls and team color badges weren't covered.
 
+**Real live game.** After release, Nuggets at Warriors loaded from ESPN's live feed on the published site: 282 plays with no missing times. New plays arriving were only tested with replayed ones.
+
 ## Left undone
 
-- Live games were tested with saved plays replayed as if live, not with ESPN's real feed.
+- After midnight Eastern, a game still being played is listed under Yesterday's games, not Live now. The old site did the same.
 - "Role may have changed" waits for the model on `props-usage-phase1`.
 - Today still lists its games twice, with the second list folded.
 - First basket, double-double and team profile sections were checked with sample games, because no saved game has those numbers yet.

@@ -2760,7 +2760,7 @@ async function openNflWeekGame(meta, opts = {}) {
     const fcStart = formatWallClock(meta.startUtc);
     const loadedGame = {
       id: meta.id,
-      label: `${meta.week==null?"":Number.isFinite(+meta.week)?(nflRounds[meta.week]?.[1]||"Wk "+meta.week)+": ":meta.week+": "}${away.abbr} @ ${home.abbr} — ${fcStart.dateStr} (${meta.seasonTz||fcStart.tz})`,
+      label: `${meta.week==null?"":Number.isFinite(+meta.week)?(nflRounds[meta.week]?.[1]||"Wk "+meta.week)+": ":meta.week+": "}${away.abbr} @ ${home.abbr} — ${fcStart.dateStr}${meta.seasonTz||fcStart.tz?` (${meta.seasonTz||fcStart.tz})`:""}`,
       seasonTz: meta.seasonTz,
       week: meta.week,
       startUtc: meta.startUtc,
