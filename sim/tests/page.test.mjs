@@ -29,7 +29,7 @@ test("bet at: the worst price that still breaks even", () => {
   assert.equal(P.betAt(.45, .45), 100);
   for (const [w, l] of [[0, 1], [1, 0], [0, 0], [null, 1], [NaN, .5]]) assert.equal(P.betAt(w, l), null);
   assert.equal(P.betAt(.0001, .9999), 999900); assert.equal(P.betAt(.9999, .0001), -999900);
-  assert.equal(P.odds(-122), "−122"); assert.equal(P.odds(145), "+145"); assert.equal(P.odds(12400), "+12,400"); assert.equal(P.odds(null), "—");
+  assert.equal(P.odds(-122), "−122"); assert.equal(P.odds(145), "+145"); assert.equal(P.odds(12400), "+12400"); assert.equal(P.odds(null), "—");
   // Never a loss at the price shown, and always one at the next worse price.
   for (let win = 1; win < 1000; win++) for (const push of [0, 37]) {
     const lose = 1000 - win - push; if (lose <= 0) continue;

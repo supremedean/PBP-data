@@ -2,7 +2,7 @@
 var Odds = (() => {
   // "Needs −120 or better" asks for this much profit per $1 staked, if our chance is right. A fair price alone only breaks even.
   const CUSHION = .05;
-  const show = v => v == null || !Number.isFinite(v) ? "—" : (v < 0 ? "−" : "+") + Math.abs(Math.round(v)).toLocaleString("en-US");
+  const show = v => v == null || !Number.isFinite(v) ? "—" : (v < 0 ? "−" : "+") + Math.abs(Math.round(v));
   const pct = p => p == null || !Number.isFinite(p) ? "—" : p > 0 && p < .01 ? "<1%" : p < 1 && p > .99 ? ">99%" : Math.round(p * 100) + "%";
   // The worst price that still breaks even when a bet wins and loses this often. What is left over is a push, which returns the bet.
   // Rounded toward the better price, so the one shown never loses by our own numbers. Null when it always or never wins.
