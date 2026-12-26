@@ -100,3 +100,18 @@ def test_season_averages_are_plain_and_start_over():
     found = season(state.before(game, 1, games[2])[0])
     assert found["games"] == 2 and found["PTS"] == round((points(games[1][0]) + points(games[2][0])) / 2, 2)
     assert season(state.before(game | {"season": 2028}, 1, games[2])[0]) is None
+
+
+def test_playoff_rotations_are_shorter():
+    from nba import players
+
+    s = F.State()
+    for k in range(6):
+        rows = [[man(i + j, 32. if j < 5 else 16.) for j in range(10)] for i in (10, 20)]
+        s.add(game(k, TIP + timedelta(days=2 * k)), [(1, rows[0]), (2, rows[1])])
+    later = game(9, TIP + timedelta(days=14))
+    usual, regular, late, play_in = (players.side(s.before(later | x, 1, rows[0]), players.params()) for x in ({}, {"season_type": 2}, {"season_type": 3}, {"season_type": 5}))
+    by = lambda x: dict(zip(x[0].tolist(), x[1]))
+    assert by(usual) == by(regular) == by(play_in)
+    assert all(by(late)[k] > by(usual)[k] for k in range(5)) and all(by(late)[k] < by(usual)[k] for k in range(5, 10))
+    assert (late[1] * late[2]).sum() == pytest.approx(240, abs=1)

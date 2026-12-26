@@ -107,6 +107,23 @@ A team's eight likeliest players always got in, so that a side never runs out of
 
 Games without a listed player are simulated exactly as before, seed for seed. The backtest has no such players, because it treats injuries as known, so its numbers don't change. The 85%, 60% and 35% themselves are still guesses.
 
+## Playoff minutes (2026-12-26)
+
+In the playoffs starters play more and the bench plays less, and the minutes formula did not know it: starters came out about 1.7 minutes low. Playoff games now get a small correction on top of the usual formula, fitted on past playoff games (`playoffs` in `nba/params/players.json`). Regular season and play-in games are unchanged.
+
+Tested on every game of two playoffs, each fitted on earlier seasons only, 4,000 simulations. The marks were written first. **It missed one of them narrowly.**
+
+| Playoffs | Minutes miss | PRA CRPS | Standard errors | PRA 80% range held |
+|---|---|---|---|---|
+| 2025, 84 games, no lineups | −4.5% | −2.1% | 3.3 | 77.6% to 78.3% |
+| 2025, lineups | −4.1% | −1.4% | 2.3 | 77.2% to 77.8% |
+| 2026, 85 games, no lineups | −6.5% | −2.4% | 4.2 | 78.4% to 79.1% |
+| 2026, lineups | −5.9% | −1.2% | 2.4 | 78.8% to 78.4%, **missed** |
+
+- Marks: minutes miss 3% lower, PRA (points + rebounds + assists) better by 2 standard errors, no role group more than 1% worse, and the range no further from 80%.
+- An earlier run of the same code at 1,000 simulations fell just short on PRA for 2025 with lineups (1.9 standard errors).
+- Both playoffs had already been looked at with another minutes model, so the 2027 playoffs are the first clean test. It was not graded against prices.
+
 ## Known gaps
 
 - Stars are still about 1 point low and heavy minutes about 2.7 minutes high (the few players simulated at 36 or more).
