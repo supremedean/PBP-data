@@ -40,3 +40,74 @@ The four sections have the same names and order at every width: a bottom bar up 
 2. **"Fair -135, needs -120 or better" adds a number.** A fair price is already the break-even price, so asking for -120 builds in a cushion. In your example it works out to about a 5% return. I used 5%, set in one place (`Odds.CUSHION` in `odds.js`). The simulator's "Bet at" is still the plain break-even price, as before.
 3. **Not every percentage is a bet.** Hit rates, snap shares, chance to play and track records stay as percentages, because a price there would be misleading.
 4. **Today shows the same games twice** (the board, then cards with quarter scores). I kept both because you asked to keep everything, but folded the second list. I'd remove it.
+
+## What was built
+
+- **Shell:** four sections, one header menu, a back button for pages opened inside the site, and dark mode from one token file. The ticker and the frozen Tailwind copy are gone, and no style uses `!important`.
+- **Today:** live, coming up and finished games by start time, with the time as the largest thing in each row.
+- **Game page:** the score stays at the top, with Plays, Box score and Info below it. The play log hangs on the time rail. Flagged stamps show the reason in the row.
+- **Odds:** prices lead and percentages are small, all written by `odds.js`.
+- **Player page:** a Current lines card with the fair price, the book's price and how often the line has hit. The numbers come from the props model as it is.
+- **Upcoming game page:** odds and simulator first, then injuries, scorers, form and the rest.
+- **Player Props and First TD:** redrawn, and still off behind their flags. Filters open as a sheet on phones, and Player Props keeps them in the address.
+- **Live updates:** only rows that changed are redrawn, so an open row stays open and the page doesn't jump.
+
+## Brought in from main
+
+These landed on December 25 while the redesign was being built. Both sides were kept, and none of the model or data code was changed.
+
+- First basket and double-double prices on NBA simulator, player and upcoming game pages
+- "How they play" team profiles on NFL simulator pages
+- The new rule that keeps props the book reprices off the pick lists
+- Saved-pick results for first baskets and double-doubles
+
+## Added along the way
+
+- A `#team-…` or `#player-…` address now works when it's shared or opened in a new tab. Before, it landed on the home page.
+- Leagues can be reordered by holding on a phone or with the keyboard, not only by dragging a mouse.
+- A button in a live game jumps to the newest play.
+- Choosing NFL now updates the address. Before, the old address stayed in the bar.
+
+## Tests changed
+
+The buttons moved, so the steps that press them moved too. What they check is the same unless noted.
+
+| Test, run by hand | Change |
+| --- | --- |
+| `sim/tests/leagues.mjs` | Opens Scores, then picks the league, at both widths |
+| `tennis/tests/phone.mjs` | Same, for the Tennis button |
+| `sim/tests/live.mjs` | It used to check that nothing was called Today. Now it checks for the four sections and that `#today` opens Today. |
+| `sim/tests/props-phone.mjs` | Opens the Filters sheet on phones before picking a league |
+| `firsttd/tests/page_check.mjs` | Uses the Research section and its switch, and expects four buttons at the bottom instead of nine |
+
+`sim/tests/alerts.mjs` and `phone/tests/phone.mjs` needed no change.
+
+ESPN can't be reached from where this was built. `sim/tests/alerts.mjs` (its made-up game) and `sim/tests/leagues.mjs` passed in full. `tennis/tests/phone.mjs` passed for the pages that need no ESPN data; its day, match, player and live steps were only read. `sim/tests/live.mjs` stops at its first ESPN game, on the old site too, so its live cards were only read. `phone/tests/phone.mjs` also needs Cloudflare's local runtime and was only read.
+
+## Room left for later
+
+| Later work | Where it goes |
+| --- | --- |
+| Checked play log and timestamp fixes | The reason line and marker on each play row |
+| First-event props | Another part of the Research switch, beside First TD |
+| Quarter and half hit rates | The hit rate line on the props board and the player's Current lines |
+| Live odds | The book price beside each fair price, and the live card on game pages |
+| Phone alerts | The bell and the Alert settings entry in the menu |
+
+## Results
+
+> **TO FILL IN before release.** Nothing below has a result yet.
+
+- **Timestamps by hand** (one NBA, one NFL, one live): TO FILL IN
+- **Timestamps against the old site** (time text, order, flags, gaps): TO FILL IN after the merge
+- **Old links and vault flags:** TO FILL IN after the merge
+- **Load speed against the old site:** TO FILL IN
+- **Test counts:** TO FILL IN
+- **GitHub test runs:** TO FILL IN
+- **Contrast, light and dark:** TO FILL IN
+
+## Left undone
+
+- Live games were tested with saved plays replayed as if live, not with ESPN's real feed.
+- "Role may have changed" waits for the model on `props-usage-phase1`.
+- Today still lists its games twice, with the second list folded.
