@@ -19,10 +19,23 @@
 .sim .smBack{min-height:44px;padding:0 15px;margin-bottom:12px;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface);color:var(--accent);font-size:14px;font-weight:700}
 .smBadge{display:inline-grid;place-items:center;flex:none;min-width:42px;height:28px;padding:0 6px;border-radius:var(--radius);color:#fff;font-size:12px;font-style:normal;font-weight:800}
 .smHead{display:flex;align-items:center;gap:12px;margin-bottom:14px}.smHead>div{min-width:0}.smHead h1{font-size:24px;margin:0}.smHead p{margin:4px 0 0;font-size:14px;color:var(--muted)}
-.smGames{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-.sim .smGame{display:grid;gap:8px;padding:15px 17px;text-align:left;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shade)}
-.smWhen,.smMeta{font-size:12px;line-height:1.5;color:var(--muted)}.smTeam{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(84px,auto);gap:10px;align-items:center;font-size:15px}.smTeam>span,.smTeam strong{text-align:right}.smTeam>span{color:var(--muted)}
-.sim div.smGame{background:none;box-shadow:none}.sim .smGame.hit{border:2px solid var(--hit);padding:14px 16px}.sim .smGame.miss{border:2px solid var(--miss);padding:14px 16px}.smMeta .hit{color:var(--hit)}.smMeta .miss{color:var(--miss)}
+/* The top of the simulator's pages and its list of games. Sizes and spacing follow the Scores pages in site.css. */
+#simView{max-width:1248px;padding:0 24px 36px}#simView>:first-child:not(.smTop){margin-top:16px}
+.smTop{margin:0 calc(50% - 50vw) 16px;background:var(--board);color:#fff}.smTop>div{display:flex;justify-content:space-between;gap:8px;max-width:1248px;margin:auto;padding:0 24px 0 11px}
+.sim .smTop .smTabs{gap:0;margin:0}.sim .smTop button{flex:none;min-height:48px;padding:0 13px;border:0;border-radius:0;background:none;color:var(--board-muted);font-size:15px;font-weight:640}
+.sim .smTop .smTabs button[aria-current]{background:none;color:#fff;box-shadow:inset 0 -3px 0 #fff}.smTop button:focus-visible{outline-color:var(--now);outline-offset:-3px}
+.smLeague{display:flex;gap:2px}.sim .smLeague button{position:relative;z-index:0}.smLeague button:before{content:"";position:absolute;z-index:-1;inset:7px 0;border-radius:var(--radius)}.sim .smLeague button[aria-pressed=true]{color:var(--board)}.afterDark .sim .smLeague button[aria-pressed=true]{color:#17262b}.smLeague button[aria-pressed=true]:before{background:var(--board-ink)}
+.smRail{display:flex;align-items:stretch;margin:0 0 0 -10px}.sim .smRail .step{flex:none;width:40px;font-size:24px;color:var(--accent)}.sim .smRail .step:disabled{opacity:.3;cursor:default}
+.smSlots{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}.sim .smSlots button{flex:none;min-width:70px;min-height:52px;padding:5px 9px;border-radius:var(--radius);text-align:center;line-height:1.25;color:var(--muted)}
+.smSlots b{display:block;color:var(--ink);font-stretch:86%;font-weight:700;white-space:nowrap}.smSlots small{font-size:12px;white-space:nowrap}.sim .smSlots button[aria-pressed=true]{background:var(--action)}.smSlots button[aria-pressed=true] *{color:var(--on)}
+.smChips[aria-label=Day]{margin-bottom:0}.sim .smChips[aria-label=Day] button{min-height:52px;background:none;border-color:transparent}.sim .smChips[aria-label=Day] button[aria-pressed=true]{background:var(--action);border-color:var(--action);color:var(--on)}
+.smTitle{display:flex;align-items:end;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;margin:16px 0 14px}.sim .smTitle h1{font-size:var(--t6);font-weight:750;margin:0}.smTitle p{margin:2px 0 0;font-size:15px;color:var(--muted)}.smTitle p b{color:var(--ink)}
+.smGames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;overflow:hidden;background:var(--surface);border:1px solid var(--rule)}
+.sim .smGame{display:flex;flex-direction:column;gap:5px;min-width:0;padding:11px 14px 12px;text-align:left;background:var(--surface);box-shadow:0 0 0 1px var(--rule)}
+.smWhen{display:flex;justify-content:space-between;gap:10px;font-size:13px;line-height:1.5;color:var(--muted)}.smMeta{margin-top:auto;font-size:13px;line-height:1.5;color:var(--muted)}
+.smTeam{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(84px,auto);gap:10px;align-items:center;font-size:15px}.smTeam>span,.smTeam strong{text-align:right}.smTeam>span{color:var(--muted)}
+.smGame .smTeam{align-items:baseline;gap:9px;min-height:27px;font-size:16px}.smGame .smTeam>i{align-self:center;width:5px;height:17px;border-radius:2px;box-shadow:0 0 0 1px var(--line)}.smGame .smTeam>b{font-weight:620}.smGame .smTeam strong{font-size:23px;font-stretch:78%;font-weight:750;line-height:1.1}.smGame .smTeam strong .price{font-size:18px;font-stretch:100%}.smGame .beaten>b{font-weight:450;color:var(--muted)}.smGame .beaten strong{font-weight:550;color:var(--muted)}
+.sim .smGame.none{background:var(--surface-2)}.sim .smGame.hit{box-shadow:0 0 0 1px var(--rule),inset 0 0 0 2px var(--hit)}.sim .smGame.miss{box-shadow:0 0 0 1px var(--rule),inset 0 0 0 2px var(--miss)}.smMeta .hit{color:var(--hit)}.smMeta .miss{color:var(--miss)}
 @media(hover:hover){.sim button.smGame:hover,.sim .smDrives button:hover{background:var(--surface-2)}}
 .smWin{display:flex;gap:2px;height:22px;margin:4px 0 8px}.smWin span{min-width:2px;border-radius:4px}.sim .away:is(span,i){background:var(--away)}.sim .home:is(span,i){background:var(--home)}.sim .tie:is(span,i){background:var(--under)}
 .smWinText{display:flex;justify-content:space-between;gap:10px;font-size:14px}.smWinText b{font-size:17px}
@@ -91,15 +104,22 @@
 .smSeek{display:flex;gap:12px;align-items:center;margin-top:8px}.smSeek select{flex:none;width:76px}.sim input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--action)}
 .smFeed{list-style:none;margin:0;padding:0;max-height:420px;overflow-y:auto;font-size:14px;line-height:1.45}.smFeed li{padding:9px 0;border-top:1px solid var(--line)}.smFeed li:first-child{border-top:0}.smFeed small{display:block;font-size:12px;color:var(--muted)}.smFeed .score{font-weight:650}
 .smDrives{max-height:400px;overflow-y:auto}.sim .smDrives button{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;width:100%;min-height:52px;padding:6px 8px;text-align:left;border-top:1px solid var(--line);font-size:14px}.smDrives small{display:block;font-size:12px;color:var(--muted)}.smDrives .end{font-weight:750}.sim .smDrives [aria-current]{background:var(--soft);border-radius:var(--radius)}
-.smTwo{display:grid;grid-template-columns:1fr 1fr;gap:24px}.smTwo p{display:flex;justify-content:space-between;gap:12px;margin:0;padding:5px 0;font-size:14px}.smTwo b{font-weight:600;text-align:right}.smTwo p small{display:block;color:var(--muted);font-weight:500}.smLeague{margin:-4px 0 14px}
+.smTwo{display:grid;grid-template-columns:1fr 1fr;gap:24px}.smTwo p{display:flex;justify-content:space-between;gap:12px;margin:0;padding:5px 0;font-size:14px}.smTwo b{font-weight:600;text-align:right}.smTwo p small{display:block;color:var(--muted);font-weight:500}
 .sim .smAbsent .smTwo p{display:block;padding:0;margin:0 0 4px;line-height:1.5}.smAbsent .smTwo>div{min-width:0}.smAbsent .smTwo b{text-align:left}.smAbsent .smTwo :is(.smNote,.smRest){color:var(--muted)}.smAbsent .smTwo h4{margin:16px 0 4px}
 .smProfile .smTwo>div{min-width:0}.smProfile h4{margin:16px 0 4px}.sim .smProfile .smTwo .smRest{display:block;line-height:1.5}.smProfile .smRest b{text-align:left}.smProfile .smTwo p>b{flex:none}
 .smOut{list-style:none;margin:8px 0 0;padding:0}.smOut li{padding:12px 0 8px;border-top:1px solid var(--line)}.smOutName b{font-size:16px}.smOutName span{color:var(--muted)}
 .sim .smMates{table-layout:fixed;margin-bottom:12px}.smMates :is(th,td):first-child{width:50%}.smMates small{display:block;font-size:12px;font-weight:500;color:var(--muted)}.sim .smAbsent .smTwo .smShift{display:flex;padding:4px 0}
+@media(max-width:999px){.smGames{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){.smGrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:619px){.smGames{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){
+ #simView{padding:0 14px 26px}.smTop{margin-bottom:14px}.smTop>div{padding:0 14px 0 6px}.smGames{margin:0 -14px;border-width:1px 0}.sim .smTitle h1{font-size:28px}
+}
+@media(max-width:420px){.smTop>div{padding:0 8px 0 2px}.sim .smTop button{padding:0 9px;font-stretch:88%;font-size:14px}}
+@media(max-width:359px){.smTop>div{gap:0}.sim .smTop button{padding:0 7px;font-stretch:76%}}
 @media(max-width:760px){
  .sim{padding:12px 10px 26px}.sim h1{font-size:25px}.smHead h1{font-size:20px}.smCard{padding:14px;margin-bottom:11px}.smGrid{gap:11px}
- .smTiles{grid-template-columns:1fr 1fr;gap:8px}.smGames{grid-template-columns:1fr}.smTwo{grid-template-columns:1fr;gap:14px}
+ .smTiles{grid-template-columns:1fr 1fr;gap:8px}.smTwo{grid-template-columns:1fr;gap:14px}
  .smTabs:not(.main){display:grid;grid-auto-flow:column;grid-auto-columns:auto;gap:5px}.sim .smTabs:not(.main) button{padding:0 2px;font-size:13px}
  .sim .smSeg.smSeg button{flex:1;padding:0 6px}.sim table{font-size:13px}.sim :is(th,td){padding:9px 3px}
 }
