@@ -2,7 +2,7 @@ name: NBA simulator tests
 
 on:
   pull_request:
-    paths: ['nba/**', 'sim-page.js', 'sim-page.css', 'sim/calibrate/distribution.py', 'sim/export/game.py', 'sim/requirements.txt', '.github/workflows/nba-tests.yml']
+    paths: ['nba/**', 'sim-page.js', 'sim-page.css', 'sim/calibrate/distribution.py', 'sim/lists.py', 'sim/export/game.py', 'sim/requirements.txt', '.github/workflows/nba-tests.yml']
   workflow_dispatch:
 
 permissions:

@@ -18,6 +18,8 @@ from collections import namedtuple
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from sim import lists
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA, OUT = ROOT / "data" / "sim-nba", ROOT / "nba" / "cache" / "out"
 LIVE = True  # set to False to stop publishing; the repository variable SIM_LIVE "false" stops it at once
@@ -173,7 +175,7 @@ def save(folder, main, row, replay, record):
 # ---- the published folder
 
 def take(rows, source, target, at):
-    """Brings simulated games into the site's folder. Nothing is published after the tip, and finished games drop off the list."""
+    """Brings simulated games into the site's folder. Nothing is published after the tip, and finished games move to the list of their day."""
     index = read_index(target)
     for row in rows:
         if utc(row["kickoff"]) <= at:
@@ -187,10 +189,7 @@ def take(rows, source, target, at):
             old.parent.mkdir(parents=True, exist_ok=True)
             old.write_text(json.dumps(new, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
         index["games"] = [g for g in index["games"] if g["game"] != row["game"]] + [row]
-    for g in [g for g in index["games"] if utc(g["kickoff"]) < at - KEEP]:
-        for name in filter(None, (g["file"], g["replay"])):
-            (target / name).unlink(missing_ok=True)
-        index["games"].remove(g)
+    lists.shelve(target, index, [g for g in index["games"] if utc(g["kickoff"]) < at - KEEP])
     index["games"].sort(key=lambda g: (g["kickoff"], g["game"]))
     target.mkdir(parents=True, exist_ok=True)
     (target / "index.json").write_text(json.dumps(index, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
