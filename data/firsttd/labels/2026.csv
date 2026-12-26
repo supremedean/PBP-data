@@ -223,7 +223,7 @@ game_id,season,week,espn,unit,kind,direct,td_team,td_player_id,td_player_name,qt
 2026_15_NYJ_ARI,2026,15,401873135,offense,pass,true,NYJ,00-0040736,M.Taylor,1,05:01,596,4,2026-12-20T21:28:26.600Z,2026-12-20T21:28:27Z,true,true,agreed
 2026_15_SEA_PHI,2026,15,401873125,offense,rush,true,PHI,00-0039398,J.Milton,2,11:22,936,16,2026-12-19T22:34:09.103Z,2026-12-19T22:34:09Z,true,true,agreed
 2026_15_SF_LAC,2026,15,401873124,offense,pass,true,SF,00-0033280,C.McCaffrey,1,10:46,331,50,2026-12-18T01:27:36.460Z,2026-12-18T01:27:37Z,true,true,agreed
-2026_16_BUF_DEN,2026,16,401873142,,,,,,,,,,,,,,,waiting for play-by-play
-2026_16_GB_CHI,2026,16,401873141,,,,,,,,,,,,,,,waiting for play-by-play
+2026_16_BUF_DEN,2026,16,401873142,offense,pass,true,BUF,00-0038933,D.Kincaid,2,03:25,1652,5,2026-12-25T22:41:53.450Z,,true,,agreed
+2026_16_GB_CHI,2026,16,401873141,offense,pass,true,CHI,00-0039919,R.Odunze,1,03:31,798,1,2026-12-25T18:28:05.357Z,,true,,agreed
 2026_16_HOU_PHI,2026,16,401873140,offense,pass,true,HOU,00-0034981,F.Moreau,1,04:22,593,16,2026-12-25T01:33:44.857Z,,true,,agreed
-2026_16_LA_SEA,2026,16,401873143,,,,,,,,,,,,,,,waiting for play-by-play
+2026_16_LA_SEA,2026,16,401873143,offense,rush,true,LA,00-0039738,B.Corum,1,08:07,358,1,2026-12-26T01:25:37.557Z,,true,,agreed
