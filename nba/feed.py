@@ -61,7 +61,7 @@ def events(first, last):
             home, away = team_of(sides["home"]), team_of(sides["away"])
             line = o.get("spread"), o.get("overUnder")
             sane = None not in line and abs(line[0]) <= 30 and 170 <= line[1] <= 290
-            out.append({"game_id": int(e["id"]), "season": CURRENT, "tip": tip_of(e), "home_id": home["id"], "away_id": away["id"], "home": home, "away": away,
+            out.append({"game_id": int(e["id"]), "season": CURRENT, "season_type": int(e["season"]["type"]), "tip": tip_of(e), "home_id": home["id"], "away_id": away["id"], "home": home, "away": away,
                         "prices": prices(o) if sane else None, "spread": float(line[0]) if sane else None, "total": float(line[1]) if sane else None, "book": (o.get("provider") or {}).get("name", "").replace("Draft Kings", "DraftKings"),
                         "state": e["status"]["type"]["name"], "venue": (c.get("venue") or {}).get("fullName"), "neutral": bool(c.get("neutralSite"))})
         day += timedelta(days=1)
