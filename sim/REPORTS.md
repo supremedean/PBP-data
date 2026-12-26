@@ -1248,3 +1248,24 @@ None helps. The real fault is that snap ranges are too narrow in the first game 
 - A Brier score above 0.25 on real lines is still worse than a coin flip before the correction toward the book, so this is no edge.
 
 Files to repeat this are in `/mnt/project-files/sim-backtest/injuries-step4/`.
+
+## Injury steps 5 to 8
+
+Tested 2026-12-26. **None passed, so nothing changes.** This was a test only.
+
+Each idea was a correction to the full replay's own projections (with the running back carries change), fitted on two of the seasons 2021 to 2023 and scored on the third. To earn a new full replay, it had to cut the squared miss of the players it affects by at least 1% and by more than two standard errors. The marks were written before any result was seen. As nothing passed, 2024 to 2026 was not looked at. Negative is better.
+
+| Step | Ideas tried | Best result |
+|---|---|---|
+| 5. First game without him, against the 2nd and 3rd, and later ones | Missing backs, receivers, tight ends, linemen and defenders, on teammates' or opponents' stats | 0.0% (targets of receivers and tight ends) |
+| 6. How good the missing lineman or defender is | His snaps, seasons in the league, draft position and contract; the first three for his likely replacement | -0.2% (z -0.8) |
+| 7. Two or more out at once | Backs, receivers and tight ends; linemen; three or more defenders | -0.8% (z -1.7), backs' carries, 587 games |
+| 8a. Injury type and the chance to play | Hamstring, ankle, knee, concussion | -0.2% log loss (z -0.8) |
+| 8b. Injury type and output when questionable or just back | The same four | -2.1% (z -0.7), backs' rushing yards, 290 games |
+
+- **Step 5.** Projections were not further off in the first game without a player than in later ones, so there is no sign that long absences are counted twice.
+- **Step 6.** Contracts came from the free nflverse file, and only deals signed in an earlier season were used. No free source grades linemen or defenders by week, so a real quality effect could still exist that these stand-ins miss.
+- **Step 7.** With two linemen out, backs ran for about 11% less than projected (z -2.2), but the size differed too much between seasons to improve the projection. Worth another look with more seasons.
+- **Step 8.** The groups are small, so only large effects would show. Practice trend through the week still can't be tested: free past data keeps only the final status. Daily changes have been saved since December 25, so it can be tested after a season.
+
+About 90 comparisons were made. The scripts are `g1.py`, `g2.py` and `s58.py`, next to the marks in `/mnt/project-files/sim-backtest/injuries-step4/`.
