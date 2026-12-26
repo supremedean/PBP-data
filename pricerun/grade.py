@@ -118,9 +118,12 @@ def table(path, fields, rows):
 
 def update(league, picks, out):
     """Grades every saved game with results and rewrites the tables. Returns how many props have a grade."""
-    found, rows, flags = results(Path(picks) / league / "results"), [], []
+    found, rows, flags = {}, [], []
+    for key, row in results(Path(picks) / league / "results").items():
+        found.setdefault(key[0], {})[key] = row
     for path in sorted((Path(out) / league).glob("*-wk*/*.json")):
-        a, b = match(json.loads(path.read_text(encoding="utf-8")), found)
+        page = json.loads(path.read_text(encoding="utf-8"))
+        a, b = match(page, found.get(page["game"], {}))
         rows, flags = rows + a, flags + b
     if not rows and not flags:
         return 0
