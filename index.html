@@ -3270,6 +3270,31 @@ function logKind(lg,log){
  return mean("ATT")>4?"pass":mean("RUSHY")>mean("RECY")?"run":"catch";
 }
 function meanText(list,k){const v=list.filter(e=>e.line[k]!=null);return v.length?(v.reduce((n,e)=>n+Number(e.line[k]),0)/list.length).toFixed(1):list.length?"0.0":"—";}
+// Every book's price for one player in their next game, from the file the simulator's player page reads. Nothing shows when there is none.
+const priceNames={...Odds.NAMES,FIRST_TD:"First TD Scorer",FIRST_BASKET:"First Basket",DOUBLE_DOUBLE:"Double-Double"};
+async function loadPlayerPrices(x,next){
+ if(!["nfl","nba"].includes(x.lg)||!(Date.parse(next.startUtc)>Date.now()))return;
+ const costs=SimPage.goodPrices(await simPrices(x.lg,next.id));
+ if(!costs||x!==pfActive)return;
+ const index=await simFile("index.json",x.lg),row=!index.sample&&index.games.find(g=>g.espn===String(next.id));
+ if(!row)return;
+ const found=(await simFile(row.file,x.lg)).players.filter(p=>pfNormalize(p.name)===pfNormalize(x.name));
+ if(x!==pfActive||found.length!==1||!costs.players[found[0].id])return;
+ x.prices={costs,id:found[0].id,game:row.game};
+ drawPlayerOverview(x);
+}
+function pricesPanel({costs,id,game}){
+ const e=escapeHtml,keys=Object.keys(priceNames),stats=Object.keys(costs.players[id]).filter(k=>priceNames[k]).sort((a,b)=>keys.indexOf(a)-keys.indexOf(b));
+ if(!stats.length)return "";
+ const rows=stats.map(stat=>{
+  const books=SimPage.booksFor(costs,id,stat),lines=books.map(b=>b.line),often=l=>lines.filter(v=>v===l).length;
+  const line=lines.reduce((a,l)=>often(l)>often(a)?l:a,lines[0]),yes=line==null||stat==="TD"&&lines.every(l=>l===.5);
+  const cell=side=>{const best=SimPage.bestAt(books,line,side);return `<td>${best?`<b>${Odds.show(best[side])}</b><small>${e(best.book)}</small>`:"—"}</td>`;};
+  const name=e(priceNames[stat]),open=stat in Odds.NAMES?`<a href="#sim/${encodeURIComponent(game)}/player/${encodeURIComponent(id)}/${stat}">${name}</a>`:name;
+  return `<tr><th scope="row">${open}${yes?"":`<small>${line}</small>`}</th>${cell("over")}${cell("under")}</tr>`;
+ }).join("");
+ return `<section class="panel bookPrices"><h2>Best prices</h2><div class="scrollX"><table><thead><tr><th scope="col">Bet</th><th scope="col">Over / Yes</th><th scope="col">Under / No</th></tr></thead><tbody>${rows}</tbody></table></div><p class="quiet">The best price among the books at the line shown. Tap a stat to see every book. Read ${e((t=>t.short+" "+t.tz)(formatWallClock(costs.at,"auto")))}, so check the book before you bet.</p></section>`;
+}
 function drawPlayerOverview(x){
  if(x!==pfActive)return;
  const e=escapeHtml,log=savedLog(x),club=x.clubs[0],info=pfClubs.get(x.lg+":"+club),next=club?nextGameFor(x.lg,club)[0]:null,over=pfEl("Overview");
@@ -3281,6 +3306,7 @@ function drawPlayerOverview(x){
   const home=next.home.abbr===club,opp=home?next.away:next.home,hurt=x.report?.find(n=>pfNormalize(n.name)===pfNormalize(x.name)),live=startedGame(next);
   const lines=(x.bookLines||[]).map(l=>{const v=log.map(i=>statOf(i.line,l.stat)),rate=n=>{const w=v.slice(0,n);return [w.filter(a=>a>l.line).length,w.length];};return {...l,five:rate(5),ten:rate(10),all:rate(999),fair:x.fair?.[l.stat]};});
   html+=`<section class="panel nextUp"><h2>${live?"Playing now":"Next game"}</h2><strong>${home?"vs":"@"} ${e(opp.name||opp.abbr)}</strong><p class="when">${e(whenText(next))}</p>${hurt?`<p class="flag"><b>${e(hurt.status||"Listed")}</b> ${e(hurt.injury||"")}</p>`:""}<button type="button" class="primary" data-next>${live?"Open live game":"Game preview"}</button></section>`;
+  if(x.prices)html+=pricesPanel(x.prices);
   html+=newsSlot;
   if(lines.length)html=`<section class="panel lineCard"><h2>Current lines</h2><div class="lineChips">${lines.map(l=>`<button type="button" data-line-stat="${e(l.stat)}" data-line="${l.line}"><span class="lcName"><b>${l.line} ${e(l.label)}</b>${l.fair?.check?`<span class="flag">${e(l.fair.check)}</span>`:""}</span><span class="lcPrice">${l.fair?Odds.edge(l.fair.chance,l.fair.book,l.fair.side):""}</span><span class="lcRates">${[["Last 5",l.five],["Last 10",l.ten],["Season",l.all]].map(([n,[h,of]])=>`<span>${n} <b>${h} of ${of}</b></span>`).join("")}</span></button>`).join("")}</div><p class="quiet">Counts are games over the line. DraftKings lines from ESPN, so check the current number.${x.fair?" The fair price is our own estimate and hasn't beaten the book.":""} Tap a line to see it charted.</p></section>`+html;
  }
@@ -3309,6 +3335,7 @@ async function loadPlayerExtras(x){
  const next=x.clubs[0]&&nextGameFor(x.lg,x.clubs[0])[0];
  if(!next)return;
  gameReport(x.lg,next).then(r=>{if(x===pfActive&&r){x.report=r;drawPlayerOverview(x);}});
+ withPages(()=>loadPlayerPrices(x,next).catch(()=>{}));
  if(propTypes[x.lg]&&Date.parse(next.startUtc)>Date.now())loadProps(x.lg,next).then(list=>{
   if(x!==pfActive)return;
   x.bookLines=list.filter(l=>l.team===x.clubs[0]&&pfNormalize(l.name)===pfNormalize(x.name));
@@ -3318,7 +3345,8 @@ async function loadPlayerExtras(x){
  }).catch(()=>{});
 }
 pfEl("Overview").addEventListener("click",e=>{
- const x=pfActive,b=e.target.closest("button");
+ const x=pfActive,b=e.target.closest("button"),stat=e.target.closest(".bookPrices a");
+ if(stat&&!(e.metaKey||e.ctrlKey||e.shiftKey)){e.preventDefault();openSim(false,stat.getAttribute("href"));return;}
  if(!x||!b)return;
  if("next" in b.dataset){const g=nextGameFor(x.lg,x.clubs[0])[0];if(g)teamOpenGame(x.lg,g);return;}
  const select=pfEl("Market");

@@ -372,3 +372,15 @@ test("a finished day: saved edges, leaders and above average next to what happen
   assert.doesNotMatch(P.doneHtml("2026-12-25", rows, P.dayDone(rows, files, new Map(), null), null, null), /undefined|NaN|null/);
   assert.deepEqual(Object.keys(P.daysBefore({ games: rows }, [{ game: "nba-0", kickoff: "2026-12-24T03:00:00Z" }], "2026-12-25")), ["2026-12-23"]);
 });
+
+test("prices at each book: best at the line, and old or started prices are left out", () => {
+  const now = Date.parse("2026-12-27T12:00:00Z"), costs = { v: 1, at: "2026-12-27T11:00:00Z", kickoff: "2026-12-27T18:00:00Z", books: { a: "Book A", b: "Book B", c: "Book C" }, players: { p: { RECY: [["a", 62.5, -115, -105], ["b", 62.5, 100, -130], ["c", 64.5, 120, null]] } } };
+  const rows = P.booksFor(costs, "p", "RECY");
+  assert.equal(P.bestAt(rows, 62.5, "over").book, "Book B");
+  assert.equal(P.bestAt(rows, 62.5, "under").book, "Book A");
+  assert.equal(P.bestAt(rows, 64.5, "under"), null);
+  assert.equal(P.goodPrices(costs, now), costs);
+  assert.equal(P.goodPrices(costs, now + 3 * 36e5), null);
+  assert.equal(P.goodPrices(costs, Date.parse(costs.kickoff)), null);
+  assert.equal(P.pricesCard(costs, "p", "REC", 4.5), "");
+});

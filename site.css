@@ -382,3 +382,5 @@
  .noTracker :is(#propTracker,#homeProps){display:none}
  .openingGame #scoreboardView{display:none}
 }
+/* Best price at any book, on the player page */
+.bookPrices :is(th,td){vertical-align:top}.bookPrices tr>:first-child{text-align:left;white-space:normal}.bookPrices small{display:block;font-weight:400;font-size:var(--t1);color:var(--muted);white-space:normal}.bookPrices a{display:inline-block;min-height:28px;color:var(--accent);text-decoration:underline}
