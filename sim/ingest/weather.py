@@ -58,12 +58,12 @@ def fetch(host, stadium, first, last, suffix=""):
 
 
 def build(games, now, first_season=2022):
-    """games: game_id, season, stadium_id, kickoff. Needs nflverse.RAW to exist."""
+    """games: game_id, season, stadium_id, kickoff. Needs nflverse.RAW to exist. Without a first_season, only coming games."""
     places, past, soon, rows, failed = stadiums(), defaultdict(list), [], [], []
     for g in games.iter_rows(named=True):
-        if g["season"] < first_season or g["stadium_id"] not in places or places[g["stadium_id"]]["roof"] == "dome":
+        if first_season and g["season"] < first_season or g["stadium_id"] not in places or places[g["stadium_id"]]["roof"] == "dome":
             continue
-        if g["kickoff"] <= now - timedelta(hours=6):
+        if first_season and g["kickoff"] <= now - timedelta(hours=6):
             past[(g["stadium_id"], g["season"])].append(g)
         elif now < g["kickoff"] < now + timedelta(days=10):
             soon.append(g)

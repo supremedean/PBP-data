@@ -1,0 +1,127 @@
+"""Missed and failed runs: what counts as one, when a run is started again, and when an email goes out."""
+from datetime import timedelta
+
+import pytest
+
+from sim import watch
+from sim.plan import Game
+from sim.timeutil import iso, utc
+
+SUNDAY = utc("2026-12-27T18:00Z")   # 1 pm Eastern
+minutes = lambda n: timedelta(minutes=n)
+hours = lambda n: timedelta(hours=n)
+
+
+def row(espn="1", kickoff=SUNDAY, done=SUNDAY - minutes(30), inactives=True):
+    return {"espn": espn, "kickoff": iso(kickoff), "as_of": iso(done), "inactives": inactives, "away": {"abbr": "GB"}, "home": {"abbr": "CHI"}}
+
+
+def index(*rows):
+    return {"games": list(rows)}
+
+
+def run(at, conclusion="success", event="schedule", status="completed", number=1):
+    return {"id": number, "created_at": iso(at), "conclusion": conclusion, "event": event, "status": status, "html_url": f"https://github.com/x/{number}"}
+
+
+# ---- what counts as late
+
+def test_an_evening_run_that_never_came_is_late_after_an_hour():
+    slot = utc("2026-12-26T01:30Z")   # 8:30 pm Eastern on Friday
+    game = Game("1", SUNDAY, done=utc("2026-12-25T15:28Z"))
+    assert not watch.nfl_late([game], index(row()), slot + minutes(59))
+    [said] = watch.nfl_late([game], index(row()), slot + minutes(61)).values()
+    assert "GB at CHI" in said and "Fri Dec 25, 8:30 PM Eastern" in said
+    assert not watch.nfl_late([Game("1", SUNDAY, done=slot + minutes(70))], index(row()), slot + minutes(75))
+
+
+def test_a_late_pregame_run_is_noticed_while_there_is_time_to_run_it():
+    done = SUNDAY - hours(5)
+    assert not watch.nfl_late([Game("1", SUNDAY, done, True)], index(), SUNDAY - minutes(80))
+    assert watch.nfl_late([Game("1", SUNDAY, done, True)], index(), SUNDAY - minutes(75))
+
+
+def test_one_missed_slot_is_one_entry_however_many_games_it_covers():
+    at = utc("2026-12-26T03:00Z")
+    found = watch.nfl_late([Game(str(i), SUNDAY, utc("2026-12-25T15:28Z")) for i in range(9)], index(), at)
+    assert list(found) == ["nfl 2026-12-26T01:30:00Z"]
+
+
+def test_a_game_that_started_without_its_pregame_run_is_listed_for_a_day_and_a_half():
+    lost = index(row(done=SUNDAY - hours(5)))
+    assert not watch.nfl_lost(lost, SUNDAY - minutes(1))
+    assert "no pregame run" in watch.nfl_lost(lost, SUNDAY + minutes(5))["nfl lost 1"]
+    assert not watch.nfl_lost(lost, SUNDAY + hours(37))
+    assert not watch.nfl_lost(index(row()), SUNDAY + minutes(5))
+    assert "inactive list" in watch.nfl_lost(index(row(inactives=False)), SUNDAY + minutes(5))["nfl inactives 1"]
+
+
+def test_nba_games_need_a_run_in_their_last_three_hours():
+    game = {"game_id": 1, "tip": SUNDAY, "spread": -3., "away": {"abbr": "NYK"}, "home": {"abbr": "SAS"}}
+    old, new = index(row(done=SUNDAY - hours(9))), index(row(done=SUNDAY - hours(2.9)))
+    assert not watch.nba_late([game], old, SUNDAY - hours(2.5)) and watch.nba_late([game], old, SUNDAY - hours(2))
+    assert watch.nba_late([game], index(), SUNDAY - hours(2)) and not watch.nba_late([game], new, SUNDAY - hours(2))
+    assert not watch.nba_late([{**game, "spread": None}], index(), SUNDAY - hours(2))   # without a line there is nothing to run
+    assert watch.nba_late([], old, SUNDAY + hours(1)) and not watch.nba_late([], new, SUNDAY + hours(1))
+
+
+def test_failed_and_stale_workflows():
+    at = SUNDAY
+    runs = {"sim-run.yml": [run(at - hours(1)), run(at - hours(2), "failure", number=7), run(at - hours(3), "failure", number=6), run(at - hours(30), "failure")]}
+    found = watch.workflow_problems(runs, at)
+    assert list(found) == ["failed sim-run.yml"] and "2 failed runs" in found["failed sim-run.yml"] and "x/7" in found["failed sim-run.yml"]
+    assert not watch.workflow_problems({"sim-run.yml": [run(at - hours(1), "cancelled")]}, at)   # queued starts replace each other all day
+    assert list(watch.workflow_problems({"update-pbp.yml": [run(at - hours(10))]}, at)) == ["old update-pbp.yml"]
+    assert not watch.workflow_problems({"update-pbp.yml": [run(at, None, status="in_progress"), run(at - hours(10))]}, at)
+
+
+# ---- starting runs
+
+def test_a_due_run_is_started_once_and_not_while_another_waits():
+    at = utc("2026-12-26T01:32Z")
+    game, none = Game("1", SUNDAY, done=utc("2026-12-25T15:28Z")), {"sim-run.yml": [], "nba-run.yml": []}
+    start = lambda *runs: watch.starts([game], [], index(), {**none, "sim-run.yml": list(runs)}, at)
+    assert start() == ["sim-run.yml"] and start(run(at - minutes(5))) == ["sim-run.yml"]
+    assert start(run(at - minutes(5), None, status="in_progress")) == [] and start(run(at, None, status="queued")) == []
+    assert start(run(at - minutes(20), event="workflow_dispatch")) == [] and start(run(at - minutes(50), event="workflow_dispatch")) == ["sim-run.yml"]
+    assert watch.starts([Game("1", SUNDAY, done=at)], [], index(), none, at + minutes(1)) == []
+
+
+def test_starts_come_faster_close_to_a_game():
+    at = SUNDAY - minutes(85)
+    runs = {"sim-run.yml": [run(at - minutes(12), "failure", "workflow_dispatch")], "nba-run.yml": []}
+    assert watch.starts([Game("1", SUNDAY, done=SUNDAY - hours(5))], [], index(), runs, at) == ["sim-run.yml"]
+
+
+# ---- the issue
+
+class GitHub:
+    def __init__(self):
+        self.issue, self.comments = None, []
+
+    def __call__(self, path, method="GET", **body):
+        if method == "GET":
+            return [self.issue] if self.issue and self.issue["state"] == "open" else []
+        if path == "issues":
+            self.issue = {"number": 5, "state": "open", **body}
+        elif path.endswith("/comments"):
+            self.comments.append(body["body"])
+        else:
+            self.issue |= body
+
+
+def test_one_issue_is_opened_kept_and_closed():
+    hub, look = GitHub(), None
+    look = lambda problems: watch.report(problems, SUNDAY, hub, "dean")
+    assert look({}) == "no change" and hub.issue is None
+    assert look({"a": "A is late."}) == "opened" and hub.issue["assignees"] == ["dean"] and hub.issue["labels"] == ["run-alert"]
+    assert look({"a": "A is later."}) == "no change" and hub.comments == []
+    assert look({"a": "A is late.", "b": "B failed."}) == "added" and "B failed." in hub.comments[0] and "A is late." not in hub.comments[0]
+    assert look({"b": "B failed."}) == "shortened" and len(hub.comments) == 1 and "A is late." not in hub.issue["body"]
+    assert look({}) == "closed" and hub.issue["state"] == "closed" and len(hub.comments) == 2
+    assert look({"b": "B failed."}) == "opened"
+
+
+@pytest.mark.parametrize("body", [None, "", "written by hand"])
+def test_an_issue_someone_edited_does_not_break_the_check(body):
+    assert watch.read_keys(body) == set()

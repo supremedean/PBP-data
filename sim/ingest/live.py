@@ -1,11 +1,12 @@
 """Inputs that exist only for games not played yet. Backtests never use this file.
 
-Four things differ from a finished week in the nflverse files:
+Five things differ from a finished week in the nflverse files:
     rosters     the weekly file has no rows for a week until that week starts, so the newest roster is carried forward
     inactives   nflverse adds them after the game; ESPN lists who is out and who starts at quarterback before it
     quarterback until that list is out, the starter is the only quarterback DraftKings has passing lines for. The roster
                 file can still have him on the practice squad or behind someone else
     injuries    nflverse's file can miss a day's report until the next morning; ESPN's feed has a time on every entry
+    weather     when the free service doesn't answer, the forecast in the game's last published file is used again, with its own time
 """
 import json
 from concurrent.futures import ThreadPoolExecutor
@@ -16,7 +17,26 @@ import polars as pl
 from ..snapshot import CORE, get
 from ..timeutil import final_injury_report, iso, utc
 from .ids import team as nflverse_team
+from .weather import OUT as SKY
 from .store import AS_OF
+
+def keep_forecasts(store, folder, now):
+    """Gives each coming game without a fresh forecast the one it was last published with. Returns the games helped."""
+    weather, rows = store.table("weather"), []
+    soon = store.table("schedule").filter((pl.col("kickoff") > now) & (pl.col("as_of") <= now)).join(weather.filter(pl.col("kind") == "live"), on="game_id", how="anti")
+    for g in soon.iter_rows(named=True):
+        file = folder / f"{g['season']}-wk{g['week']:02d}" / f"{g['game_id']}.json"
+        if not file.exists():
+            continue
+        meta = json.loads(file.read_text(encoding="utf-8"))["meta"]
+        sky = meta.get("weather")
+        # A forecast for another kickoff time is about other hours.
+        if sky and utc(meta["kickoff"]) == g["kickoff"] and utc(sky["at"]) <= now:
+            rows.append({"game_id": g["game_id"], "kind": "live", "as_of": utc(sky["at"]), **{k: sky[k] for k in SKY}})
+    if rows:
+        store.put("weather", pl.concat([weather, pl.DataFrame(rows, schema=weather.schema)]))
+    return [r["game_id"] for r in rows]
+
 
 FIELD = (40, 56)   # players dressed for a team; a list outside this is not finished
 LEAST_OUT = 3
