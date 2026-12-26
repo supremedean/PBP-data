@@ -234,8 +234,10 @@ test("props the book reprices stay off the edges until there is a price", () => 
 });
 
 test("best plays links", () => {
-  assert.deepEqual(P.readHash("#sim/plays"), { league: "nfl", top: "plays" });
-  assert.deepEqual(P.readHash("#sim/nba/plays"), { league: "nba", top: "plays" });
+  assert.deepEqual(P.readHash("#sim/plays"), { league: "nfl", top: "plays", day: null });
+  assert.deepEqual(P.readHash("#sim/nba/plays"), { league: "nba", top: "plays", day: null });
+  assert.deepEqual(P.readHash("#sim/nba/plays/2026-12-25"), { league: "nba", top: "plays", day: "2026-12-25" });
+  assert.equal(P.readHash("#sim/plays/nonsense").day, null);
 });
 
 test("the saved list on Best plays is the one the page's own rule would make", () => {
@@ -338,4 +340,28 @@ test("a finished game's report and final box score", () => {
   // A dot outside the range is a miss, and nothing leaves the strip.
   const at = [...P.strip(x).matchAll(/left:([\d.]+)%/g)].map(v => +v[1]); assert.ok(at.every(v => v >= 0 && v <= 100)); assert.match(P.strip(x), /real out/); assert.match(P.strip({ ...x, actual: 140 }), /real in/);
   assert.match(P.strip({ said: 0, low: 0, high: 0, actual: 0 }), /real in/);
+});
+
+test("a finished day: saved edges, leaders and above average next to what happened", () => {
+  const x = (mean, line, raw) => ({ mean, q: [10, 15, 20, 25, 30], from: 0, n: [1, 1], line: line && { value: line, over: .5, push: 0, raw } }), kickoff = "2026-12-25T18:00:00Z", as_of = "2026-12-25T17:30:00Z";
+  const player = (id, stats, o = {}) => ({ id, name: id, team: "home", p_play: 1, season: { games: 5, PTS: 10 }, stats, ...o });
+  const file = (game, players, o = {}) => ({ meta: { league: "nba", game, kickoff, as_of, home: { abbr: "HOM" }, away: { abbr: "AWY" }, ...o }, players });
+  const report = (box, o = {}) => ({ as_of, how: "live", box: { home: box, away: [] }, ...o });
+  const pick = (id, stat, over, line, price, o = {}) => ({ rank: 1, game: "nba-1", kickoff, as_of, player: id, name: id, team: "HOM", stat, over, line, price, sim: .6, book: .5, gap: .1, win: .5, lose: .5, p_play: 1, ...o });
+  const rows = ["nba-1", "nba-2"].map(game => ({ league: "nba", game, kickoff }));
+  const files = new Map([["nba-1", file("nba-1", [player("a", { PTS: x(20, 18.5, .7) }), player("b", { PTS: x(18, 18.5, .3) }), player("c", { PTS: x(16) }), player("out", { PTS: x(15, 12.5, .6) })])], ["nba-2", file("nba-2", [player("later", { PTS: x(40, 30.5, .9) })])]]);
+  const reps = new Map([["nba-1", report([["a", "a", { PTS: 25, REB: 5, AST: 2 }], ["b", "b", { PTS: 18 }], ["c", "c", {}]])]]);
+  const saved = { rows: [pick("a", "PRA", true, 30.5, -120), pick("b", "PTS", true, 18.5, 105), pick("b", "PTS", false, 18, 100), pick("out", "PTS", true, 12.5, -110), pick("c", "REB", false, .5, null), pick("later", "PTS", true, 30.5, 100, { game: "nba-2" }), pick("late", "PTS", true, 1, 100, { as_of: kickoff })] };
+  const d = P.dayDone(rows, files, reps, saved);
+  assert.deepEqual(d.edges.map(r => [r.got, r.end]), [[32, "won"], [18, "lost"], [18, "push"], [null, "void"], [0, "won"], [undefined, "wait"]]);   // a pick saved after the start is dropped
+  near(d.edges[0].back, 100 / 120); assert.deepEqual(d.edges.slice(1).map(r => r.back), [-1, 0, 0, null, null]);
+  assert.deepEqual(d.above.map(r => [r.p.id, r.up]), [["a", "won"], ["b", "lost"], ["c", null], ["out", "void"]]);
+  assert.deepEqual(d.leaders[0][1].map(r => [r.p.id, r.got, r.lean]), [["a", 25, "won"], ["b", 18, "won"], ["c", 0, null], ["out", null, "void"]]);   // only the game with a report
+  const html = P.doneHtml("2026-12-25", rows, d, null, null);
+  assert.match(html, /Biggest edges: 2–1–1/); assert.match(html, /each of the 3 with a price would have lost <b>\$0\.17/); assert.match(html, /1 of 2 games<\/b> has a result/); assert.match(html, /aren't proven/); assert.match(html, /wasn't saved that day/); assert.match(html, /Didn't play/); assert.match(html, /Not in yet/);
+  assert.match(html, /<b>2 of 3<\/b> beat their season average, and <b>1 of 2<\/b>/); assert.doesNotMatch(html, /undefined|NaN|null/);
+  // A game file from another run than the report's, or from after the start, is left out rather than shown.
+  assert.equal(P.dayDone(rows, files, new Map([["nba-1", report([], { as_of: "2026-12-25T10:00:00Z" })]]), saved).ready.length, 0);
+  assert.doesNotMatch(P.doneHtml("2026-12-25", rows, P.dayDone(rows, files, new Map(), null), null, null), /undefined|NaN|null/);
+  assert.deepEqual(Object.keys(P.daysBefore({ games: rows }, [{ game: "nba-0", kickoff: "2026-12-24T03:00:00Z" }], "2026-12-25")), ["2026-12-23"]);
 });
