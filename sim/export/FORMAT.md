@@ -5,6 +5,7 @@ These files, all plain JSON with UTC times (`2026-12-25T18:00:00Z`):
 | File | Contents | Loaded |
 |---|---|---|
 | `data/sim/index.json` | One short row per game | When the tab opens |
+| `data/sim/lists/<season>-wk<week>.json`, `data/sim-nba/lists/<Eastern day>.json` | The same rows for games that left `index.json`, a few days after they ended. `past` in `index.json` names each list and its games | When an older week or day opens |
 | `data/sim/<season>-wk<week>/<game_id>.json` | Distributions, factors | When a game opens |
 | `data/sim/<season>-wk<week>/<game_id>-replay.json` | 200 stored sims, every play | When the replay opens |
 | `data/sim/<season>-wk<week>/engine.json` | The league tables for playing a game again | When a visitor runs a game |
