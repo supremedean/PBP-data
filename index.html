@@ -3557,6 +3557,35 @@ function teamComparison(x,recs,lines){
  ${part("Defense",[row([unit+" allowed","a",true]),row([early+" allowed","a1",true]),...defense.map(([n,...r])=>row([r[1]?n+" allowed":n,...r])),play("defense","Yards per pass play allowed","pass_yards",true),play("defense","Yards per run allowed","run_yards",true),play("defense","Sacks, share of pass plays","sacks",false,share)])}
  </div><p class="pvNote">Averages per game unless the row says otherwise. The better number is bold.${pro?" Small numbers are league ranks, best first.":""}${lg==="nfl"?" Pass yards are before sacks are taken off.":""} From games in our schedule: ${teams.map((t,i)=>e(t.abbr)+" "+recs[i].length).join(", ")}. Betting records use the ${lines.map(l=>l.n).join(" and ")} of those with a saved line.${missing.length?` Games with a saved box score: ${missing.join(", ")}.`:""}</p></section>`;
 }
+// Football is listed by passing, rushing and receiving, so each table holds only the players with numbers in it.
+function averageTables(lg,list,side){
+ const e=escapeHtml,stats=previewStats[lg],football=lg==="nfl"||lg==="cfb";
+ const groups=football?[["Passing",["PASSY"]],["Rushing",["RUSHY"]],["Receiving",["RECY","REC"]]]:[["",stats.map(k=>k[0])]];
+ return groups.map(([title,keys])=>{
+  const has=p=>keys.some(k=>p.season[k]||p.recent[k]),rows=football?list.filter(has).sort((a,b)=>b.season[keys[0]]-a.season[keys[0]]):list;
+  return rows.length?`${title?`<h4>${title}</h4>`:""}<table${football?' class="pvAvg"':""}><thead><tr><th>Player</th><th>GP</th>${keys.map(k=>`<th>${stats.find(s=>s[0]===k)[1]}</th>`).join("")}</tr></thead><tbody>${rows.map(p=>`<tr><td><button type="button" class="pvPlayer" data-team="${side}" data-name="${e(p.name)}">${e(p.name)}</button></td><td>${p.gp}</td>${keys.map(k=>`<td>${p.season[k]||p.recent[k]?p.season[k].toFixed(1)+`<small>${p.recent[k].toFixed(1)}</small>`:"—"}</td>`).join("")}</tr>`).join("")}</tbody></table>`:"";
+ }).join("");
+}
+// A row of buttons under the header that jumps down a long game page. Built from the sections that are on the page.
+function jumpBar(root){
+ const found=new Map();
+ for(const el of root.querySelectorAll("section")){
+  const h=el.querySelector("h2")?.textContent||"";
+  const name=/^(Game odds|Fair price to win)/.test(h)?(h[0]==="G"?"Odds":"Win"):/injuries$/.test(h)?"Injuries":/^Who's out/.test(h)?"Who's out":el.classList.contains("ftSection")?"First TD":/^First basket/.test(h)?"First basket":/^Recent form/.test(h)?"Form":/^How they play/.test(h)?"Matchup":/^Winning margin/.test(h)?"Charts":/^(Player averages|Above their average)/.test(h)?"Players":/^Team comparison/.test(h)?"Teams":"";
+  if(name&&!found.has(name))found.set(name,el);
+ }
+ if(found.size<3)return;
+ const bar=document.createElement("nav"),first=found.values().next().value;
+ bar.className="jumps";bar.setAttribute("aria-label","On this page");
+ for(const [name,el] of found){
+  const b=document.createElement("button");b.type="button";b.textContent=name;
+  b.onclick=()=>window.scrollTo(0,el.getBoundingClientRect().top+window.scrollY-parseFloat(getComputedStyle(bar).top)-bar.offsetHeight-8);
+  bar.append(b);
+ }
+ // The bar has to sit directly in the page to stay under the header all the way down.
+ let at=first;while(at.parentElement!==root)at=at.parentElement;
+ root.insertBefore(bar,at);
+}
 function drawPreview(){
  const x=preview;
  if(!x||state.view!=="preview")return;
@@ -3578,12 +3607,15 @@ function drawPreview(){
  ${chance?`<section class="pvWide"><h2>To win</h2><div class="pvChance"><span>${e(g.away.abbr)} ${Odds.html(chance.away)}</span><span>${e(g.home.abbr)} ${Odds.html(chance.home)}</span></div><div class="pvBar" aria-hidden="true"><i style="flex:${chance.away};background:${clubColor(g.away.color)}"></i><i style="flex:${chance.home};background:${clubColor(g.home.color)}"></i></div><p class="pvNote">Fair prices before the game, ${chance.from}</p></section>`:""}
  ${trends.length?`<section class="pvWide"><h2>Recent form against today's lines</h2><div class="pvGrid" style="margin:0">${[true,false].map(over=>{const list=trends.filter(t=>t.over===over).slice(0,8);return `<div class="pvScroll"><h3>${over?"OVER":"UNDER"}</h3>${list.length?`<table><thead><tr><th>Player</th><th>Line</th><th>Last 5</th></tr></thead><tbody>${list.map(t=>`<tr><td><button type="button" class="pvPlayer" data-team="${t.team===g.away.abbr?0:1}" data-name="${e(t.name)}">${e(t.name)}</button></td><td class="pvLine"><b>${t.line}</b> ${e(t.label)}</td><td class="pvHits"><b>${t.hits} of 5</b><small>${t.values.join(", ")}</small></td></tr>`).join("")}</tbody></table>`:`<p class="pvNote">None right now.</p>`}</div>`}).join("")}</div><p class="pvNote">DraftKings lines from ESPN, compared with each player's last five games, newest first. This is past results, not a prediction. Lines move, so check the current number.</p></section>`:""}
  ${x.sim&&!started&&lg==="nba"?`<section class="pvWide">${SimPage.playersHtml(x.sim)}</section>${SimPage.firstsHtml(x.sim)?`<section class="pvWide">${SimPage.firstsHtml(x.sim)}</section>`:""}`:""}
- <section class="pvWide"><h2>Player averages</h2><div class="pvGrid" style="margin:0">${teams.map((t,i)=>{const list=x.rosters?previewPlayers(lg,t.abbr,x.rosters[i],true).filter(p=>!x.injuries.some(n=>n.team===t.abbr&&/^(out|injured reserve|suspen)/i.test(n.status||"")&&pfNormalize(n.name)===pfNormalize(p.name))):[];return `<div class="pvScroll"><h3>${e(t.name||t.abbr)}</h3>${list.length?`<table><thead><tr><th>Player</th><th>GP</th>${stats.map(k=>`<th>${k[1]}</th>`).join("")}</tr></thead><tbody>${list.map(p=>`<tr><td><button type="button" class="pvPlayer" data-team="${i}" data-name="${e(p.name)}">${e(p.name)}</button></td><td>${p.gp}</td>${stats.map(([k])=>`<td>${p.season[k]||p.recent[k]?p.season[k].toFixed(1)+`<small>${p.recent[k].toFixed(1)}</small>`:"—"}</td>`).join("")}</tr>`).join("")}</tbody></table>`:`<p class="pvNote">${x.loading||!x.rosters?"Loading box scores…":"No box scores on file yet."}</p>`}</div>`}).join("")}</div><p class="pvNote">Top number is the season average. The smaller number is the last five games played. Tap a player for their game log. ${x.rosters?.some(r=>!r)?"We couldn't check today's rosters, so someone who has left may still be listed.":"Only players on the current roster are listed, without anyone who is out."}</p></section>
+ <section class="pvWide"><h2>Player averages</h2><div class="pvGrid" style="margin:0">${teams.map((t,i)=>{const list=x.rosters?previewPlayers(lg,t.abbr,x.rosters[i],true).filter(p=>!x.injuries.some(n=>n.team===t.abbr&&/^(out|injured reserve|suspen)/i.test(n.status||"")&&pfNormalize(n.name)===pfNormalize(p.name))):[];return `<div class="pvScroll"><h3>${e(t.name||t.abbr)}</h3>${list.length?averageTables(lg,list,i):`<p class="pvNote">${x.loading||!x.rosters?"Loading box scores…":"No box scores on file yet."}</p>`}</div>`}).join("")}</div><p class="pvNote">Top number is the season average. The smaller number is the last five games played. Tap a player for their game log. ${x.rosters?.some(r=>!r)?"We couldn't check today's rosters, so someone who has left may still be listed.":"Only players on the current roster are listed, without anyone who is out."}</p></section>
  ${teamComparison(x,recs,lines)}
  <section class="pvWide"><h2>Recent games</h2><div class="pvPair">${teams.map((t,i)=>`<div><h3>${e(t.name||t.abbr)}</h3>${recs[i].slice(0,5).map(game).join("")||'<p class="pvNote">No finished games on file.</p>'}</div>`).join("")}</div></section>
  ${met.length?`<section class="pvWide"><h2>Earlier meetings (${e(g.away.abbr)} result)</h2>${met.map(game).join("")}</section>`:""}</div>`;
  if(unfolded)previewRoot.querySelector(".smAgainst")?.setAttribute("open","");
+ jumpBar(previewRoot);
 }
+// Where the reader is on a game page, so Back can return there.
+window.addEventListener("scroll",()=>{if(state.view==="preview"&&preview)preview.top=window.scrollY;},{passive:true});
 previewRoot.addEventListener("click",ev=>{
  const x=preview,b=ev.target.closest("button");
  if(!x||!b)return;
@@ -3593,9 +3625,17 @@ previewRoot.addEventListener("click",ev=>{
  else if(b.dataset.old){const g=pfSchedule(x.lg).find(g=>String(g.id)===b.dataset.old);if(g)teamOpenGame(x.lg,g);}
 });
 async function previewGame(lg,g,restore=false){
+ // Coming back to the game that was just open: draw what is already loaded and return to the same place.
+ if(restore&&preview&&preview.lg===lg&&String(preview.g.id)===String(g.id)){
+  const top=preview.top||0;
+  state.view="preview";state.league=lg;render();
+  requestAnimationFrame(()=>{if(state.view==="preview")window.scrollTo(0,top);});
+  return;
+ }
  const x=preview={lg,g,loading:true,failed:false,pushed:!restore,injuries:lg==="nba"?(EMBEDDED_DATA.nbaLeagueInjuries||[]).filter(n=>[g.away.abbr,g.home.abbr].includes(n.team)):[]};
  state.view="preview";state.league=lg;
- if(!restore)pushAppHistory();
+ // An address opened straight from a link has no saved state yet, and Back needs it to find this page again.
+ if(restore)replaceAppHistory();else pushAppHistory();
  render();window.scrollTo(0,0);
  Promise.all([g.away,g.home].map(t=>currentRoster(lg,t.id))).then(r=>{if(preview===x){x.rosters=r;drawPreview();}});
  loadChance(lg,g).then(c=>{if(c&&preview===x){x.chance=c;drawPreview();}}).catch(()=>{});
@@ -3614,7 +3654,7 @@ async function previewGame(lg,g,restore=false){
  for(const t of [g.away,g.home])for(const r of finishedGames(lg,t.abbr).slice(0,5))if(!EMBEDDED_DATA.teamLines?.[r.g.id]&&!teamCache.has(r.g.id)&&!need.includes(r.g.id))need.push(r.g.id);
  drawPreview();
  const basket=lg==="nba"||lg==="cbb";
- const work=async()=>{while(need.length&&preview===x&&state.view==="preview"){const id=need.shift();try{const data=await get(id),box=teamLines(data,basket,lg),splits=rosterSplits(data,lg,box);if(basket)rosterMinutes(data,lg,box,splits);teamCache.set(id,{box,splits});}catch{}}};
+ const work=async()=>{while(need.length&&preview===x){const id=need.shift();try{const data=await get(id),box=teamLines(data,basket,lg),splits=rosterSplits(data,lg,box);if(basket)rosterMinutes(data,lg,box,splits);teamCache.set(id,{box,splits});}catch{}}};
  await Promise.all([work(),work(),work()]);
  x.loading=false;
  if(preview===x)drawPreview();
