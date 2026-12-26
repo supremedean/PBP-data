@@ -13,16 +13,17 @@ for (const [name, width] of [["small", 320], ["phone", 390], ["desktop", 1280]])
   await page.goto(url);
   const open = hours => page.evaluate(([id, hours]) => previewGame("nba", { ...pfSchedule("nba").find(g => String(g.id) === id), startUtc: new Date(Date.now() + hours * 36e5).toISOString() }), [String(row.espn), hours]);
   await open(5);
-  const odds = page.locator("section:has(> .smOdds)"), night = page.locator("section:has(.smNight)");
+  const odds = page.locator("section:has(> .smOdds)"), night = page.locator("section:has(.smNight:not(.smFirsts))"), firsts = page.locator("section:has(.smFirsts)");
   await page.waitForFunction(() => /odds read/.test(previewView.textContent));
   assert.equal(await odds.locator("tbody tr").count(), 6); assert.match(await odds.innerText(), /Warning: bets like these have lost money/); assert.match(await odds.innerText(), /Bet at/);
   assert.equal(await night.locator("tbody tr").count(), 18); assert.match(await night.innerText(), /lineups aren't announced yet/);
   assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, [...document.querySelectorAll(":is(.smOdds,.smNight) :is(th,td)")].filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent)]), [true, []], name);
-  if (shots) for (const [k, box] of [["odds", odds], ["players", night]]) await box.screenshot({ path: `${shots}/${k}-${name}.png` });
+  assert.match(await firsts.innerText(), /Starters aren't confirmed yet/); assert.ok(await firsts.locator("tbody tr").count() >= 10);
+  if (shots) for (const [k, box] of [["odds", odds], ["players", night], ["firsts", firsts]]) await box.screenshot({ path: `${shots}/${k}-${name}.png` });
   const player = night.locator(".pvPlayer").first(), who = await player.innerText();
   await player.click(); await page.waitForFunction(who => simView.innerText.includes(who), who); assert.match(page.url(), new RegExp(`#sim/${row.game}/player/`));
   await page.goBack(); await odds.locator(".smFull").click(); await page.waitForSelector(".sim .smHead"); assert.match(page.url(), new RegExp("#sim/" + row.game));
-  await open(-1); await page.waitForTimeout(400); assert.equal(await odds.count() + await night.count(), 0); assert.deepEqual(errors, []);
+  await open(-1); await page.waitForTimeout(400); assert.equal(await odds.count() + await night.count() + await firsts.count(), 0); assert.deepEqual(errors, []);
   await page.close();
 }
 console.log("the NBA game page works at 320, 390 and 1280 px"); await browser.close();
