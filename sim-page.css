@@ -80,8 +80,8 @@
 .play.draw{stroke-dasharray:1;animation:smDraw var(--t) ease-out}.fbBall.go{offset-rotate:0deg;offset-distance:100%;animation:smTravel var(--t) ease-out}
 @keyframes smDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes smTravel{from{offset-distance:0%}}
 /* Basketball court */
-.wood{fill:#d9ab72}.plank{fill:#d2a267}.afterDark .wood{fill:#a87c4c}.afterDark .plank{fill:#a07444}.sim svg .paint{opacity:.55}.sim svg .mark{fill:none;stroke:#fff;stroke-width:1.8}.board{stroke:#17262b;stroke-width:3}.rim{fill:none;stroke:#d3401f;stroke-width:2.5}
-.sim svg .floor{fill:#fff;font-weight:800;opacity:.9}.sim svg .made{stroke:#fff;stroke-width:1.5;opacity:.6}.sim svg .made.now{opacity:1;stroke-width:2.5}.sim svg .missed{fill:none;stroke-width:2.4;opacity:.42;stroke-linecap:round}.sim svg .missed.now{opacity:1;stroke-width:3.5}
+.sim svg .dim{fill:#000;opacity:0}.afterDark .sim svg .dim{opacity:.16}.sim svg .inside{fill:#fff;opacity:.13}.sim svg .paint{opacity:.93}.sim svg .mark{fill:none;stroke:#fff;stroke-width:1.6}.sim svg .trim{fill:none;stroke-width:3.5}.sim svg .hub,.sim svg .apron{font-weight:800;font-stretch:88%;letter-spacing:.08em}.board{stroke:#17262b;stroke-width:3}.rim{fill:none;stroke:#d3401f;stroke-width:2.5}
+.sim svg .floor{fill:#fff;font-weight:800;opacity:.9}.sim svg .made{stroke:#fff;stroke-width:1.8;opacity:.75}.sim svg .made.now{opacity:1;stroke-width:2.5}.sim svg .missed{fill:none;stroke-width:2.6;opacity:.62;stroke-linecap:round;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)}.sim svg .missed.now{opacity:1;stroke-width:3.5}
 .flight{fill:none;stroke:#17262b;stroke-width:1.6;stroke-dasharray:4 4;opacity:.55}.hoopBall{fill:#e0702a;stroke:#5b2a0f;stroke-width:1.2}.hoopSeam{fill:none;stroke:#5b2a0f;stroke-width:1}.sim .smBadge.even{background:var(--surface-2);color:var(--ink)}
 .sim .smLegend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:9px 0 0;font-size:13px;color:var(--muted)}.smLegend span{display:inline-flex;align-items:center;gap:7px}.smLegend i{width:18px;height:4px;border-radius:2px}
 .smField:has(.smCheer:not(:empty)) :is(.fbBall,.play.now,.casing){visibility:hidden}

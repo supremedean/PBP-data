@@ -331,19 +331,46 @@ const SimPage = (() => {
     const far = u(3) > .6, r = far ? 8 + u(2) * 11 : 1.5 + u(2) * 5, a = (u(1) - .5) * (far ? 2.7 : 2.4);
     return [5.25 + r * Math.cos(a), 25 + r * Math.sin(a)];
   }
+  // Each NBA home floor: [lane and center circle, border, trim, wood]. Colors follow the club's own; no logos are drawn.
+  const COURTS = {
+    ATL: ["#c8102e", "#1d1d1f", "#fdb927"], BOS: ["#007a33", "#007a33", "#ffffff", "parquet"], BKN: ["#111111", "#111111", "#ffffff", "gray"], CHA: ["#1d1160", "#00788c", "#a1a1a4"],
+    CHI: ["#ce1141", "#111111", "#ffffff"], CLE: ["#860038", "#041e42", "#fdbb30"], DAL: ["#00538c", "#002b5e", "#b8c4ca"], DEN: ["#0e2240", "#0e2240", "#fec524"],
+    DET: ["#1d42ba", "#1d42ba", "#c8102e"], GS: ["#1d428a", "#1d428a", "#ffc72c", "light"], HOU: ["#ce1141", "#1d1d1f", "#c4ced4"], IND: ["#002d62", "#002d62", "#fdbb30"],
+    LAC: ["#0c2340", "#0c2340", "#c8102e", "light"], LAL: ["#552583", "#552583", "#fdb927", "light"], MEM: ["#12173f", "#12173f", "#5d76a9"], MIA: ["#98002e", "#111111", "#f9a01b", "light"],
+    MIL: ["#00471b", "#00471b", "#eee1c6"], MIN: ["#0c2340", "#0c2340", "#78be20"], NO: ["#0c2340", "#0c2340", "#b4975a"], NY: ["#006bb6", "#006bb6", "#f58426"],
+    OKC: ["#007ac1", "#007ac1", "#ef3b24"], ORL: ["#0077c0", "#111111", "#c4ced4"], PHI: ["#006bb6", "#002b5c", "#ed174c"], PHX: ["#1d1160", "#1d1160", "#e56020"],
+    POR: ["#e03a3e", "#111111", "#ffffff"], SAC: ["#5a2d81", "#5a2d81", "#c4ced4"], SA: ["#111111", "#111111", "#c4ced4", "light"], TOR: ["#ce1141", "#111111", "#ffffff"],
+    UTAH: ["#3e2680", "#1b0f3b", "#79a3dc"], WSH: ["#c8102e", "#002b5c", "#ffffff"],
+  };
+  const WOODS = { natural: ["#d9ab72", "#d0a066"], light: ["#e5bf88", "#ddb47b"], gray: ["#b9ab98", "#ae9f8b"], parquet: ["#d3a064", "#bd884e"] };
+  // College clubs, and anyone not listed, get a floor in their own color.
+  function courtLook(team, college) {
+    const [paint, apron, trim, wood = "natural"] = !college && COURTS[team.abbr] || [clubColor(team), clubColor(team), "#ffffff"];
+    return { paint, apron, trim, wood };
+  }
   // The away team shoots at the right basket all game, so its shots stay on one side.
   function court(w, plays, i, teams, move = 0, college = false) {
     const h = courtH(w), sx = w / 94, sy = h / 50, f = v => v.toFixed(1), p = plays[i], X = (side, x) => side ? w - x * sx : x * sx, Y = y => y * sy;
-    let out = `<rect class="wood" width="${w}" height="${h}"/>`;
-    for (let k = 1; k < 16; k += 2) out += `<rect class="plank" y="${f(k * h / 16)}" width="${w}" height="${f(h / 16)}"/>`;
+    const look = courtLook(teams[0], college), [wood, grain] = WOODS[look.wood], pad = clamp(w * .042, 12, 30);
+    let out = `<rect class="wood" fill="${wood}" width="${w}" height="${h}"/>`;
+    if (look.wood === "parquet") {
+      const cols = 16, rows = 8, cw = w / cols, ch = h / rows;
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const across = (r + c) % 2;
+        for (let k = 0; k < 2; k++) out += `<rect class="plank" fill="${grain}" x="${f(c * cw + (across ? k * cw / 2 : 0))}" y="${f(r * ch + (across ? 0 : k * ch / 2))}" width="${f(across ? cw / 4 : cw)}" height="${f(across ? ch : ch / 4)}"/>`;
+      }
+    } else for (let k = 1; k < 24; k += 2) out += `<rect class="plank" fill="${grain}" y="${f(k * h / 24)}" width="${w}" height="${f(h / 24)}"/>`;
     for (const side of [0, 1]) {
-      // Home shoots at the left basket. The paint is in the color of the team that shoots there.
+      // Home shoots at the left basket. Both ends are painted in the home club's colors, as on its real floor.
       const d = side ? -1 : 1, x = v => X(side, v), R = college ? 22.15 : 23.75, low = college ? 3.35 : 3, arc = Math.sqrt(R ** 2 - (25 - low) ** 2) + 5.25, key = college ? 6 : 8;
-      out += `<rect fill="${clubColor(teams[side])}" class="paint" x="${f(Math.min(x(0), x(19)))}" y="${f(Y(25 - key))}" width="${f(19 * sx)}" height="${f(2 * key * sy)}"/><path class="mark" d="M${f(x(0))} ${f(Y(25 - key))}H${f(x(19))}V${f(Y(25 + key))}H${f(x(0))}"/><ellipse class="mark" cx="${f(x(19))}" cy="${f(Y(25))}" rx="${f(6 * sx)}" ry="${f(6 * sy)}"/>`;
-      out += `<path class="mark" d="M${f(x(0))} ${f(Y(low))}H${f(x(arc))}A${f(R * sx)} ${f(R * sy)} 0 0 ${side ? 0 : 1} ${f(x(arc))} ${f(Y(50 - low))}H${f(x(0))}"/><path class="board" d="M${f(x(4))} ${f(Y(22))}V${f(Y(28))}"/><circle class="rim" cx="${f(x(5.25))}" cy="${f(Y(25))}" r="${f(Math.max(3, .9 * sx))}"/>`;
+      const three = `M${f(x(0))} ${f(Y(low))}H${f(x(arc))}A${f(R * sx)} ${f(R * sy)} 0 0 ${side ? 0 : 1} ${f(x(arc))} ${f(Y(50 - low))}H${f(x(0))}`;
+      out += `<path class="inside" d="${three}Z"/><path class="trim" stroke="${look.trim}" d="${three}"/>`;
+      out += `<rect fill="${look.paint}" class="paint" x="${f(Math.min(x(0), x(19)))}" y="${f(Y(25 - key))}" width="${f(19 * sx)}" height="${f(2 * key * sy)}"/><path class="mark" d="M${f(x(0))} ${f(Y(25 - key))}H${f(x(19))}V${f(Y(25 + key))}H${f(x(0))}"/><ellipse class="mark" cx="${f(x(19))}" cy="${f(Y(25))}" rx="${f(6 * sx)}" ry="${f(6 * sy)}"/>`;
+      for (const at of [7, 11, 14, 17]) out += `<path class="mark" d="M${f(x(at))} ${f(Y(25 - key))}v${f(-1.1 * sy)}M${f(x(at))} ${f(Y(25 + key))}v${f(1.1 * sy)}"/>`;
+      out += `<path class="mark" d="${three}"/><path class="mark" d="M${f(x(5.25))} ${f(Y(21))}A${f(4 * sx)} ${f(4 * sy)} 0 0 ${side ? 0 : 1} ${f(x(5.25))} ${f(Y(29))}"/><path class="board" d="M${f(x(4))} ${f(Y(22))}V${f(Y(28))}"/><circle class="rim" cx="${f(x(5.25))}" cy="${f(Y(25))}" r="${f(Math.max(3, .9 * sx))}"/>`;
       out += `<text class="floor" text-anchor="middle" x="${f(x(38))}" y="${f(Y(46.5))}" style="font-size:${f(clamp(w * .032, 12, 24))}px">${esc(teams[side].abbr)}</text>`;
     }
-    out += `<path class="mark" d="M${w / 2} 0V${h}"/><ellipse class="mark" cx="${w / 2}" cy="${h / 2}" rx="${f(6 * sx)}" ry="${f(6 * sy)}"/><rect class="mark" x="1" y="1" width="${w - 2}" height="${h - 2}"/>`;
+    out += `<path class="mark" d="M${w / 2} 0V${h}"/><ellipse fill="${look.paint}" cx="${w / 2}" cy="${h / 2}" rx="${f(6 * sx)}" ry="${f(6 * sy)}"/><ellipse class="trim" stroke="${look.trim}" cx="${w / 2}" cy="${h / 2}" rx="${f(6 * sx)}" ry="${f(6 * sy)}"/><ellipse class="mark" cx="${w / 2}" cy="${h / 2}" rx="${f(7 * sx)}" ry="${f(7 * sy)}"/><text class="hub" text-anchor="middle" dominant-baseline="central" x="${w / 2}" y="${h / 2}" style="font-size:${f(3.6 * sx)}px;fill:${inkOn(look.paint)}">${esc(teams[0].abbr)}</text><rect class="dim" width="${w}" height="${h}"/>`;
     const shots = plays.slice(0, i + 1).filter(q => q.quarter === p.quarter && (q.kind === "MAKE" || q.kind === "MISS")), dot = clamp(w * .008, 3.2, 6);
     for (const q of shots) {
       const [a, b] = shotSpot(q), x = X(q.side, a), y = Y(b), now = q === p;
@@ -355,6 +382,10 @@ const SimPage = (() => {
       out += `<path class="flight" d="${route}"/>` + (move ? `<g class="fbBall go" style="--t:${move}ms;offset-path:path('${route}')">${ball}</g>` : `<g class="fbBall" transform="translate(${f(end[0])} ${f(end[1])})">${ball}</g>`);
       if (good) { const t = "+" + p.points; out += `<g class="gain" transform="translate(${f(clamp(hx + (p.side ? -34 : 34), 20, w - 20))} ${f(hy - 20)})"><rect x="-17" y="-11" width="34" height="22" rx="4"/><text text-anchor="middle" dominant-baseline="central">${t}</text></g>`; }
     } else out += `<g class="fbBall" transform="translate(${f(X(p.side, 40))} ${f(h / 2)})">${ball}</g>`;
+    // The border, with the home club's name along the two baselines.
+    const full = String(teams[0].name || teams[0].abbr), nick = full.match(/(Trail Blazers|\S+)$/)?.[0] || full, city = full.slice(0, -nick.length).trim() || nick;
+    const end = (word, x, turn) => `<text class="apron" text-anchor="middle" dominant-baseline="central" transform="translate(${f(x)} ${f(h / 2)}) rotate(${turn})" style="font-size:${f(pad * .62)}px;fill:${inkOn(look.apron)}">${esc(word.toUpperCase())}</text>`;
+    out = `<rect fill="${look.apron}" width="${w}" height="${h}"/><g transform="translate(${f(pad)} ${f(pad * .55)}) scale(${((w - 2 * pad) / w).toFixed(4)} ${((h - 1.1 * pad) / h).toFixed(4)})">${out}<rect class="mark" x="1" y="1" width="${w - 2}" height="${h - 2}"/></g>${end(nick, pad / 2, -90)}${end(city, w - pad / 2, 90)}<rect class="trim" stroke="${look.trim}" x="1" y="1" width="${w - 2}" height="${h - 2}"/>`;
     return svg(w, h, `Court. ${teams[1].abbr} ${p.score[1]}, ${teams[0].abbr} ${p.score[0]}. ${shots.length} shots so far this period.`, out);
   }
 
