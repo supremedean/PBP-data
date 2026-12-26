@@ -4,8 +4,8 @@
     python -m matchups.lists nba
 
 Reads the simulator's published games that have not started and writes <out>/<league>.json for the Matchups page. NFL games are played
-against the real and an average opponent (neutral.py). NBA players' averages are multiplied by what the defense allows (nba.py). It changes no projection and asks no website for anything: the NFL needs the store
-(sim.ingest.build) and the NBA the release files (nba.ingest), which a simulator run has already made.
+against the real and an average opponent (neutral.py). NBA players' averages are multiplied by what the defense allows (nba.py). It changes no projection. The scheduled simulator runs call it after they publish
+(sim.live.refresh_matchups). The NFL needs the store of a simulator run (sim.ingest.build); the NBA downloads the release files it lacks.
 
 A score says how unusual the opponent's effect is. It is not a chance to beat a line, and a good matchup is not a wrong price.
 """
@@ -155,6 +155,7 @@ def nba(games, at, sims=None):
     from nba import ingest
     from . import nba as profiles
     season = profiles.season_of(at)
+    ingest.download((season - 1, season), names=("players", "schedule", "pbp"))  # both seasons, or the players' usual numbers would start from nothing
     data = profiles.shots(profiles.recent(season))
     known = profiles.opponents(at, season, data)
     ratio, where = {}, {}
@@ -200,9 +201,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("league", choices=("nfl", "nba"))
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "matchups")
+    ap.add_argument("--data", type=Path, help="folder with the simulated games, if not the published one")
     ap.add_argument("--sims", type=int)
     a = ap.parse_args()
-    found, lost = build(a.league, datetime.now(timezone.utc).replace(microsecond=0), a.sims)
+    found, lost = build(a.league, datetime.now(timezone.utc).replace(microsecond=0), a.sims, a.data)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / f"{a.league}.json").write_text(json.dumps(found, separators=(",", ":"), ensure_ascii=False, allow_nan=False), encoding="utf-8")
     print(f"{len(found['rows'])} matchups in {len(found['games'])} games" + "".join(f"\n  left out: {x}" for x in lost))

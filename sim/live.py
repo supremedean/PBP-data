@@ -28,6 +28,7 @@ from .timeutil import UTC, iso, utc
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA, OUT = ROOT / "data" / "sim", ROOT / "sim" / "cache" / "out"
+MATCHUPS = ROOT / "sim" / "cache" / "matchups"
 KEEP = timedelta(days=4)            # how long a finished game stays in the list with its replay
 MARGIN = timedelta(minutes=12)      # time a pregame run needs to finish
 REACH = timedelta(hours=11)         # wait for pregame times this far ahead, so an 8 am run on a game day covers the night game
@@ -289,6 +290,24 @@ def refresh():
     snapshot()
 
 
+def refresh_matchups(league, seconds=600):
+    """Rebuilds the Matchups page's file from the games on the site. It is an extra: if it fails, the last one stays and the games are already out."""
+    file, target = MATCHUPS / f"{league}.json", ROOT / "data" / "matchups" / f"{league}.json"
+    try:
+        file.unlink(missing_ok=True)
+        sh(sys.executable, "-m", "matchups.lists", league, "--out", str(MATCHUPS), timeout=seconds)
+        if not json.loads(file.read_text(encoding="utf-8"))["rows"]:
+            return False
+
+        def change():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(file, target)
+        return publish(f"Update {league.upper()} matchups", change, ("data/matchups",))
+    except Exception as e:
+        print(f"::warning::the {league.upper()} matchups were not updated: {e}", flush=True)
+        return False
+
+
 def publish_games(rows):
     from phone import news
     from picks import save as picks
@@ -343,7 +362,7 @@ def start_watch(run=sh):
 
 def code_version():
     """The code on disk. sync() can bring in newer code while a run waits, and a run must not mix the two."""
-    return subprocess.run(["git", "rev-parse", "HEAD:sim", "HEAD:feeds", "HEAD:picks", "HEAD:phone", "HEAD:news"], cwd=ROOT, capture_output=True, text=True).stdout
+    return subprocess.run(["git", "rev-parse", "HEAD:sim", "HEAD:feeds", "HEAD:picks", "HEAD:phone", "HEAD:news", "HEAD:matchups"], cwd=ROOT, capture_output=True, text=True).stdout
 
 
 def loop(minutes, work, state, clock=now, sleep=time.sleep, idle=lambda at: None, version=lambda: "", failed=None, news=None):
@@ -434,6 +453,8 @@ def main():
             publish_games(list(done.values()))
         if a.publish:
             start_first_td(jobs)
+        if a.publish and done:
+            refresh_matchups("nfl")
         return done
 
     def state(at):

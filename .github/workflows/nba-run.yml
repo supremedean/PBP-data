@@ -1,6 +1,6 @@
 name: Simulate NBA games
 
-# The NBA side of the Simulator tab. It writes only data/sim-nba and has its own queue, so NFL runs never wait for it.
+# The NBA side of the Simulator tab. It writes only NBA files and has its own queue, so NFL runs never wait for it.
 # To stop it, set LIVE to False in nba/live.py, or set the repository variable SIM_LIVE to "false".
 
 on:
@@ -41,6 +41,8 @@ jobs:
       - run: pip install -r sim/requirements.txt
       - name: Simulate without publishing
         run: python -u -m nba.live --all
+      - name: Build the matchup list from those games
+        run: if [ -f nba/cache/out/site/index.json ]; then python -m matchups.lists nba --data nba/cache/out/site --out nba/cache/out/site/matchups; fi
       - uses: actions/upload-artifact@v4
         with:
           name: nba-simulations

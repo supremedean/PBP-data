@@ -510,3 +510,31 @@ def test_a_game_keeps_its_last_forecast_when_the_weather_service_is_down(store, 
     kept = short.view(at).read("weather").filter(pl.col("game_id") == a["game_id"]).row(0, named=True)
     assert kept["as_of"] == seen and kept["wind_kmh"] == 30.0
     assert inputs.keep_forecasts(short, tmp_path / "none", at) == []
+
+
+def test_matchups_go_out_after_the_games_and_never_stop_a_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(live, "ROOT", tmp_path)
+    monkeypatch.setattr(live, "MATCHUPS", tmp_path / "made")
+    (tmp_path / "made").mkdir()
+    sent, rows = [], [{"game": "a"}]
+
+    def run(*command, **k):
+        if rows is None:
+            raise live.subprocess.CalledProcessError(1, command)
+        (tmp_path / "made" / "nfl.json").write_text(json.dumps({"rows": rows}))
+
+    def publish(message, change, paths):
+        change()
+        sent.append(paths)
+        return True
+    monkeypatch.setattr(live, "sh", run)
+    monkeypatch.setattr(live, "publish", publish)
+    assert live.refresh_matchups("nfl") and sent == [("data/matchups",)]
+    site = tmp_path / "data" / "matchups" / "nfl.json"
+    assert json.loads(site.read_text()) == {"rows": [{"game": "a"}]}
+    # Nothing found, or a crash: the last list stays.
+    rows = []
+    assert not live.refresh_matchups("nfl")
+    rows = None
+    assert not live.refresh_matchups("nfl")
+    assert len(sent) == 1 and json.loads(site.read_text())["rows"]

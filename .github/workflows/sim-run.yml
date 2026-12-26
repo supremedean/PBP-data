@@ -59,6 +59,8 @@ jobs:
         env:
           GAMES: ${{ inputs.games }}
         run: if [ -n "$GAMES" ]; then python -m sim.live --games $GAMES; else python -m sim.live --all; fi
+      - name: Build the matchup lists from those games
+        run: python -m matchups.lists nfl --data sim/cache/out --out sim/cache/out/matchups
       - uses: actions/upload-artifact@v4
         with:
           name: simulations

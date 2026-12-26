@@ -216,7 +216,7 @@ def anything_due(games, index, at, news=None):
 
 def code_version():
     """The code on disk. sync() can bring in newer code while a run waits, and a run must not mix the two."""
-    return subprocess.run(["git", "rev-parse", "HEAD:nba", "HEAD:sim", "HEAD:feeds", "HEAD:picks", "HEAD:phone", "HEAD:news"], cwd=ROOT, capture_output=True, text=True).stdout
+    return subprocess.run(["git", "rev-parse", "HEAD:nba", "HEAD:sim", "HEAD:feeds", "HEAD:picks", "HEAD:phone", "HEAD:news", "HEAD:matchups"], cwd=ROOT, capture_output=True, text=True).stdout
 
 
 def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version=lambda: "", idle=lambda: None, failed=None, news=None):
@@ -277,7 +277,7 @@ def main():
             raise SystemExit("--publish throws away uncommitted changes, so it only runs inside GitHub Actions while LIVE is True")
         from phone import news
         from picks import save as picks
-        from sim.live import optional, publish, start_watch, sync
+        from sim.live import optional, publish, refresh_matchups, start_watch, sync
 
     def work(jobs):
         if a.publish:
@@ -293,6 +293,7 @@ def main():
                 take(rows, OUT, DATA, now())
                 picks.publish("nba", rows, odds)
             publish(f"Update NBA simulations for {len(rows)} game{'s' if len(rows) != 1 else ''}", change, ("data/sim-nba", "data/picks/nba", "data/alerts/nba.json"))
+            refresh_matchups("nba", 180)
         elif rows:
             take(rows, OUT, OUT / "site", now())
         return rows
