@@ -13,6 +13,10 @@
   <link rel="stylesheet" href="sim-page.css">
   <link rel="stylesheet" href="tennis-page.css">
   <link rel="stylesheet" href="alerts.css">
+  <link rel="stylesheet" href="news-page.css">
+<link rel="preload" href="news/model.js" as="script" fetchpriority="low">
+<link rel="preload" href="news/providers/espn.js" as="script" fetchpriority="low">
+<link rel="preload" href="news-page.js" as="script" fetchpriority="low">
 <link rel="preload" href="props-page.js" as="script" fetchpriority="low">
 <link rel="preload" href="firsttd-page.js" as="script" fetchpriority="low">
 <link rel="preload" href="sim-engine.js" as="script" fetchpriority="low">
@@ -139,6 +143,7 @@
     <div id="soccerLeaguePills" class="chips"></div>
     <label class="field"><span>Find a player, team or match</span><input id="soccerSearchInput" type="search"></label>
     <div id="soccerContent"></div>
+    <div id="soccerNews"></div>
   </main>
 
   <!-- SCORES: every other league -->
@@ -186,6 +191,8 @@
       <button id="btnToggleInjury" type="button" aria-controls="injuryReportBody"><h2>Injury report and DNPs</h2><span id="injurySummaryBadge" class="tag">0</span><span id="injuryToggleLabel">Show ▾</span></button>
       <div id="injuryReportBody" class="hidden"></div>
     </section>
+
+    <section id="gameNews" aria-label="News and updates"></section>
 
     <section id="nflBigPlaysSection" class="panel hidden">
       <div class="panelHead"><h2>Big plays</h2><span id="bigPlaysCount" class="quiet">0 plays</span></div>
@@ -3233,6 +3240,15 @@ function gameReport(lg,g){
  if(!gameReports.has(key))gameReports.set(key,fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[lg][1]+"/summary?event="+encodeURIComponent(g.id),{signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw Error("Unavailable");return r.json();}).then(d=>extractInjuriesAndDnps(d).injuries||[]).catch(()=>{gameReports.delete(key);return null;}));
  return gameReports.get(key);
 }
+// News & Updates, from news-page.js. It keeps its own element, so it takes the place of the slot each time a page redraws.
+function newsInto(slot,key,opts,cls){withPages(()=>{if(slot.isConnected&&globalThis.NewsPage)slot.replaceWith(NewsPage.section(key,opts,cls));});}
+function newsGame(slot,lg,g,extra,cls){newsInto(slot,(extra.view||"game")+":"+lg+g.id,{view:"game",lg,game:{id:String(g.id),startUtc:g.startUtc},teams:[g.away,g.home].map(t=>({abbr:t.abbr,id:t.id||pfClubs.get(lg+":"+t.abbr)?.id})),...extra},cls);}
+// On a game being played, or just finished, it sits under the Info tab. Older games have no current news to show.
+function drawGameNews(game){
+ const box=document.getElementById("gameNews"),lg=state.league,g=pfSports[lg]&&pfSchedule(lg).find(g=>String(g.id)===String(game.id)),age=g?Date.now()-Date.parse(g.startUtc):NaN;
+ if(!(age>-36e5&&age<36*36e5)){box.replaceChildren();return;}
+ withPages(()=>{if(!globalThis.NewsPage||String(state.gameId)!==String(g.id))return;const el=NewsPage.section("live:"+lg+g.id,{view:"live",lg,game:{id:String(g.id),startUtc:g.startUtc},teams:[g.away,g.home].map(t=>({abbr:t.abbr,id:t.id}))});if(el.parentNode!==box)box.replaceChildren(el);});
+}
 function whenText(g){
  const fc=formatWallClock(g.startUtc,"auto"),live=startedGame(g)&&!dayDone(g);
  return live?"Live now · "+(g.statusText||""):fc.dateStr.replace(/, \d{4}$/,"")+" · "+(g.timeTbd||fc.hhmm==="00:00"?"Time TBD":fc.short+" "+fc.tz);
@@ -3259,20 +3275,28 @@ function drawPlayerOverview(x){
  const e=escapeHtml,log=savedLog(x),club=x.clubs[0],info=pfClubs.get(x.lg+":"+club),next=club?nextGameFor(x.lg,club)[0]:null,over=pfEl("Overview");
  pfEl("Badge").innerHTML=nameBadge(x.name,info?.color);
  playerRoot.classList.toggle("fromSaved",log.length>0);
+ const newsSlot='<section class="panel" data-news><h2>News &amp; Updates</h2></section>';
  let html="";
  if(next){
   const home=next.home.abbr===club,opp=home?next.away:next.home,hurt=x.report?.find(n=>pfNormalize(n.name)===pfNormalize(x.name)),live=startedGame(next);
   const lines=(x.bookLines||[]).map(l=>{const v=log.map(i=>statOf(i.line,l.stat)),rate=n=>{const w=v.slice(0,n);return [w.filter(a=>a>l.line).length,w.length];};return {...l,five:rate(5),ten:rate(10),all:rate(999),fair:x.fair?.[l.stat]};});
   html+=`<section class="panel nextUp"><h2>${live?"Playing now":"Next game"}</h2><strong>${home?"vs":"@"} ${e(opp.name||opp.abbr)}</strong><p class="when">${e(whenText(next))}</p>${hurt?`<p class="flag"><b>${e(hurt.status||"Listed")}</b> ${e(hurt.injury||"")}</p>`:""}<button type="button" class="primary" data-next>${live?"Open live game":"Game preview"}</button></section>`;
+  html+=newsSlot;
   if(lines.length)html=`<section class="panel lineCard"><h2>Current lines</h2><div class="lineChips">${lines.map(l=>`<button type="button" data-line-stat="${e(l.stat)}" data-line="${l.line}"><span class="lcName"><b>${l.line} ${e(l.label)}</b>${l.fair?.check?`<span class="flag">${e(l.fair.check)}</span>`:""}</span><span class="lcPrice">${l.fair?Odds.edge(l.fair.chance,l.fair.book,l.fair.side):""}</span><span class="lcRates">${[["Last 5",l.five],["Last 10",l.ten],["Season",l.all]].map(([n,[h,of]])=>`<span>${n} <b>${h} of ${of}</b></span>`).join("")}</span></button>`).join("")}</div><p class="quiet">Counts are games over the line. DraftKings lines from ESPN, so check the current number.${x.fair?" The fair price is our own estimate and hasn't beaten the book.":""} Tap a line to see it charted.</p></section>`+html;
  }
+ if(!next)html+=newsSlot;
  if(log.length){
   const kind=logKind(x.lg,log),cols=logColumns[kind],vs=next?log.filter(i=>i.opp===(next.home.abbr===club?next.away.abbr:next.home.abbr)):[],opp=next&&(next.home.abbr===club?next.away.abbr:next.home.abbr);
   const rows=[["Season",log],["Last 10",log.slice(0,10)],["Last 5",log.slice(0,5)],["Home",log.filter(i=>i.home)],["Away",log.filter(i=>!i.home)],...(vs.length?[["vs "+opp,vs]]:[])];
   html+=`<section class="panel"><h2>Averages</h2><div class="scrollX"><table><thead><tr><th></th><th>GP</th>${cols.map(k=>`<th>${e(columnNames[k]||k)}</th>`).join("")}</tr></thead><tbody>${rows.map(([n,l])=>`<tr><th>${e(n)}</th><td>${l.length}</td>${cols.map(k=>`<td>${meanText(l,k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${(()=>{const gone=finishedGames(x.lg,club).filter(r=>!EMBEDDED_DATA.teamLines[r.g.id]).length;return gone?`<p class="quiet">${gone} earlier team ${gone===1?"game isn't":"games aren't"} saved yet, so these averages are partial.</p>`:"";})()}</section>`;
   drawHistory(x,log,cols);
  }else pfEl("History").hidden=true;
- if(over.innerHTML!==html)over.innerHTML=html;
+ if(over.made!==html||!over.firstChild){over.made=html;over.innerHTML=html;}
+ const slot=over.querySelector("[data-news]")||over.querySelector(":scope>.np");
+ if(slot){
+  const teams=club?[{abbr:club,id:info?.id}]:[],put=el=>{if(x===pfActive&&el!==slot)slot.replaceWith(el);};
+  withPages(()=>globalThis.NewsPage&&put(NewsPage.section("player:"+x.lg+":"+x.name+":"+(club||""),{view:"player",lg:x.lg,name:x.name,teams,report:x.report||undefined,game:next&&{id:String(next.id),startUtc:next.startUtc}})));
+ }
 }
 function drawHistory(x,log,cols){
  const e=escapeHtml,box=pfEl("History"),shown=x.allGames?log:log.slice(0,10);
@@ -3356,7 +3380,8 @@ function drawTeamPanels(x){
  const hurt=(x.report||[]).filter(n=>n.team===team);
  mid.innerHTML=`${ten.length?`<section class="panel"><h2>Last ${ten.length} margins</h2><div class="marginChart">${ten.map(r=>{const d=r.us-r.them,h=Math.max(1.5,Math.abs(d)/max*38);return `<button type="button" data-old="${e(String(r.g.id))}" class="${d<0?"minus":""}" aria-label="${e((r.home?"vs ":"at ")+r.opp.abbr+", "+r.us+" to "+r.them)}"><i style="height:${h}%;${d<0?"top:50%":"bottom:50%"}"></i><b style="${d<0?`top:${51+h}%`:`bottom:${51+h}%`}">${d>0?"+":""}${d}</b><small>${e(r.opp.abbr)}</small></button>`}).join("")}</div></section>`:""}
  ${by.some(Boolean)?`<section class="panel"><h2>By ${lg==="cbb"?"half":lg==="nhl"?"period":"quarter"}</h2><table><thead><tr><th></th>${by.map((_,i)=>`<th>${lg==="cbb"?"H"+(i+1):lg==="nhl"?(i+1)+"P":"Q"+(i+1)}</th>`).join("")}</tr></thead><tbody>${["Scored","Allowed"].map((n,k)=>`<tr><th>${n}</th>${by.map(v=>`<td>${v?v[k].toFixed(1):"—"}</td>`).join("")}</tr>`).join("")}<tr><th>Margin</th>${by.map(v=>`<td>${v?(v[0]-v[1]>0?"+":"")+(v[0]-v[1]).toFixed(1):"—"}</td>`).join("")}</tr></tbody></table></section>`:""}
- ${first&&x.report?`<section class="panel" style="grid-column:1/-1"><h2>Injuries</h2>${hurt.length?`<ul class="hurtList">${hurt.map(n=>`<li><strong>${e(n.name)}${n.pos?" · "+e(n.pos):""}</strong><span>${e([n.status,n.injury].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>`:'<p class="quiet">ESPN lists no injuries for the next game.</p>'}</section>`:""}`;
+ <section class="panel wide np" data-news>${first&&x.report?`<h2>Injuries</h2>${hurt.length?`<ul class="hurtList">${hurt.map(n=>`<li><strong>${e(n.name)}${n.pos?" · "+e(n.pos):""}</strong><span>${e([n.status,n.injury].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>`:'<p class="quiet">ESPN lists no injuries for the next game.</p>'}`:""}</section>`;
+ newsInto(mid.querySelector("[data-news]"),"team:"+lg+":"+team,{view:"team",lg,teams:[{abbr:team,id:club.id}],report:x.report||undefined,game:first&&{id:String(first.id),startUtc:first.startUtc}},"panel wide");
 }
 teamRoot.addEventListener("click",ev=>{
  const x=activeTeam,b=ev.target.closest("button");
@@ -3574,7 +3599,7 @@ function jumpBar(root){
  const found=new Map();
  for(const el of root.querySelectorAll("section")){
   const h=el.querySelector("h2")?.textContent||"";
-  const name=/^(Game odds|Fair price to win)/.test(h)?(h[0]==="G"?"Odds":"Win"):/injuries$/.test(h)?"Injuries":/^Who's out/.test(h)?"Who's out":el.classList.contains("ftSection")?"First TD":/^First basket/.test(h)?"First basket":/^Recent form/.test(h)?"Form":/^How they play/.test(h)?"Matchup":/^Winning margin/.test(h)?"Charts":/^(Player averages|Above their average)/.test(h)?"Players":/^Team comparison/.test(h)?"Teams":"";
+  const name=/^(Game odds|Fair price to win)/.test(h)?(h[0]==="G"?"Odds":"Win"):/injuries$/.test(h)?"Injuries":/^Who's out/.test(h)?"Who's out":/^News/.test(h)?"News":el.classList.contains("ftSection")?"First TD":/^First basket/.test(h)?"First basket":/^Recent form/.test(h)?"Form":/^How they play/.test(h)?"Matchup":/^Winning margin/.test(h)?"Charts":/^(Player averages|Above their average)/.test(h)?"Players":/^Team comparison/.test(h)?"Teams":"";
   if(name&&!found.has(name))found.set(name,el);
  }
  if(found.size<3)return;
@@ -3605,7 +3630,7 @@ function drawPreview(){
  <div class="pvGrid">
  <section${x.sim&&!started?"":' class="pvWide"'}><h2>Game odds</h2>${o?buildOdds6BoxHtml(g):`<p class="pvNote">${x.loading?"Checking for odds…":"No odds listed yet."}</p>`}</section>
  ${x.sim&&!started?`<section>${simOdds(x)}</section>`:""}
- ${teams.map(t=>{const hurt=x.injuries.filter(n=>n.team===t.abbr);return `<section><h2>${e(t.abbr)} injuries</h2>${hurt.length?`<ul class="pvList">${hurt.slice(0,14).map(n=>`<li><strong>${e(n.name)} ${n.pos?"· "+e(n.pos):""}</strong><span>${e([n.status,n.injury].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>`:`<p class="pvNote">${x.loading?"Checking ESPN…":x.failed?"Injury report unavailable right now.":"No injuries listed."}</p>`}</section>`}).join("")}
+ <section class="pvWide np" data-news><h2>News &amp; Updates</h2>${teams.map(t=>{const hurt=x.injuries.filter(n=>n.team===t.abbr);return `<h3>${e(t.abbr)} injuries</h3>${hurt.length?`<ul class="pvList">${hurt.slice(0,14).map(n=>`<li><strong>${e(n.name)} ${n.pos?"· "+e(n.pos):""}</strong><span>${e([n.status,n.injury].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>`:`<p class="pvNote">${x.loading?"Checking ESPN…":"Injury report unavailable right now."}</p>`}`}).join("")}</section>
  ${x.firstTd?`<section class="pvWide ftSection">${firstTdSection(x.firstTd,x.sim)}</section>`:""}
  ${chance?`<section class="pvWide"><h2>To win</h2><div class="pvChance"><span>${e(g.away.abbr)} ${Odds.html(chance.away)}</span><span>${e(g.home.abbr)} ${Odds.html(chance.home)}</span></div><div class="pvBar" aria-hidden="true"><i style="flex:${chance.away};background:${clubColor(g.away.color)}"></i><i style="flex:${chance.home};background:${clubColor(g.home.color)}"></i></div><p class="pvNote">Fair prices before the game, ${chance.from}</p></section>`:""}
  ${trends.length?`<section class="pvWide"><h2>Recent form against today's lines</h2><div class="pvGrid" style="margin:0">${[true,false].map(over=>{const list=trends.filter(t=>t.over===over).slice(0,8);return `<div class="pvScroll"><h3>${over?"OVER":"UNDER"}</h3>${list.length?`<table><thead><tr><th>Player</th><th>Line</th><th>Last 5</th></tr></thead><tbody>${list.map(t=>`<tr><td><button type="button" class="pvPlayer" data-team="${t.team===g.away.abbr?0:1}" data-name="${e(t.name)}">${e(t.name)}</button></td><td class="pvLine"><b>${t.line}</b> ${e(t.label)}</td><td class="pvHits"><b>${t.hits} of 5</b><small>${t.values.join(", ")}</small></td></tr>`).join("")}</tbody></table>`:`<p class="pvNote">None right now.</p>`}</div>`}).join("")}</div><p class="pvNote">DraftKings lines from ESPN, compared with each player's last five games, newest first. This is past results, not a prediction. Lines move, so check the current number.</p></section>`:""}
@@ -3615,6 +3640,7 @@ function drawPreview(){
  <section class="pvWide"><h2>Recent games</h2><div class="pvPair">${teams.map((t,i)=>`<div><h3>${e(t.name||t.abbr)}</h3>${recs[i].slice(0,5).map(game).join("")||'<p class="pvNote">No finished games on file.</p>'}</div>`).join("")}</div></section>
  ${met.length?`<section class="pvWide"><h2>Earlier meetings (${e(g.away.abbr)} result)</h2>${met.map(game).join("")}</section>`:""}</div>`;
  if(unfolded)previewRoot.querySelector(".smAgainst")?.setAttribute("open","");
+ newsGame(previewRoot.querySelector("[data-news]"),lg,g,{report:x.reportRead?x.injuries:undefined,saved:x.injuries,summary:x.summary,loading:x.loading&&!x.failed},"pvWide");
  jumpBar(previewRoot);
 }
 // Where the reader is on a game page, so Back can return there.
@@ -3649,7 +3675,7 @@ async function previewGame(lg,g,restore=false){
  try{
   const data=await get(g.id),odds=extractOddsFromEspnSummary(data,g.odds),report=extractInjuriesAndDnps(data).injuries||[];
   if(odds){if(odds!==g.odds)x.oddsAt=new Date().toISOString();g.odds=odds;}
-  x.injuries=report;
+  x.injuries=report;x.reportRead=true;x.summary=data;
  }catch{x.failed=true;}
  await loadHistory();if(preview!==x)return;
  // Fill in recent box scores that the saved data doesn't have yet.
@@ -4823,7 +4849,7 @@ document.getElementById("boxScoreBody").addEventListener("click",()=>{
 let phoneFilterKey="all|all||all";
 // Two columns on wide screens. On smaller ones the wrappers disappear and the old order holds.
 {const view=document.getElementById("explorerView"),main=document.createElement("div"),aside=document.createElement("div");main.className="gameMain";aside.className="gameSide";
- for(const id of ["gameSummary","propTracker","nflBigPlaysSection","boxScoreSection","injuryReportSection"]){const el=document.getElementById(id);if(el)aside.append(el);}
+ for(const id of ["gameSummary","propTracker","nflBigPlaysSection","boxScoreSection","injuryReportSection","gameNews"]){const el=document.getElementById(id);if(el)aside.append(el);}
  for(const id of ["livePlay","liveProps","gameFilters","gameLog"])main.append(document.getElementById(id));
  view.append(aside,main);}
 document.getElementById("boxScoreBody").addEventListener("click",()=>{phoneFilterKey=[state.playerFilter,state.category,state.search,state.quarter].join("|");},true);
@@ -4900,7 +4926,7 @@ function drawShell(){
  document.getElementById("tzBtnFixed").setAttribute("aria-pressed",String(state.tzMode==="fixed_est"));
 }
 // The larger page scripts load after the first screen is up. Anything that needs one waits here.
-const PAGE_SCRIPTS=["props-page.js","firsttd-page.js","sim-engine.js","sim-page.js","live-page.js","tennis-page.js"];
+const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","sim-page.js","live-page.js","tennis-page.js"];
 let pagesLoaded=false;
 const pagesReady=Promise.all(PAGE_SCRIPTS.map(src=>new Promise(done=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=s.onerror=done;setTimeout(()=>document.head.append(s),0);}))).then(()=>{pagesLoaded=true;if(state.view==="explorer"||state.view==="preview")render();});
 function withPages(f){if(pagesLoaded){f();return;}pagesReady.then(f);}
@@ -4975,6 +5001,7 @@ function render() {
   renderExplorerOdds(game);
   renderBoxScore(game, enriched);
   renderInjuryReport(game);
+  drawGameNews(game);
   renderNflBigPlays(game, enriched);
   renderTable(game, filtered);
 }
@@ -5905,6 +5932,7 @@ function renderSoccer() {
   pillsEl.innerHTML = leagues.map(lg => `<button type="button" data-soccer-lg="${e(lg)}" aria-pressed="${state.soccerLeague === lg}">${e(lg)} <small>${lg === "All" ? dayMatches.length : dayMatches.filter(m => m.league === lg).length}</small></button>`).join("");
   pillsEl.onclick = ev => { const b = ev.target.closest("[data-soccer-lg]"); if (b) { state.soccerLeague = b.dataset.soccerLg; renderSoccer(); } };
 
+  drawSoccerNews(all);
   if (state.soccerDateLoading) {
     contentEl.innerHTML = `<p class="empty" role="status">Loading goals and assists from ESPN for ${e(formatShortIsoDate(selDate))}…</p>`;
     return;
@@ -5932,6 +5960,11 @@ function renderSoccer() {
   }).join("");
 }
 
+// News for the chosen league, or for all of them, under the day's matches.
+function drawSoccerNews(all){
+ const box=document.getElementById("soccerNews"),lg=state.soccerLeague,clubs=lg==="All"?[]:[...new Set(all.filter(m=>m.league===lg).flatMap(m=>[m.away?.abbr,m.home?.abbr]))].filter(Boolean);
+ withPages(()=>{if(!globalThis.NewsPage||state.league!=="soccer")return;const el=NewsPage.section("soccer:"+lg,{view:"soccer",lg:"soccer",teams:clubs.map(abbr=>({abbr}))});if(el.parentNode!==box)box.replaceChildren(el);});
+}
 const _soccerPrev = document.getElementById("soccerPrevDay");
 const _soccerNext = document.getElementById("soccerNextDay");
 const _soccerPicker = document.getElementById("soccerDatePicker");

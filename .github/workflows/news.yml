@@ -1,0 +1,64 @@
+name: Update news and availability
+
+# Writes only data/news, see news/CONTRACT.md. To stop it, set LIVE to false in news/collect.mjs,
+# or at once without a code change set the repository variable NEWS_LIVE to "false".
+
+on:
+  schedule:
+    # Every quarter hour. A start that finds an NFL or NBA game within six hours stays and reads every 5 or 10 minutes.
+    - cron: '4,19,34,49 * * * *'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to the site. Otherwise a trial read
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    if: github.event_name == 'workflow_dispatch' && !inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node news/collect.mjs --out "$RUNNER_TEMP/news"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: news
+          path: ${{ runner.temp }}/news
+          retention-days: 5
+
+  live:
+    if: vars.NEWS_LIVE != 'false' && (github.event_name == 'schedule' || inputs.publish)
+    runs-on: ubuntu-latest
+    # GitHub ends any job at 360 minutes.
+    timeout-minutes: 350
+    concurrency:
+      group: news-live
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # For asking the simulators whether they have work.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read the news, and stay while games are close
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          node news/collect.mjs --minutes 320 --publish

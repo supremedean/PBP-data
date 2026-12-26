@@ -210,7 +210,13 @@ def rows_of(saved):
 def seen_before(league, site, main, saved):
     """{row id: [when, line, our chance of the over, price, other price, the side we leaned to]} from the first time each was published."""
     if saved:
-        return {x["id"]: x["first"] for x in rows_of(saved)}
+        # A prop can be gone for one run, for example while its line is older than an injury, and must not start over when it is back.
+        return {**published(league, site, main), **saved.get("gone", {}), **{x["id"]: x["first"] for x in rows_of(saved)}}
+    return published(league, site, main)
+
+
+def published(league, site, main):
+    """What the simulator's own files say was published first."""
     m = main["meta"]
     if league == "nba":  # these kept no price, so which side we leaned to can't be told
         return {f"prop|{k}": [*v, None, None, None] for k, v in (load(site / "past" / f"{m['espn']}.json") or {}).get("first", {}).items()}
@@ -256,6 +262,11 @@ def save_game(league, main, odds, at, home=HOME, site=None, how="live"):
     v = m.get("versions") or {}
     head = {"schema": 1, "league": league, "game": m["game"], "espn": m["espn"], "season": season, "week": week, "kickoff": m["kickoff"], "home": m["home"]["abbr"], "away": m["away"]["abbr"], "how": how, "as_of": m["as_of"], "saved": iso(at),
             "sims": m["sims"], "model": {"code": v.get("code"), "params": v.get("params"), "trust": m.get("trust")}, "aimed": m.get("market") and {k: m["market"].get(k) for k in ("home_by", "total")}, "odds_at": (odds or {}).get("at"), "props_at": m.get("prices_at"), "columns": COLUMNS}
+    # Only what this file knew before: rows it had that are missing now, with their first line, price and side.
+    now = {x["id"] for x in rows}
+    known = {**saved.get("gone", {}), **{x["id"]: x["first"] for x in rows_of(saved)}} if saved else {}
+    if gone := {k: v for k, v in known.items() if k not in now}:
+        head["gone"] = gone
     write(path, dump(head, [[x[k] for k in COLUMNS] for x in rows]))
     return rows
 

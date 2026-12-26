@@ -1,0 +1,154 @@
+"""What the news layer tells the simulators: whose availability changed, and whether that is reason to simulate a game again.
+
+The collector (news/collect.mjs) writes every change to data/news/log. This only decides when to run. What an absence does to teammates
+stays in each simulator's own model. Standard library only, because planning runs before anything is installed.
+"""
+import json
+import re
+import unicodedata
+from datetime import timedelta
+from pathlib import Path
+
+from phone.news import role
+from sim.timeutil import utc
+
+ROOT = Path(__file__).resolve().parents[1]
+HOME = ROOT / "data" / "news"
+LIVE = True                     # False stops news from starting simulations. Planned runs go on as before
+RANK = {"active": 0, "questionable": 1, "doubtful": 2, "out": 3, "reserve": 3}
+SPACING = timedelta(minutes=10)  # least time between two runs of one game for news, so that a burst of reports makes one run
+LOOK = timedelta(minutes=10)     # how often a waiting run reads the news again
+MINUTES, SHARE = 12, .25         # a player listed as out matters when he usually plays this much
+CATCHERS = ("QB", "RB", "FB", "WR", "TE", "HB")
+
+
+def plain(name):
+    text = unicodedata.normalize("NFD", name or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z]", "", re.sub(r"\b(jr|sr|ii|iii|iv|v)\b", "", text))
+
+
+def read(league, after, until, home=HOME):
+    """Every change first seen after one time and by another, oldest first. A backtest must pass the moment it stands in as `until`."""
+    out = []
+    for month in sorted({f"{after:%Y-%m}", f"{until:%Y-%m}"}):
+        file = home / "log" / f"{league}-{month}.jsonl"
+        for line in file.read_text(encoding="utf-8").splitlines() if file.exists() else ():
+            try:
+                c = json.loads(line)
+                if after < utc(c["seen"]) <= until and c["from"] in RANK and c["to"] in RANK:
+                    out.append(c)
+            except (ValueError, KeyError, TypeError):
+                continue   # a broken line must not stop the simulator
+    return sorted(out, key=lambda c: c["seen"])
+
+
+def side_of(main, team):
+    return next((s for s in ("home", "away") if main["meta"][s]["abbr"] == team), None)
+
+
+def find(main, change):
+    """(his entry in a game file, his entry among those already out, that one's usual part). Names join the NFL, whose files use other ids."""
+    side, name = side_of(main, change["team"]), plain(change["name"])
+    same = [p for p in main["players"] if p["team"] == side and (p["id"] == str(change["player"]) or plain(p["name"]) == name)]
+    m, gone = main["meta"], None
+    for o in m.get("out") or []:
+        if o["team"] == side and plain(o["name"]) == name:
+            gone = o.get("minutes") or 0
+    absent = ((main.get("absent") or {}).get(side) or {}).get("players") or []
+    for o in absent:
+        if plain(o["name"]) == name and o["pos"] in CATCHERS:
+            gone = max(gone or 0, o.get("usual") or 0)
+    if gone is None and name in {plain(n) for n in (m.get("inactives") or {}).get(side) or []}:
+        gone = 0
+    return same[0] if len(same) == 1 else None, gone
+
+
+def matters(league, main, change):
+    """Whether the change could move this projection: he has a part in the game, and the simulator reads such a change."""
+    a, b = RANK[change["from"]], RANK[change["to"]]
+    if a == b or side_of(main, change["team"]) is None:
+        return False
+    # ESPN calls NFL players questionable long before their clubs do, and the NFL simulator waits for the club.
+    if league == "nfl" and max(a, b) < 2:
+        return False
+    player, gone = find(main, change)
+    if player and role(player):
+        return True
+    return gone is not None and gone >= (MINUTES if league == "nba" else SHARE)
+
+
+def reflected(main, change):
+    """Whether the file already has the change, because the simulator read ESPN before the collector did."""
+    player, gone = find(main, change)
+    if RANK[change["to"]] == 3:
+        return player["p_play"] <= .02 if player else gone is not None
+    if change["to"] == "active":
+        return player is not None and player["p_play"] >= .95
+    return False
+
+
+def net(changes):
+    """Each player's change over the whole time, one row each: out and back in is no change."""
+    newest, first = {}, {}
+    for c in changes:
+        newest[c["player"]] = c
+        first.setdefault(c["player"], c["from"])
+    return [{**c, "from": first[p]} for p, c in newest.items()]
+
+
+def pending(league, rows, folder, at, home=HOME):
+    """{ESPN game id: changes} for coming games whose published projection is older than a change that matters."""
+    if not LIVE:
+        return {}
+    out = {}
+    coming = [r for r in rows if utc(r["kickoff"]) > at and at - utc(r["as_of"]) >= SPACING]
+    if not coming:
+        return out
+    changes = read(league, min(utc(r["as_of"]) for r in coming), at, home)
+    ahead = {}      # an NFL report is about one week, so it only touches the team's next game
+    for r in sorted((r for r in rows if utc(r["kickoff"]) > at), key=lambda r: r["kickoff"]):
+        for t in (r["home"]["abbr"], r["away"]["abbr"]):
+            ahead.setdefault(t, r["espn"])
+    for r in coming:
+        teams = {t for t in (r["home"]["abbr"], r["away"]["abbr"]) if league != "nfl" or ahead[t] == r["espn"]}
+        mine = [c for c in changes if c["team"] in teams and utc(c["seen"]) > utc(r["as_of"])]
+        if not mine or not (folder / r["file"]).exists():
+            continue
+        main = json.loads((folder / r["file"]).read_text(encoding="utf-8"))
+        if found := [c for c in net(mine) if matters(league, main, c) and not reflected(main, c)]:
+            out[str(r["espn"])] = found
+    return out
+
+
+def safe(league, rows, folder, at, home=HOME):
+    """`pending`, but a fault here only means no extra runs."""
+    try:
+        return pending(league, rows, folder, at, home)
+    except Exception as err:
+        print(f"::warning::news not read for {league}: {type(err).__name__}: {err}", flush=True)
+        return {}
+
+
+def read_time(espn, path=ROOT / "data" / "props.json"):
+    """When one game's player lines were last read, or None."""
+    saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    when = (saved.get("read") or {}).get(str(espn))
+    return utc(when) if when else None
+
+
+def outdated(league, espn, folder, at, priced=None, home=HOME):
+    """The sides ("home", "away") whose saved player lines are from before a regular was ruled out or came back.
+
+    Both simulators pull a player's average most of the way to his line, so a line from before the news would undo what the news did.
+    `folder` holds the published files, which say who has a part in the game. A fault here leaves every line in use, as before."""
+    try:
+        priced = priced or read_time(espn)
+        row = next((g for g in json.loads((folder / "index.json").read_text(encoding="utf-8"))["games"] if str(g["espn"]) == str(espn)), None)
+        if not LIVE or not priced or not row or not (folder / row["file"]).exists():
+            return set()
+        main = json.loads((folder / row["file"]).read_text(encoding="utf-8"))
+        found = [c for c in net(read(league, priced, at, home)) if max(RANK[c["from"]], RANK[c["to"]]) >= 2 and matters(league, main, c)]
+        return {side_of(main, c["team"]) for c in found}
+    except Exception as err:
+        print(f"::warning::age of the player lines not checked for {espn}: {type(err).__name__}: {err}", flush=True)
+        return set()

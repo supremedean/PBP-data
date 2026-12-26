@@ -1,0 +1,27 @@
+name: Test news and availability
+
+on:
+  pull_request:
+    paths: ['news/**', 'news-page.*', 'template.html', 'sim/live.py', 'sim/plan.py', 'nba/live.py', '.github/workflows/news-tests.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: sim/requirements.txt
+      # page.mjs needs a browser and a local server, and is run by hand.
+      - run: node --test news/tests/*.test.mjs
+      - run: pip install -r sim/requirements.txt
+      - run: python -m pytest -q news

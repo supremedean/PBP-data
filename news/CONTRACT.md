@@ -1,0 +1,82 @@
+# News and availability, `news/1`
+
+One layer for every league on the site. It collects news and player availability, connects both to ESPN's ids (the ids the site and both
+simulators already share), and saves them. It never changes a projection. The simulators read it to decide **when** to run again; what
+a missing player does to his teammates stays in each simulator's own tested model.
+
+| File | What it does |
+|---|---|
+| `news/providers/espn.js` | Reads ESPN's answers into items and player states. Another provider is another file with the same exports |
+| `news/model.js` | Provider-free rules: sort into kinds, judge confidence, remove duplicates, rank, compare states. Runs in Node and in the browser as `globalThis.NewsModel` |
+| `news/collect.mjs` | Fetches every league, saves `data/news/`, and starts a simulator when a change matters |
+| `news/changes.py` | What the simulators read: changes as of a moment |
+| `news/effects.py` | The projection before and after a change |
+| `news-page.js`, `news-page.css` | The News & Updates section |
+
+No AI is used. ESPN's lists are structured, and rules sort the headlines. `ai` in `usage` is there so that a cost would be seen if that changes.
+
+## `data/news/<lg>.json`, for `nfl nba cfb cbb nhl soccer`
+
+```
+{"schema": 1, "lg": "nfl", "updated": time,
+ "sources": {"news": S, "injuries": S, "moves": S},
+ "items": [Item, ..],            // newest first, at most 150 (80 injuries, 60 roster moves), at most 14 days old
+ "players": {"<espn id>": State, ..},   // everyone listed with something other than active. Empty for a league without a list
+ "changes": [Change, ..]}        // newest first, 14 days
+```
+
+`S` is `{"ok": bool, "at": last good read or null, "tried": last try, "error": text or null, "count": how many rows, "coverage": "full"|"none"}`.
+`coverage` `none` means ESPN keeps no such list for this league (injuries for CFB, CBB and soccer; moves for CFB, CBB and soccer). The page then says so instead of "no injuries".
+
+**Item**: `{id, kind, tags, title, at, seen, confidence, source: {name, url}, teams: [abbr], players: [{id, name}], game: espn event id or null, breaking: bool, change: change id or null}`
+- `kind`: `injury`, `lineup`, `roster` or `news`. `tags` may hold `coaching`.
+- `at` is when the source says it was published, `seen` when we first read it.
+- `title` is ESPN's own headline with a link for articles, and our own sentence made from facts for injuries and roster moves. ESPN's comments, descriptions and article text are **never saved or shown**.
+- `confidence`: `confirmed` (the league or club said so), `reported` (a named outlet or ESPN's list), `rumor` (a rumor, a trade or transfer that is only linked, considered or expected).
+
+`dayOnly` is true on roster moves, whose source gives a date and no time. Items made from a change also hold its `from` and `to`.
+
+**State**: `{name, team, pos, status, level, injury, back, at, seen, by, url, club: {status, practice, at} or null, conflict: bool, confirmed: bool, gone: time of a first miss, if any}`
+- `status` is ESPN's word. `level` is ours: `questionable`, `doubtful`, `out` or `reserve` (`Day-To-Day` and `Questionable` are `questionable`; `Injured Reserve` is `reserve`; `Suspension` is `out`). Nobody with `Active` or `Probable` is listed.
+- `at` is the source's time, `seen` when we first read this status, `by` the reporter or outlet named (or "ESPN's injury list"), `back` the expected return date.
+- `club` is the club's own report, NFL only (nflverse). `conflict` is true when it names a level and ESPN's differs. Neither is dropped.
+
+**Change**: `{id, seen, at, player, name, team, pos, from, to, status, injury, by, url, confirmed: bool}`. `from` and `to` are levels, with `active` for not listed.
+Changes come only from structured lists. **A headline, a report or a rumor never makes one.**
+
+Rules that keep bad reads out:
+1. A read with fewer than 60% of the players of the last good one (when that had 20 or more) is refused as `suspect`; the old players stay, the source is not ok.
+2. A player who disappears from the list becomes `active` only when he is missing from two good reads at least 5 minutes apart (`gone` on his state holds the first time). An explicit `Active` counts at once.
+3. A failed source keeps its old rows and its old `at`. Nothing is guessed.
+4. The first read of a league makes no changes, since nothing is known about before.
+
+## `data/news/log/<lg>-<YYYY-MM>.jsonl`
+Every change, one per line, kept for good and only added to. A backtest may use a change only from its `seen` time on.
+
+## `data/news/usage.json`
+`{"days": {"2026-12-26": {"reads", "requests", "failed", "bytes", "ms", "slowest_ms", "commits", "runs_started", "ai": {"calls": 0, "tokens": 0, "usd": 0}}}}`, 30 days.
+
+## When a simulator runs again (`changes.py`)
+A coming game is simulated again, by itself, when all of these hold:
+1. A change was first seen after the game's published projection was made. A change's `seen` time decides, never a later one.
+2. The player has a part in it: 25% of snaps, 12 minutes, or enough projected yards (`role` in `phone/news.py`), or he was listed as out and usually plays that much. Defenders and linemen wait for the next planned run.
+3. The simulator reads such a change. For the NFL one side of it must be doubtful, out or reserve, because the clubs' reports decide who is questionable.
+4. The published projection doesn't have it yet, and that projection is at least 10 minutes old.
+5. In the NFL it is the team's next game, because a report is about one week.
+A planned run always comes first. `LIVE = False` in `changes.py` stops runs for news and nothing else.
+
+## How fresh
+Old is judged from the source's `at`: over 3 hours is `stale`, over 45 minutes is `stale` for the NFL and NBA when that team plays within 6 hours, and never read is `unavailable`.
+The page also asks ESPN for headlines when it opens, so those are newer than the saved file. It says which.
+
+## `<game>.updates.json`, beside a simulator's game file, written by `effects.py`
+```
+{"schema": 1, "game": id, "updates": [{"at", "why": [Change, ..], "line": [[home_by, total] before, after],
+   "score": [[home, away] before, after], "win": [home before, after], "before_at", "players": [[id, name, team, stat, before, after], ..]}, ..],
+ "baseline": {"at", "home_by", "total", "score", "win", "players": {id: {"name", "team", "stats": {stat: mean}}}}}
+```
+`unlined` names teams whose player lines were left out because they were read before the news: both simulators pull a player most of the way to his line, so an old one would undo the change. It ends with the next run that has newer lines. If a game's last run before the start is such a run, that team's props have no line and are not graded. That should be rare, because every run reads the lines again first. The first line of each prop is kept through it. `baseline` is the last projection published before the first change and never changes after that. The game's index row names the file as `updates`. `why` can hold a change without a `url` that the simulator saw at ESPN before the collector did.
+A before and after can also include a move of the betting line or weather, so `line` is there to show it.
+
+## `scenarios` in a game file
+For a regular on an injury list whose chance to play is between 5% and 95%: `[{id, name, team, p, players: [[id, name, stat, if he plays, if he sits], ..]}]`, counted from the same simulated games. Nothing is assumed: the simulations already draw him in or out.
