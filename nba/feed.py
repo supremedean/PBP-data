@@ -157,11 +157,13 @@ def lineups_out(game):
 
 
 def board(path=ROOT / "data" / "props.json"):
-    """DraftKings' player props, as the site's update job saved them: (when, {game: {(player id, stat): line}})."""
+    """DraftKings' player props, as the site's update job saved them: (when, {game: {(player id, stat): line}}). Read as shared
+    records, see feeds/CONTRACT.md."""
     if not path.exists():
         return None, {}
+    from feeds import saved
     d = json.loads(path.read_text(encoding="utf-8"))
-    return d.get("updated"), {int(k): {(int(x["id"]), x["stat"]): x for x in g["lines"] if str(x.get("id", "")).isdigit()} for k, g in d["games"].items() if g["lg"] == "nba"}
+    return d.get("updated"), saved.nba_board(saved.current({**d, "games": {k: g for k, g in d["games"].items() if g["lg"] == "nba"}}, {}))
 
 
 def available(game, team, hurt, lines):

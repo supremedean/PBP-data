@@ -205,7 +205,7 @@ def anything_due(games, index, at):
 
 def code_version():
     """The code on disk. sync() can bring in newer code while a run waits, and a run must not mix the two."""
-    return subprocess.run(["git", "rev-parse", "HEAD:nba", "HEAD:sim", "HEAD:picks", "HEAD:phone"], cwd=ROOT, capture_output=True, text=True).stdout
+    return subprocess.run(["git", "rev-parse", "HEAD:nba", "HEAD:sim", "HEAD:feeds", "HEAD:picks", "HEAD:phone"], cwd=ROOT, capture_output=True, text=True).stdout
 
 
 def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version=lambda: "", idle=lambda: None, failed=None):

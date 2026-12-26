@@ -58,9 +58,10 @@ def test_nfl_lines_are_the_same():
 
 
 def test_nba_lines_and_prices_are_the_same():
-    at, board = feed.board()
-    mine = saved.nba_board(saved.current(PROPS, GAMES))
+    at, mine = feed.board()
     assert at == PROPS["updated"]
+    # The NBA simulator's own reader from before it used records, kept as the reference.
+    board = {int(k): {(int(x["id"]), x["stat"]): x for x in g["lines"] if str(x.get("id", "")).isdigit()} for k, g in PROPS["games"].items() if g["lg"] == "nba"}
     for game, entries in board.items():
         for key, x in entries.items():
             if x.get("line") is None and not x.get("alts"):
