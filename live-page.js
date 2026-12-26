@@ -108,8 +108,8 @@ var LiveCard = (() => {
   function winHtml(game, teams, win, id) {
     const w = win?.findLast(x => x.id === id) || win?.at(-1);
     if (!w) return "";
-    const home = Math.round(w.home * 1000) / 10, tie = Math.round((w.tie || 0) * 1000) / 10, away = Math.round((100 - home - tie) * 10) / 10, lead = home >= away ? 0 : 1, say = v => v.toFixed(1) + "%";
-    return `<div class="lcWin"><span>ESPN win chance</span>${badge(teams[lead])}<b>${say(lead ? away : home)}</b><span class="lcOther">${esc(teams[1 - lead].abbr)} ${say(lead ? home : away)}</span><div class="lcBar" role="img" aria-label="${esc(teams[1].abbr)} ${say(away)}, ${esc(teams[0].abbr)} ${say(home)}, from ESPN"><i style="width:${away}%;background:${color(teams[1])}"></i><i style="width:${home}%;background:${color(teams[0])}"></i></div></div>`;
+    const home = Math.round(w.home * 1000) / 10, tie = Math.round((w.tie || 0) * 1000) / 10, away = Math.round((100 - home - tie) * 10) / 10, lead = home >= away ? 0 : 1, say = v => v.toFixed(1) + "%", odds = typeof Odds === "undefined" ? require("./odds.js") : Odds;
+    return `<div class="lcWin"><span>Fair to win, ESPN</span>${badge(teams[lead])}${odds.html((lead ? away : home) / 100)}<span class="lcOther">${esc(teams[1 - lead].abbr)} ${odds.text((lead ? home : away) / 100)}</span><div class="lcBar" role="img" aria-label="${esc(teams[1].abbr)} ${say(away)}, ${esc(teams[0].abbr)} ${say(home)}, from ESPN"><i style="width:${away}%;background:${color(teams[1])}"></i><i style="width:${home}%;background:${color(teams[0])}"></i></div></div>`;
   }
   function paint(host, model, i, { game, teams, win, time }, move) {
     const p = model.items[i], head = model.head(i), last = i === model.items.length - 1, where = model.where(i), w = Math.floor(host.clientWidth - 2 * parseFloat(getComputedStyle(host).paddingLeft));

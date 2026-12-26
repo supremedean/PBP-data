@@ -18,7 +18,7 @@ for (const [width, height] of [[320, 700], [390, 844], [1280, 900]]) {
     const bad = await page.evaluate(() => { const out = [], v = document.getElementById("tennisView"); if (v.scrollWidth > innerWidth + 1) out.push("wider than the screen"); for (const e of v.children) if (e.getBoundingClientRect().right > innerWidth + 1) out.push("sticks out: " + e.className); if (/undefined|NaN|\[object/.test(v.innerText)) out.push("broken text: " + v.innerText.match(/.{30}(undefined|NaN|\[object).{20}/s)?.[0]); for (const b of v.querySelectorAll("button:not(.tnName)")) if (b.getBoundingClientRect().height < 43) out.push("small button " + b.textContent); return out; });
     assert.deepEqual(bad, [], `${name} at ${width}px`); if (shots) await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: false });
   };
-  await page.goto(site + "#nba"); await page.locator(phone ? "#phoneTabs [data-go=tennis]" : "#leagueBtnTennis").click();
+  await page.goto(site); await page.click("#phoneTabs [data-go=scores]"); await page.click("#leagueBtnTennis");
   await ready(".tnMatch, #tennisView .smCard"); await check("today"); assert.equal(await page.evaluate(() => location.hash), "#tennis");
   await page.goto(site + "#tennis/day/2026-09-10"); await page.reload(); await ready(".tnPct:not(:empty)"); await check("day");
   await page.locator("[data-sex=wta]").click(); assert.ok(!/Men ·/.test((await text("#tennisView")).replace(/Women/g, ""))); await page.locator("[data-sex=all]").click();
@@ -31,7 +31,7 @@ for (const [width, height] of [[320, 700], [390, 844], [1280, 900]]) {
   await page.locator("[data-top=players]").click(); await ready("#tnFind"); await check("players"); await page.fill("#tnFind", "swiatek"); await page.waitForFunction(() => /Nobody/.test(document.getElementById("tennisView").innerText)); await page.locator("[data-tour=wta]").click(); await page.waitForFunction(() => /Swiatek|Świątek/.test(document.getElementById("tennisView").innerText));
   live = true; await page.goto("about:blank"); await page.goto(site + "#tennis/day/2026-09-13"); await ready(".tnLive"); await check("live"); await page.locator(".tnMatch.on").first().click(); await ready(".smWinText"); await check("live-match"); live = false;
   // Leaving the tab, and the league buttons from it.
-  await page.locator(phone ? "#phoneTabs [data-go=nba]" : "#leagueBtnNba").click(); assert.ok(await page.evaluate(() => tennisView.classList.contains("hidden") && !document.body.classList.contains("onTennis") && !scoreboardView.classList.contains("hidden")));
+  await page.click("#leagueBtnNba"); assert.ok(await page.evaluate(() => tennisView.classList.contains("hidden") && !document.body.classList.contains("onTennis") && !scoreboardView.classList.contains("hidden")));
   assert.deepEqual(errors, []); console.log(`${width}px: every tennis page works`); await page.close();
 }
 await browser.close();

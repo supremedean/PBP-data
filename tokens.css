@@ -1,0 +1,17 @@
+/* Every color, size and space on the site. Yellow (--now) only means live or right now. Green and red only mean hit and miss.
+   Amber (--warn) marks a gap in the clock, a stamp we don't trust, or news to check. Everything else is ink or a team's color. */
+@font-face{font-family:Archivo;src:url(fonts/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{
+ color-scheme:light;
+ --bg:#e6ecec;--surface:#fbfcfb;--surface-2:#eef3f2;--line:#cfdad9;--rule:#b0c1c1;--ink:#17262b;--muted:#4c6067;--accent:#0b5a70;--action:#1b3036;--on:#fff;--soft:#dbe7e8;
+ --board:#1b3036;--board-2:#294249;--board-line:#3b555c;--board-ink:#f2f6f5;--board-muted:#b3c6c9;
+ --now:#ffc72c;--now-ink:#17262b;--hit:#0a704f;--miss:#b3263f;--warn:#8a4a00;--warn-line:#d98a1f;--warn-bg:#fbecd4;
+ --font:Archivo,system-ui,sans-serif;--narrow:80%;--t1:12px;--t2:13px;--t3:15px;--t4:18px;--t5:24px;--t6:34px;
+ --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:36px;--radius:6px;--tap:48px;--shadow:0 10px 30px #0d1f2433;--tabs:0px;
+}
+.afterDark{
+ color-scheme:dark;
+ --bg:#101b1f;--surface:#18272c;--surface-2:#203238;--line:#31464c;--rule:#48626a;--ink:#eef4f3;--muted:#a9bdc0;--accent:#8fd3e6;--action:#e4eeee;--on:#13242a;--soft:#263d44;
+ --board:#0b1417;--board-2:#1c2e34;--board-line:#2f444a;
+ --hit:#5fdcae;--miss:#ff94a4;--warn:#ffc27a;--warn-line:#d98a1f;--warn-bg:#3a2c17;--shadow:0 10px 30px #0009;
+}
