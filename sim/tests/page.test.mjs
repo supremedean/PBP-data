@@ -275,6 +275,38 @@ test("who's out: how long, both records, and how few games they rest on", () => 
   }
 });
 
+test("weeks and days get their own tabs, and the next one appears by itself", () => {
+  const club = (abbr, score = 0) => ({ abbr, name: abbr, color: "#112233", score });
+  const game = (id, startUtc, week, statusName = "STATUS_SCHEDULED") => ({ id, startUtc, week, statusName, statusText: "", home: club("HOM", 21), away: club("AWY", 19) });
+  const nfl = [game("1", "2026-12-28T01:20Z", 16), game("2", "2026-12-29T01:15Z", 16), game("3", "2027-01-03T18:00Z", 17), game("4", "2027-01-10T18:00Z", 18)];
+  const all = nfl.map(g => P.fromSchedule(g, "nfl")), row = { game: "2026_16_AWY_HOM", espn: "1", season: 2026, week: 16, kickoff: "2026-12-28T01:20:00Z" };
+  const ix = { games: [row], past: { "2026-wk15": ["2026_15_AWY_HOM"] } }, at = t => P.slotsOf(ix, all, "nfl", Date.parse(t));
+  assert.deepEqual(all.map(g => g.slot), ["2026-wk16", "2026-wk16", "2026-wk17", "2026-wk18"]);
+  assert.deepEqual(at("2026-12-28T12:00Z"), { now: "2026-wk16", keys: ["2026-wk15", "2026-wk16", "2026-wk17"] });
+  assert.deepEqual(at("2026-12-29T12:00Z"), { now: "2026-wk17", keys: ["2026-wk15", "2026-wk16", "2026-wk17", "2026-wk18"] });
+  assert.equal(at("2027-02-20T12:00Z").now, "2026-wk16"); // after the season, the last week we simulated
+
+  // A West Coast game past midnight Eastern keeps its own day open until it ends.
+  const nba = s => [game("5", "2026-12-26T03:30Z", null, s), game("6", "2026-12-26T18:00Z"), game("7", "2026-12-28T00:00Z")].map(g => P.fromSchedule(g, "nba")), late = Date.parse("2026-12-26T05:30Z");
+  assert.deepEqual(P.slotsOf({ games: [] }, nba("STATUS_IN_PROGRESS"), "nba", late), { now: "2026-12-25", keys: ["2026-12-25", "2026-12-26", "2026-12-27"] });
+  assert.deepEqual(P.slotsOf({ games: [] }, nba("STATUS_FINAL"), "nba", late), { now: "2026-12-26", keys: ["2026-12-26", "2026-12-27"] });
+  assert.deepEqual(P.slotsOf({ games: [] }, [], "nba", late), { now: null, keys: [] });
+
+  assert.deepEqual(P.readHash("#sim/2026-wk17"), { league: "nfl", top: "games", game: null, player: null, slot: "2026-wk17" });
+  assert.deepEqual(P.readHash("#sim/nba/2026-12-26"), { league: "nba", top: "games", game: null, player: null, slot: "2026-12-26" });
+  assert.equal(P.readHash("#sim/2026_16_AWY_HOM").game, "2026_16_AWY_HOM");
+});
+
+test("rows show the final score next to what we had", () => {
+  const g = index.games[0], real = (home, away, statusName = "STATUS_FINAL") => P.fromSchedule({ id: g.espn, startUtc: g.kickoff, week: g.week, statusName, statusText: "Final", home: { ...g.home, score: home }, away: { ...g.away, score: away } }, "nfl");
+  const home = g.win.home > g.win.away, won = P.gameRow(g, home ? real(97, 3) : real(3, 97)), lost = P.gameRow(g, home ? real(3, 97) : real(97, 3), true);
+  assert.match(won, /<strong>97<\/strong>/); assert.match(won, /Right winner/); assert.doesNotMatch(won, /see the report|data-open/);
+  assert.match(lost, /Wrong winner/); assert.match(lost, /data-open="report"/);
+  assert.match(P.gameRow(g, real(20, 20)), /Wrong winner/); // a tie has no winner
+  assert.doesNotMatch(P.gameRow(g, real(0, 0, "STATUS_SCHEDULED")), /winner|<strong>0</);
+  assert.match(P.gameRow(null, real(0, 0, "STATUS_SCHEDULED")), /^<div.*Not simulated yet/s);
+});
+
 test("a finished game's report and final box score", () => {
   const [d] = games[0], m = d.meta, p = d.players.find(x => x.stats.PASSY?.mean > 100), x = { id: p.id, name: p.name, team: p.team, stat: "PASSY", side: "over", line: 200.5, said: 220.4, low: 140, high: 300, actual: 90, result: "lost", rank: 1, in: false, lean: { side: "over", chance: .51, result: "lost" }, book: null };
   const span = { said: 21, low: 10, high: 33, actual: 20 };
