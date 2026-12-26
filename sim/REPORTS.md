@@ -1199,7 +1199,7 @@ Built 2026-12-25. Betting tables show a price instead of a chance, for the NFL a
 
 ## Injury steps 1 to 4
 
-Built and tested 2026-12-25. Dean approved the first four injury steps of the improvement plan: each ships only if it passes its test. **Step 1 ships. Steps 2 to 4 did not pass, so the projections for players whose teammate is out, or who are coming back, are unchanged.**
+Built and tested 2026-12-25. Dean approved the first four injury steps of the improvement plan: each ships only if it passes its test. **Step 1 ships. Steps 2 to 4 did not pass. One lead found on the way, on running back carries, passed its own test and ships too.**
 
 The pass mark, set before testing, for the players each step is about: the miss drops by at least 1% and more than two standard errors, it also drops on 2024 to 2026, 77% to 83% of results land inside the 80% range, and the chances at a line get no worse. Choices were made on 2021 to 2023, leaving one season out at a time. "Miss" is the gap between the whole simulated range and what happened (CRPS). Negative is better.
 
@@ -1231,7 +1231,7 @@ None helps. The real fault is that snap ranges are too narrow in the first game 
 
 2. *The team's own games without him.* How teammates did in earlier games without the same player looked useful at first (3.9% less squared miss on carries). It adds nothing (between -0.6% and +0.3%) once the player's own recent games are counted.
 
-**One lead, tested on its own: passed, waiting for Dean's decision.** While a regular is out, a running back's recent part of his team's running back carries says more than the model lets it. The test moves his expected part by 0.47 times how far his recent parts were from what was expected (half-life 3 games, this season only), only in games where a regular back, receiver or tight end is out. Each tuning season used a number fitted on the other two. The pass mark was written before the replay.
+**One lead, tested on its own: passed, and live from the evening of December 25 at Dean's choice (PR 51).** While a regular is out, a running back's recent part of his team's running back carries says more than the model lets it. The test moves his expected part by 0.47 times how far his recent parts were from what was expected (half-life 3 games, this season only), only in games where a regular back, receiver or tight end is out. Each tuning season used a number fitted on the other two. The pass mark was written before the replay.
 
 | Running backs with a regular out | 2021 to 2023 | 2024 to 2026 |
 |---|---|---|
@@ -1298,3 +1298,24 @@ Each run asked the weather service for every 2026 game already played, 66 of its
 These are still replays of a season that has been looked at many times. 118-99 is within luck, and the simulator is aimed at the closing line, so none of this is an edge.
 
 **The correction toward the book.** Refitted on the new replay it is 0.242 (95% range 0.15 to 0.34), against 0.245 in use. A chance would move by 0.1 points on average and 0.3 at most. It was not switched: the weekly check in `picks/refit.py` decides that on live games.
+
+## Injury steps 5 to 8
+
+Tested 2026-12-26. **None passed, so nothing changes.** This was a test only.
+
+Each idea was a correction to the full replay's own projections (with the running back carries change), fitted on two of the seasons 2021 to 2023 and scored on the third. To earn a new full replay, it had to cut the squared miss of the players it affects by at least 1% and by more than two standard errors. The marks were written before any result was seen. As nothing passed, 2024 to 2026 was not looked at. Negative is better.
+
+| Step | Ideas tried | Best result |
+|---|---|---|
+| 5. First game without him, against the 2nd and 3rd, and later ones | Missing backs, receivers, tight ends, linemen and defenders, on teammates' or opponents' stats | 0.0% (targets of receivers and tight ends) |
+| 6. How good the missing lineman or defender is | His snaps, seasons in the league, draft position and contract; the first three for his likely replacement | -0.2% (z -0.8) |
+| 7. Two or more out at once | Backs, receivers and tight ends; linemen; three or more defenders | -0.8% (z -1.7), backs' carries, 587 games |
+| 8a. Injury type and the chance to play | Hamstring, ankle, knee, concussion | -0.2% log loss (z -0.8) |
+| 8b. Injury type and output when questionable or just back | The same four | -2.1% (z -0.7), backs' rushing yards, 290 games |
+
+- **Step 5.** Projections were not further off in the first game without a player than in later ones, so there is no sign that long absences are counted twice.
+- **Step 6.** Contracts came from the free nflverse file, and only deals signed in an earlier season were used. No free source grades linemen or defenders by week, so a real quality effect could still exist that these stand-ins miss.
+- **Step 7.** With two linemen out, backs ran for about 11% less than projected (z -2.2), but the size differed too much between seasons to improve the projection. Worth another look with more seasons.
+- **Step 8.** The groups are small, so only large effects would show. Practice trend through the week still can't be tested: free past data keeps only the final status. Daily changes have been saved since December 25, so it can be tested after a season.
+
+82 comparisons were made. The scripts are `g1.py`, `g2.py` and `s58.py`, next to the marks in `/mnt/project-files/sim-backtest/injuries-step4/`.
