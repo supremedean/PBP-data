@@ -22,7 +22,7 @@ SITES, HOME = picks.SITES, picks.HOME
 OVER = {"nfl": timedelta(minutes=150), "nba": timedelta(minutes=110)}   # the earliest a game can be over
 NFL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event={}"
 PLAYERS = "https://github.com/nflverse/nflverse-data/releases/download/players/players.parquet"
-FORMAT = 4    # raise it when a report gains something, and the games still in the list get theirs written again
+FORMAT = 5    # raise it when a report gains something, and the games still in the list get theirs written again
 EVEN = .005   # a sportsbook this close to 50% leans neither way
 SHOWN = 400   # games in the list the page loads
 SINGLE = {"nfl": None, "nba": ("PTS", "REB", "AST", "3PM", "STL", "BLK")}   # NBA sums like points + rebounds repeat the others, so they are left out
@@ -31,8 +31,8 @@ CALLS = 3
 LEANS = 5
 WORD = {"PASSY": "passing yards", "CMP": "completions", "ATT": "pass attempts", "PASSTD": "passing TDs", "INT": "interceptions", "RUSHY": "rushing yards", "RUSH": "carries", "RECY": "receiving yards", "REC": "catches",
         "PTS": "points", "REB": "rebounds", "AST": "assists", "3PM": "3-pointers", "STL": "steals", "BLK": "blocks"}
-TEAM = {"nfl": {"PLAYS": "plays", "PASSY": "passing yards", "ATT": "pass attempts", "RUSHY": "rushing yards", "RUSH": "carries", "SACK": "sacks taken", "TO": "turnovers", "FD": "first downs"},
-        "nba": {"FGA": "field goal attempts", "3PA": "3-point attempts", "3PM": "made 3-pointers", "FTA": "free throw attempts", "REB": "rebounds", "AST": "assists", "TOV": "turnovers"}}
+TEAM = {"nfl": {"PLAYS": "ran {} play", "PASSY": "had {} passing yard", "ATT": "threw {} pass", "RUSHY": "had {} rushing yard", "RUSH": "had {} carry", "SACK": "took {} sack", "TO": "had {} turnover", "FD": "had {} first down"},
+        "nba": {"FGA": "took {} shot", "3PA": "took {} three", "3PM": "made {} three", "FTA": "took {} free throw", "REB": "had {} rebound", "AST": "had {} assist", "TOV": "had {} turnover"}}
 
 
 # ---- what happened
@@ -92,6 +92,11 @@ def periods(head):
     return {c["homeAway"]: [whole(x.get("displayValue")) for x in c.get("linescores", [])] for c in head["competitors"]}
 
 
+def closing(s):
+    """DraftKings' last lines before the game, which ESPN keeps in the summary of a finished game. None when it has none."""
+    return picks.parse_odds({"items": s.get("pickcenter")})
+
+
 def nfl_happened(s, main, espn_ids, dressed):
     """What the report needs from ESPN's summary. espn_ids: {ESPN id: gsis id}. dressed: ESPN ids that played, or None if not known."""
     head = s["header"]["competitions"][0]
@@ -128,7 +133,7 @@ def nfl_happened(s, main, espn_ids, dressed):
         v, w = {x["name"]: x["displayValue"] for x in t["statistics"]}, side[t["team"]["id"]]
         team[w] = {"PLAYS": whole(v.get("totalOffensivePlays")), "FD": whole(v.get("firstDowns")), "TO": whole(v.get("turnovers")), "RUSH": whole(v.get("rushingAttempts")), "RUSHY": whole(v.get("rushingYards")),
                    "SACK": whole((v.get("sacksYardsLost") or "").split("-")[0]), "ATT": sum(x["ATT"] for *_, x in box[w].values()), "PASSY": sum(x["PASSY"] for *_, x in box[w].values())}
-    return {"truth": grade.Truth(score["home"], score["away"], stats, played, scorer), "team": team, "seen": seen, "minutes": {}, "box": final_box(box, zeros), "periods": periods(head)}
+    return {"truth": grade.Truth(score["home"], score["away"], stats, played, scorer), "team": team, "seen": seen, "minutes": {}, "box": final_box(box, zeros), "periods": periods(head), "closing": closing(s)}
 
 
 def read_nfl(row, main, ids):
@@ -162,7 +167,7 @@ def nba_happened(s, main):
         box[side[t]] = [[str(r["player"]), r["name"], {k: v for k, v in {"MIN": int(r["minutes"]), "TOV": r["tov"], **{k: actual(r, k) for k in SINGLE["nba"]}}.items() if v}] for r in rows]
         add = lambda *k: sum(r[x] for r in rows for x in k)
         team[side[t]] = {"FGA": add("two_a", "three_a"), "3PA": add("three_a"), "3PM": add("three_m"), "FTA": add("fta"), "AST": add("ast"), "TOV": add("tov"), "REB": add("orb", "drb")}
-    return {"truth": grade.Truth(score["home"], score["away"], stats, set(minutes)), "team": team, "seen": seen, "minutes": minutes, "box": box, "periods": periods(head)}
+    return {"truth": grade.Truth(score["home"], score["away"], stats, set(minutes)), "team": team, "seen": seen, "minutes": minutes, "box": box, "periods": periods(head), "closing": closing(s)}
 
 
 def read_nba(row, main, ids):
@@ -219,6 +224,12 @@ def count(n, one, many=None):
     return f"{n} {one if n == 1 else many or one + 's'}"
 
 
+def did(words, n):
+    """"had {} carry" with 2 gives "had 2 carries"."""
+    more = re.sub(r"y$", "ie", words) if words.endswith("carry") else words + "e" if words.endswith("pass") else words
+    return words.format(n) if n == 1 else more.format(n) + "s"
+
+
 def listed(names):
     names = list(names)
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
@@ -241,6 +252,26 @@ def props(main, saved, t):
         out.append({"id": x["player"], "name": x["name"], "team": people[x["player"]]["team"], "stat": x["stat"], "side": x["side"], "line": x["line"], **span(d, actual), "result": result, "lean": lean, "book": book, "rank": x["rank"],
                     "in": inside(d, actual), "aim": share(d, d["q"][0], d["q"][4]), "chance": expected})
     return out
+
+
+def book_lines(saved, last):
+    """The sportsbook's spread, total and moneyline for the page, with prices for both sides where we have them.
+
+    The ones saved with our picks come first. ESPN's closing lines stand in only for a game whose prices were never saved.
+    """
+    out, sides = dict.fromkeys(("spread", "total", "home_spread", "away_spread", "over", "under", "home", "away")), {"over": "under", "under": "over", "home": "away", "away": "home"}
+    for x in picks.rows_of(saved):
+        if x["kind"] in ("spread", "total", "winner"):
+            end = "_spread" if x["kind"] == "spread" else ""
+            out[x["side"] + end], out[sides[x["side"]] + end] = x["price"], x["other"]
+            if x["kind"] == "spread":
+                out["spread"] = x["line"] if x["side"] == "home" else -x["line"]
+            if x["kind"] == "total":
+                out["total"] = x["line"]
+    use = last if last and picks.fair(out["home"], out["away"]) is None else None
+    out = {k: use[k] for k in out} if use else out
+    chance = picks.fair(out["home"], out["away"])
+    return out | {"chance": chance and round(chance, 4), "source": "closing" if use else "saved"}
 
 
 FLIP = {"over": "under", "under": "over"}
@@ -326,16 +357,16 @@ def why(x, main, happened, league):
         need, work = p["stats"].get(by, {}).get("mean"), t.stats.get((x["id"], by))
     if not need or work is None:
         return ""
-    said = f"{x['name']} had {count(x['actual'], WORD[x['stat']].removesuffix('s'), WORD[x['stat']])} and we expected {amount(x['said'])}. "
+    said = f"{x['name']} had {count(x['actual'], WORD[x['stat']].removesuffix('s'), WORD[x['stat']])}. We expected {amount(x['said'])}. "
     if work <= 0 or x["actual"] <= 0:
-        return said + f"{x['name']} {verb} {count(int(work), one, 'passes' if one == 'pass' else None)}, and we expected {amount(need)}."
+        return said + f"{x['name']} {verb} {count(int(work), one, 'passes' if one == 'pass' else None)}. We expected {amount(need)}."
     volume, made = math.log(work / need), math.log(x["actual"] / work / (x["said"] / need))
     up, d = x["actual"] > x["said"], 2 if league == "nba" else 1
     each = f"{rate} ({x['actual'] / work:.{d}f} against our {x['said'] / need:.{d}f})"
     more = f"{did} ({work:.0f} against our {amount(need)})"
     # Only a cause that pushed the same way as the miss explains it.
     a, b = (abs(v) if (v > 0) == up else 0 for v in (volume, made))
-    return said + ("The miss was mostly " + more if a > 2 * b else "The miss was mostly " + each if b > 2 * a else f"The miss was both {more} and {each}") + "."
+    return said + ("Most of the miss came from " + more if a > 2 * b else "Most of the miss came from " + each if b > 2 * a else f"The miss came from both {more} and {each}") + "."
 
 
 def a_chance(p):
@@ -344,49 +375,51 @@ def a_chance(p):
 
 
 def notes(main, saved, happened, rows, worst, league):
-    """[title, text] pairs. Each states something counted from the files, never a guess about why a game went as it did."""
+    """[title, text] pairs. Each states something counted from the files, never a guess about why a game went as it did.
+
+    Short sentences with one idea each, and real numbers instead of words like "about what we expected" (Dean's ask)."""
     m, t, out = main["meta"], happened["truth"], []
     H, A, margin, total = m["home"]["name"], m["away"]["name"], t.home - t.away, t.home + t.away
     won = "home" if margin > 0 else "away"
     if margin:
         d = main["margin"]
         big = share(d, low=margin) if margin > 0 else share(d, high=margin)
-        out.append(["The winner", f"We gave the {m[won]['name']} {a_chance(main['win'][won])}, and they won by {abs(margin)}. They won by that much or more in {percent(big)} of our sims."])
+        out.append(["The winner", f"We gave the {m[won]['name']} {a_chance(main['win'][won])} to win. They won by {abs(margin)}. A win by {abs(margin)} or more came up in {percent(big)} of our sims."])
     else:
-        out.append(["The winner", f"The game ended in a tie, which happened in {percent(main['win']['tie'])} of our sims."])
+        out.append(["The winner", f"The game ended in a tie. That happened in {percent(main['win']['tie'])} of our sims."])
     d = main["total"]
     low = total < d["mean"]
     tail = share(d, high=total) if low else share(d, low=total)
-    out.append(["Scoring", f"The teams scored {total} points and our average was {amount(d['mean'])}. {percent(tail).capitalize()} of our sims had that {'few' if low else 'many'} or {'fewer' if low else 'more'}{', so this was an unusual game for us' if tail < .1 else ', so this was within our normal range'}."])
+    out.append(["Scoring", f"The teams scored {total} points. We expected {amount(d['mean'])}. A total of {total} or {'less' if low else 'more'} came up in {percent(tail)} of our sims{', so this was an unusual game for us' if tail < .1 else ''}."])
     if len(happened["periods"]["home"]) > 4:
-        out.append(["Overtime", f"The game went to overtime, which adds to everyone's numbers. That happened in {percent(main['win']['overtime'])} of our sims."])
+        out.append(["Overtime", f"The game went to overtime. That adds to everyone's numbers. It happened in {percent(main['win']['overtime'])} of our sims."])
     # Team numbers outside the range, the most surprising first. Attempts and yards of one kind go together, so a team gets one of each kind.
     odd = []
     for w in ("away", "home"):
         for k, word in TEAM[league].items():
             d, v = main["team"][w].get(k), happened["team"].get(w, {}).get(k)
             if d and v is not None and not inside(d, v):
-                odd.append((min(share(d, high=v), share(d, low=v)), f"The {m[w]['name']} had {v} {word}, and we expected {amount(d['mean'])} (80% range {d['q'][0]} to {d['q'][4]})."))
+                odd.append((min(share(d, high=v), share(d, low=v)), f"The {m[w]['name']} {did(word, v)}. We expected {amount(d['mean'])}, with an 80% range of {d['q'][0]} to {d['q'][4]}."))
     n = sum(1 for w in ("away", "home") for k in TEAM[league] if k in main["team"][w] and k in happened["team"].get(w, {}))
     if odd:
-        out.append(["Team numbers", " ".join(text for _, text in sorted(odd)[:3]) + f" In all, {n - len(odd)} of {n} team numbers landed in our 80% ranges."])
+        out.append(["Team numbers", "\n".join([text for _, text in sorted(odd)[:3]] + [f"{n - len(odd)} of the {n} team numbers we checked landed in our 80% ranges."])])
     elif n:
         out.append(["Team numbers", f"All {n} team numbers we checked landed in our 80% ranges."])
-    if text := " ".join(filter(None, (why(x, main, happened, league) for x in worst))):
+    if text := "\n".join(filter(None, (why(x, main, happened, league) for x in worst))):
         out.append(["The biggest player misses", text])
     # Who was listed out before the game but shows up in the box score.
     gone = {w: (m.get("inactives") or {}).get(w, []) if league == "nfl" else [o["name"] for o in m.get("out", []) if o["team"] == w] for w in ("away", "home")}
     wrong = [f"{n} ({m[w]['abbr']})" for w in gone for n in gone[w] if plain(n) in happened["seen"].get(w, ())]
     if wrong:
-        out.append(["Wrong absences", f"{listed(wrong)} {'was' if len(wrong) == 1 else 'were'} listed as out when we ran the simulation but played. Our run left them out, so its projections didn't allow for them."])
+        out.append(["Wrong absences", f"{listed(wrong)} played after being listed as out. Our run left {'that player' if len(wrong) == 1 else 'them'} out."])
     missing = sorted({x["name"] for x in picks.rows_of(saved) if x["kind"] == "prop" and x["player"] not in t.played})
     if missing:
-        out.append(["Didn't play", f"{listed(missing)} had a line but {'has' if len(missing) == 1 else 'have'} no result in the box score, so {'that player is' if len(missing) == 1 else 'they are'} not counted here."])
+        out.append(["Didn't play", f"{listed(missing)} had a line but no result in the box score. We left {'that player' if len(missing) == 1 else 'them'} out of the counts."])
     td = sorted((x for x in picks.rows_of(saved) if x["kind"] == "first_td"), key=lambda x: -x["sim"])
     if td and t.first != "unknown":
         i = next((i for i, x in enumerate(td) if x["player"] == t.first), None)
-        out.append(["First touchdown", "Nobody scored a touchdown." if t.first is None else f"{td[i]['name']} scored it. We gave that {a_chance(td[i]['sim'])}, number {i + 1} of the {len(td)} players we listed." if i is not None
-                    else f"{t.first.removeprefix('other|') if t.first.startswith('other|') else 'A player'} scored it, and wasn't on our list of players."])
+        out.append(["First touchdown", "Nobody scored a touchdown." if t.first is None else f"{td[i]['name']} scored it. We gave that {a_chance(td[i]['sim'])}. That was number {i + 1} of the {len(td)} players on our list." if i is not None
+                    else f"{t.first.removeprefix('other|') if t.first.startswith('other|') else 'A player'} scored it. That player wasn't on our list."])
     over, decided = sum(x["actual"] > x["line"] for x in rows), sum(x["actual"] != x["line"] for x in rows)
     if decided:
         out.append(["Overs and unders", f"Overs won {over} of {decided} props in this game."])
@@ -394,13 +427,10 @@ def notes(main, saved, happened, rows, worst, league):
 
 
 def headline(main, t):
-    """One line for the list of games."""
-    margin, total, d = t.home - t.away, t.home + t.away, main["total"]
+    """What we picked and whether it was right, in one sentence. The page adds the score and the one we expected."""
     liked = "home" if main["win"]["home"] >= main["win"]["away"] else "away"
-    right = None if not margin else (margin > 0) == (liked == "home")
-    points = "about the points we expected" if d["q"][1] <= total <= d["q"][3] else "fewer points than we expected" if total < d["mean"] else "more points than we expected"
-    said = "The game ended in a tie" if right is None else f"Our favorite, the {main['meta'][liked]['name']}, {'won' if right else 'lost'}"
-    return f"{said}, with {points}."
+    end = "the game ended in a tie" if t.home == t.away else "they won" if (t.home > t.away) == (liked == "home") else "they lost"
+    return f"We picked the {main['meta'][liked]['name']} to win and {end}."
 
 
 # ---- one report
@@ -424,7 +454,7 @@ def report(row, main, saved, happened, at, graded=()):
     return {"schema": 1, "sample": False, "league": league, "game": row["game"], "espn": row["espn"], "kickoff": saved["kickoff"], "as_of": m["as_of"], "sims": m["sims"], "how": saved["how"], "built": iso(at), "source": "official" if graded else "espn",
             "home": m["home"], "away": m["away"], "final": {"home": t.home, "away": t.away, "overtime": len(happened["periods"]["home"]) > 4}, "headline": headline(main, t),
             "favorite": {"side": liked, "chance": main["win"][liked], "won": None if t.home == t.away else (t.home > t.away) == (liked == "home")},
-            "score": {**{w: span(main["score"][w], v) for w, v in (("away", t.away), ("home", t.home))}, "total": span(main["total"], t.home + t.away)}, "bets": bets, "props": tally(rows) if rows else None,
+            "score": {**{w: span(main["score"][w], v) for w, v in (("away", t.away), ("home", t.home))}, "total": span(main["total"], t.home + t.away)}, "lines": book_lines(saved, happened.get("closing")), "bets": bets, "props": tally(rows) if rows else None,
             "leans": leans(main, saved, t), "best": slim(best), "worst": slim(worst), "team": {w: {k: span(main["team"][w][k], v) for k, v in happened["team"].get(w, {}).items() if k in main["team"][w]} for w in ("away", "home")}, "box": happened["box"], "periods": happened["periods"], "notes": notes(main, saved, happened, rows, worst, league), "players": slim(rows)}
 
 

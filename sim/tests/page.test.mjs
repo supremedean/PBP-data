@@ -320,15 +320,20 @@ test("a finished game's report and final box score", () => {
   assert.match(box, /<b>90<\/b><small>\d+<\/small>/); assert.match(box, /New Guy.*?<b>8<\/b><small>—<\/small>/s);
   assert.match(html, /OVER 200\.5.*?Chance 61%, book 50%.*?<b>90<\/b>.*?Lost.*?UNDER 200\.5.*?Didn't play/s); assert.match(html, /worked out afterwards by the same rule/); assert.match(html, /Closest calls and biggest misses/); assert.ok(!P.reportHtml({ ...r, worst: [] }, d).includes("biggest misses"));
   // Who we expected to win stands apart from the bets we liked for their price, so an underdog's moneyline can't be read as our winner.
-  const close = { ...d, margin: { ...d.margin, q: [-11, -4, 4, 11, 20] }, total: { ...d.total, q: [23, 31, 39, 46, 55] } }, H = m.home.abbr, A = m.away.abbr;
+  const score = { ...r.score, home: { ...span, said: 21.5 }, away: { ...span, said: 17.5 } }, H = m.home.abbr, A = m.away.abbr;
   const spread = { kind: "spread", side: "away", line: 3.5, price: -102, chance: .4988, book: .4836, result: "lost" }, total = { kind: "total", side: "under", line: 40.5, price: -110, book: .51, chance: .513, result: "won" }, dog = { kind: "winner", side: "away", line: null, price: 170, book: .356, chance: .379, result: "lost" };
-  const said = P.reportHtml({ ...r, bets: [spread, total, dog] }, close), order = [`${A} moneyline +170`, `${A} +3.5 −102`, "UNDER 40.5 −110"].map(t => said.indexOf(t));
-  assert.ok(said.includes(`Who we expected to win</h2><table class="smPicked"><tbody><tr><th scope="row">${m.home.name}<small>60% to win, ${H} by 4</small></th><td><span class="smEnded won">Right`)); assert.ok(!said.includes(" to win<small>"));
+  const said = P.reportHtml({ ...r, score, bets: [spread, total, dog] }, d), order = [`${A} moneyline +170`, `${A} +3.5 −102`, "UNDER 40.5 −110"].map(t => said.indexOf(t));
+  assert.ok(said.includes(`We expected the <b>${m.home.name}</b> to win. <span class="smEnded won">Right`)); assert.ok(!said.includes(" to win<small>"));
   assert.ok(order.every((v, i) => v > (order[i - 1] ?? 0)), "the biggest gap first"); assert.match(said, /needs 37\.0% to break even.*?37\.9%<\/td><td>35\.6%/);
   assert.ok(said.includes(`we expected ${H} to win. We gave it 37.9% and the book gave it 35.6%, so we liked its price.`)); assert.ok(said.includes(`our score had ${H} by 4, but this still came in on 49.9% of our sims. The book gave it 48.4%`));
-  assert.ok(!P.reportHtml({ ...r, bets: [{ ...spread, line: 4.5 }] }, close).includes("our score had")); assert.match(P.reportHtml({ ...r, favorite: { ...r.favorite, won: false } }, close), /Wrong/);
+  assert.ok(!P.reportHtml({ ...r, score, bets: [{ ...spread, line: 4.5 }] }, d).includes("our score had")); assert.match(P.reportHtml({ ...r, score, favorite: { ...r.favorite, won: false } }, d), /Wrong/);
+  // The sportsbook's lines next to ours, and how each ended: 20-13 to the home team.
+  const lines = { spread: -7.5, total: 33, home_spread: -110, away_spread: -110, home: -320, away: 260, over: -105, under: -115, chance: .733, source: "saved" }, versus = l => P.reportHtml({ ...r, score, lines: { ...lines, ...l } }, d).split("Biggest edges")[0];
+  assert.match(versus({}), new RegExp(`${H} 73\\.3%<small>${A} \\+260</small><small>${H} −320</small></td><td>${H} 60\\.0%</td><td><b>${H} won</b><small>20–13</small>`));
+  assert.ok(versus({}).includes(`<b>${H} by 7</b><small>${A} +7.5 covered</small>`)); assert.match(versus({}), /<b>33<\/b><small>Push/); assert.match(versus({}), /We agreed with the sportsbook on the winner.*?Our margin was 3\.5 points better for .*? and our total was 6\.0 points higher/);
+  assert.match(versus({ chance: .45, source: "closing" }), /We saw it differently.*?closing lines, from ESPN/s); assert.ok(!/undefined|NaN|null/.test(versus({ home: null, away: null, chance: null, over: null })));
   // Without saved prices there is no edge to show, and the pick to win would only repeat the favorite.
-  const bare = P.reportHtml({ ...r, bets: [spread, { ...dog, side: "home" }].map(b => ({ ...b, price: null, book: null })) }, close);
+  const bare = P.reportHtml({ ...r, score, bets: [spread, { ...dog, side: "home" }].map(b => ({ ...b, price: null, book: null })) }, d);
   assert.match(bare, /Our spread and total picks/); assert.ok(!/moneyline|Biggest edges|Book<\/th>/.test(bare.split("Closest calls")[0]));
   // The sportsbook's lean, and why it is missing.
   assert.match(html, /It's blank here because no free source has NFL prop prices/);
