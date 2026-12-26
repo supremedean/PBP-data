@@ -132,3 +132,4 @@
 .smWinText{flex-wrap:wrap}.smWinText .price b,.smTeam .price b{font-size:18px}.smTeam .price small{display:inline}
 .sim td .price small{display:block}
 .sim table.smFirsts th:first-child{width:40%}.sim .smPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
+.sim .smFirsts .price small,.smFirsts .price small{display:inline}.smFirsts td{white-space:nowrap}
