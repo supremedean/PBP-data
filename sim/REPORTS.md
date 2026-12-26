@@ -1497,3 +1497,49 @@ A side that wins 60% of the time is no edge if it costs -160.
 - The gain from splitting is below the bar the weekly refit uses (2.5 standard errors on later games), so this switch was made by hand and is logged that way in `data/picks/nfl/versions.jsonl`.
 - An earlier test of a correction for every single stat missed its mark. This is one split, with a reason behind it.
 - The Track record page still shows the replayed weeks with the single correction. Live weeks use whatever each pick was published with.
+
+## Blending in a second model of who gets the ball, and pass lean after a quarterback change
+
+Tested 2026-12-26. The marks were written before any result, in `/mnt/project-files/sim-backtest/blend/pass-marks.md`. The baseline is `injuries-step4/rb-carries/`. Negative is better.
+
+### The blend: passed, so it ships
+
+The harsh review found that averaging the engine with a simpler model for each stat came closer than either. Averaging finished projections would break team totals, the links between players and the visitors' own re-run. So the second model (`sim/models/split.py`, boosted trees) predicts only each back's, receiver's and tight end's part of his team's targets and carries. Half of the engine's expected part now comes from it. The game is then played as before, so every total still adds up. Projected playing time does not change.
+
+In the test, the trees were trained only on seasons before the one being scored. The weight is a plain half, not a fitted number.
+
+| Mark | Needed | Result |
+|---|---|---|
+| Miss on targets, catches, receiving yards, carries and rushing yards together, 2021-23 | At least 0.5% less, z -2.5 | -0.54% (z -6.3), just over the line. Met |
+| None of the five worse, 2021-23 | By more than 1 standard error | All five better. Met |
+| The same, 2024-25 and 2026 each | Less; together z -2 | -0.68% and -0.64%; together -0.67% (z -7.9). Met |
+| Results inside the 80% range | 77% to 83% | 79.7% to 82.8%. Met |
+| Chances at a line (Brier) | No worse | Made-up lines 0.21980 to 0.21909 in 2021-23 and 0.22118 to 0.21982 in 2024-26. Real 2026 lines 0.25443 to 0.25382 (z -1.7). Met |
+| Quarterback stats and team scores | No worse by more than 2 standard errors | Largest is home scores in 2026, +0.58% (z 1.5). Met |
+| Visitors' re-run, and a run before the inactive list | Work | Met |
+
+| Miss, new against old | Targets | Catches | Receiving yards | Carries | Rushing yards |
+|---|---|---|---|---|---|
+| 2021-23 | -0.7% | -0.6% | -0.4% | -0.5% | -0.1% |
+| 2024-26 | -0.8% | -0.7% | -0.6% | -0.9% | -0.4% |
+
+- **It makes projections a little sharper. It does not show better bets.** After the correction toward the book, 2026's real lines moved from 0.24622 to 0.24600 (z -0.8) for catches, passing touchdowns and interceptions, and from 0.24907 to 0.24910 (z 0.4) for everything else.
+- **Changes are small.** For players projected for 30 or more receiving yards, the average change is 2 yards.
+- **2024 to 2026 has been seen many times,** so live weeks are the real test.
+- **The correction is unchanged.** Refitted on the new projections, trust would be 0.45 instead of 0.41 for the first group and 0.16 either way for the rest. `trust.json` and `data/sim/backtest/props-2026.parquet` stay as they are, and the weekly rule decides.
+- **The live model trains on slightly more than the test did,** because it also sees this season's finished games. For one 2025 game its predictions matched the test's closely (correlation above 0.99).
+- **It needs one new free package, LightGBM,** in `sim/requirements.txt`, and adds a few seconds per game. `TREE_PART = 0` in `sim/models/usage.py` takes it out of the projections.
+
+### Pass lean after a quarterback change: failed, so nothing ships
+
+**First gate: passed.** In the first game after an in-season change of starter, teams passed less than the engine's team numbers expected: -0.142 on the logit scale in 2021-23 (188 team games, z -4.7) and -0.121 in 2016-20 (220 team games, z -3.9), seasons nobody had used for this.
+
+**Second gate, full replay, 2021-23: failed.** Lowering the lean made projections no better on the teams that changed.
+
+| Miss, new against old | 2021 | 2022 | 2023 | Together | Needed |
+|---|---|---|---|---|---|
+| Starter's attempts and backs' carries | +2.1% | -1.4% | +0.5% | +0.3% (z 0.5) | -0.5%, z -2 |
+
+The average did improve: attempts went from 1.6 too many to 0.1. But the misses on single games are far larger than that, and the shift made as many of them worse as better. The habit is real and too small to help. 2024 to 2026 was not run.
+
+Scripts, both replays and the quarterback patch are in `/mnt/project-files/sim-backtest/blend/`. The blend's replay is the baseline for later tests once it is live.
