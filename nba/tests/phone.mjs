@@ -16,8 +16,9 @@ await Promise.all([320, 390].map(async width => {
     return out;
   }), [], `${name} at ${width}px`);
   await page.goto(url + "#sim"); await page.waitForSelector(".sim [data-league=nba]");
-  await tap("[data-league=nba]"); await page.waitForSelector(".sim [data-game^=nba-]"); await fits("games");
+  await tap("[data-league=nba]"); await page.waitForSelector(".sim [data-league=nba][aria-pressed=true]");
   assert.equal(new URL(page.url()).hash, "#sim/nba");
+  await tap("[data-slot='2027-01-09']"); await page.waitForSelector(".sim [data-game^=nba-]"); await fits("games");   // the made-up games' own day
   await tap("[data-game^=nba-]"); await page.waitForSelector(".sim [data-chart=joint] svg"); await fits("game");
   assert.equal(await page.locator(".sim [data-tab=yours]").count(), 0);
   await tap("[data-tab=box]"); await page.waitForSelector(".sim [data-player]"); await fits("box"); await tap("[data-mode=range]"); await fits("ranges");
