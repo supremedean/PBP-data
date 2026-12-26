@@ -5,7 +5,8 @@
     python -m sim.live --minutes 320 --publish  stay for the pregame runs in the next 320 minutes, and push each result
 
 GitHub often starts scheduled runs hours late, so a run that finds a pregame time in the next 11 hours waits for it instead of
-relying on another start. It waits for a daily or evening run in the next 5 hours too. Only --publish touches git.
+relying on another start. It waits for a daily or evening run in the next 5 hours too. While it waits it reads the news every 10 minutes,
+and simulates only the games whose players' availability changed. Only --publish touches git.
 """
 import argparse
 import json
@@ -19,6 +20,8 @@ import zlib
 from datetime import datetime, timedelta
 from multiprocessing import get_context
 from pathlib import Path
+
+from news import changes, effects
 
 from . import lists, plan, prices
 from .timeutil import UTC, iso, utc
@@ -293,6 +296,7 @@ def publish_games(rows):
 
     def change():
         news.note("nfl", rows, OUT, DATA)
+        effects.record("nfl", rows, OUT, DATA)
         copy(OUT, DATA, rows)
         picks.publish("nfl", rows, odds)
         # Our sightings of lines and injuries were dropped by the reset, so look again on top of the newest files.
@@ -318,8 +322,8 @@ def start_site_job(at, run=sh):
 
 
 def start_first_td(jobs, run=sh):
-    """Starts the first touchdown model after a pregame run, because GitHub's own scheduled starts can come after kickoff."""
-    if not any(j.kind == "pregame" for j in jobs):
+    """Starts the first touchdown model after a pregame run or one for news, because GitHub's own scheduled starts can come after kickoff."""
+    if not any(j.kind in ("pregame", "news") for j in jobs):
         return False
     try:
         run("gh", "workflow", "run", FIRST_TD_JOB, "--ref", "main", timeout=60)
@@ -339,25 +343,25 @@ def start_watch(run=sh):
 
 def code_version():
     """The code on disk. sync() can bring in newer code while a run waits, and a run must not mix the two."""
-    return subprocess.run(["git", "rev-parse", "HEAD:sim", "HEAD:feeds", "HEAD:picks", "HEAD:phone"], cwd=ROOT, capture_output=True, text=True).stdout
+    return subprocess.run(["git", "rev-parse", "HEAD:sim", "HEAD:feeds", "HEAD:picks", "HEAD:phone", "HEAD:news"], cwd=ROOT, capture_output=True, text=True).stdout
 
 
-def loop(minutes, work, state, clock=now, sleep=time.sleep, idle=lambda at: None, version=lambda: "", failed=None):
+def loop(minutes, work, state, clock=now, sleep=time.sleep, idle=lambda at: None, version=lambda: "", failed=None, news=None):
     """Does what is due, then waits for the next pregame time, and does any daily or evening run that comes up on the way.
 
     work(jobs) returns the games that worked. state(now) returns the plan's games. GitHub ends a job after six hours, so
     when the next pregame time is too late for this run, it waits until a fresh run could reach it and returns True: start one.
     It also returns True when the code changed while it waited. idle(now) is called every half hour of waiting.
-    `failed` counts the tries that failed, by game and planned time.
+    `failed` counts the tries that failed, by game and planned time. news(now) returns the changes for plan.due, read again every 10 minutes.
     """
-    end, began = clock() + timedelta(minutes=minutes), version()
-    failed = {} if failed is None else failed
+    end, began, began_at = clock() + timedelta(minutes=minutes), version(), clock() - CHECK
+    failed, rested = {} if failed is None else failed, began_at
     while True:
         games = state(clock())
         if version() != began:
             print("the code changed, so a fresh run takes over", flush=True)
             return True
-        jobs = [j for j in plan.due(games, clock()) if failed.get((j.espn, j.slot), 0) < TRIES]
+        jobs = [j for j in plan.due(games, clock(), news(clock()) if news else None) if failed.get((j.espn, j.slot), 0) < TRIES]
         if jobs:
             try:
                 good = work(jobs)
@@ -385,17 +389,20 @@ def loop(minutes, work, state, clock=now, sleep=time.sleep, idle=lambda at: None
         stop = planned if planned < until and planned + MARGIN <= end else until
         if stop > at:
             print(f"waiting until {iso(stop)}, for the run planned at {iso(ahead)}", flush=True)
-        while (left := stop - clock()) > timedelta(0):
-            idle(clock())
+        look = min(stop, clock() + changes.LOOK) if news else stop
+        while (left := look - clock()) > timedelta(0):
+            if not news or clock() >= rested + CHECK:
+                idle(clock())
+                rested = clock()
             sleep(min(left, CHECK).total_seconds())
-        if stop == until and not here:
+        if look == stop == until and not here:
             return True
 
 
-def anything_due(games, at):
+def anything_due(games, at, news=None):
     """Whether a run starting now has something to simulate or a planned time to wait for."""
     ahead, planned = plan.next_pregame(games, at), plan.next_planned(games, at)
-    return bool(plan.due(games, at)) or bool(ahead and ahead - at <= REACH) or bool(planned and planned - at <= NEAR)
+    return bool(plan.due(games, at, news)) or bool(ahead and ahead - at <= REACH) or bool(planned and planned - at <= NEAR)
 
 
 def main():
@@ -409,7 +416,8 @@ def main():
     a = ap.parse_args()
     if a.anything_due:
         at = now()
-        return print(f"work={'true' if plan.LIVE and anything_due(plan.games(at, read_index(DATA)), at) else 'false'}")
+        index = read_index(DATA)
+        return print(f"work={'true' if plan.LIVE and anything_due(plan.games(at, index), at, changes.safe('nfl', index['games'], DATA, at)) else 'false'}")
     if a.publish:
         only_in_actions()
     folder = DATA if a.publish else OUT
@@ -448,7 +456,8 @@ def main():
         start_site_job(at)
         start_watch()
     failed = {}
-    again = loop(a.minutes, work, state, **(dict(idle=idle, version=code_version) if a.publish else {}), failed=failed)
+    told = lambda at: changes.safe("nfl", read_index(DATA)["games"], DATA, at)
+    again = loop(a.minutes, work, state, **(dict(idle=idle, version=code_version, news=told) if a.publish else {}), failed=failed)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"again={'true' if again else 'false'}\n")

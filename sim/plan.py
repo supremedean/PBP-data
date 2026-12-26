@@ -6,6 +6,7 @@ run looks at what was missed and catches up once.
     daily      8:00 am Eastern, games in the next 7 days
     injuries   8:30 pm Eastern on Wednesday, Thursday and Friday, after the injury reports
     pregame    90 and 30 minutes before kickoff. If the inactive list is not out at 90, every 10 minutes until it is
+    news       when a player who matters is newly ruled out, doubtful or back since the last run, see news/changes.py
 """
 import json
 from dataclasses import dataclass
@@ -71,14 +72,21 @@ def slots(game):
     return sorted(s for s in out if game.kickoff - AHEAD <= s[0] < game.kickoff)
 
 
-def due(games, now):
-    """One job for each game whose newest planned time has passed since its last simulation."""
+def due(games, now, news=None):
+    """One job for each game whose newest planned time has passed since its last simulation, or that has news since then.
+
+    news is {ESPN id: changes}, from news.changes.pending."""
     out = []
     for g in games:
         past = [s for s in slots(g) if s[0] <= now]
-        if now >= g.kickoff or not past or g.done and g.done >= past[-1][0]:
+        if now >= g.kickoff:
             continue
-        slot, kind = past[-1]
+        if past and not (g.done and g.done >= past[-1][0]):
+            slot, kind = past[-1]
+        elif g.done and (news or {}).get(g.espn):
+            slot, kind = max(utc(c["seen"]) for c in news[g.espn]), "news"
+        else:
+            continue
         near = g.kickoff - now
         out.append(Job(g.espn, g.kickoff, slot, kind, QUICK_SIMS if near < QUICK else FULL_SIMS, near <= REPLAY and (kind != "pregame" or not g.replay)))
     return out

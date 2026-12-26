@@ -4,7 +4,7 @@ import json
 import numpy as np
 
 from ..calibrate import distribution, trust as belief
-from . import stats as st
+from . import scenarios, stats as st
 
 SCHEMA = 1
 LEVELS = [0.1, 0.25, 0.5, 0.75, 0.9]
@@ -104,7 +104,7 @@ def build(log, sims, players, meta, lines=None, snaps=None, stages=(), steps=(),
     # A bet on someone who never takes the field is void, so each player's numbers only count the sims where they play.
     played = np.ones((len(players), sims), bool) if snaps is None else (np.asarray(snaps) > 0) | np.array([p["pos"] == "K" for p in players])[:, None]
     first, other, none = st.first_touchdown(log, sims, len(players))
-    plain, stats, raw = {k: v.mean(1) for k, v in stats.items()}, {k: v.copy() for k, v in stats.items()}, {}
+    own, plain, stats, raw = stats, {k: v.mean(1) for k, v in stats.items()}, {k: v.copy() for k, v in stats.items()}, {}
     before = {}
     for i, p in enumerate(players):
         on = played[i]
@@ -135,8 +135,12 @@ def build(log, sims, players, meta, lines=None, snaps=None, stages=(), steps=(),
                 if (p["id"], s) in lines:
                     moves.append(r((stats[s][i].mean() - plain[s][i]) / played[i].mean(), 2))
         why["players"] = {k: {s: m for s, m in v.items() if len(m) > 1} for k, v in why["players"].items()}
+    spot = {p["id"]: i for i, p in enumerate(players)}
+    # A backup quarterback's chance to play is his starter leaving the game, not a doubt about him. They have no snap share.
+    regular = {p["id"] for p in out if (p.get("snap_share") or {}).get("projected", 0) >= .25}
+    doubt = scenarios.build(out, {p["id"]: played[spot[p["id"]]] for p in out}, {p["id"]: {s: own[s][spot[p["id"]]] for s in p["stats"]} for p in out}, regular)
     return {
-        "schema": SCHEMA, "sample": sample, "meta": {**meta, "sims": sims, "trust": trust and {k: trust[k] for k in ("lift", "trust", "priced") if k in trust}},
+        **({"scenarios": doubt} if doubt else {}), "schema": SCHEMA, "sample": sample, "meta": {**meta, "sims": sims, "trust": trust and {k: trust[k] for k in ("lift", "trust", "priced") if k in trust}},
         "win": {"home": r((margin > 0).mean(), 4), "away": r((margin < 0).mean(), 4), "tie": r((margin == 0).mean(), 4), "overtime": r(len(np.unique(log["sim"][log["qtr"] >= 5])) / sims, 4)},
         "margin": dist(margin, line("home_by")), "total": dist(total, line("total")), "score": side(score),
         "joint": {"step": STEP, "n": np.bincount(band[0] * BANDS + band[1], minlength=BANDS * BANDS).reshape(BANDS, BANDS).tolist()},

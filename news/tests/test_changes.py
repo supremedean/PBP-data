@@ -1,0 +1,212 @@
+import json
+from datetime import timedelta
+
+import pytest
+
+from news import changes, effects
+from nba import live as nba
+from sim import plan
+from sim.timeutil import iso, utc
+
+AT = utc("2026-12-27T14:00:00Z")
+KICK = "2026-12-27T18:00:00Z"
+minutes = lambda n: timedelta(minutes=n)
+
+
+def player(i, name, team="home", share=.8, p=1., pos="WR", **means):
+    return {"id": i, "name": name, "team": team, "pos": pos, "p_play": p, "snap_share": {"projected": share}, "reasons": [], "stats": {k: {"mean": v} for k, v in means.items()}}
+
+
+def main(players, at, out=()):
+    return {"meta": {"game": "g", "as_of": iso(at), "kickoff": KICK, "home": {"abbr": "CIN"}, "away": {"abbr": "BAL"}, "market": {"home_by": 3, "total": 44}, "out": [{"team": "home", "name": n, **k} for n, k in out]},
+            "score": {"home": {"mean": 24}, "away": {"mean": 20}}, "win": {"home": .6}, "players": players}
+
+
+def change(name="Star Man", to="out", was="questionable", seen=AT, team="CIN", i="77"):
+    return {"id": f"{i}-{to}", "seen": iso(seen), "at": iso(seen), "player": i, "name": name, "team": team, "pos": "WR", "from": was, "to": to, "status": to, "injury": "knee", "by": "x", "url": None, "confirmed": True}
+
+
+STAR, MATE = player("00-1", "Star Man Jr.", RECY=80.), player("00-2", "Mate", RECY=40.)
+
+
+@pytest.fixture
+def site(tmp_path):
+    def make(file, log, league="nfl"):
+        folder, home = tmp_path / "sim", tmp_path / "news"
+        (home / "log").mkdir(parents=True, exist_ok=True); folder.mkdir(exist_ok=True)
+        (folder / "g.json").write_text(json.dumps(file))
+        (home / "log" / f"{league}-2026-12.jsonl").write_text("".join((c if isinstance(c, str) else json.dumps(c)) + "\n" for c in log))
+        row = {"game": "g", "espn": "1", "file": "g.json", "kickoff": KICK, "as_of": file["meta"]["as_of"], "home": {"abbr": "CIN"}, "away": {"abbr": "BAL"}}
+        return folder, home, row
+    return make
+
+
+def due(site, file, log, at=AT, league="nfl"):
+    folder, home, row = site(file, log, league)
+    return changes.pending(league, [row], folder, at, home)
+
+
+def test_a_regular_ruled_out_since_the_last_run_asks_for_one(site):
+    assert list(due(site, main([STAR, MATE], AT - minutes(60)), [change()])) == ["1"]
+
+
+def test_only_the_affected_game_and_only_people_with_a_part(site):
+    old = main([STAR, MATE, player("00-3", "Deep Bench", share=.05)], AT - minutes(60))
+    assert not due(site, old, [change(team="KC")])
+    assert not due(site, old, [change("Deep Bench")])
+    assert not due(site, old, [change("Some Lineman")])
+
+
+def test_nothing_from_after_the_moment_or_before_the_last_run(site):
+    old = main([STAR, MATE], AT - minutes(60))
+    assert not due(site, old, [change(seen=AT + minutes(1))]), "that would be looking ahead"
+    assert not due(site, old, [change(seen=AT - minutes(61))])
+
+
+def test_out_and_back_in_between_two_runs_is_no_news(site):
+    log = [change(was="active", seen=AT - minutes(30)), change(to="active", was="out", seen=AT - minutes(5))]
+    assert not due(site, main([STAR], AT - minutes(60)), log)
+
+
+def test_what_the_projection_already_has_is_not_run_again(site):
+    assert not due(site, main([MATE], AT - minutes(60), [("Star Man", {"minutes": 30})]), [change()])
+    assert not due(site, main([STAR], AT - minutes(60)), [change(to="active", was="out")])
+
+
+def test_someone_back_from_injury_counts_by_his_usual_part(site):
+    log = [change(to="active", was="out")]
+    assert due(site, main([MATE], AT - minutes(60), [("Star Man", {"minutes": 30})]), log, league="nba")
+    assert not due(site, main([MATE], AT - minutes(60), [("Star Man", {"minutes": 4})]), log, league="nba")
+
+
+def test_nfl_waits_for_the_club_on_questionable_and_the_nba_does_not(site):
+    log = [change(to="questionable", was="active")]
+    assert not due(site, main([STAR], AT - minutes(60)), log)
+    assert due(site, main([STAR], AT - minutes(60)), log, league="nba")
+
+
+def test_a_burst_makes_one_run_and_a_started_game_none(site):
+    assert not due(site, main([STAR], AT - minutes(4)), [change()])
+    assert not due(site, main([STAR], AT - minutes(60)), [change()], at=utc(KICK))
+
+
+def test_broken_lines_and_missing_files_never_stop_a_run(site, tmp_path):
+    assert due(site, main([STAR], AT - minutes(60)), ["{half", "[]", '{"seen": 5}', change()])
+    assert changes.safe("nfl", [{"bad": 1}], tmp_path, AT) == {}
+    assert changes.read("nfl", AT, AT, tmp_path / "nowhere") == []
+
+
+def test_two_players_with_one_name_are_left_to_the_planned_run(site):
+    twins = [STAR, {**STAR, "id": "00-9"}]
+    assert not due(site, main(twins, AT - minutes(60)), [change()])
+
+
+def test_planned_runs_come_first_and_news_fills_the_gap():
+    kick, news = utc(KICK), {"1": [change()]}
+    old = plan.Game("1", kick, done=AT - minutes(30))
+    [job] = plan.due([old], AT, news)
+    assert job.kind == "news" and job.slot == AT and not plan.due([old], AT) and not plan.due([old], AT, {"2": news["1"]})
+    [job] = plan.due([plan.Game("1", kick, done=AT - timedelta(days=1))], AT, news)
+    assert job.kind == "daily"
+    assert not plan.due([old], kick, news)
+
+
+def test_nba_news_between_the_last_planned_run_and_lineups():
+    tip = AT + timedelta(hours=2)
+    game = {"game_id": 1, "tip": tip, "spread": -3.}
+    index = {"games": [{"espn": "1", "as_of": iso(AT - minutes(50)), "lineups": False}]}
+    assert not nba.due([game], index, AT, None)
+    assert [j.kind[:4] for j in nba.due([game], index, AT, None, {"1": [change()]})] == ["news"]
+    assert not nba.due([game], index, tip - minutes(3), lambda g: False, {"1": [change()]}), "too late to publish"
+
+
+def test_a_waiting_run_wakes_for_news_and_goes_on_waiting():
+    clock, runs, tip = [AT], [], AT + timedelta(hours=2)
+    row = {"espn": "1", "as_of": iso(AT - minutes(50)), "lineups": False}
+    def work(jobs):
+        runs.append((clock[0], jobs[0].kind[:4]))
+        row["as_of"], row["lineups"] = iso(clock[0]), jobs[0].kind == "lineups"
+        return [{"espn": "1"}]
+    def news(at):
+        return {"1": [change(seen=AT + minutes(25))]} if at >= AT + minutes(25) > utc(row["as_of"]) else {}
+    assert nba.loop(320, work, lambda at: ([{"game_id": 1, "tip": tip, "spread": -3.}], {"games": [row]}), lambda g: True, lambda: clock[0], lambda s: clock.__setitem__(0, clock[0] + timedelta(seconds=s)), news=news) is False
+    assert [k for _, k in runs] == ["news", "line"] and runs[0][0] <= AT + minutes(35)
+
+
+def record(site, old, new, log, league="nfl"):
+    folder, home, row = site(old, log, league)
+    fresh = folder.parent / "fresh"; fresh.mkdir(exist_ok=True)
+    (fresh / "g.json").write_text(json.dumps(new))
+    row = {**row, "kickoff": "2099-01-01T00:00:00Z"}
+    effects.record(league, [row], fresh, folder, home)
+    f = folder / "g.updates.json"
+    return row, json.loads(f.read_text()) if f.exists() else None, folder
+
+
+def test_the_projection_from_before_is_kept_and_never_changes(site):
+    old, new = main([STAR, MATE], AT - minutes(60)), main([player("00-2", "Mate", RECY=62.)], AT + minutes(5), [("Star Man", {})])
+    row, doc, folder = record(site, old, new, [change()])
+    [u] = doc["updates"]
+    assert row["updates"] == "g.updates.json" and u["why"][0]["id"] == "77-out" and u["before_at"] == old["meta"]["as_of"]
+    assert ["00-2", "Mate", "CIN", "RECY", 40., 62.] in u["players"] and ["00-1", "Star Man Jr.", "CIN", "RECY", 80., 0.] in u["players"]
+    # He is back later: a second update, the same baseline.
+    row, again, _ = record(site, new, main([STAR, MATE], AT + minutes(70)), [change(), change(to="active", was="out", seen=AT + minutes(60))])
+    assert len(again["updates"]) == 2 and again["baseline"] == doc["baseline"] and again["baseline"]["players"]["00-1"]["stats"] == {"RECY": 80.}
+
+
+def test_a_run_without_news_adds_nothing(site):
+    row, doc, _ = record(site, main([STAR], AT - minutes(60)), main([player("00-1", "Star Man", RECY=90.)], AT), [])
+    assert doc is None and "updates" not in row
+
+
+def test_a_report_the_projection_did_not_take_is_not_a_reason(site):
+    row, doc, _ = record(site, main([STAR, MATE], AT - minutes(60)), main([STAR, MATE], AT + minutes(5)), [change()])
+    assert doc is None
+
+
+def test_an_absence_read_before_the_collector_saw_it_is_a_reason_too(site):
+    _, doc, _ = record(site, main([STAR, MATE], AT - minutes(60)), main([MATE], AT, [("Star Man Jr.", {})]), [])
+    assert doc["updates"][0]["why"][0]["to"] == "out"
+
+
+def test_a_fault_never_stops_publishing(site, capsys):
+    folder, home, row = site(main([STAR], AT), [])
+    effects.record("nfl", [{**row, "kickoff": "2099-01-01T00:00:00Z"}], folder / "nowhere", folder, home)
+    assert "::warning" in capsys.readouterr().out
+
+
+def test_scenarios_only_count_the_sims():
+    import numpy as np
+    from sim.export import scenarios
+    on = np.arange(1000) % 2 == 0
+    all_on = np.ones(1000, bool)
+    a = {**player("a", "Doubt", p=.5, RECY=60.), "status": "Questionable"}
+    b = {**player("b", "Mate", RECY=50.)}
+    c = {**player("c", "Other side", "away", RECY=50.)}
+    raw = {"a": {"RECY": on * 60.}, "b": {"RECY": np.where(on, 40., 60.)}, "c": {"RECY": np.where(on, 40., 60.)}}
+    [s] = scenarios.build([a, b, c], {"a": on, "b": all_on, "c": all_on}, raw, {"a"})
+    assert s["players"] == [["a", "Doubt", "RECY", 60., 0], ["b", "Mate", "RECY", 40., 60.]]
+    assert scenarios.build([{**a, "p_play": 1.}, b], {"a": all_on, "b": all_on}, raw, {"a"}) == []
+    assert scenarios.build([{**a, "status": None}, b], {"a": on, "b": all_on}, raw, {"a"}) == [], "a healthy player is not in doubt"
+
+
+def test_lines_from_before_the_news_are_left_out(site):
+    folder, home, row = site(main([STAR, MATE], AT - minutes(60)), [change(seen=AT - minutes(30))])
+    (folder / "index.json").write_text(json.dumps({"games": [row]}))
+    old = lambda read, at=AT, espn=1: changes.outdated("nfl", espn, folder, at, read, home)
+    assert old(AT - minutes(40)) == {"home"}
+    assert old(AT - minutes(20)) == set(), "read after the news"
+    assert old(AT - minutes(40), AT - minutes(35)) == set(), "that would be looking ahead"
+    assert old(AT - minutes(40), espn=2) == set()
+
+
+def test_the_page_is_told_when_lines_were_left_out():
+    lined = {**MATE, "stats": {"RECY": {"mean": 40., "line": {"value": 38.5}}}}
+    assert effects.unlined(main([STAR, lined], AT), main([MATE], AT)) == ["CIN"]
+    assert effects.unlined(main([STAR, lined], AT), main([lined], AT)) == []
+
+
+def test_an_nfl_report_only_touches_the_next_game(site):
+    folder, home, row = site(main([STAR, MATE], AT - minutes(60)), [change()])
+    later = {**row, "espn": "2", "kickoff": "2027-01-03T18:00:00Z"}
+    assert list(changes.pending("nfl", [later, row], folder, AT, home)) == ["1"]
