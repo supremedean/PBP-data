@@ -1,0 +1,178 @@
+import csv
+import json
+import subprocess
+from datetime import datetime, timezone
+
+import pytest
+
+from oddsdb.probability import no_vig
+from pricerun import combine as c, grade, run
+
+RECY = c.SHAPES["nfl"]["RECY"]
+NOW = datetime(2026, 12, 27, 15, 0, tzinfo=timezone.utc).timestamp()
+
+
+def books(line=50.5, over=-110, under=-110, n=4):
+    return [[f"b{i}", line, over, under] for i in range(n)]
+
+
+@pytest.mark.parametrize("stat", c.SHAPES["nfl"])
+def test_shape_has_the_right_mean_and_solves_back(stat):
+    shape = c.SHAPES["nfl"][stat]
+    for mean in (0.6, 7.0, 60.0):
+        p = c.chances(mean, shape)
+        assert p.sum() == pytest.approx(1, abs=1e-6)
+        assert (p * range(len(p))).sum() == pytest.approx(mean, rel=1e-4)
+    over = c.split(6.0, shape, 5.5)[0]
+    assert c.solve(5.5, over, shape) == pytest.approx(6.0, rel=1e-4)
+
+
+def test_push_only_on_whole_numbers():
+    assert c.split(5.0, RECY, 4.5)[1] == 0
+    over, push = c.split(5.0, RECY, 5)
+    assert 0 < push < 1 and 0 < over < 1
+    p = c.chances(5.0, RECY)
+    assert push == pytest.approx(p[5]) and over == pytest.approx(p[6:].sum() / (1 - p[5]))
+
+
+def test_books_in_agreement_give_their_own_chance_and_no_flag():
+    p = c.prop(books(over=-130, under=100), RECY)
+    assert (p["line"], p["books"], p["same"], p["apart"], p["flags"]) == (50.5, 4, 4, 0, [])
+    assert p["over"] == pytest.approx(no_vig(-130, 100), abs=1e-4)
+
+
+def test_wild_book_is_flagged_against_the_others_and_left_out_of_the_average():
+    p = c.prop([*books(n=5), ["wild", 50.5, 130, -160]], RECY)
+    assert p["over"] == pytest.approx(0.5)
+    assert [f[:3] for f in p["flags"]] == [["wild", "over", 50.5]]
+    assert p["flags"][0][3:] == [0.5, 0.15, False]
+
+
+def test_a_wild_book_does_not_get_the_others_flagged():
+    p = c.prop([*books(over=-137, under=111), ["wild", 50.5, 150, -190]], RECY)
+    assert {f[0] for f in p["flags"]} == {"wild"}
+
+
+def test_flag_needs_three_other_books():
+    assert c.prop([*books(n=2), ["wild", 50.5, 130, -160]], RECY)["flags"] == []
+    assert c.prop([*books(n=3), ["wild", 50.5, 130, -160]], RECY)["flags"]
+
+
+def test_other_line_is_moved_and_marked():
+    p = c.prop([*books(n=4), ["far", 40.5, -110, -110]], RECY)
+    assert p["line"] == 50.5 and p["same"] == 4 and p["books"] == 5
+    assert [(f[0], f[1], f[5]) for f in p["flags"]] == [("far", "over", True)]
+
+
+def test_stat_without_a_shape_uses_only_books_at_the_line():
+    p = c.prop([*books(7.5), ["x", 8.5, 100, -120]], None)
+    assert p["books"] == 4 and p["mean"] is None and p["flags"] == []
+
+
+def test_bad_or_one_sided_prices_are_ignored():
+    assert c.prop([["a", 5.5, -110, None], ["b", None, -110, -110], ["c", 5.5, 0, -110]], RECY) is None
+
+
+def test_scorer_says_when_the_cut_is_still_in():
+    assert c.scorer([["a", None, 100, None], ["b", None, 100, None]]) == [0.5, 2, None]
+    assert c.scorer([["a", None, -110, -110]])[2] == 0.5
+    assert c.scorer([["a", None, None, None]]) is None
+
+
+def iso(t):
+    return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def index(sim=NOW - 1800, kickoff=NOW + 7200):
+    return {"game": "G", "espn": "1", "season": 2026, "week": 17, "kickoff": iso(kickoff), "as_of": iso(sim), "file": "g.json"}
+
+
+def prices(at=NOW - 60, kickoff=NOW + 7200, rows=None):
+    return {"v": 1, "at": iso(at), "kickoff": iso(kickoff), "books": {}, "game": {}, "players": {"p1": {"RECY": rows or books()}}}
+
+
+def saved(at, sim, paired=True):
+    return {"paired": {"sim_at": iso(sim), "at": iso(at)} if paired else None, "last": {"at": iso(at)}}
+
+
+def test_which_run_is_kept():
+    sim = NOW - 1800
+    assert run.step(None, index(), prices(), NOW) == ["paired", "last"]
+    assert run.step(None, index(sim=NOW - 30), prices(), NOW) == ["last"]                              # prices older than the simulator's run
+    assert run.step(saved(NOW - 900, sim), index(), prices(), NOW) == ["last"]                         # already paired with this run
+    assert run.step(saved(NOW - 900, sim - 99), index(), prices(), NOW) == ["paired", "last"]          # the simulator ran again
+    assert run.step(saved(NOW - 60, sim), index(), prices(), NOW) == []                                # same prices
+    far = NOW + 2 * 86400
+    assert run.step(saved(NOW - 900, sim), index(kickoff=far), prices(kickoff=far), NOW) == []         # days off: not every look
+    assert run.step(saved(NOW - 7 * 3600, sim), index(kickoff=far), prices(kickoff=far), NOW) == ["last"]
+
+
+def test_nothing_after_kickoff_or_from_old_or_future_prices():
+    assert run.step(None, index(kickoff=NOW), prices(), NOW) == []
+    assert run.step(None, index(), prices(kickoff=NOW), NOW) == []
+    assert run.step(None, index(), prices(at=NOW - 7200), NOW) == []
+    assert run.step(None, index(), prices(at=NOW + 60), NOW) == []
+
+
+def site(tmp_path, row, book):
+    s, p = tmp_path / "site/data/sim", tmp_path / "prices/nfl"
+    s.mkdir(parents=True)
+    p.mkdir(parents=True)
+    (s / "index.json").write_text(json.dumps({"games": [row]}))
+    (s / "g.json").write_text(json.dumps({"players": [{"id": "p1", "name": "A Player"}]}))
+    (p / "1.json").write_text(json.dumps(book))
+    return tmp_path / "site", tmp_path / "prices", tmp_path / "out"
+
+
+def test_saves_a_game_without_raw_prices_and_grades_it(tmp_path):
+    where = site(tmp_path, index(), prices(rows=[*books(over=-137, under=111), ["wild", 50.5, 150, -190]]))
+    [path] = run.once(*where, NOW, ["nfl"])
+    assert path.relative_to(where[2]).as_posix() == "nfl/2026-wk17/G.json"
+    page = json.loads(path.read_text())
+    assert page["paired"] == page["last"] and page["last"]["rows"][0][:3] == ["p1", "A Player", "RECY"]
+    assert not any(x in path.read_text() for x in ("-137", "111", "150", "-190"))
+    assert run.once(*where, NOW, ["nfl"]) == []
+
+    folder = tmp_path / "picks/nfl/results"
+    folder.mkdir(parents=True)
+    row = {"game": "G", "id": "prop|p1|RECY", "as_of": iso(NOW - 1800), "side": "under", "line": "50.5", "sim": "0.6", "win": "0.55", "lose": "0.45", "actual": "70", "result": "lost"}
+
+    def results(**new):
+        with (folder / "2026-wk17.csv").open("w", newline="") as f:
+            w = csv.DictWriter(f, list(row))
+            w.writeheader()
+            w.writerow({**row, **new})
+    results()
+    assert grade.update("nfl", tmp_path / "picks", where[2]) == 1
+    graded = list(csv.DictReader((where[2] / "nfl/graded.csv").open()))[0]
+    assert (graded["over"], graded["sim"], graded["pulled"]) == ("1", "0.4", "0.45")
+    rec = json.loads((where[2] / "nfl/record.json").read_text())
+    assert rec["all"]["brier"]["sim"] == 0.36 and rec["all"]["better_by"]["sim"][0] > 0 and rec["flags"]["same_line"]["won"] == 1
+    assert not grade.match(page, {("G", row["id"]): {**row, "as_of": iso(NOW)}})[0]          # another simulator run
+    assert not grade.match(page, {("G", row["id"]): {**row, "actual": "", "result": "void"}})[0]
+    late = {**page, "paired": {**page["paired"], "at": iso(NOW + 3600)}}
+    assert grade.match(page, {("G", row["id"]): row})[0] and not grade.match(late, {("G", row["id"]): row})[0]
+    assert not grade.match(page, {("G", row["id"]): {**row, "line": "70"}})[0]               # a push
+
+
+def test_one_bad_file_does_not_stop_the_rest(tmp_path):
+    where = site(tmp_path, index(), {"at": "junk"})
+    assert run.once(*where, NOW, ["nfl"]) == []
+
+
+def git(at, *args):
+    return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def test_branch_keeps_its_past(tmp_path):
+    subprocess.run(["git", "init", "-q", "--bare", str(tmp_path / "far")], check=True)
+    subprocess.run(["git", "clone", "-q", str(tmp_path / "far"), str(tmp_path / "here")], check=True, capture_output=True)
+    here, out = tmp_path / "here", tmp_path / "out"
+    git(here, "config", "user.name", "t")
+    git(here, "config", "user.email", "t@example.com")
+    (out / "nfl").mkdir(parents=True)
+    for text in ("one", "two", "two"):
+        (out / "nfl/a.json").write_text(text)
+        run.push(here, out, "price-run", text)
+    assert git(tmp_path / "far", "log", "--format=%s", "price-run").split() == ["two", "one"]
+    assert git(tmp_path / "far", "show", "price-run:nfl/a.json") == "two"

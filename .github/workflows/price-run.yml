@@ -1,0 +1,40 @@
+name: Price-only run
+
+# One fair number per player prop from all the books' prices, beside the simulator and apart from it (pricerun/README.md). It reads the `prices`
+# branch and keeps its files on the `price-run` branch, so main and the site aren't touched. It needs no secret and asks no paid service.
+# To stop it at once, set the repository variable PRICE_RUN to "false".
+
+on:
+  schedule:
+    # A start looks every 5 minutes for as long as games are coming. The others wait their turn, so a lost start costs little.
+    - cron: '9,39 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    if: vars.PRICE_RUN != 'false'
+    runs-on: ubuntu-latest
+    # GitHub ends any job at 360 minutes.
+    timeout-minutes: 350
+    concurrency:
+      group: price-run
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: sim/requirements.txt
+      - run: pip install -r sim/requirements.txt
+      - name: Run on new prices, and stay while games are coming
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          python -m pricerun.run --out "$RUNNER_TEMP/price-run" --branch price-run --minutes 320
