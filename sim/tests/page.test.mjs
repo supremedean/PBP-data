@@ -199,12 +199,8 @@ test("odds next to the simulator: no-vig chance, edge and value", () => {
   assert.match(said, /data-sim-game="g"/); assert.match(said, /<b>Under 44.5<\/b> \(\+100\) would pay/); assert.match(said, /returned −8.1¢ on spreads and \+2.0¢ on picking winners\. A gain that small could be luck/);
 });
 
-test("best plays: above average, leaders and gaps follow their rules", () => {
-  const files = games.map(g => g[0]), up = P.above(files), all = files.flatMap(d => d.players), own = x => x.line ? x.line.own.mean : x.mean;
-  assert.ok(up.length > 2);
-  assert.equal(new Set(up.map(r => r.p.id)).size, up.length);
-  up.forEach((r, i) => { assert.ok(r.up >= .1 && r.p.season.games >= 3 && r.p.p_play >= .5 && (!i || r.up <= up[i - 1].up)); near(r.up, own(r.p.stats[r.stat]) / r.p.season[r.stat] - 1, 1e-9); });
-  assert.ok(P.above(files, "REC").every(r => r.stat === "REC"));
+test("best plays: leaders and gaps follow their rules", () => {
+  const files = games.map(g => g[0]), all = files.flatMap(d => d.players), own = x => x.line ? x.line.own.mean : x.mean;
   const top = P.leaders(files, "RECY");
   assert.equal(top[0].value, Math.max(...all.filter(p => p.p_play >= .5).map(p => p.stats.RECY ? own(p.stats.RECY) : 0)));
   const td = P.leaders(files, "TD");
@@ -214,13 +210,9 @@ test("best plays: above average, leaders and gaps follow their rules", () => {
   for (const r of gaps) { const l = r.p.stats[r.stat].line; near(r.sim - r.book, r.gap, 1e-9); assert.equal(r.over, l.raw > .5); assert.equal(r.book, .5); }
 });
 
-test("best plays skip players without enough games, a price or a likely role", () => {
+test("best plays skip players without a price or a likely role", () => {
   const x = { mean: 80, q: [40, 60, 80, 100, 120], from: 79, n: [1, 0, 1], line: { value: 79.5, over: .5, push: 0, raw: .7 } }, make = o => ({ meta: { league: "nfl" }, players: [{ id: "a", p_play: 1, season: { games: 5, RECY: 50 }, stats: { RECY: x }, ...o }] });
-  assert.equal(P.above([make({})]).length, 1);
-  assert.equal(P.above([make({ season: { games: 2, RECY: 50 } })]).length, 0);
-  assert.equal(P.above([make({ season: null })]).length, 0);
-  assert.equal(P.above([make({ season: { games: 5, RECY: 4 } })]).length, 0);
-  assert.equal(P.above([make({ p_play: .1 })]).length + P.leaders([make({ p_play: .1 })], "RECY").length + P.gaps([make({ p_play: .1 })]).length, 0);
+  assert.equal(P.leaders([make({ p_play: .1 })], "RECY").length + P.gaps([make({ p_play: .1 })]).length, 0);
   const nba = { ...make({}), meta: { league: "nba" } };
   assert.equal(P.gaps([nba]).length, 0);
   nba.players[0].stats = { PTS: { ...x, line: { ...x.line, raw: .4, book_over: .55, price: [-130, 105] } } };
@@ -349,8 +341,8 @@ test("a finished game's report and final box score", () => {
   assert.match(P.strip({ said: 0, low: 0, high: 0, actual: 0 }), /real in/);
 });
 
-test("a finished day: saved edges, leaders and above average next to what happened", () => {
-  const x = (mean, line, raw) => ({ mean, q: [10, 15, 20, 25, 30], from: 0, n: [1, 1], line: line && { value: line, over: .5, push: 0, raw } }), kickoff = "2026-12-25T18:00:00Z", as_of = "2026-12-25T17:30:00Z";
+test("a finished day: saved edges, leaders and sim against the line next to what happened", () => {
+  const x = (mean, line, raw) => ({ mean, q: [10, 15, 20, 25, 30], from: 0, n: [1, 1], line: line && { value: line, over: .5, push: 0, raw, price: [110, 110] } }), kickoff = "2026-12-25T18:00:00Z", as_of = "2026-12-25T17:30:00Z";
   const player = (id, stats, o = {}) => ({ id, name: id, team: "home", p_play: 1, season: { games: 5, PTS: 10 }, stats, ...o });
   const file = (game, players, o = {}) => ({ meta: { league: "nba", game, kickoff, as_of, home: { abbr: "HOM" }, away: { abbr: "AWY" }, ...o }, players });
   const report = (box, o = {}) => ({ as_of, how: "live", box: { home: box, away: [] }, ...o });
@@ -362,11 +354,11 @@ test("a finished day: saved edges, leaders and above average next to what happen
   const d = P.dayDone(rows, files, reps, saved);
   assert.deepEqual(d.edges.map(r => [r.got, r.end]), [[32, "won"], [18, "lost"], [18, "push"], [null, "void"], [0, "won"], [undefined, "wait"]]);   // a pick saved after the start is dropped
   near(d.edges[0].back, 100 / 120); assert.deepEqual(d.edges.slice(1).map(r => r.back), [-1, 0, 0, null, null]);
-  assert.deepEqual(d.above.map(r => [r.p.id, r.up]), [["a", "won"], ["b", "lost"], ["c", null], ["out", "void"]]);
+  assert.deepEqual(d.vs.map(r => [r.p.id, r.side, r.end]), [["b", "under", "won"]]);   // only a side the corrected chance still backs
   assert.deepEqual(d.leaders[0][1].map(r => [r.p.id, r.got, r.lean]), [["a", 25, "won"], ["b", 18, "won"], ["c", 0, null], ["out", null, "void"]]);   // only the game with a report
   const html = P.doneHtml("2026-12-25", rows, d, null, null);
   assert.match(html, /Biggest edges: 2–1–1/); assert.match(html, /each of the 3 with a price would have lost <b>\$0\.17/); assert.match(html, /1 of 2 games<\/b> has a result/); assert.match(html, /aren't proven/); assert.match(html, /wasn't saved that day/); assert.match(html, /Didn't play/); assert.match(html, /Not in yet/);
-  assert.match(html, /<b>2 of 3<\/b> beat their season average, and <b>1 of 2<\/b>/); assert.doesNotMatch(html, /undefined|NaN|null/);
+  assert.match(html, /Sim against the line: 1–0/); assert.doesNotMatch(html, /undefined|NaN|null/);
   // A game file from another run than the report's, or from after the start, is left out rather than shown.
   assert.equal(P.dayDone(rows, files, new Map([["nba-1", report([], { as_of: "2026-12-25T10:00:00Z" })]]), saved).ready.length, 0);
   assert.doesNotMatch(P.doneHtml("2026-12-25", rows, P.dayDone(rows, files, new Map(), null), null, null), /undefined|NaN|null/);
@@ -410,4 +402,17 @@ test("game prices: best per side at the usual line, and nothing without a game k
   assert.match(h, /AWY moneyline<\/th><td><b>\+155<\/b>/);
   assert.doesNotMatch(h, /Over |NaN|undefined/);
   assert.equal(P.bookLinesHtml({ ...costs, game: undefined }, "AWY", "HOM"), "");
+});
+
+test("sim against the line: the leaned side, the best price and the odds difference", () => {
+  const stat = { mean: 66, q: [30, 45, 66, 80, 100], from: 0, n: [], line: { value: 58.5, over: .56, push: 0, raw: .62, price: null } };
+  const x = { ...stat, n: [44, 56], from: 58 };   // 56% over 58.5
+  const d = { meta: { game: "g", kickoff: "2030-01-01T00:00:00Z" }, players: [{ id: "p", name: "A", team: "home", p_play: 1, stats: { RUSHY: x, REC: x } }] };
+  const costs = new Map([["g", { books: { a: "Book A", b: "Book B" }, players: { p: { RUSHY: [["a", 58.5, -120, 100], ["b", 58.5, 100, -130]] } } }]]);
+  const [top, ...rest] = P.against([d], null, costs);
+  assert.equal(rest.length, 0);
+  assert.equal(top.stat, "RUSHY"); assert.equal(top.side, "over"); assert.equal(top.price, 100); assert.equal(top.book, "Book B");
+  near(top.edge, .06);
+  assert.equal(P.against([d], "REC", costs).length, 0);                                       // no price to correct an NFL catches line
+  assert.equal(P.against([d], null, costs, Date.parse("2031-01-01T00:00:00Z")).length, 0);    // the game has started
 });

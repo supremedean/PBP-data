@@ -184,3 +184,5 @@
 .smScorers,.smLines{table-layout:fixed;width:100%}.smScorers :is(th,td),.smLines :is(th,td){white-space:normal;overflow-wrap:anywhere}.smLines th:first-child{width:34%}.smLines td small{display:block;font-size:12px;color:var(--muted)}.smBooksAll summary{min-height:44px;line-height:44px;cursor:pointer;color:var(--accent);font-weight:650}
 .sim .smFirsts td small{white-space:normal}
 .sim .smScorers td small,.smScorers td small{white-space:normal}
+.sim .smVs :is(th,td):first-child{width:43%}.sim .smVs td small{display:block;white-space:normal}
+.smVs td b{display:block;font-size:var(--t4);font-stretch:var(--narrow);font-weight:740;line-height:1.35;font-variant-numeric:tabular-nums}
