@@ -1,0 +1,130 @@
+"""The website's price files: what goes in, who is matched, and how they are pushed."""
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from oddsdb import publish
+from oddsdb.adapters.common import Error, Meta
+from oddsdb.quote import Look, Quote
+from sim.timeutil import utc
+
+NOW = utc("2026-12-26T21:00:00Z").timestamp()
+ROW = {"espn": "1", "game": "g", "file": "g.json", "kickoff": "2026-12-27T18:00:00Z", "home": {"name": "Las Vegas Raiders"}, "away": {"name": "Tennessee Titans"}}
+GAME = {"players": [{"id": "00-1", "name": "Cam Ward", "team": "away", "stats": {"PASSY": {}, "TD": {}}},
+                    {"id": "00-2", "name": "Dont'e Thornton Jr.", "team": "home", "stats": {"RECY": {}}}]}
+Q = lambda market, side, price, line=None, player="Cameron Ward", book="fanduel": Quote(book, market, side, price, line, player=player)
+
+
+def look(*quotes, league="nfl", **more):
+    return Look(**{"source": "propline", "league": league, "ref": "r", "home": "Las Vegas Raiders", "away": "Tennessee Titans", "start_at": int(NOW + 21 * 3600),
+                   "seen_at": int(NOW), "asked": [], "books": [], "quotes": list(quotes), **more})
+
+
+class Source:
+    name = "propline"
+
+    def __init__(self, looks, left=900, fail=()):
+        self.looks, self.left, self.fail, self.asked = looks, left, fail, []
+
+    def odds(self, league, markets, books):
+        self.asked.append((league, markets, books))
+        if league in self.fail:
+            raise Error("refused with 500", 500, True, Meta(left=self.left))
+        return [x for x in self.looks if x.league == league], Meta(left=self.left)
+
+
+@pytest.fixture
+def root(tmp_path):
+    for folder, rows in (("sim", [ROW]), ("sim-nba", [])):
+        d = tmp_path / "site" / "data" / folder
+        d.mkdir(parents=True)
+        (d / "index.json").write_text(json.dumps({"games": rows}))
+        (d / "g.json").write_text(json.dumps(GAME))
+    return tmp_path / "site"
+
+
+def test_rows_hold_book_line_over_and_under():
+    page = publish.game_file(look(Q("player_pass_yds", "over", -115, 220.5), Q("player_pass_yds", "under", -105, 220.5), Q("player_1st_td", "yes", 900)), ROW, GAME)
+    assert page["players"] == {"00-1": {"PASSY": [["fanduel", 220.5, -115, -105]], "FIRST_TD": [["fanduel", None, 900, None]]}}
+    assert page["books"] == {"fanduel": "FanDuel"} and page["at"] == "2026-12-26T21:00:00Z" and page["kickoff"] == ROW["kickoff"]
+
+
+def test_alternates_periods_and_stats_the_page_lacks_stay_out():
+    page = publish.game_file(look(Q("player_pass_yds_alternate", "over", 300, 280.5), Q("player_pass_yds_h1", "over", -110, 110.5), Q("player_rush_yds", "over", -110, 20.5),
+                                  Q("player_pass_yds", "over", None, 220.5)), ROW, GAME)
+    assert page["players"] == {} and page["books"] == {}
+
+
+def test_two_main_lines_keep_the_balanced_one():
+    page = publish.game_file(look(*(Q("player_pass_yds", s, p, l) for l, o, u in ((200.5, -250, 190), (220.5, -112, -108), (240.5, 180, None)) for s, p in (("over", o), ("under", u)))), ROW, GAME)
+    assert page["players"]["00-1"]["PASSY"] == [["fanduel", 220.5, -112, -108]]
+
+
+def test_names_match_only_when_one_player_fits():
+    people = publish.People([{"id": 1, "name": "Cam Ward"}, {"id": 2, "name": "Dont'e Thornton Jr."}, {"id": 3, "name": "Josh Allen"}, {"id": 4, "name": "Joshua Allen"}, {"id": 5, "name": "D.J. Moore"}])
+    assert [people.find(n) for n in ("Cameron Ward", "Dont'e Thornton", "Josh Allen", "Carl Ward", "DJ Moore", "David Moore", "Ward", None and "" or "")] == [1, 2, 3, None, 5, None, None, None]
+    assert publish.People([{"id": 1, "name": "Cam Ward"}, {"id": 2, "name": "Cameron Ward II"}, {"id": 3, "name": "Camden Ward"}]).find("Camer Ward") is None
+
+
+def test_read_writes_only_leagues_with_games(root, tmp_path):
+    source = Source([look(Q("player_pass_yds", "over", -110, 220.5))])
+    assert publish.read(root, tmp_path / "out", source, NOW) == (1, 900)
+    assert [a[0] for a in source.asked] == ["nfl"]
+    assert not [m for m in source.asked[0][1] if "alternate" in m or m in ("h2h", "spreads", "totals")]
+    assert json.loads((tmp_path / "out/nfl/1.json").read_text())["players"]["00-1"]
+
+
+def test_a_failed_or_live_read_leaves_the_old_file(root, tmp_path):
+    out = tmp_path / "out"
+    publish.read(root, out, Source([look(Q("player_pass_yds", "over", -110, 220.5))]), NOW)
+    before = (out / "nfl/1.json").read_text()
+    assert publish.read(root, out, Source([], fail=("nfl",)), NOW) == (0, 900)
+    assert publish.read(root, out, Source([look(Q("player_pass_yds", "over", 500, 1.5), live=True)]), NOW)[0] == 0
+    assert (out / "nfl/1.json").read_text() == before
+    publish.tidy(out, NOW)
+    assert (out / "nfl/1.json").exists()
+    publish.tidy(out, utc(ROW["kickoff"]).timestamp())
+    assert not (out / "nfl/1.json").exists()
+
+
+def test_the_loop_waits_by_kickoff_and_stops_for_the_collector(root, tmp_path, monkeypatch):
+    clock, naps = [NOW], []
+    sleep = lambda s: (naps.append(s), clock.__setitem__(0, clock[0] + s))
+    run = lambda source, minutes: publish.main(["--root", str(root), "--out", str(tmp_path / "out"), "--minutes", str(minutes)], lambda: clock[0], sleep, source)
+    assert run(Source([]), 70) == 0 and naps == [1800, 1800]
+    naps.clear()
+    clock[0] = utc(ROW["kickoff"]).timestamp() - 3600
+    assert run(Source([]), 40) == 0 and naps == [900, 900]
+    naps.clear()
+    assert run(Source([], left=publish.SPARE), 300) == 0 and naps == []
+
+
+def test_without_a_key_nothing_happens(root, tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("PROPLINE_API_KEY", raising=False)
+    assert publish.main(["--root", str(root), "--out", str(tmp_path / "out")]) == 0
+    assert "no PROPLINE_API_KEY" in capsys.readouterr().out and not (tmp_path / "out").exists()
+
+
+def test_the_branch_is_one_commit_and_the_checkout_is_untouched(tmp_path):
+    git = lambda where, *a: subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()
+    far, here, out = tmp_path / "far.git", tmp_path / "here", tmp_path / "out"
+    subprocess.run(["git", "init", "-q", "--bare", str(far)], check=True)
+    subprocess.run(["git", "init", "-q", str(here)], check=True)
+    git(here, "config", "user.name", "t"), git(here, "config", "user.email", "t@t"), git(here, "remote", "add", "origin", str(far))
+    (here / "a").write_text("a")
+    git(here, "add", "a"), git(here, "commit", "-qm", "a")
+    for text in ("one", "two"):
+        out.mkdir(exist_ok=True)
+        (out / "nfl").mkdir(exist_ok=True)
+        (out / "nfl/1.json").write_text(text)
+        (out / "nfl/old.json").unlink(missing_ok=True)
+        publish.push(here, out, "prices")
+        (out / "nfl/old.json").write_text("x")
+    assert git(far, "rev-list", "--count", "prices") == "1" and git(far, "show", "prices:nfl/1.json") == "two"
+    assert git(far, "ls-tree", "-r", "--name-only", "prices") == "nfl/1.json" and git(here, "status", "--porcelain") == ""
+    again = tmp_path / "again"
+    again.mkdir()
+    publish.fetch(here, again, "prices")
+    assert (Path(again) / "nfl/1.json").read_text() == "two"

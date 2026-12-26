@@ -1,0 +1,40 @@
+name: Update player prices
+
+# Each book's current player prices for the website, read from PropLine by oddsdb/publish.py. They go to the `prices` branch, which holds
+# one commit and is replaced every time, so main and the site aren't touched. Needs the secret PROPLINE_API_KEY.
+# To stop it at once, set the repository variable PLAYER_PRICES to "false".
+
+on:
+  schedule:
+    # A start reads every 15 or 30 minutes for as long as games are coming. The others wait their turn, so a lost start costs little.
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prices:
+    if: vars.PLAYER_PRICES != 'false'
+    runs-on: ubuntu-latest
+    # GitHub ends any job at 360 minutes.
+    timeout-minutes: 350
+    concurrency:
+      group: player-prices
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install polars
+      - name: Read the prices, and stay while games are coming
+        env:
+          PROPLINE_API_KEY: ${{ secrets.PROPLINE_API_KEY }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          python -m oddsdb.publish --out "$RUNNER_TEMP/prices" --branch prices --minutes 320

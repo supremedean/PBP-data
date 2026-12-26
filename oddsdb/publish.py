@@ -1,0 +1,200 @@
+"""Current player prices for the website: `python -m oddsdb.publish --out DIR [--minutes 320] [--branch prices]`.
+
+One small file per coming game the simulator shows, with each book's main line and price for the stats on its player pages. No history and
+no alternates: those stay in the private database. The files go to a branch of their own that is replaced every time, so nothing piles up in
+the repository and the site isn't rebuilt. The key comes from PROPLINE_API_KEY.
+
+    {"v": 1, "at": "2026-12-26T21:21:22Z", "kickoff": ..., "books": {"fanduel": "FanDuel"}, "players": {id: {"RECY": [["fanduel", 62.5, -110, -110]]}}}
+
+A row is book, line, over, under. A yes-only market such as a first touchdown has no line and its price stands in the over's place.
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import unicodedata
+from datetime import datetime, timezone
+from pathlib import Path
+
+from sim.ingest.ids import normalize
+from sim.timeutil import iso, utc
+
+from . import registry
+from .adapters.common import Error
+from .adapters.propline import PropLine
+from .match import NEAR, ROOT, TEAMS
+
+FOLDERS = {"nfl": "sim", "nba": "sim-nba"}
+YES = ("TD", "FIRST_TD", "FIRST_BASKET", "DOUBLE_DOUBLE")          # shown without the page having a line for them
+SPARE = 200                  # requests left for the Mac's collector, which shares the key
+AHEAD = 7 * 86400            # games further off have no props
+CLOSE, OFTEN, SELDOM = 6 * 3600, 15 * 60, 30 * 60
+
+
+def coming(root, league, now):
+    """[(index row, its game file)] for the games on the site that haven't started."""
+    folder = Path(root) / "data" / FOLDERS[league]
+    rows = json.loads((folder / "index.json").read_text(encoding="utf-8"))["games"]
+    return [(r, json.loads((folder / r["file"]).read_text(encoding="utf-8"))) for r in rows if now < utc(r["kickoff"]).timestamp() < now + AHEAD]
+
+
+def _first_last(name):
+    words = unicodedata.normalize("NFKD", re.sub(r"\b(Jr|Sr|II|III|IV|V)\b\.?", "", name)).encode("ascii", "ignore").decode().lower().split()
+    clean = [w for x in words if (w := re.sub("[^a-z]", "", x))]
+    return (clean[0], "".join(clean[1:])) if len(clean) > 1 else (None, None)
+
+
+class People:
+    """The game's players on the site, found by name. A short first name counts (Cam for Cameron) when only one player fits."""
+    def __init__(self, players):
+        self.full, self.parts = {}, []
+        for p in players:
+            self.full.setdefault(normalize(p["name"]), set()).add(p["id"])
+            self.parts.append((*_first_last(p["name"]), p["id"]))
+
+    def find(self, name):
+        found = self.full.get(normalize(name))
+        if not found:
+            first, last = _first_last(name)
+            found = {i for f, l, i in self.parts if first and f and l == last and min(len(f), len(first)) >= 3 and (f.startswith(first) or first.startswith(f))}
+        return next(iter(found)) if len(found) == 1 else None
+
+
+def game_file(look, row, game):
+    """What the site needs from one game's prices."""
+    people, shown, rows = People(game["players"]), {p["id"]: set(p["stats"]) for p in game["players"]}, {}
+    for q in look.quotes:
+        known = registry.lookup(look.source, look.league, q.raw_market)
+        if not known or known[1] != "game" or known[2] or not q.player or q.price is None or q.book not in registry.BOOKS:
+            continue
+        who = people.find(q.player)
+        if who is None or known[0] not in shown[who] and known[0] not in YES:
+            continue
+        yes = q.side in ("yes", "no")
+        side = {"over": 0, "yes": 0, "under": 1, "no": 1}.get(q.side)
+        line = 0.5 if yes and known[0] == "TD" else q.line
+        if side is not None:
+            rows.setdefault((who, known[0], q.book), {}).setdefault(line, [None, None])[side] = q.price
+    players = {}
+    for (who, stat, book), lines in rows.items():
+        # Two main lines at one book: the one whose two sides are priced most alike is the one it leads with.
+        line, (over, under) = min(lines.items(), key=lambda x: (1, 0) if None in x[1] else (0, abs(_even(x[1][0]) - _even(x[1][1]))))
+        players.setdefault(who, {}).setdefault(stat, []).append([book, line, over, under])
+    order = list(registry.BOOKS)
+    for stats in players.values():
+        for found in stats.values():
+            found.sort(key=lambda r: order.index(r[0]))
+    used = {r[0] for stats in players.values() for found in stats.values() for r in found}
+    at = datetime.fromtimestamp(look.seen_at, timezone.utc)
+    return {"v": 1, "at": iso(at), "kickoff": row["kickoff"], "books": {b: registry.BOOKS[b] for b in order if b in used}, "players": players}
+
+
+def _even(price):
+    """How far a price is from even, signed: -110 is -10 and +120 is 20."""
+    return price - 100 if price > 0 else price + 100
+
+
+def read(root, out, source, now):
+    """Asks once for each league with a coming game and writes its files. Returns (files written, requests left or None)."""
+    wrote, left = 0, None
+    names = registry.SOURCE_BOOKS[source.name].values()
+    for league, folder in FOLDERS.items():
+        games = coming(root, league, now)
+        if not games or left is not None and left <= SPARE:
+            continue
+        markets = [m for m, (key, period, alternate) in registry.SOURCES[source.name][league].items() if period == "game" and not alternate and registry.subject_kind(key) == "player"]
+        try:
+            looks, meta = source.odds(league, markets, list(names))
+        except Error as e:
+            left = e.meta.left if e.meta.left is not None else left
+            print(f"{league}: {e}", flush=True)
+            continue
+        left, written = meta.left if meta.left is not None else left, 0
+        for row, game in games:
+            same = lambda x: normalize(TEAMS.get(x.home, x.home)) == normalize(row["home"]["name"]) and normalize(TEAMS.get(x.away, x.away)) == normalize(row["away"]["name"])
+            look = next((x for x in looks if same(x) and abs(x.start_at - utc(row["kickoff"]).timestamp()) <= NEAR and not x.live), None)
+            if not look or not (page := game_file(look, row, game))["players"]:
+                continue
+            path = Path(out) / league / f"{row['espn']}.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(page, separators=(",", ":")), encoding="utf-8")
+            written += 1
+        wrote += written
+        print(f"{league}: prices for {written} of {len(games)} games, {left} requests left today", flush=True)
+    return wrote, left
+
+
+def tidy(out, now):
+    """Takes away the games that have started."""
+    for path in Path(out).glob("*/*.json"):
+        if utc(json.loads(path.read_text(encoding="utf-8"))["kickoff"]).timestamp() <= now:
+            path.unlink()
+
+
+def _git(root, *args, **more):
+    return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True, **more).stdout.strip()
+
+
+def fetch(root, out, branch):
+    """Starts from what the site shows now, so one league's failed request doesn't take its prices away."""
+    try:
+        _git(root, "fetch", "--depth", "1", "origin", branch)
+        archive = subprocess.run(["git", "-C", str(root), "archive", "FETCH_HEAD"], check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", str(out)], input=archive, check=True)
+    except subprocess.CalledProcessError:
+        print(f"starting without a {branch} branch", flush=True)
+
+
+def push(root, out, branch):
+    """Replaces the branch with one commit that has no past."""
+    with tempfile.TemporaryDirectory() as t:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(t) / "index")}
+        _git(root, f"--work-tree={out}", "add", "-A", "--force", str(out), env=env)
+        commit = _git(root, "commit-tree", _git(root, "write-tree", env=env), "-m", "Current player prices", env=env)
+    _git(root, "push", "--force", "origin", f"{commit}:refs/heads/{branch}")
+
+
+def pause(root, now):
+    """Seconds until the next read, or None when no game is coming."""
+    starts = [utc(r["kickoff"]).timestamp() for league in FOLDERS for r, _ in coming(root, league, now)]
+    return (OFTEN if min(starts) - now <= CLOSE else SELDOM) if starts else None
+
+
+def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
+    ap = argparse.ArgumentParser(prog="python -m oddsdb.publish", description=__doc__.split("\n")[0])
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--root", default=str(ROOT))
+    ap.add_argument("--branch", help="push the files to this branch")
+    ap.add_argument("--minutes", type=int, default=0, help="keep reading this long while games are coming")
+    a = ap.parse_args(argv)
+    key = os.environ.get("PROPLINE_API_KEY", "").strip()
+    if source is None and not key:
+        print("no PROPLINE_API_KEY, so there are no prices")
+        return 0
+    source, out, until = source or PropLine(key), Path(a.out).resolve(), clock() + a.minutes * 60
+    out.mkdir(parents=True, exist_ok=True)
+    if a.branch:
+        fetch(a.root, out, a.branch)
+    while True:
+        wrote, left = read(a.root, out, source, clock())
+        tidy(out, clock())
+        if a.branch and wrote:
+            push(a.root, out, a.branch)
+        wait = pause(a.root, clock())
+        if left is not None and left <= SPARE:
+            print("the rest of today's requests are for the collector")
+            return 0
+        if wait is None or clock() + wait > until:
+            return 0
+        sleep(wait)
+        if a.branch:                       # the simulator may have published new games
+            _git(a.root, "fetch", "--depth", "1", "origin", "main")
+            _git(a.root, "checkout", "FETCH_HEAD", "--", *(f"data/{f}" for f in FOLDERS.values()))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
