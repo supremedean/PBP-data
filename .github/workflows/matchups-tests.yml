@@ -1,0 +1,23 @@
+name: Matchup profile tests
+
+on:
+  pull_request:
+    paths: ['matchups/**', 'nba/features.py', 'nba/ingest.py', 'sim/features/scheme.py', 'sim/ingest/nflverse.py', 'sim/timeutil.py', 'sim/requirements.txt', '.github/workflows/matchups-tests.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: sim/requirements.txt
+      - run: pip install -r sim/requirements.txt
+      - run: python -m pytest -q matchups/tests
