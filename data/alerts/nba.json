@@ -1,3 +1,4 @@
 {"schema":1,"alerts":[
-{"id":"nba-401909101|away|4066648-out","at":"2026-12-26T00:30:30Z","league":"nba","game":"nba-401909101","kickoff":"2026-12-26T03:30:00Z","title":"DEN: Rui Hachimura out","body":"DEN at GS. Rui Hachimura was projected for 5 rebounds. No teammate's projection moved much."}
+{"id":"nba-401909101|away|4066648-out","at":"2026-12-26T00:30:30Z","league":"nba","game":"nba-401909101","kickoff":"2026-12-26T03:30:00Z","title":"DEN: Rui Hachimura out","body":"DEN at GS. Rui Hachimura was projected for 5 rebounds. No teammate's projection moved much."},
+{"id":"nba-401910187|home|5174563-out|6583-out","at":"2026-12-26T17:43:15Z","league":"nba","game":"nba-401910187","kickoff":"2026-12-26T18:00:00Z","title":"WSH: Kyshawn George, Anthony Davis out","body":"POR at WSH. Kyshawn George was projected for 16 points. Biggest changes: Bilal Coulibaly 7 to 12 points, Will Riley 9 to 13 points."}
 ]}
