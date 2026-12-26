@@ -2759,7 +2759,8 @@ async function openNflWeekGame(meta, opts = {}) {
       });
     });
 
-    if (plays.length === 0) throw new Error("No play-by-play data returned for this game.");
+    // A game that has started opens with its score even if ESPN sends no plays. A refresh never wipes plays already shown.
+    if (plays.length === 0 && (existing?.plays?.length || !/^(in|post)$/.test(comp.status?.type?.state))) throw new Error("No play-by-play data returned for this game.");
     const fcStart = formatWallClock(meta.startUtc);
     const loadedGame = {
       id: meta.id,
@@ -3013,7 +3014,8 @@ async function openNbaDayGame(meta, opts = {}) {
       };
     });
 
-    if (plays.length === 0) throw new Error("No play-by-play data returned for this game.");
+    // A game that has started opens with its score even if ESPN sends no plays. A refresh never wipes plays already shown.
+    if (plays.length === 0 && (existing?.plays?.length || !/^(in|post)$/.test(comp.status?.type?.state))) throw new Error("No play-by-play data returned for this game.");
     const isLive = meta.statusName !== "STATUS_FINAL";
     if(_bTargetLeague==="nba")saveLineup(data,meta.id);
     const minByQ = computeNbaMinClient(plays, starters, playerTeams, isLive);
@@ -3167,7 +3169,8 @@ async function openNhlDayGame(meta, opts = {}) {
         k: p.type?.text || "", at: p.coordinate,
       };
     });
-    if (plays.length === 0) throw new Error("No play-by-play data returned for this NHL game.");
+    // A game that has started opens with its score even if ESPN sends no plays. A refresh never wipes plays already shown.
+    if (plays.length === 0 && (existing?.plays?.length || !/^(in|post)$/.test(comp.status?.type?.state))) throw new Error("No play-by-play data returned for this NHL game.");
     const safeIso = meta.date || (meta.startUtc ? getEtIsoDate(meta.startUtc) : "") || state.nhlDate || "";
     const sd = formatShortDay(safeIso);
     const loaded = {
@@ -4735,6 +4738,10 @@ function renderTable(game, filtered) {
   const key = [state.league, game.id, state.nflView].join("|"), fresh = key !== logKey;
   if (fresh) { logKey = key; openPlays.clear(); }
   const row = p => ({ id: "play-row-" + p.id, html: buildRowHtml(p, game, plays) });
+  if (game.plays.length === 0) {
+    tbody.innerHTML = `<li class="empty">${gameFinished(game) ? "ESPN didn't publish play-by-play for this game." : "ESPN isn't sending play-by-play for this game right now. Plays will show here if it starts."}</li>`;
+    return;
+  }
   if (filtered.length === 0) {
     tbody.innerHTML = `<li class="empty">No plays match these filters. <button type="button" class="textBtn" data-reset>Reset filters</button></li>`;
     return;
