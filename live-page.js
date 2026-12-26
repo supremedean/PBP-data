@@ -153,9 +153,10 @@ var LiveCard = (() => {
 // Live player lines on NBA and NFL game pages. ESPN passes on DraftKings' live odds; the NFL lines come without prices.
 var LiveProps = (() => {
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const Names = typeof Odds === "undefined" ? require("./odds.js").NAMES : Odds.NAMES;
   const SHOW = {
-    nba: [["PTS", "Points"], ["REB", "Rebounds"], ["AST", "Assists"], ["3PM", "Threes"], ["PRA", "Pts + reb + ast"]],
-    nfl: [["PASSY", "Passing yards"], ["RUSHY", "Rushing yards"], ["RECY", "Receiving yards"], ["REC", "Receptions"], ["CMP", "Completions"], ["PASSTD", "Passing TDs"]],
+    nba: ["PTS", "REB", "AST", "3PM", "PRA"],
+    nfl: ["PASSY", "RUSHY", "RECY", "REC", "CMP", "PASSTD"],
   };
   const FEW = 6, EVERY = 60000;
   let now = null, chosen = {}, all = false;
@@ -164,10 +165,10 @@ var LiveProps = (() => {
   // One stat's rows, biggest line first. `names` is {id: {name, team}} and `box` is {team: {name: stats}}.
   const rows = (lines, stat, names, box) => Object.values(lines).filter(l => l.stat === stat && l.line != null && names[l.id]).map(l => ({ ...l, ...names[l.id], has: soFar(box?.[names[l.id].team]?.[names[l.id].name], stat) })).sort((a, b) => b.line - a.line || a.name.localeCompare(b.name));
   function html(x, league, box, time) {
-    const tabs = SHOW[league].filter(([k]) => rows(x.lines, k, x.names, box).length), stat = tabs.some(([k]) => k === chosen[league]) ? chosen[league] : tabs[0]?.[0];
+    const tabs = SHOW[league].filter(k => rows(x.lines, k, x.names, box).length), stat = tabs.includes(chosen[league]) ? chosen[league] : tabs[0];
     if (!stat) return "";
     const list = rows(x.lines, stat, x.names, box), priced = list.some(l => l.over != null), cut = all ? list : list.slice(0, FEW);
-    return `<div class="lcHead"><h2>Live player lines</h2></div><div class="lpTabs" role="group" aria-label="Stat">${tabs.map(([k, t]) => `<button type="button" data-lp="${k}" aria-pressed="${k === stat}">${t}</button>`).join("")}</div>
+    return `<div class="lcHead"><h2>Live player lines</h2></div><div class="lpTabs" role="group" aria-label="Stat">${tabs.map(k => `<button type="button" data-lp="${k}" aria-pressed="${k === stat}">${esc(Names[k])}</button>`).join("")}</div>
     <table class="lpTable"><thead><tr><th scope="col">Player</th><th scope="col">So far</th><th scope="col">Line</th>${priced ? `<th scope="col">Over</th><th scope="col">Under</th>` : ""}</tr></thead><tbody>${cut.map(l => `<tr><th scope="row">${esc(l.name)}<small>${esc(l.team)}${l.open != null && l.open !== l.line ? ` · opened ${l.open}` : ""}</small></th><td>${l.has ?? "—"}</td><td><b>${l.line}</b></td>${priced ? `<td>${price(l.over)}</td><td>${price(l.under)}</td>` : ""}</tr>`).join("")}</tbody></table>
     ${list.length > FEW ? `<button type="button" class="lpMore" data-lp-all aria-expanded="${all}">${all ? "Show fewer" : `Show all ${list.length}`}</button>` : ""}
     <p class="lcKey">DraftKings through ESPN, checked ${esc(time(x.at))}. ${priced ? "" : "ESPN gives no NFL prices. "}These run a minute or two behind the sportsbook, so check there before you bet.</p>`;

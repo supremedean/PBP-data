@@ -3,9 +3,9 @@
 // researchRoot is set in index.html, which lists this tab among the parts of Research.
 const M = PropModel;
 const pp = { tab: "board", lg: "", game: "all", stat: "all", side: "any", sort: "gap", book: true, q: "", limit: 40, detail: null, span: "all", games: 10, pos: "", saved: { games: {} }, injuries: {}, report: null, archive: {}, index: new Map(), rows: null, ready: false, custom: new Map(), filters: false, open: new Map(), live: new Map(), liveOff: false, sims: new Map(), simIndex: null, simRecord: null, simReady: false, simAt: 0 };
-const statName = (lg, s) => ({ PTS: "Points", REB: "Rebounds", AST: "Assists", "3PM": "Threes", STL: "Steals", BLK: "Blocks", PRA: "Pts + Reb + Ast", "P+R": "Pts + Reb", "P+A": "Pts + Ast", "R+A": "Reb + Ast", PASSY: "Passing yards", CMP: "Completions", ATT: "Pass attempts", PASSTD: "Passing TDs", RUSHY: "Rushing yards", RUSH: "Carries", RECY: "Receiving yards", REC: "Receptions" })[s] || s;
+const statName = (lg, s) => Odds.NAMES[s] || s;
 const chance = v => Odds.text(v), likely = v => Odds.pct(v).replace("<", "&lt;");
-const shortStat = (lg, s) => ({ PASSY: "Pass yds", RUSHY: "Rush yds", RECY: "Rec yds", ATT: "Pass atts", PASSTD: "Pass TDs", PRA: "P+R+A" })[s] || statName(lg, s);
+const shortStat = (lg, s) => Odds.SHORT[s] || s;
 const pct = v => v == null || !Number.isFinite(v) ? "—" : Math.round(v * 100) + "%", odds = Odds.show;
 const esc = escapeHtml;
 const spreadOf = g => { const o = g?.odds, m = String(o?.details || "").match(/^(\S+) ([+-]?\d+(?:\.\d+)?)$/); if (!(o?.ou > 0)) return null; if (/^(EVEN|PK)/i.test(o.details || "")) return { total: o.ou, homeBy: 0 }; return m && Math.abs(m[2]) < 60 ? { total: o.ou, homeBy: m[1] === g.home.abbr ? -m[2] : +m[2] } : null; };

@@ -18,6 +18,10 @@ var Odds = (() => {
   const html = (win, lose) => { const v = fair(win, lose); return v == null ? `<span class="price"><b>${pct(win).replace("<", "&lt;")}</b></span>` : `<span class="price"><b>${show(v)}</b> <small>${pct(win).replace("<", "&lt;").replace(">", "&gt;")}</small></span>`; };
   // Our fair price against the book's, and what we'd need to bet it.
   const edge = (win, book, side = "") => fair(win) == null ? "" : `<span class="edge"><b>Fair${side && " " + side.toLowerCase()} ${show(fair(win))}</b>${book == null ? "" : `, book ${show(book)}`} <small>needs ${show(need(win))} or better</small></span>`;
-  return { CUSHION, show, pct, betAt, fair, need, text, html, edge };
+  // Every market's name, the way DraftKings writes it. SHORT is for table headings and next to a line, as in "62.5 Rec Yds".
+  const NAMES = { PASSY: "Pass Yards", CMP: "Completions", ATT: "Pass Attempts", PASSTD: "Pass TDs", INT: "Interceptions", RUSHY: "Rush Yards", RUSH: "Rush Attempts", LONGRUSH: "Longest Rush", RUSHTD: "Rush TDs", RECY: "Receiving Yards", REC: "Receptions", LONGREC: "Longest Reception", RECTD: "Receiving TDs", TD: "Anytime TD", FGM: "FG Made", KPTS: "Kicking Points",
+    PTS: "Points", REB: "Rebounds", AST: "Assists", "3PM": "Threes", PRA: "Pts + Reb + Ast", "P+R": "Pts + Reb", "P+A": "Pts + Ast", "R+A": "Reb + Ast", STL: "Steals", BLK: "Blocks", "S+B": "Steals + Blocks", TOV: "Turnovers" };
+  const SHORT = { ...NAMES, PASSY: "Pass Yds", ATT: "Pass Att", RUSHY: "Rush Yds", RUSH: "Rush Att", RECY: "Rec Yds", RECTD: "Rec TDs" };
+  return { CUSHION, NAMES, SHORT, show, pct, betAt, fair, need, text, html, edge };
 })();
 if (typeof module !== "undefined") module.exports = Odds;

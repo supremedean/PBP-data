@@ -108,7 +108,12 @@
 /* The odds comparison on the page of an upcoming game. That page styles the box, headings and table. */
 .smOddsLead{font-size:15px;line-height:1.5;margin:0 0 10px}.smOddsBox{font-size:14px;line-height:1.5;padding:10px 13px;border-radius:var(--radius);background:var(--surface-2);margin:0 0 10px}
 .smOdds{table-layout:fixed;font-variant-numeric:tabular-nums}.smOdds th:first-child{width:28%}#previewView .smOdds thead th{vertical-align:top}.smOdds thead small{display:block;font-weight:500}#previewView .smOdds tbody+tbody tr:first-child>*{border-top-width:2px}
-#previewView .smFull{min-height:44px;margin-top:14px;padding:0 18px;border-radius:var(--radius);background:var(--action);color:var(--on);font-size:14px;font-weight:700}
+#previewView .smOurs{display:grid;justify-items:stretch;gap:8px;width:100%;padding:12px 14px;text-align:left;border:1px solid var(--rule);border-radius:var(--radius);background:var(--surface-2)}
+.smOurs .smTeam{grid-template-columns:44px minmax(0,1fr) 62px 104px;font-size:16px}.smOurs .smBadge{justify-self:start}.smOurs .n{font-size:22px;font-weight:720;font-stretch:84%;color:var(--ink);font-variant-numeric:tabular-nums}.smOurs .p{color:var(--ink);white-space:nowrap}
+.smOursHead{display:grid;grid-template-columns:1fr 104px;gap:10px;font-size:12px;color:var(--muted);text-align:right}.smOursFoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;font-size:12px;color:var(--muted)}.smOursFoot b{font-size:14px;color:var(--accent)}
+@media(hover:hover){.smOurs:hover{border-color:var(--accent)}}.smAgainst{margin-top:6px}.smAgainst summary{color:var(--accent)}
+@media(max-width:400px){.smOurs{padding:12px 10px}.smOurs .smTeam{grid-template-columns:40px minmax(0,1fr) 54px 92px;gap:8px;font-size:15px}.smOurs .smTeam>b{font-stretch:84%}.smOursHead{grid-template-columns:1fr 92px;gap:8px}}
+@media(max-width:350px){.smOurs .smTeam{grid-template-columns:minmax(0,1fr) 54px 86px}.smOurs .smBadge{display:none}.smOursHead{grid-template-columns:1fr 86px}}
 @media(max-width:760px){#previewView .smOdds :is(th,td){padding-left:3px;padding-right:3px}.smOdds th:first-child{width:27%}}
 .smNight .pvPlayer{overflow-wrap:anywhere}.smNight{table-layout:fixed;font-variant-numeric:tabular-nums}.smNight th:first-child{width:34%}.smNight small{display:block;font-weight:500;color:var(--muted);white-space:nowrap}#previewView .smNight :is(th,td){padding-left:3px;padding-right:3px}
 @media(max-width:480px){.smNight th:first-child{width:30%}#previewView .smNight :is(th,td){padding-left:1px;padding-right:1px}}
