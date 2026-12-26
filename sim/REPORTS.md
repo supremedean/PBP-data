@@ -950,8 +950,8 @@ A week of 16 games at 10,000 sims takes under two minutes on GitHub's runner, in
 GitHub's documentation says scheduled runs can be delayed or dropped, and one here started about six hours late. So nothing relies on a start being on time:
 
 - The workflow starts every hour, and also after the site's own update job. Each start works out which games have missed a planned time. Most find nothing and end within seconds.
-- A run that sees a pregame time in the next 11 hours waits for it, handing over to a new run before GitHub's six-hour limit. One start on the morning of a game day is enough, even for the night game.
-- A pregame run is missed only if GitHub drops every start in the 11 hours before it. That risk is real: the site's update job is due every 4 hours, and after 02:07 UTC on 2026-12-25 no scheduled start had come by 07:20.
+- A run that sees a pregame time in the next 11 hours, or a daily or evening run in the next 5, waits for it, handing over to a new run before GitHub's six-hour limit. One start on the morning of a game day is enough, even for the night game.
+- Missed starts are caught by a separate check, described under "Missed and failed runs" below. The risk is real: the site's update job is due every 4 hours, and after 02:07 UTC on 2026-12-25 no scheduled start had come by 07:20.
 - A waiting run also does the daily and evening runs that come up while it waits. The first version did not, and the 8:00 am run on 2026-12-25 was missed that way.
 - While it waits, it looks at the site's update job every half hour and starts it if its newest run is over 5 hours old. GitHub left a gap of 16 hours between scheduled starts on 2026-12-24 and 25. The job's own schedule is unchanged.
 - After each pregame run it starts the first touchdown model too. That model had relied on GitHub's scheduled starts, and on its first day none came before the inactive list was out.
@@ -1248,3 +1248,53 @@ None helps. The real fault is that snap ranges are too narrow in the first game 
 - A Brier score above 0.25 on real lines is still worse than a coin flip before the correction toward the book, so this is no edge.
 
 Files to repeat this are in `/mnt/project-files/sim-backtest/injuries-step4/`.
+
+## Missed and failed runs, forecasts and the game record
+
+Built 2026-12-25. Nothing here changes how the model works.
+
+### Missed and failed runs
+
+On December 25 about 3 of 14 hourly starts arrived. That evening nothing was waiting for the 8:30 pm run, because the last run had ended at 7:45 with the next kickoff too far away. It was started by hand.
+
+**Fewer lost starts.**
+
+- A run now also waits for a daily or evening run in the next 5 hours, not only for pregame times.
+- `watch-runs.yml` runs `sim/watch.py` every 15 minutes, after every other job, and every half hour from inside a waiting NFL or NBA run. If something is due and nothing is running, it starts it. The last two don't depend on GitHub's timer.
+- A failed download no longer ends a waiting run, and a run that fails still starts the next one. An NFL run hands over to a fresh one when the code changes, as NBA runs already did.
+- Grading has three starts a day instead of one.
+
+**Alerts.** The check compares what was published with what was planned, so it does not matter why a run is missing. While anything is wrong it keeps one GitHub issue open, labeled `run-alert` and assigned to the owner, which GitHub emails. A comment is added only for a new problem, and the issue closes itself. It lists:
+
+| Problem | When |
+|---|---|
+| A daily, evening or pregame run is not out | 90, 60 or 15 minutes after its time |
+| An NFL game kicked off without a pregame run or inactive list | For 36 hours |
+| An NBA game has no run from its last 3 hours | From 2 hours 15 minutes before the tip |
+| A failed run of any job | For 24 hours |
+| No good site update for 9 hours, or first touchdown or tennis update for 30 | Until the next good one |
+
+A game that fails twice now also turns its run red. Before, it ended as a success.
+
+If GitHub's timer fails for hours with no run waiting, the check is late too. Only a timer outside GitHub removes that risk.
+
+### Forecasts
+
+Each run asked the weather service for every 2026 game already played, 66 of its 89 requests on December 25, and a coming game never uses those. Runs now ask for coming games only. If the service still doesn't answer, the game keeps the forecast it was last published with. The page says when a forecast is from, and when it is the last one we could get. Before, the game silently went back to the usual weather for the place and month.
+
+### The game record
+
+`record.json` was built before the late leads fix. Weeks 1 to 15 were replayed on the current engine, with weather and 1,000 sims a game as before.
+
+| 2026, weeks 1 to 15 | Before | Now | Closing line |
+|---|---|---|---|
+| Margin miss | 9.36 | 9.33 | 9.34 |
+| Total miss | 10.45 | 10.46 | 10.39 |
+| Win chance, Brier score | 0.2148 | 0.2112 | 0.2125 |
+| Against the spread | 109-103-7 | 118-99-7 | |
+| Totals | 104-116 | 103-117 | |
+| Props, Brier score (5,265) | 0.2474 | 0.2474 | |
+
+These are still replays of a season that has been looked at many times. 118-99 is within luck, and the simulator is aimed at the closing line, so none of this is an edge.
+
+**The correction toward the book.** Refitted on the new replay it is 0.242 (95% range 0.15 to 0.34), against 0.245 in use. A chance would move by 0.1 points on average and 0.3 at most. It was not switched: the weekly check in `picks/refit.py` decides that on live games.

@@ -7,8 +7,8 @@ on:
   schedule:
     # Every hour. Each start looks at what is due, and one that finds a game in the next six hours stays for its lineups.
     - cron: '7 * * * *'
-    # Grading last night's games.
-    - cron: '23 13 * * *'
+    # Grading last night's games. Three times, in case GitHub drops one.
+    - cron: '23 13,16,19 * * *'
   # Once more right after the site has new lines and injury reports.
   workflow_run:
     workflows: [Update PBP Data]
@@ -49,7 +49,7 @@ jobs:
           if-no-files-found: ignore
 
   live:
-    if: vars.SIM_LIVE != 'false' && ((github.event_name == 'schedule' && github.event.schedule != '23 13 * * *') || github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && inputs.publish))
+    if: vars.SIM_LIVE != 'false' && ((github.event_name == 'schedule' && github.event.schedule != '23 13,16,19 * * *') || github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && inputs.publish))
     runs-on: ubuntu-latest
     # GitHub ends any job at 360 minutes.
     timeout-minutes: 350
@@ -80,18 +80,26 @@ jobs:
       - id: run
         name: Simulate what is due and stay for starting lineups
         if: steps.plan.outputs.work == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           python -u -m nba.live --minutes 320 --publish
       - name: Start the next run if more games are close
-        if: steps.run.outputs.again == 'true'
+        # Also when one game failed above: the later ones still need their run.
+        if: ${{ !cancelled() && steps.run.outputs.again == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run nba-run.yml --ref main -f publish=true
+      - name: Look for missed and failed runs
+        if: ${{ !cancelled() && steps.plan.outputs.work == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run watch-runs.yml --ref main || true
 
   grade:
-    if: vars.SIM_LIVE != 'false' && github.event_name == 'schedule' && github.event.schedule == '23 13 * * *'
+    if: vars.SIM_LIVE != 'false' && github.event_name == 'schedule' && github.event.schedule == '23 13,16,19 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

@@ -127,6 +127,7 @@ def snaps_table(raw, ids, kick):
 
 
 def build(seasons, now, with_weather=True, weather_from=2022):
+    """weather_from: first season to fetch weather for, or None for coming games only."""
     raw_games = nflverse.read("games").filter(pl.col("season").is_in(list(seasons)))
     schedule, lines, results, gameday = games_tables(raw_games, now)
     kicks, kick = team_kickoffs(schedule), schedule.select("game_id", "kickoff")

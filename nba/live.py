@@ -26,6 +26,7 @@ SLOTS = tuple(timedelta(hours=h) for h in (36, 10, 3))  # before the tip
 LINEUPS, LATEST = timedelta(minutes=34), timedelta(minutes=4)  # when to look for lineups, and when it is too late to publish
 GIVE_UP = timedelta(minutes=12)  # without lineups by now, run once more on the latest news
 LOOK = timedelta(minutes=4)
+CHECK = timedelta(minutes=30)  # how often a waiting run starts the watch for missed runs
 REACH = timedelta(hours=6)  # stay for games this far ahead
 KEEP = timedelta(days=3)  # long enough to be graded the next day
 EMPTY = {"schema": 1, "sample": False, "games": []}
@@ -202,10 +203,11 @@ def code_version():
     return subprocess.run(["git", "rev-parse", "HEAD:nba", "HEAD:sim", "HEAD:picks", "HEAD:phone"], cwd=ROOT, capture_output=True, text=True).stdout
 
 
-def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version=lambda: ""):
+def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version=lambda: "", idle=lambda: None, failed=None):
     """Does what is due, then waits for the next lineups. Returns True when a fresh run should take over: games are still ahead as
-    this run's time ends, or the code changed while it waited."""
-    end, failed, began = clock() + timedelta(minutes=minutes), {}, version()
+    this run's time ends, or the code changed while it waited. idle() is called every half hour of waiting. `failed` counts the tries that failed."""
+    end, began = clock() + timedelta(minutes=minutes), version()
+    failed = {} if failed is None else failed
     while True:
         games, index = state(clock())
         if version() != began:
@@ -213,7 +215,11 @@ def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version
             return True
         jobs = [j for j in due(games, index, clock(), lineups_out) if failed.get((j.game["game_id"], j.kind), 0) < 2]
         if jobs:
-            good = {int(r["espn"]) for r in work(jobs)}
+            try:
+                good = {int(r["espn"]) for r in work(jobs)}
+            except Exception:  # one bad download must not end a run that later games are waiting for
+                traceback.print_exc()
+                good = set()
             for j in jobs:
                 if j.game["game_id"] not in good:
                     failed[j.game["game_id"], j.kind] = failed.get((j.game["game_id"], j.kind), 0) + 1
@@ -224,8 +230,12 @@ def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version
             return False
         if max(look, clock() + LOOK) > end:
             return True
-        print(f"waiting until {iso(max(look, clock() + LOOK))}", flush=True)
-        sleep(max((look - clock()).total_seconds(), LOOK.total_seconds()))
+        until = max(look, clock() + LOOK)
+        print(f"waiting until {iso(until)}", flush=True)
+        while (left := until - clock()) > timedelta(0):
+            if left >= CHECK:
+                idle()
+            sleep(min(left, CHECK).total_seconds())
 
 
 def main():
@@ -244,7 +254,7 @@ def main():
             raise SystemExit("--publish throws away uncommitted changes, so it only runs inside GitHub Actions while LIVE is True")
         from phone import news
         from picks import save as picks
-        from sim.live import optional, publish, sync
+        from sim.live import optional, publish, start_watch, sync
 
     def work(jobs):
         if a.publish:
@@ -271,10 +281,14 @@ def main():
     if a.all:
         jobs = [Job(g, "by hand") for g in state(now())[0] if g["spread"] is not None]
         sys.exit(0 if not jobs or len(work(jobs)) == len(jobs) else 1)
-    again = loop(a.minutes, work, state, feed.lineups_out, version=code_version if a.publish else lambda: "")
+    failed = {}
+    again = loop(a.minutes, work, state, feed.lineups_out, **(dict(version=code_version, idle=start_watch) if a.publish else {}), failed=failed)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"again={'true' if again else 'false'}\n")
+    if lost := sorted(f"{game} ({kind})" for (game, kind), n in failed.items() if n >= 2):
+        print(f"::error::not simulated after 2 tries (ESPN game id and kind of run): {', '.join(lost)}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
