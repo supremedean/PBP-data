@@ -1,0 +1,5 @@
+{"schema":1,"league":"nba","game":"nba-401910188","espn":"401910188","season":2027,"week":10,"kickoff":"2026-12-26T20:30:00Z","home":"ATL","away":"CHA","how":"live","as_of":"2026-12-26T02:56:37Z","saved":"2026-12-26T02:57:55Z","sims":10000,"model":{"code":"6462b75","params":null,"trust":{"trust":0.1}},"aimed":{"home_by":4.5,"total":214.5},"odds_at":"2026-12-26T02:57:55Z","columns":["id","kind","player","name","team","stat","side","line","price","other","sim","win","lose","book","mean","own","p_play","open","rank","model","first"],"rows":[
+["spread","spread",null,null,"ATL",null,"home",-4.5,-108,-112,0.505,0.505,0.495,0.4957,4.24,null,null,null,null,null,["2026-12-26T02:56:37Z",-4.5,0.505,-108,-112,"home"]],
+["total","total",null,null,null,null,"under",214.5,-105,-115,0.5198,0.5198,0.4802,0.4892,214.26,null,null,null,null,null,["2026-12-26T02:56:37Z",214.5,0.4802,-115,-105,"under"]],
+["winner","winner",null,null,"ATL",null,"home",null,-178,149,0.6216,0.6216,0.3784,0.6145,4.24,null,null,null,null,null,["2026-12-26T02:56:37Z",null,0.6216,-178,149,"home"]]
+]}

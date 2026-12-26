@@ -1,0 +1,5 @@
+{"schema":1,"league":"nba","game":"nba-401910193","espn":"401910193","season":2027,"week":10,"kickoff":"2026-12-27T01:00:00Z","home":"DAL","away":"PHX","how":"live","as_of":"2026-12-26T02:56:37Z","saved":"2026-12-26T02:57:55Z","sims":10000,"model":{"code":"6462b75","params":null,"trust":{"trust":0.1}},"aimed":{"home_by":3.5,"total":222.5},"odds_at":"2026-12-26T02:57:55Z","columns":["id","kind","player","name","team","stat","side","line","price","other","sim","win","lose","book","mean","own","p_play","open","rank","model","first"],"rows":[
+["spread","spread",null,null,"DAL",null,"home",-3.5,-112,-108,0.5138,0.5138,0.4862,0.5043,3.04,null,null,null,null,null,["2026-12-26T02:56:37Z",-3.5,0.5138,-112,-108,"home"]],
+["total","total",null,null,null,null,"under",222.5,-105,-115,0.5143,0.5143,0.4857,0.4892,222.38,null,null,null,null,null,["2026-12-26T02:56:37Z",222.5,0.4857,-115,-105,"under"]],
+["winner","winner",null,null,"DAL",null,"home",null,-161,135,0.5957,0.5957,0.4043,0.5918,3.04,null,null,null,null,null,["2026-12-26T02:56:37Z",null,0.5957,-161,135,"home"]]
+]}

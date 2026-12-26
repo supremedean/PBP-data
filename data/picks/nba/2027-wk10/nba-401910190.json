@@ -1,0 +1,5 @@
+{"schema":1,"league":"nba","game":"nba-401910190","espn":"401910190","season":2027,"week":10,"kickoff":"2026-12-26T23:00:00Z","home":"BKN","away":"NO","how":"live","as_of":"2026-12-26T02:56:37Z","saved":"2026-12-26T02:57:55Z","sims":10000,"model":{"code":"6462b75","params":null,"trust":{"trust":0.1}},"aimed":{"home_by":2.5,"total":225.5},"odds_at":"2026-12-26T02:57:55Z","columns":["id","kind","player","name","team","stat","side","line","price","other","sim","win","lose","book","mean","own","p_play","open","rank","model","first"],"rows":[
+["spread","spread",null,null,"BKN",null,"home",-2.5,-113,-107,0.5206,0.5206,0.4794,0.5065,2.34,null,null,null,null,null,["2026-12-26T02:56:37Z",-2.5,0.5206,-113,-107,"home"]],
+["total","total",null,null,null,null,"under",225.5,-111,-109,0.5065,0.5065,0.4935,0.5022,225.86,null,null,null,null,null,["2026-12-26T02:56:37Z",225.5,0.4935,-109,-111,"under"]],
+["winner","winner",null,null,"BKN",null,"home",null,-141,119,0.5652,0.5652,0.4348,0.5617,2.34,null,null,null,null,null,["2026-12-26T02:56:37Z",null,0.5652,-141,119,"home"]]
+]}

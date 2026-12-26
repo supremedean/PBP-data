@@ -1,0 +1,5 @@
+{"schema":1,"league":"nba","game":"nba-401910194","espn":"401910194","season":2027,"week":10,"kickoff":"2026-12-27T03:30:00Z","home":"LAC","away":"MEM","how":"live","as_of":"2026-12-26T02:56:37Z","saved":"2026-12-26T02:57:55Z","sims":10000,"model":{"code":"6462b75","params":null,"trust":{"trust":0.1}},"aimed":{"home_by":-8.5,"total":220.5},"odds_at":"2026-12-26T02:57:55Z","columns":["id","kind","player","name","team","stat","side","line","price","other","sim","win","lose","book","mean","own","p_play","open","rank","model","first"],"rows":[
+["spread","spread",null,null,"LAC",null,"home",8.5,-104,-117,0.5129,0.5129,0.4871,0.486,-8.57,null,null,null,null,null,["2026-12-26T02:56:37Z",8.5,0.5129,-104,-117,"home"]],
+["total","total",null,null,null,null,"under",220.5,-111,-109,0.5094,0.5094,0.4906,0.5022,220.39,null,null,null,null,null,["2026-12-26T02:56:37Z",220.5,0.4906,-109,-111,"under"]],
+["winner","winner",null,null,"LAC",null,"home",null,276,-344,0.2607,0.2607,0.7393,0.2555,-8.57,null,null,null,null,null,["2026-12-26T02:56:37Z",null,0.2607,276,-344,"home"]]
+]}

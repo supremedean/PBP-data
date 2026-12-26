@@ -1,0 +1,5 @@
+{"schema":1,"league":"nba","game":"nba-401910189","espn":"401910189","season":2027,"week":10,"kickoff":"2026-12-26T22:00:00Z","home":"UTAH","away":"IND","how":"live","as_of":"2026-12-26T02:56:37Z","saved":"2026-12-26T02:57:55Z","sims":10000,"model":{"code":"6462b75","params":null,"trust":{"trust":0.1}},"aimed":{"home_by":-2.5,"total":233.5},"odds_at":"2026-12-26T02:57:55Z","columns":["id","kind","player","name","team","stat","side","line","price","other","sim","win","lose","book","mean","own","p_play","open","rank","model","first"],"rows":[
+["spread","spread",null,null,"IND",null,"away",-2.5,-117,-103,0.5238,0.5238,0.4762,0.5152,-2.61,null,null,null,null,null,["2026-12-26T02:56:37Z",2.5,0.4762,-103,-117,"away"]],
+["total","total",null,null,null,null,"under",233.5,-110,-110,0.5052,0.5052,0.4948,0.5,233.92,null,null,null,null,null,["2026-12-26T02:56:37Z",233.5,0.4948,-110,-110,"under"]],
+["winner","winner",null,null,"IND",null,"away",null,-148,125,0.5767,0.5767,0.4233,0.5731,-2.61,null,null,null,null,null,["2026-12-26T02:56:37Z",null,0.4233,125,-148,"away"]]
+]}
