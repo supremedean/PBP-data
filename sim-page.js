@@ -452,21 +452,22 @@ const SimPage = (() => {
     const list = [...rows.values()].map(g => ({ g, real: byId.get(String(g.espn)) }));
     for (const real of all) if (real.slot === pick && !rows.has(real.espn)) list.push({ real });
     list.sort((a, b) => (a.g || a.real).kickoff.localeCompare((b.g || b.real).kickoff));
-    const done = list.filter(x => x.g && x.real?.final), right = done.filter(x => rightWinner(x.g, x.real)).length, missing = list.filter(x => !x.g && !x.real.final && !x.real.live && !x.real.off).length;
+    const done = list.filter(x => x.g && x.real?.final && !tied(x.real)), right = done.filter(x => rightWinner(x.g, x.real)).length, missing = list.filter(x => !x.g && !x.real.final && !x.real.live && !x.real.off).length;
     const lead = done.length ? `<p class="smLead">We had the right winner in <b>${right} of ${done.length}</b> finished ${done.length === 1 ? "game" : "games"}.</p>` : "";
     const wait = missing ? `<p class="smNote">${missing === 1 ? "One game isn't" : `${missing} games aren't`} simulated yet. ${st.league === "nba" ? "An NBA game is simulated once its betting line is out, usually on the day of the game." : "NFL games are first simulated about a week before kickoff."}</p>` : "";
     const sims = list.find(x => x.g)?.g.sims, waiting = list.some(x => x.g && !x.real?.final && !x.real?.live);
-    return `<div class="smChips smSlots" role="group" aria-label="${st.league === "nba" ? "Day" : "Week"}">${slots.keys.map(k => `<button type="button" data-slot="${k}" aria-pressed="${k === pick}">${esc(slotName(k))}</button>`).join("")}</div>${lead}${wait}<div class="smGames">${list.map(x => gameRow(x.g, x.real, reports.has(String((x.g || x.real).espn)))).join("")}</div>${waiting ? `<p class="smNote">Games that haven't started show the average score and the fair price to win, from ${sims.toLocaleString()} sims of that game.</p>` : ""}${done.length ? `<p class="smNote">Finished games show the final score, with the average score we had before the game next to it.</p>` : ""}`;
+    return `<div class="smChips smSlots" role="group" aria-label="${st.league === "nba" ? "Day" : "Week"}">${slots.keys.map(k => `<button type="button" data-slot="${k}" aria-pressed="${k === pick}">${esc(slotName(k))}</button>`).join("")}</div>${lead}${wait}<div class="smGames">${list.map(x => gameRow(x.g, x.real, reports.has(String((x.g || x.real).espn)))).join("")}</div>${waiting ? `<p class="smNote">Games that haven't started show the average score and the fair price to win, from ${sims.toLocaleString()} sims of that game.</p>` : ""}${done.length ? `<p class="smNote">A green box means we picked the right winner, and a red one means we didn't. Finished games show the final score, with the average score we had before the game next to it.</p>` : ""}`;
   }
-  const rightWinner = (g, real) => real.home.score !== real.away.score && (g.win.home > g.win.away) === (real.home.score > real.away.score);
+  const tied = real => real.home.score === real.away.score, rightWinner = (g, real) => !tied(real) && (g.win.home > g.win.away) === (real.home.score > real.away.score);
   // One game in the list. g: our saved row, real: the same game in the site's schedule. Either can be missing.
   function gameRow(g, real, report = false) {
     const x = g || real, score = real && (real.final || real.live), ours = g && `${esc(byText(g.home_by, g.home.abbr, g.away.abbr))}, total ${g.total}`;
     const head = real?.off ? "Postponed" : real?.final ? `${when(x.kickoff)} · ${/OT/.test(real.text) ? "Final, overtime" : "Final"}` : real?.live ? real.text : real?.tbd && !g ? "Time not set" : when(x.kickoff);
     const team = (w, i) => `<span class="smTeam">${badge(x[w])}<b>${esc(x[w].name)}</b><span>${g ? num(g.score[1 - i]) : ""}</span><strong>${score ? real[w].score : g ? px(g.win[w], 1 - g.win[w]) : ""}</strong></span>`;
-    const meta = !g ? score ? "Not simulated before the game" : real.off ? "" : "Not simulated yet" : real?.final ? `<b class="${rightWinner(g, real) ? "hit" : "miss"}">${rightWinner(g, real) ? "Right winner" : "Wrong winner"}</b> · we had ${ours}${report ? " · see the report" : ""}` : score ? `We had ${ours}` : `${ours} · ${g.lineups ? "starting lineups in · " : ""}as of ${esc(when(g.as_of))}`;
+    const verdict = g && real?.final && !tied(real) ? rightWinner(g, real) ? "hit" : "miss" : "";   // a tie is neither
+    const meta = !g ? score ? "Not simulated before the game" : real.off ? "" : "Not simulated yet" : real?.final ? `<b class="${verdict}">${{ hit: "✓ Right winner", miss: "✗ Wrong winner" }[verdict] || "Tie"}</b> · we had ${ours}${report ? " · see the report" : ""}` : score ? `We had ${ours}` : `${ours} · ${g.lineups ? "starting lineups in · " : ""}as of ${esc(when(g.as_of))}`;
     const inside = `<span class="smWhen">${esc(head)}</span>${["away", "home"].map(team).join("")}${meta ? `<span class="smMeta">${meta}</span>` : ""}`;
-    return g ? `<button type="button" class="smGame" data-game="${esc(g.game)}"${report ? ' data-open="report"' : ""}>${inside}</button>` : `<div class="smGame none">${inside}</div>`;
+    return g ? `<button type="button" class="smGame ${verdict}" data-game="${esc(g.game)}"${report ? ' data-open="report"' : ""}>${inside}</button>` : `<div class="smGame none">${inside}</div>`;
   }
   // Results come from the site's schedule, which its own score check keeps fresh. Redraws the list when a score on it changed.
   async function refresh() {
