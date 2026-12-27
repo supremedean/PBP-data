@@ -159,12 +159,37 @@ def test_injury_reports_decide_who_is_available(monkeypatch):
     hurt = {1: ("Out", "Left Knee", "2027-03-01"), 2: ("Day-To-Day", "Back", None), 3: ("Day-To-Day", "Back", None), 4: ("Out", "Foot", "2027-01-05")}
     lines = {(p, "PTS"): {} for p in (2, 5, 6, 7, 8)}
     rows, facts, out = feed.available({"game_id": 1, "tip": AT}, 9, hurt, lines)
-    assert {o["player"] for o in out} == {1, 11}
+    assert {o["player"] for o in out} == {1}          # 11 was signed after ESPN wrote this game's roster, which isn't final yet
+    assert 11 in facts
     assert facts[2]["chance"] == feed.LISTED and facts[3]["chance"] == feed.UNLISTED and facts[4]["chance"] == feed.CHANCE["doubtful"] and facts[5]["chance"] == 1
     assert facts[2]["status"] == "Day-To-Day (back)" and "first" not in facts[2]
     monkeypatch.setattr(feed, "sheet", lambda g, t: (set(range(2, 11)), {2, 5, 6, 7, 8}))
-    _, facts, _ = feed.available({"game_id": 1, "tip": AT}, 9, hurt, lines)
+    _, facts, out = feed.available({"game_id": 1, "tip": AT}, 9, hurt, lines)
+    assert {o["player"] for o in out} == {1, 11}          # with the starters marked it is final, and whoever isn't on it sits
     assert facts[2] == {"chance": 1., "status": None, "first": 1.} and facts[9]["first"] == 0
+
+
+@pytest.mark.parametrize("text, want", [
+    ("Embiid (ankle) is listed as questionable for Sunday's game versus the Clippers.", ("questionable", "2026-12-27")),
+    ("LeVert (knee) is probable for Sunday\u2019s game against Orlando.", ("probable", "2026-12-27")),
+    ("Wembanyama (ankle) is listed as doubtful for Sunday's game, Matthew Tynan reports.", ("doubtful", "2026-12-27")),
+    ("Dieng, who was listed as questionable, won't play Monday versus the Magic.", ("out", "2026-12-28")),
+    ("Jaquez (ankle) has been ruled out for Saturday's game.", ("out", "2026-12-26")),
+    ("Jackson underwent a procedure Wednesday to repair his foot.", None), ("Collins (ankle) won't return to Saturday's game.", None), (None, None)])
+def test_a_note_says_which_game_it_is_about(text, want):
+    assert feed.said(text, "2026-12-27T02:16Z") == want          # still Saturday evening in the East
+
+
+def test_the_note_about_this_game_beats_the_general_status(monkeypatch):
+    names, tip = {i: (f"P{i}", "G") for i in range(1, 12)}, AT.astimezone(feed.EASTERN).date().isoformat()
+    monkeypatch.setattr(feed, "squad", lambda t: names)
+    monkeypatch.setattr(feed, "sheet", lambda g, t: (set(), set()))
+    later = "2027-03-01"
+    hurt = {1: ("Out", "Ankle", later, ("questionable", tip)), 2: ("Out", "Knee", None, ("probable", tip)), 3: ("Day-To-Day", "Ankle", tip, ("doubtful", tip)),
+            4: ("Day-To-Day", "Back", tip, ("out", tip)), 5: ("Out", "Hip", later, ("questionable", "2020-01-01")), 6: ("Out", "Hip", later, None)}
+    rows, facts, out = feed.available({"game_id": 1, "tip": AT}, 9, hurt, {})
+    assert {o["player"] for o in out} == {4, 5, 6}
+    assert [facts[p]["chance"] for p in (1, 2, 3)] == [feed.CHANCE[k] for k in ("questionable", "probable", "doubtful")] and facts[1]["status"] == "Questionable (ankle)"
 
 
 def test_injury_reports_are_kept_and_compared_with_who_played(tmp_path, files):

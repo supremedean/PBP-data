@@ -1,6 +1,6 @@
 """What ESPN and the site's own files say about coming games: tip times, lines, rosters, injuries and starting lineups.
 
-ESPN's roster for one game lists everyone on the team until shortly before it starts. Then it drops the inactives and marks the starters.
+ESPN's roster for one game lists everyone on the team, as of some days before, until shortly before it starts. Then it drops the inactives and marks the starters.
 """
 import json
 import re
@@ -19,6 +19,9 @@ SPECIALS = {"First Basket": "first", "To Record a Double Double": "double"}
 EASTERN = ZoneInfo("America/New_York")
 # Chance that a player with this status plays. Free data has no history of these reports, so they are estimates, not fits.
 CHANCE = {"probable": .9, "questionable": .55, "day-to-day": .6, "doubtful": .2}
+WORDS = {"ruled out": "out", "listed as out": "out", "won't play": "out", "doubtful": "doubtful", "questionable": "questionable", "probable": "probable"}
+DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+SAID = re.compile(rf".*\b({'|'.join(WORDS)})\b[^.]*?\b({'|'.join(DAYS)})\b", re.I | re.S)          # the last such word before a day
 LISTED, UNLISTED = .85, .35  # the same when DraftKings does, or does not, offer his props while offering his teammates'
 
 
@@ -133,8 +136,19 @@ def finished(at, known, back=4):
 
 # ---- who is available
 
+def said(text, dated):
+    """("questionable", "2026-12-27") from "is listed as questionable for Sunday's game", or None. The day is the first one from the note's own date on.
+
+    ESPN's status often says only "Out" or "Day-To-Day", with a guessed return date, while its note has the team's report for one game."""
+    found = SAID.match((text or "").replace("\u2019", "'"))
+    if not found or not dated:
+        return None
+    day = datetime.fromisoformat(dated.replace("Z", "+00:00")).astimezone(EASTERN).date()
+    return WORDS[found[1].lower()], (day + timedelta(days=(DAYS.index(found[2].lower()) - day.weekday()) % 7)).isoformat()
+
+
 def injuries():
-    """{player id: (status, what, expected return date or None)}"""
+    """{player id: (status, what, expected return date or None, what the note says about one game or None)}"""
     out = {}
     for t in ask(SITE + "injuries").get("injuries", []):
         for i in t.get("injuries", []):
@@ -143,7 +157,7 @@ def injuries():
             d = i.get("details") or {}
             if found and i.get("status") not in (None, "", "Active"):
                 what = " ".join(x for x in (d.get("side"), d.get("type")) if x and x != "Not Specified")
-                out[int(found[1])] = (i["status"], what, d.get("returnDate"))
+                out[int(found[1])] = (i["status"], what, d.get("returnDate"), said(i.get("shortComment"), i.get("date")))
     return out
 
 
@@ -181,10 +195,15 @@ def available(game, team, hurt, lines):
     names, (ids, first) = squad(team), sheet(game["game_id"], team)
     listed, tip = {p for p, _ in lines}, game["tip"].astimezone(EASTERN).date().isoformat()
     rows, facts, out = [], {}, []
-    for p in sorted(names.keys() & ids if len(names.keys() & ids) >= 8 else names):
-        status, what, back = hurt.get(p, (None, "", None))
+    # Until the starters are marked, the game's roster can be older than the team's: a man signed since isn't on it, and nobody has been dropped.
+    final = bool(first) and len(names.keys() & ids) >= 8
+    for p in sorted(names.keys() & ids if final else names):
+        status, what, back, *note = hurt.get(p, (None, "", None))
         chance = 1.
         if status and p not in first:
+            if note and note[0] and note[0][1] == tip:
+                status = note[0][0].capitalize()
+                back = None
             kind = status.lower()
             if kind in CHANCE:
                 chance = CHANCE[kind]
@@ -200,6 +219,6 @@ def available(game, team, hurt, lines):
         if first:
             facts[p]["first"] = float(p in first)
     # Dropped from the game's roster without being on the injury list: resting, on assignment or a late scratch.
-    if len(names.keys() & ids) >= 8:
+    if final:
         out += [{"player": p, "name": names[p][0], "status": hurt.get(p, ("Not on today's roster",))[0], "injury": hurt.get(p, ("", ""))[1]} for p in sorted(names.keys() - ids)]
     return rows, facts, out
