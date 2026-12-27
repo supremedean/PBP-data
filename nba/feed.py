@@ -239,6 +239,15 @@ def board(path=ROOT / "data" / "props.json"):
     return d.get("updated"), saved.nba_board(saved.current({**d, "games": {k: g for k, g in d["games"].items() if g["lg"] == "nba"}}, {}))
 
 
+def read_times(path=ROOT / "data" / "props.json"):
+    """{game: when its lines were last really read}. The file's own time is newer than that when one game's request failed and its
+    old lines were kept, and the whole file is old when the update itself failed. A file from before read times were saved gives none."""
+    try:
+        return {int(k): v for k, v in (json.loads(path.read_text(encoding="utf-8")).get("read") or {}).items()}
+    except (OSError, ValueError):
+        return {}
+
+
 def available(game, team, hurt, lines):
     """(rows for features.State.before, extra facts by player id, the ones who are out)."""
     names, (ids, first) = squad(team), sheet(game["game_id"], team)
