@@ -29,7 +29,7 @@ done
 
 mkdir -p "$DATA" "$LOGS" "$HOME/Library/LaunchAgents"
 [ -x "$DATA/venv/bin/python" ] || "$PYTHON" -m venv "$DATA/venv"
-"$DATA/venv/bin/python" -m pip install --quiet --upgrade pip polars tzdata scipy numpy
+"$DATA/venv/bin/python" -m pip install --quiet --upgrade pip polars tzdata scipy numpy xlsxwriter
 
 escape() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/[\\&|]/\\&/g'; }
 sed -e "s|@PYTHON@|$(escape "$DATA/venv/bin/python")|g" -e "s|@HOME@|$(escape "$DATA")|g" \
