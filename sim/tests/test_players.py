@@ -216,6 +216,13 @@ def test_who_was_ruled_out_last_game_is_less_likely_to_play_until_the_report():
     assert chance(early_week("none", "full")[0], at, "b") == pytest.approx(0.9)
     assert chance(early_week("questionable", "limited")[0], at, "b") == pytest.approx(0.9)      # the club has spoken
     assert chance(early_week("none", "limited")[0], at + timedelta(days=5), "b") == pytest.approx(0.9)
+    # Off a report that names a teammate he counts as healthy, and a man both opponents had in their last games still gets one row.
+    named = d.with_columns(pl.when((pl.col("gsis_id").str.ends_with("a")) & ~pl.col("played_game")).then(pl.lit("limited")).otherwise("practice").alias("practice"))
+    assert chance(named, at, "b") == pytest.approx(0.9)
+    meet = d.with_columns(pl.when(~pl.col("played_game") & (pl.col("team") == "T1")).then(pl.lit("0-2")).otherwise("game_id").alias("game_id"))
+    moved = pl.concat([meet, meet.filter((pl.col("gsis_id") == "0c") & (pl.col("game_id") == "0-1")).with_columns(pl.lit("1-1").alias("game_id"), pl.lit("T1").alias("team"))])
+    rows = us.last_game(moved).filter(~pl.col("later") & (pl.col("gsis_id") == "0c"))
+    assert sorted(rows["team"]) == ["T0", "T1"] and len(us.Usage.before_report(SimpleNamespace(), moved, at, np.full(len(moved), 0.9))) == len(moved)
 
 
 @pytest.mark.skipif(not (ROOT / "schedule.parquet").exists(), reason="no local store")

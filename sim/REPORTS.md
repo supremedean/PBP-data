@@ -1625,5 +1625,5 @@ Replayed as of Tuesday 10 am Eastern without a betting line, weeks 2 to 18 of 20
 - Most of the gain is quarterbacks: backups get their share when the starter was just out. Receiving stats hardly change.
 - Teammates do better when the man stays out (6.1% lower) and worse when he returns (5.5% higher), as they should with a chance near one half.
 - Players under 50% get no line of ours on Tuesday and no place on a list of picks. In 2026 that would have been 607 of 13,982 props the books listed.
-- Not tested: Wednesday to Friday. The saved history has only each week's final report, so the rule that a limited or missed practice doesn't settle it yet is a judgment.
+- Not tested: Wednesday to Friday. The saved history has only each week's final report, so the rule that a limited or missed practice doesn't settle it yet is a judgment. A player who isn't on a published report counts as healthy.
 - Not used: ESPN's return date, which has no history here.

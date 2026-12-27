@@ -195,7 +195,7 @@ AHEAD = 2                         # the next game, or a later one
 def last_game(df):
     """What each player did in his team's last finished game this season, as one number with the size of his role and how many games ahead this one is.
 
-    One row per game_id and gsis_id with `last_code`, null without such a game, and `later`: whether the row is a finished game that tells how often players like him play.
+    One row per game_id, team and gsis_id with `last_code`, null without such a game, and `later`: whether the row is a finished game that tells how often players like him play.
     """
     side = ["team", "season"]
     games = df.group_by(*side, "game_id").agg(pl.col("kickoff").first(), pl.col("played_game").first()).sort("kickoff").with_columns(pl.int_range(pl.len()).over(side).alias("number"))
@@ -212,7 +212,7 @@ def last_game(df):
         gap = pl.col("number") - pl.col("newest")
         at = games.filter("played_game").with_columns((pl.col("number") - k - 1).alias("base"), pl.lit(True).alias("later"))
         to = games.filter(~pl.col("played_game") & (gap.clip(1, AHEAD) == k + 1)).with_columns(pl.col("newest").alias("base"), pl.lit(False).alias("later"))
-        out.append(pl.concat([at, to]).join(base, on=[*side, "base"]).select("game_id", "gsis_id", (pl.col("what") + 4 * len(LAST) * k).alias("last_code"), "later", pl.lit(k).alias("ahead")))
+        out.append(pl.concat([at, to]).join(base, on=[*side, "base"]).select("game_id", "team", "gsis_id", (pl.col("what") + 4 * len(LAST) * k).alias("last_code"), "later", pl.lit(k).alias("ahead")))
     return pl.concat(out)
 
 
@@ -295,18 +295,18 @@ class Usage:
     def before_report(self, df, at, chance):
         """Chances to play, with those of coming games whose injury report is not out taken from each player's last game."""
         rows = last_game(df)
-        active = df.filter(pl.col("status") == "ACT").select("game_id", "gsis_id", pl.lit(True).alias("on"))
-        past = rows.filter("later").join(active, on=["game_id", "gsis_id"], how="left")
+        active = df.filter(pl.col("status") == "ACT").select("game_id", "team", "gsis_id", pl.lit(True).alias("on"))
+        past = rows.filter("later").join(active, on=["game_id", "team", "gsis_id"], how="left")
         n = 4 * len(LAST) * AHEAD
         if not len(past):
             return chance
         # Players who left the roster or went on injured reserve in between count as not playing.
         self.back = rates(past["last_code"], past["on"].fill_null(False), n, k=20, within=[np.arange(n) // 4, np.arange(n) // (4 * len(LAST))])
-        coming = df.select("game_id", "gsis_id", "kickoff", "report", "practice", "played_game").with_columns(pl.Series("code", report_code(df) // 4))
-        coming = coming.join(rows.filter(~pl.col("later")).select("game_id", "gsis_id", "last_code"), on=["game_id", "gsis_id"], how="left", maintain_order="left")
+        coming = df.select("game_id", "team", "gsis_id", "kickoff", "report", "practice", "played_game").with_columns(pl.Series("code", report_code(df) // 4))
+        coming = coming.join(rows.filter(~pl.col("later")).select("game_id", "team", "gsis_id", "last_code"), on=["game_id", "team", "gsis_id"], how="left", maintain_order="left")
         early = np.array([at < final_injury_report(k) if not p else False for k, p in coming.select("kickoff", "played_game").iter_rows()])
-        # Midweek a practice note without a game status is not the club's last word. Only full practice says he is back.
-        open_ = (coming["code"] == UNKNOWN).to_numpy() | (early & ((coming["report"] == "none") & (coming["practice"] != "full")).to_numpy())
+        # Midweek a limited or missed practice without a game status is not the club's last word. Full practice, or no place on the report, says he is back.
+        open_ = (coming["code"] == UNKNOWN).to_numpy() | (early & ((coming["report"] == "none") & coming["practice"].is_in(["limited", "dnp"])).to_numpy())
         use = open_ & coming["last_code"].is_not_null().to_numpy()
         return np.where(use, self.back[coming["last_code"].fill_null(0).to_numpy()], chance)
 
