@@ -41,6 +41,21 @@
     return { by, confirmed: !!coach || official };
   }
 
+  // What a note says about one NBA game: {to, day}, or null. The same rule as `said` in nba/feed.py, so the reruns and the simulator agree.
+  // ESPN's status often stays at "Out" while the note has the team's report for tonight.
+  const WORD = { "ruled out": "out", "listed as out": "out", "won't play": "out", doubtful: "doubtful", questionable: "questionable", probable: "active" };
+  const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+  const SAID = new RegExp(`^[\\s\\S]*\\b(${Object.keys(WORD).join("|")})\\b[^.]*?\\b(${DAYS.join("|")})\\b`, "i");
+  const CLEARED = /\b(will play|will start|will return|is available|available to play|been cleared|(?:hasn't|has not|won't|not|isn't) (?:yet )?(?:be |been )?(?:officially )?ruled out)\b/i;
+  function note(comment, at) {
+    const text = String(comment || "").replace(/\u2019/g, "'"), found = text.match(SAID);
+    if (!found || !at || CLEARED.test(text)) return null;
+    // The day is the first one from the eve of the note's own date on, in Eastern time.
+    const day = new Date(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(at)) + "T12:00:00Z");
+    day.setUTCDate(day.getUTCDate() + (DAYS.indexOf(found[2].toLowerCase()) - day.getUTCDay() + 8) % 7 - 1);
+    return { to: WORD[found[1].toLowerCase()], day: day.toISOString().slice(0, 10) };
+  }
+
   function players(lg, answer) {
     if (!Array.isArray(answer?.injuries)) throw Error("no injury list in the answer");
     const out = {};
@@ -57,6 +72,8 @@
         injury: part, back: d.returnDate || "", at, by: who.by || (inactive ? "the club's inactive list" : "ESPN's injury list"), url: web(links.find(l => (l.rel || []).includes("playercard"))?.href || links[0]?.href),
         club: null, conflict: false, confirmed: who.confirmed || inactive
       };
+      const said = lg === "nba" && i.status !== "Active" ? note(i.shortComment, at) : null;
+      if (said) out[id].note = said;
     }
     return out;
   }

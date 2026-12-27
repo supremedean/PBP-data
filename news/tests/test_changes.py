@@ -210,3 +210,29 @@ def test_an_nfl_report_only_touches_the_next_game(site):
     folder, home, row = site(main([STAR, MATE], AT - minutes(60)), [change()])
     later = {**row, "espn": "2", "kickoff": "2027-01-03T18:00:00Z"}
     assert list(changes.pending("nfl", [later, row], folder, AT, home)) == ["1"]
+
+
+def test_a_note_about_tonight_asks_for_a_run_even_when_the_status_stays(site):
+    note = lambda to, was, day="2026-12-27", seen=AT: {"schema": 1, "players": {"77": {"name": "Star Man", "team": "CIN", "pos": "C", "status": "Out", "level": "out", "injury": "knee", "url": None, "note": {"to": to, "day": day, "from": was, "seen": iso(seen)}}}}
+    away = main([MATE], AT - minutes(60), [("Star Man", {"minutes": 33.})])
+    def ask(file, doc, league="nba"):
+        folder, home, row = site(file, [], league)
+        (home / f"{league}.json").write_text(json.dumps(doc))
+        return changes.pending(league, [row], folder, AT, home)
+    assert [(c["from"], c["to"]) for c in ask(away, note("questionable", "out"))["1"]] == [("out", "questionable")]
+    star = {**STAR, "minutes": {"projected": 33}}
+    assert [c["to"] for c in ask(main([{**star, "p_play": .1}], AT - minutes(60)), note("out", "questionable"))["1"]] == ["out"]
+    # Another day's game, a note the run has seen, one that changed nothing, and the NFL.
+    assert not ask(away, note("questionable", "out", "2026-12-28")) and not ask(away, note("questionable", "out", seen=AT - minutes(61)))
+    assert not ask(away, note("out", "out")) and not ask(away, note("questionable", "out"), "nfl")
+
+
+def test_a_benched_quarterback_is_not_called_out(site):
+    qb = lambda i, name, p, yards: player(i, name, p=p, pos="QB", PASSY=yards)
+    old, new = main([qb("1", "Old Arm", 1., 220.), qb("2", "New Arm", .11, 200.)], AT - minutes(60)), main([qb("1", "Old Arm", .11, 200.), qb("2", "New Arm", 1., 220.)], AT)
+    _, doc, _ = record(site, old, new, [])
+    assert {(c["name"], c["from"], c["to"]) for c in doc["updates"][0]["why"]} == {("Old Arm", "starting", "backup"), ("New Arm", "backup", "starting")}
+    # One who is hurt is still out.
+    hurt = main([qb("2", "New Arm", 1., 220.)], AT, [("Old Arm", {})])
+    _, doc, _ = record(site, old, hurt, [])
+    assert ("Old Arm", "active", "out") in {(c["name"], c["from"], c["to"]) for c in doc["updates"][-1]["why"]}

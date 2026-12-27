@@ -107,6 +107,22 @@ export function clubReport(text) {
 // On reserve and out both mean he does not play, so they don't disagree.
 const same = (a, b) => a === b || [a, b].every(x => x === "out" || x === "reserve");
 
+// Gives each note its time and what we took him for before it. Returns the players whose note says something new.
+export function addNotes(players, old, now) {
+  const fresh = [];
+  for (const [id, p] of Object.entries(players)) {
+    if (!p.note) continue;
+    const { to, day } = p.note, was = old[id], before = was?.note;
+    if (before?.seen && before.to === to && before.day === day) { p.note = before; continue; }
+    // Listed as out but due back by then counts as in doubt, as in the simulator.
+    const due = was && was.level === "out" && was.back && was.back <= day;
+    const from = before?.day === day ? before.to : due ? "questionable" : was ? was.level : "active";
+    p.note = { to, day, from, seen: stamp(now) };
+    if (from !== to) fresh.push(p);
+  }
+  return fresh;
+}
+
 function addClub(players, old, report, now) {
   for (const [id, p] of Object.entries(players)) {
     const was = old[id]?.club || null, row = report?.[plain(p.name) + "|" + p.team];
@@ -119,7 +135,7 @@ function addClub(players, old, report, now) {
 export async function league(lg, old, sched, now, count) {
   const spec = LEAGUES[lg], teams = sched[lg].teams;
   const sources = { news: source(old?.sources?.news), injuries: source(old?.sources?.injuries, spec.injuries ? "full" : "none"), moves: source(old?.sources?.moves, spec.moves ? "full" : "none") };
-  let fresh = [], players = old?.players || {}, changes = [];
+  let fresh = [], players = old?.players || {}, changes = [], notes = [];
 
   // News. Soccer asks several competitions, and counts as read when most of them answer.
   const errors = [];
@@ -143,6 +159,7 @@ export async function league(lg, old, sched, now, count) {
       if (r.suspect) bad(sources.injuries, now, `suspect: only ${listed} players, ${Object.keys(was.players).length} before`);
       else {
         ({ players, changes } = r);
+        notes = addNotes(players, was.players, now);
         good(sources.injuries, now, listed);
         for (const c of changes) fresh.push(E.injuryItem(lg, c, c.player, now, c));
         // Nothing is known about before the first read, so only recent entries are shown as items.
@@ -173,7 +190,7 @@ export async function league(lg, old, sched, now, count) {
   const items = M.mergeItems(old?.items, fresh, now);
   for (const i of items) i.breaking = M.breaking(i, now);
   const all = [...changes.slice().sort((a, b) => a.name.localeCompare(b.name)), ...(old?.changes || [])].filter(c => now - Date.parse(c.seen) <= 14 * DAY);
-  return { doc: { schema: 1, lg, updated: stamp(now), sources, items, players, changes: all }, changes };
+  return { doc: { schema: 1, lg, updated: stamp(now), sources, items, players, changes: all }, changes, notes };
 }
 
 // ---- files
@@ -198,7 +215,7 @@ export async function read(out, now = clock()) {
   await Promise.all(Object.keys(LEAGUES).map(async lg => {
     const file = path.join(out, lg + ".json"), old = readJson(file, null);
     try {
-      const { doc, changes } = await league(lg, old, sched, now, count), text = write(doc);
+      const { doc, changes, notes } = await league(lg, old, sched, now, count), text = write(doc);
       if (!old || substance(old) !== substance(JSON.parse(text)) || now - Date.parse(old.updated) >= 30 * MIN) save(file, text);
       if (changes.length) {
         const log = path.join(out, "log", `${lg}-${stamp(now).slice(0, 7)}.jsonl`);
@@ -208,7 +225,7 @@ export async function read(out, now = clock()) {
       }
       // A first miss is noted on the player. It has to be saved, or the second read can't confirm it.
       const missed = Object.entries(doc.players).filter(([id, p]) => p.gone && !old?.players?.[id]?.gone).map(([, p]) => p);
-      urgent.push(...pressing(lg, [...changes, ...missed], sched[lg].games, now));
+      urgent.push(...pressing(lg, [...changes, ...notes, ...missed], sched[lg].games, now));
       console.log(`${lg}: ${doc.items.length} items, ${Object.keys(doc.players).length} listed players, ${changes.length} changes${Object.entries(doc.sources).filter(([, s]) => !s.ok).map(([k, s]) => `, ${k} failed (${s.error})`).join("")}`);
     } catch (err) {
       // One league never stops another.

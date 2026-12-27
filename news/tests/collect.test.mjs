@@ -6,7 +6,7 @@ import path from "node:path";
 import http from "node:http";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { due, nap, pause, pressing, write } from "../collect.mjs";
+import { addNotes, due, nap, pause, pressing, write } from "../collect.mjs";
 import { boards, compare } from "../clock.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), COLLECT = path.join(here, "../collect.mjs");
@@ -187,4 +187,15 @@ test("the clock asks only for days with a game close, and a fault doesn't stop t
     assert.equal(await pause(20, now, last, out), 0);
     body = "";
   } finally { globalThis.fetch = was; fs.rmSync(out, { recursive: true, force: true }); }
+});
+
+test("a note about tonight is kept with what it changed, once", () => {
+  const p = (level, to, day = "2026-12-27", more = {}) => ({ level, ...(to ? { note: { to, day } } : {}), ...more });
+  const old = { 1: p("out"), 2: p("out", null, null, { back: "2026-12-27" }), 3: p("questionable"), 4: { level: "out", note: { to: "questionable", day: "2026-12-27", from: "out", seen: "x" } } };
+  const now = { 1: p("out", "questionable"), 2: p("out", "out"), 3: p("questionable", "questionable"), 4: p("out", "questionable"), 5: p("out") };
+  assert.deepEqual(addNotes(now, old, NOW).map(x => [x.note.from, x.note.to]), [["out", "questionable"], ["questionable", "out"]]);
+  assert.equal(now[4].note.seen, "x");
+  // The same player is then ruled out for the same game.
+  const later = { 4: p("out", "out") };
+  assert.deepEqual(addNotes(later, now, NOW).map(x => [x.note.from, x.note.to]), [["questionable", "out"]]);
 });
