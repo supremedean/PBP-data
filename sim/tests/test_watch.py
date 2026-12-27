@@ -155,3 +155,16 @@ def test_a_site_that_does_not_load_is_named():
     assert not watch.site_problems(lambda url: "<html></html>")
     assert "503" in watch.site_problems(down)["site"]
     assert "cut off" in watch.site_problems(lambda url: "<html>")["site"]
+
+
+# ---- the free price services' limits
+
+def test_a_price_service_running_low_is_named():
+    at = utc("2026-12-27T20:00Z")
+    seen = lambda left, when="2026-12-27T19:50Z": {"at": when, "left": left}
+    assert not watch.quota_problems(at, seen(400), 400)
+    assert not watch.quota_problems(at, None, None)
+    assert "150 of 1000" in watch.quota_problems(at, seen(150), None)["quota propline 2026-12-27"]
+    assert not watch.quota_problems(at, seen(60, "2026-12-26T23:50Z"), None)        # yesterday's count, since reset
+    assert not watch.quota_problems(utc("2026-12-27T23:00Z"), seen(60), None)      # the reset is an hour away
+    assert "120 of 500" in watch.quota_problems(at, None, 120)["quota credits 2026-12"]

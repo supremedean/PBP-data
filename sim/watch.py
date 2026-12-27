@@ -9,6 +9,7 @@ compares what was published with what was planned, instead of trusting that a ru
 The issue is assigned to the owner of the repository, so GitHub emails them when it opens, when something new goes wrong and when it closes.
 """
 import argparse
+import base64
 import json
 import os
 import re
@@ -21,7 +22,7 @@ from picks import grade as picks
 from picks import save as saved_picks
 from reports import build as reports
 
-from . import live, plan
+from . import live, plan, prices
 from .timeutil import EASTERN, UTC, iso, utc
 
 LATE = {"daily": timedelta(minutes=90), "injuries": timedelta(minutes=60), "pregame": timedelta(minutes=15)}   # how long after its planned time a result may take
@@ -33,6 +34,9 @@ UNGRADED = {"nfl": timedelta(hours=44), "nba": timedelta(hours=30)}   # how long
 STILL_WAITING = timedelta(days=14)   # a game that old is left to whoever looks into it, not listed for ever
 SITE = "https://supremedean.github.io/PBP-data/"
 LABEL = "run-alert"
+# The two free price services. Warn with room to spare: PropLine's day resets at 00:00 UTC, The Odds API's month on the 1st.
+PROPLINE_DAY, PROPLINE_LOW, PROPLINE_LATE = 1000, 150, timedelta(hours=2)   # running low this close to the reset is no worry
+CREDITS_MONTH, CREDITS_LOW = 500, 150                                       # 50 of these are never spent
 BAD = ("failure", "timed_out", "startup_failure")
 # What each workflow does, and how old its last good run may get. The simulators have no limit here: their games are checked one by one.
 WORKFLOWS = {
@@ -130,6 +134,37 @@ def site_problems(read=read_page):
     except Exception as e:
         why = str(e)
     return {"site": f"The website did not load: {why}."}
+
+
+def quota_problems(at, propline, credits):
+    """propline: {"at", "left"} as the price updater last saw it, or None. credits: The Odds API's remaining credits, or None."""
+    out, day = {}, at.astimezone(UTC).date()
+    reset = datetime.combine(day + timedelta(days=1), datetime.min.time(), UTC)
+    if propline and utc(propline["at"]).date() == day and propline["left"] <= PROPLINE_LOW and reset - at > PROPLINE_LATE:
+        out[f"quota propline {day}"] = f"PropLine: {propline['left']} of {PROPLINE_DAY} requests left today at {when(utc(propline['at']))}. They come back {when(reset)}."
+    if credits is not None and credits <= CREDITS_LOW:
+        out[f"quota credits {day:%Y-%m}"] = f"The Odds API: {credits} of {CREDITS_MONTH} credits left this month."
+    return out
+
+
+def propline_usage(call):
+    """What the price updater last saw, from the prices branch. None until it saves that."""
+    try:
+        return json.loads(base64.b64decode(call("contents/usage.json?ref=prices")["content"]))
+    except RuntimeError:
+        return None
+
+
+def odds_credits(key):
+    """Credits left, asked with the list of games, which is free. Nothing here may print the key."""
+    if not key:
+        return None
+    service = prices.Service(key)
+    try:
+        service.events()
+    except RuntimeError as e:
+        print(f"The Odds API did not say how many credits are left: {e}")
+    return service.left
 
 
 def workflow_problems(runs, at):
@@ -243,6 +278,12 @@ def main():
     if nba.LIVE:
         problems |= nba_late(nba_games, nba_index, at)
     problems |= workflow_problems(runs, at) | site_problems()
+    try:
+        usage, credits = propline_usage(api), odds_credits(os.environ.get("ODDS_API_KEY"))
+        print(f"requests left: PropLine {usage['left'] if usage else 'not saved yet'}, The Odds API {credits if credits is not None else 'not asked'}")
+        problems |= quota_problems(at, usage, credits)
+    except Exception as e:   # the other checks matter more than this one
+        print(f"request limits not checked: {type(e).__name__}")
     for league in UNGRADED:
         try:
             problems |= ungraded(league, at)

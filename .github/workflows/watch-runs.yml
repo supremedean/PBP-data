@@ -40,5 +40,7 @@ jobs:
           ref: main
       - env:
           GH_TOKEN: ${{ github.token }}
+          # Only to ask how many free credits are left, which costs none.
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           TEST: ${{ inputs.test && '--test' || '' }}
         run: python3 -m sim.watch --act $TEST
