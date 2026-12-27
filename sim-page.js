@@ -409,7 +409,7 @@ const SimPage = (() => {
   // ---------- page ----------
   let root, load, changed, schedule = () => [], scores = null, nowSlot = null, resize, renew = null, firstTd = null, news = null, prices = null, openers = null, hub = null, gameLog = null, timer = null, hold = 0, clean = null;
   const files = new Map(), loaded = new Map(), charts = new Map();
-  const fresh = () => ({ league: "nfl", game: null, tab: "game", player: null, stat: null, mode: null, side: "home", target: "margin", sim: 0, at: 0, speed: 1, line: null, record: "all", open: new Set(), top: "games", prop: "all", day: null, slot: null, list: "day", slant: "up", where: "all", team: "all", sure: "all", sort: "edge", only: "all", row: null });
+  const fresh = () => ({ league: "nfl", game: null, tab: "game", player: null, stat: null, mode: null, side: "home", target: "margin", sim: 0, at: 0, speed: 1, line: null, record: "all", open: new Set(), top: "games", prop: "all", day: null, slot: null, list: "day", slant: "up", where: "all", team: "all", sure: "all", sort: "edge", only: "all", row: null, basis: "raw" });
   let st = fresh();
   const TABS = [["report", "Report"], ["game", "Game"], ["yours", "Your run"], ["replay", "Replay"], ["box", "Box score"], ["why", "Why"]];
   async function get(name, league = st.league) {
@@ -1279,6 +1279,10 @@ const SimPage = (() => {
     const size = a[3] != null && b[3] != null ? Math.abs((a[3] - a[2]) - (b[3] - b[2])) : Math.abs(b[2] - a[2]);
     return { size, moved: !!by, toward: !by || !ours ? 0 : Math.sign(by) === Math.sign(ours) ? 1 : -1 };
   }
+  // What a player-prop gap has really been worth: our chance pulled toward the book's by the game file's "trust". Null for any kind of
+  // line without one (NFL and game lines today), so no corrected number shows there.
+  const clampP = p => Math.min(.995, Math.max(.005, p)), logit = p => Math.log(clampP(p) / (1 - clampP(p)));
+  const opCorrected = (r, v) => { const k = r.market ? null : r.g.trust?.props; if (!Number.isFinite(k) || v?.[2] == null || v[3] == null) return null; const fair = logit(v[2]); return 1 / (1 + Math.exp(-(fair + k * (logit(v[3]) - fair)))) - clampP(v[2]); };
   const opTeam = (g, side) => g[side === "over" ? "home" : "away"].abbr;
   // A line as the side reads it: the away team's spread is the home line turned around, and a moneyline is a price.
   const opLine = (r, side, line, chance) => r.stat === "ML" ? fairPrice(side === "over" ? chance : 1 - chance) : line == null ? "—" : r.stat === "SPREAD" ? signedLine(side === "over" ? line : -line) : line;
@@ -1299,11 +1303,11 @@ const SimPage = (() => {
     // The row's own open and close are over all books and carry no price, so show one book's real price at that line where we have it.
     const quote = (v, key) => { const b = r.books.find(b => b[key] && b[key][1] === v[1] && isPrice(b[key][side === "over" ? 4 : 5])); return b ? [b[key], bookTitle(b.book)] : [v.slice(0, 4), ""]; };
     const book = (v, ...notes) => money ? cell(opPrice(v, side), ...notes) : cell(opLine(r, side, v[1]), opPrice(v, side), ...notes);
-    const cells = view === "diff" ? ours + book(r.best.open, bookTitle(r.best.book)) + cell(`+${Math.round(Math.abs(r.best.diff) * 100)}%`, opSide(r, side))
+    const cells = view === "diff" ? ours + book(r.best.open, bookTitle(r.best.book)) + cell(`+${Math.round(Math.abs(r.best.diff) * 100)}%`, opSide(r, side), opCorrected(r, r.best.open) != null && `corrected ${(Math.abs(opCorrected(r, r.best.open)) * 100).toFixed(1)}%`)
       : ours + book(...quote(r.open, "open")) + book(...quote(r.close, "close"), r.move.toward > 0 ? "our way" : r.move.toward < 0 ? "away" : r.move.moved ? "moved" : "no move");
     const each = v => v ? `<b>${esc(money ? opPrice(v, side) : `${opLine(r, side, v[1])} ${opPrice(v, side)}`)}</b>${chanceOf(side, v[3]) == null ? "" : `<small>ours ${fairPrice(chanceOf(side, v[3]))}</small>`}` : "—";
     const table = `<table class="smPlays opBooks"><thead><tr><th scope="col">${money ? "Book" : `Book · ${esc(opSide(r, side))}`}</th><th scope="col">Opened</th><th scope="col">${started ? "Closed" : "Now"}</th></tr></thead><tbody>${r.books.sort((a, b) => Math.abs(b.diff ?? 0) - Math.abs(a.diff ?? 0)).map(b => `<tr><th scope="row">${esc(bookTitle(b.book))}${b.early ? "<small>up before ours</small>" : ""}</th><td>${each(b.open)}</td><td>${each(b.close)}</td></tr>`).join("")}</tbody></table>`;
-    const bet = r.bet ? `<p class="smNote">Tracked bet: ${esc(opSide(r, r.bet[1]))} ${r.stat === "ML" ? "" : esc(opLine(r, r.bet[1], r.bet[2]))} at ${odds(r.bet[3])}, ${esc(bookTitle(r.bet[0]))}.</p>` : "";
+    const bet = r.bet ? `<p class="smNote">Tracked bet: ${esc(opSide(r, r.bet[1]))} ${r.stat === "ML" ? "" : esc(opLine(r, r.bet[1], r.bet[2]))} at ${odds(r.bet[3])}, ${esc(bookTitle(r.bet[0]))}.${r.bet[9] == null ? "" : ` Corrected edge ${signedPct(r.bet[9])}, raw ${signedPct(r.bet[7])}.`}</p>` : "";
     const done = r.result == null ? "" : `<p class="smNote">Result: <b>${esc(r.result === "void" ? "didn't play" : r.stat === "SPREAD" || r.stat === "ML" ? r.result === 0 ? "tie" : `${opTeam(g, r.result > 0 ? "over" : "under")} by ${Math.abs(r.result)}` : r.result)}</b></p>`;
     return `<details class="opRow" data-fold="op-${esc(`${g.game}-${r.player || ""}-${r.stat}`)}"><summary><span class="opName"><b>${esc(name)}</b><small>${esc(under)}${r.market ? "" : ` · ${esc(at)}`}</small></span>${cells}</summary>${table}<p class="smNote">${hasPrices(r) ? "Book prices are what each book offered." : "Book prices here have the book\'s margin taken out, so the real price is a bit worse."} Ours is our fair price for the same line.</p>${bet}${done}</details>`;
   }
@@ -1314,7 +1318,7 @@ const SimPage = (() => {
     const real = rows.some(hasPrices), head = view === "diff" ? ["Ours", "Book opened", "Gap"] : ["Ours", "Opened", "Latest"];
     const lead = view === "diff" ? "The book openers furthest from ours, biggest gap first. Tap a line to see every book." : "Where the books started and finished, biggest move first. Once a game starts, latest is the close.";
     const list = rows.slice(0, count).map(r => opRow(r, view, now)).join("").replace(/data-fold="([^"]*)"/g, (m, k) => open?.has(k) ? `${m} open` : m);
-    return `<section class="smCard wide"><p class="smLead">${lead}</p>${chips}${rows.length ? `<div class="opHead" aria-hidden="true"><span>Line</span>${head.map(t => `<span>${t}</span>`).join("")}</div>${list}${rows.length > count ? `<button type="button" class="smBack" data-more="${count + 25}">Show more (${rows.length - count} left)</button>` : ""}` : `<p class="smNote">${view === "diff" ? "No book has opened a line on a coming game yet." : "No lines to compare yet."}</p>`}<p class="smNote">${view === "diff" ? "<b>Gap</b> is our chance for that side at the book's line minus the book's own chance. " : ""}${real ? "" : "Book prices have the book's margin taken out for now. "}These aren't picks, and our openers haven't been shown to beat a sportsbook.</p></section>`;
+    return `<section class="smCard wide"><p class="smLead">${lead}</p>${chips}${rows.length ? `<div class="opHead" aria-hidden="true"><span>Line</span>${head.map(t => `<span>${t}</span>`).join("")}</div>${list}${rows.length > count ? `<button type="button" class="smBack" data-more="${count + 25}">Show more (${rows.length - count} left)</button>` : ""}` : `<p class="smNote">${view === "diff" ? "No book has opened a line on a coming game yet." : "No lines to compare yet."}</p>`}<p class="smNote">${view === "diff" ? "<b>Gap</b> is our chance for that side at the book's line minus the book's own chance. " : ""}${view === "diff" && rows.some(r => opCorrected(r, r.best.open) != null) ? "<b>Corrected</b> shrinks that gap to what gaps like it have been worth in past games. It doesn't show a profit. " : ""}${real ? "" : "Book prices have the book's margin taken out for now. "}These aren't picks, and our openers haven't been shown to beat a sportsbook.</p></section>`;
   }
   // Flat one-unit bets: how many, won and lost, units, and a 95% range that counts a game as one piece of evidence, as openers/record.py does.
   function tallyBets(rows) {
@@ -1324,23 +1328,26 @@ const SimPage = (() => {
     if (k > 1) { const half = 1.96 * Math.sqrt(k / (k - 1) * [...by.values()].reduce((n, v) => n + (v - mean) ** 2, 0)); t.range = [t.units - half, t.units + half]; }
     return t;
   }
+  const signedPct = v => `${v < 0 ? "−" : "+"}${(Math.abs(v) * 100).toFixed(1)}%`;
   const n1 = v => v == null ? "—" : v.toFixed(1), units = v => v == null ? "—" : (v > 0.05 ? "+" : v < -.05 ? "−" : "") + Math.abs(v).toFixed(1), rangeText = r => r ? `${units(r[0])} to ${units(r[1])}` : "—";
   const opTable = (head, rows) => `<div class="pvScroll"><table class="smPlays opRecord"><thead><tr>${head.map(t => `<th scope="col">${t}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
   const opCells = (name, cells) => `<tr><th scope="row">${name}</th>${cells.map(c => `<td>${c}</td>`).join("")}</tr>`;
   const tallyCells = t => [t.n, `${t.won}–${t.lost}${t.push ? `–${t.push}` : ""}`, units(t.units), rangeText(t.range)], TALLY = ["Bets", "Won–lost", "Units", "Likely range"];
   // The graded bets with at least this much edge: our chance minus the chance the price implies. Voided bets don't count.
-  function edgeResults(bets, min) {
-    const some = bets.filter(b => b.result !== "void" && b.units != null && b.edge >= min / 100 - 1e-9), props = some.filter(b => b.player), games = some.filter(b => !b.player);
-    return `<p class="opEdgeNow"><b>${min ? `${min}% edge or more` : "Every tracked bet"}</b> · ${some.length} ${some.length === 1 ? "bet" : "bets"}</p>${opTable(["", ...TALLY], [["Player props", props], ["Game lines", games]].map(([name, l]) => opCells(name, tallyCells(tallyBets(l)))))}`;
+  function edgeResults(bets, min, basis = "raw") {
+    const key = basis === "corrected" ? "corrected_edge" : "edge", some = bets.filter(b => b.result !== "void" && b.units != null && b[key] != null && b[key] >= min / 100 - 1e-9), props = some.filter(b => b.player), games = some.filter(b => !b.player);
+    return `<p class="opEdgeNow"><b>${min ? `${min}% ${basis === "corrected" ? "corrected " : ""}edge or more` : basis === "corrected" ? "Every bet with a corrected edge" : "Every tracked bet"}</b> · ${some.length} ${some.length === 1 ? "bet" : "bets"}</p>${opTable(["", ...TALLY], [["Player props", props], ["Game lines", games]].filter(([name, l]) => basis !== "corrected" || name === "Player props" || l.length).map(([name, l]) => opCells(name, tallyCells(tallyBets(l)))))}`;
   }
   const betText = (stat, bet) => { const [book, side, line, price] = bet, game = stat in OP_GAME && stat !== "TOTAL"; return `${game ? side === "over" ? "Home" : "Away" : SIDE[side]} ${line == null ? "" : stat === "SPREAD" ? signedLine(side === "over" ? line : -line) : line}<small>${odds(price)} ${esc(bookTitle(book))}</small>`; };
   // bets is every graded bet from bets/<month>.json, or null for a record saved without them. names gives "AWY at HOM" for a game id.
-  function openerRecord(x, bets = null, edge = 0, names = new Map()) {
+  function openerRecord(x, bets = null, edge = 0, names = new Map(), basis = "raw") {
+    const fixed = !!bets?.some(b => b.corrected_edge != null), use = fixed ? basis : "raw";
+    const bases = fixed ? `<div class="smChips" role="group" aria-label="Which edge">${[["raw", "Raw edge"], ["corrected", "Corrected edge"]].map(([k, t]) => `<button type="button" data-basis="${k}" aria-pressed="${k === use}">${t}</button>`).join("")}</div>` : "";
     const kinds = [["game", "Game lines"], ["props", "Player props"]].map(([k, t]) => [t, x.all?.[k]]).filter(([, v]) => v);
     if (!kinds.some(([, v]) => v.graded)) return `<section class="smCard wide"><p class="smNote">Nothing is graded yet. The record starts when games finish where our lines were saved before the books'.</p></section>`;
     const close = opTable(["", ...kinds.map(([t]) => t)], [["Lines graded", v => v.graded], ["Our average miss", v => n1(v.miss?.ours)], ["Book opener's miss", v => n1(v.miss?.open)], ["Book close's miss", v => n1(v.miss?.close)], ["Lines the books moved", v => v.moved ?? "—"], ["Of those, moved our way", v => v.toward_us == null ? "—" : pct(v.toward_us)]].map(([name, f]) => opCells(name, kinds.map(([, v]) => f(v)))));
     const note = "One unit on each, at the book's opening price. The likely range allows for luck and counts each game as one piece of evidence. A range that includes zero doesn't show a profit.";
-    const betting = bets ? `<label class="opEdge">Smallest edge<input type="range" min="0" max="15" step="1" value="${edge}" data-edge=""></label><div data-edge-out>${edgeResults(bets, edge)}</div><p class="smNote">Edge is our chance minus the chance the price implies. ${note} Trying many settings will turn up one that looks good by luck.</p>`
+    const betting = bets ? `${bases}<label class="opEdge">Smallest edge<input type="range" min="0" max="15" step="1" value="${edge}" data-edge=""></label><div data-edge-out>${edgeResults(bets, edge, use)}</div><p class="smNote">Edge is our chance minus the chance the price implies. ${fixed ? "A corrected edge is pulled toward the book's by how our edges held up in past games; only player props have one. " : ""}${note} Trying many settings will turn up one that looks good by luck.</p>`
       : `${kinds.map(([t, v]) => `<h3>${t}</h3>${opTable(["Expected profit at least", ...TALLY], Object.entries(v.bets || {}).map(([mark, b]) => opCells(esc(mark), tallyCells(b))))}`).join("")}<p class="smNote">${note}</p>`;
     const top = x.top, day = top?.days?.filter(d => d.bets?.length).sort((a, b) => b.day.localeCompare(a.day))[0], who = b => `${esc(b.name || names.get(b.game) || "Game line")}<small>${esc(opStat(b.stat))}${b.day ? ` · ${esc(dayName(b.day))}` : ""}</small>`;
     const tops = top ? `<section class="smCard wide"><h2>Each day's top player props</h2>${opTable(["", ...TALLY], ["10", "25"].filter(k => top[k]).map(k => opCells(`Top ${k}`, tallyCells(top[k]))))}${day ? `<details class="smBooksAll"><summary>${esc(dayName(day.day))} list</summary>${opTable(["Player", "Bet", "Units"], day.bets.map(b => opCells(`${b.rank}. ${who(b)}`, [betText(b.stat, b.bet), b.units == null ? "—" : units(b.units)])))}</details>` : ""}<p class="smNote">The biggest expected profits at the opening price, one a player, locked when the day's first game starts.</p></section>` : "";
@@ -1362,7 +1369,7 @@ const SimPage = (() => {
       const files = await Promise.all((x.bet_files || []).map(get)), whole = files.length && files.every(f => f?.columns && f.bets);
       graded = whole ? files.flatMap(f => f.bets.map(row => Object.fromEntries(f.columns.map((c, i) => [c, row[i]])))) : [];
       const names = new Map((ix?.games || []).map(g => [g.game, `${g.away.abbr} at ${g.home.abbr}`]));
-      return top("How our openers compare, game by game") + (files.length && !whole ? `<p class="smAlert">The list of bets couldn't be loaded, so the edge slider is missing. Reload to try again.</p>` : "") + openerRecord(x, whole ? graded : null, st.edge || 0, names);
+      return top("How our openers compare, game by game") + (files.length && !whole ? `<p class="smAlert">The list of bets couldn't be loaded, so the edge slider is missing. Reload to try again.</p>` : "") + openerRecord(x, whole ? graded : null, st.edge || 0, names, st.basis);
     }
     const ix = await get("index.json");
     if (!ix?.games?.length) return top("Our own opening lines next to the books'") + none;
@@ -1457,6 +1464,7 @@ const SimPage = (() => {
     else if (d.run) get("index.json").then(ix => findRow(ix, st.game)).then(row => get(row.file)).then(x => runOwn(x, +d.run)).catch(() => draw());
     else if (d.mode) go({ mode: d.mode }, false);
     else if (d.prop) go({ prop: d.prop }, false);
+    else if (d.basis) go({ basis: d.basis }, false);
     else if (d.sort) go({ sort: d.sort }, false);
     else if (d.row) go({ row: st.row === d.row ? null : d.row }, false);
     else if (d.opv) go({ opv: d.opv, opn: 25 }, false);
@@ -1477,7 +1485,7 @@ const SimPage = (() => {
   function onInput(e) {
     const t = e.target, d = t.dataset;
     if ("seek" in d) goTo(+t.value, false);
-    else if ("edge" in d) { st.edge = +t.value; root.querySelector("[data-edge-out]").innerHTML = edgeResults(graded, st.edge); }
+    else if ("edge" in d) { st.edge = +t.value; root.querySelector("[data-edge-out]").innerHTML = edgeResults(graded, st.edge, st.basis); }
     else if (e.type !== "change") return;
     else if ("target" in d) go({ target: t.value }, false);
     else if ("record" in d) go({ record: t.value }, false);
