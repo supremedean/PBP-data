@@ -1315,7 +1315,7 @@ const SimPage = (() => {
   // What a player-prop gap has really been worth: our chance pulled toward the book's by the game file's "trust". Null for any kind of
   // line without one (NFL and game lines today), so no corrected number shows there.
   const clampP = p => Math.min(.995, Math.max(.005, p)), logit = p => Math.log(clampP(p) / (1 - clampP(p)));
-  const opCorrected = (r, v) => { const k = r.market ? null : r.g.trust?.props; if (!Number.isFinite(k) || v?.[2] == null || v[3] == null) return null; const fair = logit(v[2]); return 1 / (1 + Math.exp(-(fair + k * (logit(v[3]) - fair)))) - clampP(v[2]); };
+  const opCorrected = (r, v) => { const t = r.g.trust, k = r.market ? t?.game : t?.[r.stat] ?? t?.props; if (!Number.isFinite(k) || v?.[2] == null || v[3] == null) return null; const fair = logit(v[2]); return 1 / (1 + Math.exp(-(fair + k * (logit(v[3]) - fair)))) - clampP(v[2]); };
   const opTeam = (g, side) => g[side === "over" ? "home" : "away"].abbr;
   // A line as the side reads it: the away team's spread is the home line turned around, and a moneyline is a price.
   const opLine = (r, side, line, chance) => r.stat === "ML" ? fairPrice(side === "over" ? chance : 1 - chance) : line == null ? "—" : r.stat === "SPREAD" ? signedLine(side === "over" ? line : -line) : line;
