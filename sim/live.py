@@ -24,7 +24,7 @@ from pathlib import Path
 from matchups import track
 from news import changes, effects
 
-from . import lists, plan, prices
+from . import lineups, lists, plan, prices
 from .timeutil import UTC, iso, utc
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -119,7 +119,7 @@ def build_store():
     soon = store.table("schedule").filter((pl.col("kickoff") > at) & (pl.col("kickoff") < at + timedelta(minutes=100)))
     ids = IdMap(nflverse.read("players"), nflverse.read("rosters", season)).espn
     fresh = live.fresh_news()
-    sheets, dropped = live.confirmed(live.sheets(soon["espn"].to_list()), fresh)
+    sheets, dropped = live.confirmed(live.current(live.sheets(soon["espn"].to_list()), fresh, dict(soon.select("espn", "kickoff").iter_rows()), at), fresh)
     listed = ROOT / "data" / "props.json"
     listed = json.loads(listed.read_text(encoding="utf-8")) if listed.exists() else {}
     homes = {g["espn"]: (g["home_team"], g["away_team"]) for g in soon.iter_rows(named=True)}
@@ -323,6 +323,7 @@ def publish_games(rows):
         news.note("nfl", rows, OUT, DATA)
         effects.record("nfl", rows, OUT, DATA)
         copy(OUT, DATA, rows)
+        lineups.tried("nfl", rows, now())
         picks.publish("nfl", rows, odds)
         # Our sightings of lines and injuries were dropped by the reset, so look again on top of the newest files.
         snapshot()
@@ -442,7 +443,7 @@ def main():
     if a.anything_due:
         at = now()
         index = read_index(DATA)
-        return print(f"work={'true' if plan.LIVE and anything_due(plan.games(at, index), at, changes.safe('nfl', index['games'], DATA, at)) else 'false'}")
+        return print(f"work={'true' if plan.LIVE and anything_due(plan.games(at, index), at, lineups.with_reruns('nfl', changes.safe('nfl', index['games'], DATA, at), at)) else 'false'}")
     if a.publish:
         only_in_actions()
     folder = DATA if a.publish else OUT
@@ -483,7 +484,7 @@ def main():
         start_site_job(at)
         start_watch()
     failed = {}
-    told = lambda at: changes.safe("nfl", read_index(DATA)["games"], DATA, at)
+    told = lambda at: lineups.with_reruns("nfl", changes.safe("nfl", read_index(DATA)["games"], DATA, at), at)
     again = loop(a.minutes, work, state, **(dict(idle=idle, version=code_version, news=told) if a.publish else {}), failed=failed)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:

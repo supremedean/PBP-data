@@ -1,0 +1,21 @@
+{"schema":1,"league":"nfl","game":"2026_17_NO_ATL","kickoff":"2027-01-03T18:00:00Z","as_of":"2026-12-27T20:55:43Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0038542","Bijan Robinson","home","RB","RUSHY",83,0.1459,68.65,78.67,"High",0.915],
+["00-0037746","Brian Robinson","home","RB","RUSHY",83,0.1452,28.24,32.34,"High",0.875],
+["00-0038542","Bijan Robinson","home","RB","RUSH",77,0.0529,15.89,16.73,"Low",0.915],
+["00-0038542","Bijan Robinson","home","RB","TGT",25,-0.0315,4.44,4.3,"Moderate",0.915],
+["00-0039373","Audric Estime","away","RB","RUSHY",70,0.0797,30.57,33.01,"High",0.89],
+["00-0036970","Kyle Pitts","home","TE","TGT",30,-0.025,5.69,5.55,"Moderate",0.921],
+["00-0035710","Daniel Jones","home","QB","ATT",31,-0.0229,30.88,30.17,"Moderate",0.916],
+["00-0037741","Jahan Dotson","home","WR","TGT",32,-0.0217,4.37,4.27,"Moderate",0.91],
+["00-0036973","Travis Etienne","away","RB","RUSHY",66,0.0628,45.24,48.08,"High",0.896],
+["00-0039373","Audric Estime","away","RB","RUSH",66,0.0302,7.37,7.59,"Low",0.89],
+["00-0037238","Drake London","home","WR","TGT",34,-0.0192,7.71,7.56,"Moderate",0.927],
+["00-0036973","Travis Etienne","away","RB","RUSH",63,0.0233,12.07,12.36,"Low",0.896],
+["00-0041029","Jordyn Tyson","away","WR","TGT",37,-0.0154,5.38,5.3,"Moderate",0.907],
+["00-0040743","Tyler Shough","away","QB","CMP",61,0.0142,21.3,21.6,"Moderate",0.918],
+["00-0037239","Chris Olave","away","WR","TGT",42,-0.0091,8.86,8.78,"Moderate",0.915],
+["00-0039424","Devaughn Vele","away","WR","TGT",43,-0.0083,4.8,4.77,"Moderate",0.916],
+["00-0035710","Daniel Jones","home","QB","CMP",44,-0.0075,18.76,18.62,"Moderate",0.916],
+["00-0040743","Tyler Shough","away","QB","ATT",44,-0.0067,32.56,32.35,"Moderate",0.918],
+["00-0036040","Juwan Johnson","away","TE","TGT",46,-0.0052,4.87,4.85,"Moderate",0.927]
+]}

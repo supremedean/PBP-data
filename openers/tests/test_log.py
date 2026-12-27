@@ -146,6 +146,16 @@ def test_a_round_saves_the_log_and_reads_it_back(tmp_path):
     run.once("nba", League, tmp_path / "prices", out, TIP + 4 * 3600, root=tmp_path)
     [x] = json.loads((out / "nba/log.json").read_text())["bets"]
     assert x["result"] == 12 and json.loads((out / "nba/record.json").read_text())["log"]["A"]["graded"] == 1
+    # The league takes points away the next day. Without RECHECK nothing looks again, and with it only once a day.
+    points = {("G", "", "TOTAL"): 12, ("G", "", "SPREAD"): 5, ("G", "", "ML"): 5, ("G", "7", "PTS"): 1}
+    League.results = staticmethod(lambda pages: points)
+    read = lambda: (json.loads((out / "nba/log.json").read_text())["bets"][0], json.loads((out / "nba/games/G.json").read_text())["props"][0]["result"])
+    assert run.once("nba", League, tmp_path / "prices", out, TIP + 30 * 3600, root=tmp_path) == 0
+    League.RECHECK = 3 * 86400
+    assert run.once("nba", League, tmp_path / "prices", out, TIP + 20 * 3600, root=tmp_path) == 0 and read()[1] == 12
+    run.once("nba", League, tmp_path / "prices", out, TIP + 30 * 3600, root=tmp_path)
+    assert read()[0]["result"] == 1 and read()[0]["units"] == -1 and read()[1] == 1
+    assert run.once("nba", League, tmp_path / "prices", out, TIP + 80 * 3600, root=tmp_path) == 0          # too late
 
 
 def test_a_routine_run_after_old_news_adds_nothing(tmp_path):

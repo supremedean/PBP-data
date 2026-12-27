@@ -16,7 +16,7 @@ from datetime import timedelta
 import polars as pl
 
 from ..snapshot import CORE, espn_injuries, get
-from ..timeutil import final_injury_report, iso, utc
+from ..timeutil import EASTERN, final_injury_report, iso, utc
 from .ids import team as nflverse_team
 from .weather import OUT as SKY
 from .store import AS_OF
@@ -85,6 +85,21 @@ def sheets(espn_ids):
             return espn, None
     with ThreadPoolExecutor(4) as ex:
         return {k: v for k, v in ex.map(one, espn_ids) if v}
+
+
+SURE = timedelta(minutes=40)       # this close to kickoff the list is today's, so a leftover on the injury page doesn't hold it up
+
+
+def current(found, news, kickoffs, now):
+    """The lists without last week's. ESPN shows last week's list until it has today's, so one that has a ruled out player as dressed isn't out yet:
+    the injury reports count for that game, and the run at the next planned time looks again. `kickoffs` is {ESPN game id: kickoff}.
+
+    On 2026-12-27 a run at 2:55 pm had Mike Evans and Deebo Samuel playing at Kansas City, two days after both were ruled out. ESPN had the list at 2:56."""
+    out = {p for p, (status, *_) in (news or {}).items() if status == "Out"}
+    old = {espn for espn, sheet in found.items() if kickoffs[espn] - now > SURE and any(out & set(s["in"]) for s in sheet.values())}
+    if old:
+        print(f"last week's inactive list still shown for {sorted(old)}, not used")
+    return {espn: sheet for espn, sheet in found.items() if espn not in old}
 
 
 def confirmed(found, news):
@@ -200,21 +215,22 @@ OVERRULED = timedelta(hours=24)    # nflverse needs to be this much newer to ove
 
 
 def read_news(folder):
-    """ESPN's newest entry for each player, from the changes sim.snapshot saved: {ESPN id: (status, injury, source time)}."""
+    """ESPN's newest entry for each player, from the changes sim.snapshot saved: {ESPN id: (status, injury, source time, expected return or None)}."""
     out = {}
     for f in sorted(folder.glob("*.jsonl")):
         for line in f.read_text(encoding="utf-8").splitlines():
-            _, source, player, _, status, _, injury, at, *_ = json.loads(line)
+            _, source, player, _, status, _, injury, at, *back = json.loads(line)
             if source == "espn" and at:
-                out[player] = (status, injury, utc(at))
+                out[player] = (status, injury, utc(at), back[0] if back else None)
     return out
 
 
 def fresh_news():
-    """ESPN's injury page as it is now, in the form of read_news, or None if it can't be read. The saved copy can be an hour old, and most
+    """ESPN's injury page as it is now, in the form of read_news, or None if it can't be read. It has only the 25 newest entries of each team,
+    so a player missing from it can still be out, and his saved entry counts on. The saved copy can be an hour old, and most
     inactives are added to the page in the quarter of an hour after the teams name them."""
     try:
-        rows = [(player, (status, injury, utc(at))) for _, player, _, status, _, injury, at, *_ in espn_injuries() if at]
+        rows = [(player, (status, injury, utc(at), back)) for _, player, _, status, _, injury, at, back in espn_injuries() if at]
     except Exception as err:
         print(f"ESPN's injury page not available ({err})")
         return None
@@ -223,7 +239,7 @@ def fresh_news():
 
 def keep_news(store, news, espn_to_gsis):
     """Saves ESPN's entries as they are, for the game page. Unlike a club's report, they name the injury of players on reserve."""
-    rows = [(espn_to_gsis[p], status, injury, at) for p, (status, injury, at) in news.items() if p in espn_to_gsis]
+    rows = [(espn_to_gsis[p], status, injury, at) for p, (status, injury, at, *_) in news.items() if p in espn_to_gsis]
     store.put("news", pl.DataFrame(rows, schema={"gsis_id": pl.String, "status": pl.String, "injury": pl.String, "as_of": AS_OF}, orient="row"))
 
 
@@ -231,7 +247,8 @@ def add_news(store, news, espn_to_gsis, now):
     """Puts ESPN's newer injury news into the store as seen now, for each player's next game only. Returns how many reports changed.
 
     Out, doubtful and injured reserve count at once. ESPN also calls a player questionable long before his club does, so that
-    counts only while the club's final report can still be missing. An entry from before the last game is about that game.
+    counts only while the club's final report can still be missing. An entry from before the last game is about that game,
+    unless it has him out and not back until after the next one. On 2026-12-27 next week's games had Bucky Irving, out until February, at 92%.
     """
     schedule, injuries = store.table("schedule"), store.table("injuries")
     sides = pl.concat([schedule.select("game_id", "season", "week", "kickoff", pl.col(s).alias("team")) for s in ("home_team", "away_team")])
@@ -244,9 +261,12 @@ def add_news(store, news, espn_to_gsis, now):
     # When each status was first seen. The file's own rows for coming games only say "now".
     first = {(g, p, s): t for g, p, s, t in injuries.filter(~pl.col("as_of_estimated")).group_by("game_id", "gsis_id", "report_status").agg(pl.col("as_of").min()).iter_rows()}
     rows = []
-    for espn, (status, injury, at) in news.items():
+    for espn, (status, injury, at, *back) in news.items():
         r = who.get(espn_to_gsis.get(espn))
-        if status not in NEWS or not r or r["status"] != "ACT" or at > now or r["team"] in before and at < before[r["team"]] + SETTLED:
+        if status not in NEWS or not r or r["status"] != "ACT" or at > now:
+            continue
+        misses = NEWS[status] == "Out" and back and back[0] and back[0][:10] > f"{r['kickoff'].astimezone(EASTERN):%Y-%m-%d}"
+        if r["team"] in before and at < before[r["team"]] + SETTLED and not misses:
             continue
         old, new = known.get(r["gsis_id"], {}), NEWS[status]
         said = old.get("report_status")

@@ -1,7 +1,7 @@
 // Provider-free news rules: sort headlines, remove repeats, rank them and compare player states.
 // Runs in Node (import for the side effect) and in the browser as globalThis.NewsModel.
 (function (root) {
-  const HOUR = 36e5, DAY = 864e5, MAX_ITEMS = 150, KEEP = 14 * DAY;
+  const HOUR = 36e5, DAY = 864e5, MAX_ITEMS = 150, FULL = 25, KEEP = 14 * DAY;
   const MOST = { injury: 80, roster: 60 };   // so one busy kind doesn't push the others out
   const DOWN = new Set(["out", "doubtful", "reserve"]);
 
@@ -63,7 +63,11 @@
   // oldState: {players, at: time of the last good read or null}. readPlayers: {id: state}, active ones included.
   function refresh(oldState, readPlayers, now) {
     const before = oldState?.players || {}, known = !!oldState?.at, when = new Date(now).toISOString(), players = {}, changes = [];
-    const listed = Object.keys(before).length;
+    // ESPN's NFL page has only each team's 25 newest entries. A player whose entry is older than all of a full list was pushed off it, not cleared.
+    const lists = {};
+    for (const p of Object.values(readPlayers)) (lists[p.team] ||= []).push(p.at || "");
+    const pushed = p => lists[p.team]?.length >= FULL && (p.at || "") <= lists[p.team].reduce((a, b) => a < b ? a : b);
+    const listed = Object.entries(before).filter(([id, p]) => readPlayers[id] || !pushed(p)).length;
     const count = Object.entries(readPlayers).filter(([id, p]) => p.level !== "active" || before[id]).length;
     if (listed >= 20 && count < listed * .6) return { players: before, changes, suspect: true };
     const change = (id, p, from, to) => changes.push({ id: `${id}-${to}-${when.replace(/\D/g, "").slice(0, 12)}`, seen: when, at: p.at || when, player: id, name: p.name, team: p.team, pos: p.pos, from, to, status: to === "active" ? "Active" : p.status, injury: p.injury, by: p.by, url: p.url, confirmed: !!p.confirmed });
@@ -75,6 +79,7 @@
     }
     for (const [id, was] of Object.entries(before)) {
       if (readPlayers[id]) continue;
+      if (pushed(was)) { players[id] = { ...was }; delete players[id].gone; continue; }
       // Missing once can be a bad read. He is active when two good reads 5 minutes apart don't have him.
       if (was.gone && now - Date.parse(was.gone) >= 5 * 6e4) change(id, { ...was, at: when, by: "ESPN's injury list", confirmed: false }, was.level, "active");
       else players[id] = { ...was, gone: was.gone || when };

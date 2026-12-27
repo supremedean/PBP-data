@@ -253,9 +253,36 @@ def test_a_finished_game_is_graded_once(tmp_path, files):
     n = sum(1 for p in main["players"][:3] for s, d in p["stats"].items() if s in record.STATS and d.get("line") and d["line"]["price"][1] is not None)
     assert got["props"]["all"]["n"] == n > 0 and got["props"]["all"]["old"] == pytest.approx(n / 4)
     assert record.grade_live(tmp_path, {"900": got}, {900: ((110, 100), real)}, old) == {}
+    # A stat correction grades it again, unless the older model has no lines for the game any more.
+    fixed = {**real, int(main["players"][0]["id"]): {s: 60 for s in record.STATS}}
+    again = record.grade_live(tmp_path, {"900": got}, {900: ((110, 100), fixed)}, old)["900"]
+    assert again["props"]["all"]["n"] == n and again["props"] != got["props"] and again["games"] == got["games"]
+    assert record.grade_live(tmp_path, {"900": got}, {900: ((110, 100), fixed)}, {}) == {}
     page = record.record(json.loads(record.BACKTEST.read_text()) + [got], "2027-01-10T00:00:00Z")
     assert page["bets"]["games"] == (past["bets"] is not None) and page["bets"]["past"] is None
     assert page["weeks"][-1]["live"] and not page["weeks"][0]["live"] and page["games"]["n"] == 300
+
+
+def test_graded_games_are_looked_at_again_for_three_days(tmp_path, monkeypatch, capsys):
+    rows = [{"game": f"nba-{i}", "espn": str(i), "kickoff": live.iso(AT - timedelta(hours=h))} for i, h in ((1, 20), (2, 71), (3, 73), (4, 73), (5, 2), (6, 10))]
+    (tmp_path / "index.json").write_text(json.dumps({"games": rows}))
+    monkeypatch.setattr(record, "now", lambda: AT)
+    monkeypatch.setattr(record, "finished", lambda e: {}["down"] if e == "2" else "box")
+    assert record.results(tmp_path, {"1": 0, "2": 0, "3": 0}) == {1: "box", 4: "box", 6: "box"} and "nba-2 not looked at again" in capsys.readouterr().out
+    with pytest.raises(KeyError):
+        record.results(tmp_path, {})
+
+
+def test_a_box_score_with_missing_minutes_is_not_graded(monkeypatch):
+    row = lambda i, m: {"player": i, "minutes": m, "two_m": 1, "three_m": 0, "ftm": 0, "orb": 1, "drb": 1, "ast": 0, "stl": 0, "blk": 0}
+    box = {1: [row(i, 48.) for i in range(5)], 2: [row(i, 48.) for i in range(5, 10)]}
+    head = {"status": {"type": {"completed": True}}, "competitors": [{"homeAway": "home", "score": "110"}, {"homeAway": "away", "score": "100"}]}
+    monkeypatch.setattr(feed, "ask", lambda url: {"header": {"competitions": [head]}})
+    monkeypatch.setattr(feed, "box_rows", lambda s: box)
+    final, real = record.finished("1")
+    assert final == (110, 100) and len(real) == 10 and real[0]["REB"] == 2
+    box[2][0]["minutes"] = 0.
+    assert record.finished("1") is None
 
 
 def test_odds_from_the_scoreboard():
@@ -319,6 +346,19 @@ def test_the_saved_board_is_read_as_lines_and_prices(tmp_path):
     assert board[5][7, "PTS"] == {"line": 20.5, "open": 19.5, "over": -110, "under": -120, "alts": [[25, 180]]}
     assert board[5][8, "STL"]["line"] is None and board[5][8, "STL"]["alts"] == [[1, -236]]
     assert feed.board(tmp_path / "none.json") == (None, {})
+
+
+def test_old_lines_are_not_a_sign_of_who_plays(tmp_path):
+    """When the line update fails, the saved board can be hours old, and a player ruled out since is still on it."""
+    file = tmp_path / "props.json"
+    file.write_text(json.dumps({"updated": "2026-12-27T20:00:00.000Z", "read": {"5": "2026-12-27T15:29:20.006Z", "6": "2026-12-27T20:00:00.000Z"}, "games": {}}))
+    assert feed.read_times(file) == {5: "2026-12-27T15:29:20.006Z", 6: "2026-12-27T20:00:00.000Z"}
+    assert feed.read_times(tmp_path / "none.json") == {}
+    file.write_text(json.dumps({"updated": "2026-12-27T20:00:00.000Z", "games": {}}))   # saved before read times
+    assert feed.read_times(file) == {}
+    at = datetime(2026, 12, 27, 20, 5, tzinfo=timezone.utc)
+    assert live.lines_fresh("2026-12-27T20:00:00.000Z", at) and live.lines_fresh(live.iso(at - live.LINES_OLD), at)
+    assert not live.lines_fresh("2026-12-27T15:29:20.006Z", at) and not live.lines_fresh(None, at) and not live.lines_fresh("soon", at)
 
 
 def test_dashes_in_a_box_score_are_nothing_not_a_crash():

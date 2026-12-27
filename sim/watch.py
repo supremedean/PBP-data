@@ -238,9 +238,10 @@ def stopped(runs, at):
 def starts(nfl_games, nba_games, nba_index, runs, at):
     """The simulator workflows to start now."""
     out = []
-    if plan.LIVE and live.anything_due(nfl_games, at) and should_start(runs["sim-run.yml"], at, any(j.kind == "pregame" for j in plan.due(nfl_games, at))):
+    redo = {league: lineups.requests(league, at) for league in ("nfl", "nba")}
+    if plan.LIVE and live.anything_due(nfl_games, at, redo["nfl"]) and should_start(runs["sim-run.yml"], at, bool(redo["nfl"]) or any(j.kind == "pregame" for j in plan.due(nfl_games, at))):
         out.append("sim-run.yml")
-    if nba.LIVE and nba.anything_due(nba_games, nba_index, at) and should_start(runs["nba-run.yml"], at, any(g["tip"] - at < timedelta(hours=1) for g in nba_games)):
+    if nba.LIVE and nba.anything_due(nba_games, nba_index, at, redo["nba"]) and should_start(runs["nba-run.yml"], at, any(g["tip"] - at < timedelta(hours=1) for g in nba_games)):
         out.append("nba-run.yml")
     return out
 

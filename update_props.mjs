@@ -1,6 +1,6 @@
 // Saves DraftKings player lines and injury reports from ESPN for the Props tab.
 //   data/props.json         upcoming games: current line, prices, alternate lines, movement, and when each game's were last read
-//   data/injuries.json      league injury lists
+//   data/injuries.json      league injury lists; `read` gives a league's older time when its list could not be read this time
 //   data/lines/<month>.json last listed line for finished games, used to grade the model
 import fs from "node:fs";
 import path from "node:path";
@@ -31,7 +31,7 @@ for (const lg of Object.keys(LEAGUES)) {
   try {
     const d = await get(`${SITE}${sport}/${league}/injuries`);
     injuries[lg] = (d.injuries || []).flatMap(t => (t.injuries || []).map(i => ({ team: i.athlete?.team?.abbreviation || "", name: i.athlete?.displayName || "", pos: i.athlete?.position?.abbreviation || "", status: i.status || "", injury: [i.details?.side, i.details?.type].filter(x => x && x !== "Not Specified").join(" "), back: i.details?.returnDate || "", date: i.date || "" }))).filter(i => i.team && i.name && i.status && i.status !== "Active");
-  } catch (err) { failed++; console.log(`${lg} injuries skipped: ${err.message}`); const old = load("data/injuries.json", {}); if (old[lg]) injuries[lg] = old[lg]; }
+  } catch (err) { failed++; console.log(`${lg} injuries skipped: ${err.message}`); const old = load("data/injuries.json", {}); if (old[lg]) { injuries[lg] = old[lg]; (injuries.read ||= {})[lg] = old.read?.[lg] || old.updated; } }
   const teams = [...new Map(all.flatMap(g => [g.away, g.home]).filter(t => t.id).map(t => [t.id, t.abbr]))];
   await pool(teams.slice(0, 34), 6, async ([id, abbr]) => { try { for (const p of ((await get(`${SITE}${sport}/${league}/teams/${id}/roster`)).athletes || []).flatMap(a => a.items || [a])) if (p.id && p.displayName) names.set(String(p.id), [p.displayName, abbr]); } catch { failed++; } });
   const upcoming = all.filter(g => { const t = Date.parse(g.startUtc); return g.statusName === "STATUS_SCHEDULED" && t > NOW && t < NOW + days * 864e5; });

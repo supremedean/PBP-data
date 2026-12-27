@@ -1,6 +1,7 @@
 """The run planner, the publishing rules, inputs for coming games, and grading what was published."""
 import json
 import subprocess
+from dataclasses import replace
 from datetime import timedelta
 
 import numpy as np
@@ -363,7 +364,7 @@ def test_a_player_is_out_only_if_the_injury_page_agrees(monkeypatch):
     assert dropped == 3 and kept["9"]["home"] == {"out": ["1"], "in": ["5"], "qb": "5"} and kept["9"]["away"]["out"] == ["6"]
     assert inputs.confirmed(sheet, None) == (sheet, 0)
     monkeypatch.setattr(inputs, "espn_injuries", lambda: iter([["espn", "1", None, "Out", None, "Knee", "2026-12-25T16:35Z", None], ["espn", "2", None, "Active", None, None, None, None]]))
-    assert inputs.fresh_news() == {"1": ("Out", "Knee", inputs.utc("2026-12-25T16:35Z"))}
+    assert inputs.fresh_news() == {"1": ("Out", "Knee", inputs.utc("2026-12-25T16:35Z"), None)}
     monkeypatch.setattr(inputs, "espn_injuries", lambda: 1 / 0)
     assert inputs.fresh_news() is None
 
@@ -380,6 +381,21 @@ def test_last_weeks_list_does_not_overrule_the_injury_page_or_the_listed_passer(
     # A listed passer who was ruled out since does not start.
     assert inputs.with_passers(kept, {"9": {"ATL": ("london", "L")}}, homes, news) == kept
     assert inputs.with_passers(kept, {}, homes, None) == kept
+
+
+def test_a_list_that_dresses_a_ruled_out_player_is_last_weeks():
+    kickoff = inputs.utc("2026-12-27T21:25Z")
+    side = lambda out, dressed: {"out": out, "in": dressed, "qb": "purdy"}
+    old = {"9": {"home": side(["a"], ["b"]), "away": side(["lenoir"], ["evans", "purdy"])}, "8": {"home": side(["c"], ["d"]), "away": side(["e"], ["f"])}}
+    news = {"evans": ("Out", "Achilles", None), "d": ("Doubtful", "", None), "f": ("Questionable", "", None)}
+    look = lambda sheets, before, n=news: set(inputs.current(sheets, n, {"9": kickoff, "8": kickoff}, kickoff - minutes(before)))
+    assert look(old, 90) == {"8"} and look(old, 41) == {"8"}
+    assert look(old, 40) == look(old, 90, None) == {"8", "9"}
+    today = {**old, "9": {**old["9"], "away": side(["lenoir", "evans"], ["purdy"])}}
+    assert look(today, 90) == {"8", "9"}
+    # Not used, so the runs at 80, 70, .. minutes look for it again.
+    game = plan.Game("9", kickoff, kickoff - minutes(89), inactives=False)
+    assert plan.due([game], kickoff - minutes(79))[0].kind == "pregame" and not plan.due([replace(game, inactives=True)], kickoff - minutes(79))
 
 
 def test_inactives_and_starters_reach_the_projection_only_once_seen(store):
@@ -505,7 +521,21 @@ def test_news_is_read_from_old_and_new_rows(tmp_path):
     rows = [["2026-12-25T04:00Z", "espn", "7", None, "Questionable", None, "Knee", "2026-12-24T20:00Z"], ["2026-12-25T04:00Z", "nflverse", "00-1", 16, "Out", None, "Knee", None],
             ["2026-12-26T04:00Z", "espn", "7", None, "Out", None, "Knee", "2026-12-25T20:00Z", "2027-01-03"]]
     (tmp_path / "2026-12.jsonl").write_text("\n".join(map(json.dumps, rows)) + "\n")
-    assert inputs.read_news(tmp_path) == {"7": ("Out", "Knee", utc("2026-12-25T20:00Z"))}
+    assert inputs.read_news(tmp_path) == {"7": ("Out", "Knee", utc("2026-12-25T20:00Z"), "2027-01-03")}
+
+
+def test_an_old_out_counts_when_he_is_not_back_by_the_next_game(store):
+    early, at, games = without_week(store, 2025, 10)
+    early.put("injuries", store.table("injuries").filter(pl.col("as_of") <= at))
+    inputs.carry_rosters(early, at)
+    sunday = games.filter(pl.col("kickoff") > at + timedelta(days=5)).sort("game_id").row(0, named=True)
+    team = early.table("rosters").filter((pl.col("game_id") == sunday["game_id"]) & (pl.col("team") == sunday["home_team"]) & (pl.col("status") == "ACT"))["gsis_id"].sort().to_list()[:4]
+    day = lambda n: f"{sunday['kickoff'].astimezone(inputs.EASTERN) + timedelta(days=n):%Y-%m-%d}"
+    old = at - timedelta(days=9)
+    news = {"a": ("Out", "Foot", old, day(1)), "b": ("Out", "Foot", old, day(0)), "c": ("Out", "Foot", old, None), "d": ("Questionable", "Foot", old, day(1))}
+    assert inputs.add_news(early, news, dict(zip("abcd", team)), at) == 1
+    row = early.table("injuries").filter(pl.col("as_of") == at).row(0, named=True)
+    assert (row["gsis_id"], row["game_id"], row["report_status"]) == (team[0], sunday["game_id"], "Out")
 
 
 # ---- the forecast
