@@ -1309,7 +1309,37 @@ const SimPage = (() => {
     const table = `<table class="smPlays opBooks"><thead><tr><th scope="col">${money ? "Book" : `Book · ${esc(opSide(r, side))}`}</th><th scope="col">Opened</th><th scope="col">${started ? "Closed" : "Now"}</th></tr></thead><tbody>${r.books.sort((a, b) => Math.abs(b.diff ?? 0) - Math.abs(a.diff ?? 0)).map(b => `<tr><th scope="row">${esc(bookTitle(b.book))}${b.early ? "<small>up before ours</small>" : ""}</th><td>${each(b.open)}</td><td>${each(b.close)}</td></tr>`).join("")}</tbody></table>`;
     const bet = r.bet ? `<p class="smNote">Tracked bet: ${esc(opSide(r, r.bet[1]))} ${r.stat === "ML" ? "" : esc(opLine(r, r.bet[1], r.bet[2]))} at ${odds(r.bet[3])}, ${esc(bookTitle(r.bet[0]))}.${r.bet[9] == null ? "" : ` Corrected edge ${signedPct(r.bet[9])}, raw ${signedPct(r.bet[7])}.`}</p>` : "";
     const done = r.result == null ? "" : `<p class="smNote">Result: <b>${esc(r.result === "void" ? "didn't play" : r.stat === "SPREAD" || r.stat === "ML" ? r.result === 0 ? "tie" : `${opTeam(g, r.result > 0 ? "over" : "under")} by ${Math.abs(r.result)}` : r.result)}</b></p>`;
-    return `<details class="opRow" data-fold="op-${esc(`${g.game}-${r.player || ""}-${r.stat}`)}"><summary><span class="opName"><b>${esc(name)}</b><small>${esc(under)}${r.market ? "" : ` · ${esc(at)}`}</small></span>${cells}</summary>${table}<p class="smNote">${hasPrices(r) ? "Book prices are what each book offered." : "Book prices here have the book\'s margin taken out, so the real price is a bit worse."} Ours is our fair price for the same line.</p>${bet}${done}</details>`;
+    return `<details class="opRow" data-fold="op-${esc(`${g.game}-${r.player || ""}-${r.stat}`)}"><summary><span class="opName"><b>${esc(name)}</b><small>${esc(under)}${r.market ? "" : ` · ${esc(at)}`}${reworkedOf(g).length ? " · updated after news" : ""}</small></span>${cells}</summary>${table}<p class="smNote">${hasPrices(r) ? "Book prices are what each book offered." : "Book prices here have the book\'s margin taken out, so the real price is a bit worse."} Ours is our fair price for the same line.</p>${newsNote(r)}${bet}${done}</details>`;
+  }
+  // Our lines made again because of major news (openers/README.md): the changes that stand, and our first line for this row.
+  const reworkedOf = g => (g.reworked || []).filter(c => !c.undone);
+  function newsNote(r) {
+    const changes = reworkedOf(r.g); if (!changes.length) return "";
+    const last = changes.at(-1), first = r.g.versions?.[0], was = r.market ? first?.market?.[r.stat] : first?.props?.find(p => p.player === r.player && p.stat === r.stat);
+    const why = (last.why || []).map(w => `${w.name} (${w.team}) went from ${w.from} to ${w.to}`).join("; ");
+    const line = !was ? "" : r.stat === "ML" ? ` Our first price was ${fairPrice(was.over)}.` : ` Our first line was ${opLine(r, "over", was.line, was.over)}.`;
+    return `<p class="smNote"><b>Updated after news</b> ${esc(when(last.at))}${why ? `: ${esc(why)}` : ""}.${esc(line)}</p>`;
+  }
+  // First basket, apart from the lines: books sell only the yes side, and a bet is void if he doesn't start. No proven edge.
+  function firstCard(games, open, now = Date.now()) {
+    const coming = games.filter(g => Date.parse(g.kickoff) > now && g.first?.length).sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
+    if (!coming.length) return "";
+    const top = f => Object.entries(f.books || {}).map(([book, v]) => ({ book, price: (v.close || v.open)?.[4] })).filter(b => isPrice(b.price)).reduce((a, b) => a && pays(a.price) >= pays(b.price) ? a : b, null);
+    const game = g => { const key = `first-${g.game}`, rows = [...g.first].sort((a, b) => b.over - a.over).map(f => { const best = top(f); return `<tr><th scope="row">${esc(f.name)}<small>${esc(f.team)}${f.starts < .97 ? ` · ${pct(f.starts)} to start` : ""}</small></th><td><b>${fairPrice(f.over)}</b><small>${pct(f.over)}</small></td><td><b>${best ? odds(best.price) : "—"}</b><small>${best ? esc(bookTitle(best.book)) : ""}</small></td></tr>`; });
+      return `<details class="smBooksAll" data-fold="${esc(key)}"${open?.has(key) ? " open" : ""}><summary>${esc(g.away.abbr)} at ${esc(g.home.abbr)} · ${esc(when(g.kickoff))}</summary>${opTable(["Player", "Ours", "Best price"], rows)}</details>`; };
+    return `<section class="smCard wide"><h2>First basket</h2><p class="smLead">Our fair price beside the best price a book has. Void if the player doesn't start.</p>${coming.map(game).join("")}<p class="smNote">Ours is the price that breaks even if our chance is right and the player starts. These aren't picks: on past prices we were about level with the book.</p></section>`;
+  }
+  function firstRecord(x) {
+    const f = x.first_basket; if (!f?.bets) return "";
+    const rows = (x.first_basket.marks || Object.keys(f.bets)).filter(k => f.bets[k]).map(k => { const t = f.bets[k]; return opCells(esc(k), [t.n, t.won, units(t.units), rangeText(t.range)]); });
+    return `<section class="smCard wide"><h2>First basket</h2>${opTable(["Expected profit at least", "Bets", "Won", "Units", "Likely range"], rows)}<p class="smNote">One unit on each at the opening price. Bets on players who didn't start are refunded and not counted. A range that includes zero doesn't show a profit, and there is no proven edge here.</p></section>`;
+  }
+  // Did making our lines again after news help? Our miss before and after, beside the books' opener, on the same lines.
+  function reworkRecord(x) {
+    const w = x.reworked; if (!w?.games) return "";
+    const kinds = [["game", "Game lines"], ["props", "Player props"]].filter(([k]) => w.after?.[k]?.graded);
+    if (!kinds.length) return "";
+    return `<section class="smCard wide"><h2>Updates after news</h2>${opTable(["Average miss", ...kinds.map(([, t]) => t)], [["Our first lines", k => n1(w.before?.[k]?.miss?.ours)], ["After the update", k => n1(w.after[k].miss?.ours)], ["Book opener", k => n1(w.after[k].miss?.open)]].map(([name, f]) => opCells(name, kinds.map(([k]) => f(k)))))}<p class="smNote">${w.games} ${w.games === 1 ? "game" : "games"} where our lines were made again before any book had them. Lower is better.</p></section>`;
   }
   function openerList(games, view, filter, count, open, now = Date.now()) {
     let rows = openerRows(view === "diff" ? games.filter(g => Date.parse(g.kickoff) > now) : games).filter(r => filter === "game" ? r.market : filter === "props" ? !r.market : true);
@@ -1351,10 +1381,11 @@ const SimPage = (() => {
       : `${kinds.map(([t, v]) => `<h3>${t}</h3>${opTable(["Expected profit at least", ...TALLY], Object.entries(v.bets || {}).map(([mark, b]) => opCells(esc(mark), tallyCells(b))))}`).join("")}<p class="smNote">${note}</p>`;
     const top = x.top, day = top?.days?.filter(d => d.bets?.length).sort((a, b) => b.day.localeCompare(a.day))[0], who = b => `${esc(b.name || names.get(b.game) || "Game line")}<small>${esc(opStat(b.stat))}${b.day ? ` · ${esc(dayName(b.day))}` : ""}</small>`;
     const tops = top ? `<section class="smCard wide"><h2>Each day's top player props</h2>${opTable(["", ...TALLY], ["10", "25"].filter(k => top[k]).map(k => opCells(`Top ${k}`, tallyCells(top[k]))))}${day ? `<details class="smBooksAll"><summary>${esc(dayName(day.day))} list</summary>${opTable(["Player", "Bet", "Units"], day.bets.map(b => opCells(`${b.rank}. ${who(b)}`, [betText(b.stat, b.bet), b.units == null ? "—" : units(b.units)])))}</details>` : ""}<p class="smNote">The biggest expected profits at the opening price, one a player, locked when the day's first game starts.</p></section>` : "";
+    const extra = firstRecord(x) + reworkRecord(x);
     const stats = Object.entries(x.stats || {}).filter(([, v]) => v.bets?.["0%"]?.n);
     const latest = (x.bets || []).slice(0, 15).map(b => opCells(who(b), [betText(b.stat, b.bet), units(b.units)]));
     return `<section class="smCard wide"><h2>Us against the books</h2>${close}<p class="smNote">Miss is how far the line or average was from what happened, on average. Lower is better. Only lines the books opened after ours was saved count.</p></section>
-    <section class="smCard wide"><h2>If we had bet the openers</h2>${betting}</section>${tops}
+    <section class="smCard wide"><h2>If we had bet the openers</h2>${betting}</section>${tops}${extra}
     ${stats.length ? `<section class="smCard wide"><h2>By stat</h2>${opTable(["Stat", "Bets", "Units", "Likely range"], stats.map(([s, v]) => opCells(esc(opStat(s)), [v.bets["0%"].n, units(v.bets["0%"].units), rangeText(v.bets["0%"].range)])))}</section>` : ""}
     ${latest.length ? `<section class="smCard wide"><h2>Latest tracked bets</h2>${opTable(["Player or game", "Bet", "Units"], latest)}</section>` : ""}`;
   }
@@ -1377,7 +1408,7 @@ const SimPage = (() => {
     const files = await Promise.all(wanted.map(g => get(g.file))), games = files.filter(g => g?.home && g.away);
     const lost = wanted.length - games.length, late = games.filter(g => g.ours?.early || g.ours?.props_early).length;
     const behind = late ? `<p class="smAlert">The books had lines up before ours on ${late === games.length ? "these games" : `${late} of these ${games.length} games`}. Those don't count in the record.</p>` : "";
-    return top("Our own opening lines next to the books'") + (lost ? `<p class="smAlert">${lost} of ${wanted.length} games couldn't be loaded.</p>` : "") + behind + openerList(games, view, st.opm || "all", st.opn || 25, st.open, now);
+    return top("Our own opening lines next to the books'") + (lost ? `<p class="smAlert">${lost} of ${wanted.length} games couldn't be loaded.</p>` : "") + behind + openerList(games, view, st.opm || "all", st.opn || 25, st.open, now) + (view === "diff" && st.opm !== "game" ? firstCard(games, st.open, now) : "");
   }
 
   // ---------- routing ----------
@@ -1523,7 +1554,7 @@ const SimPage = (() => {
   }
   const show = h => { st = { ...st, line: null, slot: null, ...readHash(h) }; return draw({ top: true }); };
   const KINDS = { RUN, PASS, SACK, PUNT, FIELD_GOAL, KICKOFF, PENALTY, COMPLETE, INCOMPLETE, INTERCEPTED, FUMBLE_LOST, GOOD, TOUCHDOWN, DEFENSIVE_TOUCHDOWN, THREE, SAFETY };
-  return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, profileCard, scoreTile, hoopPlays, hoopText, hoopBox, stretches, court, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, edgeResults, tallyBets, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
+  return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, profileCard, scoreTile, hoopPlays, hoopText, hoopBox, stretches, court, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, firstCard, edgeResults, tallyBets, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 
