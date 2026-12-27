@@ -6,12 +6,12 @@ what they were worth at the closing price. `log.py` writes them down as they hap
 | | Group | In when | Judged after |
 |---|---|---|---|
 | A | NBA opening props | Our opener was saved first, and at the first look the bet has a corrected edge of 2 points or more. One a player and game, the largest corrected edge | 150 games and 500 bets with a closing price |
-| B | NBA teammates after news | A man who usually plays 28 minutes or more is ruled out (he wasn't before), the simulator has run again since we read it, and this is the first look at the books after that run, within an hour of it. Overs on points, rebounds, assists and their sums, with 10% or more expected profit by the simulator's own chance, at the best of the books. One a teammate, the largest | 100 pieces of news with a bet that has a closing price |
+| B | NBA teammates after news | A man who usually plays 28 minutes or more is ruled out (he wasn't before), the simulator has run this game again because of it, and this is the first look at the books after that run, within an hour of it. Overs on points, rebounds, assists and their sums, with 10% or more expected profit by the simulator's own chance, at the best of the books. One a teammate, the largest | 100 pieces of news with a bet that has a closing price |
 | C | NFL unders | The opening bet is an under at 65% or more by our own chance, in ATT, CMP, PASSY, RECY, RUSHY, LONGREC, LONGRUSH, RUSHRECY or PASSRUSHY. One a player and game, the largest gap to that book's fair chance | Next season (2027). This season's bets are kept but settle nothing |
 
 ## Rules
 
-- A bet is never changed or dropped. Only `close`, `result` and `units` are filled in later. Nothing from before the log started is added.
+- A bet is never changed or dropped. Only `close`, `result` and `units` are filled in later. Nothing read before the log's start, 27 December 2026 at 3 am Eastern, goes in, neither news nor prices.
 - `value`, the average expected profit per unit at the closing fair price, decides. Its 95% range counts a game as one piece of evidence. A group whose range isn't above zero when it may be judged is not a betting product.
 - Results (`units`) are shown beside it. They are far noisier and don't decide.
 - `code` is the version of this code, `model` that of our numbers. A model that changes doesn't start the count again, but the groups can then be split by it.

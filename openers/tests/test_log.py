@@ -73,11 +73,11 @@ def news(seen=NOW - 1200, **more):
     return {"id": "n1", "player": "1", "name": "Star", "team": "AA", "from": "questionable", "to": "out", "seen": iso(seen), "at": iso(seen - 300), **more}
 
 
-def react(changes, s=None, kept=None, at=NOW - 60):
+def react(why, s=None, kept=None, at=NOW - 60, ran=None):
     look = prices(at, [["x", 6.5, -110, -110], ["y", 6.5, 100, -130]])
     look["players"] |= {"9": look["players"]["7"], "8": {"PTS": [["x", 9.5, -110, -110]]}}
     kept = kept or book()
-    kept["bets"] += log.after_news(saved(), s or sim(), changes, look, kept["bets"], kept["news"], .331, "c0de")
+    kept["bets"] += log.after_news(saved(), s or sim(), [{"at": iso(ran or NOW - 600), "why": why}], look, kept["bets"], kept["news"], .331, "c0de")
     return kept
 
 
@@ -86,21 +86,22 @@ def test_teammates_overs_after_a_regular_is_ruled_out():
     [b] = kept["bets"]          # not the man at a fair line, and not the opponent
     assert (b["group"], b["player"], b["side"], b["book"], b["price"], b["news"]["id"]) == ("B", "7", "over", "y", 100, "n1")
     assert b["chance"] == pytest.approx(.8) and b["gain"] == pytest.approx(.6) and b["model"] == "abc" and b["code"] == "c0de"
-    assert kept["news"]["n1"]["bets"] == 1 and kept["news"]["n1"]["prices"] == 3
+    assert kept["news"]["G n1"]["bets"] == 1 and kept["news"]["G n1"]["prices"] == 3
     assert len(react([], kept=kept, at=NOW)["bets"]) == 1
 
 
 @pytest.mark.parametrize("change, s", [
     (news(to="doubtful"), None), (news(**{"from": "reserve"}), None), (news(team="CC"), None),
-    (news(), sim(minutes=20)), (news(), sim(ran=NOW - 1500)), (news(), sim(ran=NOW))])
+    (news(), sim(minutes=20)), (news(), sim(ran=NOW)), (news(seen=NOW - 300), None), (news(seen=NOW - 5 * 86400), None)])
 def test_other_news_and_runs_from_before_it_do_nothing(change, s):
     kept = react([change], s)
     assert kept == book()
 
 
 def test_prices_long_after_the_run_are_written_off():
-    kept = react([news(seen=NOW - 9000)], sim(ran=NOW - 8000))
-    assert kept["bets"] == [] and kept["news"]["n1"]["late"] and log.build([], kept["news"])["B"]["news_seen"] == 0
+    """A routine run later doesn't make old news new."""
+    kept = react([news(seen=NOW - 9000)], sim(ran=NOW - 600), ran=NOW - 8000)
+    assert kept["bets"] == [] and kept["news"]["G n1"]["late"] and log.build([], kept["news"])["B"]["news_seen"] == 0
 
 
 def test_the_last_look_and_the_result_are_filled_in(tmp_path):
@@ -144,3 +145,19 @@ def test_a_round_saves_the_log_and_reads_it_back(tmp_path):
     run.once("nba", League, tmp_path / "prices", out, TIP + 4 * 3600, root=tmp_path)
     [x] = json.loads((out / "nba/log.json").read_text())["bets"]
     assert x["result"] == 12 and json.loads((out / "nba/record.json").read_text())["log"]["A"]["graded"] == 1
+
+
+def test_a_routine_run_after_old_news_adds_nothing(tmp_path):
+    """Ruled out two days ago and simulated then; today's planned run and fresh prices are not a first look."""
+    games = tmp_path / "data/sim-nba/games"
+    games.mkdir(parents=True)
+    write = lambda seen, ran: (games / "G.updates.json").write_text(json.dumps({"updates": [{"at": iso(ran), "why": [news(seen=seen)]}]}))
+    (games / "G.json").write_text(json.dumps(sim()))
+    look = prices(NOW - 60, [["x", 9.5, 150, -190]])          # +25% by the simulator, nothing in it for our opener's own bet
+    p, kept = saved(at=NOW), book()
+    write(NOW - 40 * 3600, NOW - 39 * 3600)
+    run.forward(p, look, kept, tmp_path, NOW)
+    assert kept["bets"] == [] and kept["news"]["G n1"]["late"]
+    kept = book()
+    write(NOW - 1200, NOW - 600)
+    assert run.forward(p, look, kept, tmp_path, NOW) and [b["group"] for b in kept["bets"]] == ["B"]

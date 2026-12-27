@@ -26,10 +26,9 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
-from news import changes
 from oddsdb.probability import implied
 from oddsdb.publish import FOLDERS, ROOT, _git, fetch
 from pricerun.combine import SHAPES
@@ -48,7 +47,6 @@ TROUBLE = set()          # (league, part) that failed the last time it was calle
 APART = 2 * 3600           # further off this often, because each save is a commit. First lines are always kept
 OVER = 2.5 * 3600          # no game is over sooner
 ODDS = 7 * 86400           # how long after a game each book's own prices stay; their source doesn't allow a public archive
-NEWS = timedelta(days=2)   # how far back the forward log reads the news
 GIVE_UP = 5 * 86400        # results that haven't come by now won't
 LISTED = 8 * 86400         # how long a finished game stays on the list
 FIXED = ("line", "over", "avg", "ladder", "early")
@@ -207,11 +205,10 @@ def forward(page, prices, book, root, now):
     size, version = (len(book["bets"]), len(book["news"])), code(root)
     book["bets"] += log.opened(page, prices["at"], book["bets"], version)
     sim = Path(root) / "data" / FOLDERS[page["league"]] / "games" / f"{page['game']}.json"
-    if page["league"] == "nba" and sim.exists():
-        until = datetime.fromtimestamp(at, timezone.utc)
-        found = [c for c in changes.read("nba", until - NEWS, until, Path(root) / "data" / "news") if c.get("id") not in book["news"]]
-        if found:
-            book["bets"] += log.after_news(page, json.loads(sim.read_text(encoding="utf-8")), found, prices, book["bets"], book["news"], page["trust"].get("props"), version)
+    news = sim.with_name(f"{page['game']}.updates.json")
+    if page["league"] == "nba" and sim.exists() and news.exists():
+        read = lambda path: json.loads(path.read_text(encoding="utf-8"))
+        book["bets"] += log.after_news(page, read(sim), read(news)["updates"], prices, book["bets"], book["news"], page["trust"].get("props"), version)
     return log.follow(book["bets"], page, prices) or size != (len(book["bets"]), len(book["news"]))
 
 

@@ -52,6 +52,14 @@ def who(db, name, ref="g1"):
     return tuple(db.execute("""SELECT p.espn_id, n.how FROM player_ref n LEFT JOIN player p ON p.id = n.player_id WHERE n.name=? AND n.event_ref_id=?""", (name, ref_of(db, ref))).fetchone())
 
 
+@pytest.mark.parametrize("name, wanted", [
+    ("Annabel Archer", ("10", "alias")), ("Ann Archer", ("10", "name")), ("An Archer", (None, "unmatched")), ("Annabel Baker", (None, "unmatched")), ("Robert Baker", (None, "unmatched")),
+    ("Bobby Baker", ("20", "alias")), ("Samuel Same", (None, "ambiguous")), ("Lucas Doncic", (None, "unmatched"))])
+def test_a_short_first_name_counts_when_only_one_player_fits(db, matcher, name, wanted):
+    odds.record(db, look(T, [pts(player=name)]), matcher)
+    assert who(db, name) == wanted
+
+
 def test_only_changes_make_ticks_and_every_look_is_polled(db, matcher):
     assert odds.record(db, look(T, [pts()]), matcher) == {"rows": 1, "changed": 1, "gone": 0}
     assert odds.record(db, look(T + 60, [pts()]), matcher)["changed"] == 0

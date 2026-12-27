@@ -11,6 +11,7 @@ from . import record
 from .lines import corrected, usable
 
 RULES = 1
+START = "2026-12-27T08:00:00Z"          # nothing read before this goes in, neither news nor prices
 NEED = {"A": {"games": 150, "bets": 500}, "B": {"news": 100}, "C": {"season": 2027}}      # when a group may be judged, and not before
 OPENER_EDGE = .02                       # A: corrected edge
 NEWS_GAIN, NEWS_MINUTES = .10, 28       # B: expected profit by the simulator's own chance, and the usual minutes of the man who is out
@@ -43,7 +44,7 @@ def opened(page, at, log, code):
     found = []
     for row in page["props"]:
         b = row.get("bet")
-        if not b or b[6] != at:
+        if not b or b[6] != at or utc(at) < utc(START):
             continue
         over = row["books"][b[0]]["open"][2]
         fair = over if b[1] == "over" else 1 - over
@@ -62,21 +63,25 @@ def chance_over(dist, line):
     return (over / (total - push), push / total) if total > push else None
 
 
-def after_news(page, sim, changes, prices, log, looked, trust, code):
+def after_news(page, sim, updates, prices, log, looked, trust, code):
     """Group B: teammates' overs at the first look at the books after the simulator has run again without a regular who was just ruled out.
 
-    changes: the news layer's changes for this league. looked: {news id: ...} already acted on, which this adds to."""
-    out, ran = [], sim["meta"]["as_of"]
+    updates: the game's reruns, oldest first, each with `at` and the news behind it in `why` (news/effects.py). A routine run isn't one of them.
+    looked: {game and news id: ...} already acted on, which this adds to."""
+    out = []
     side = {sim["meta"][s]["abbr"]: s for s in ("home", "away")}
     usual = {(o["team"], o["name"]): o.get("minutes") or 0 for o in sim["meta"].get("out") or []}
-    for c in changes:
+    for ran, c in ((u["at"], c) for u in updates for c in u["why"]):
         s = side.get(c["team"])
-        if c["id"] in looked or s is None or c["to"] not in AWAY or c["from"] in AWAY or not utc(c["seen"]) < utc(ran) < utc(prices["at"]) < utc(page["kickoff"]):
+        key = f"{page['game']} {c['id']}"          # one absence can touch two games
+        if key in looked or s is None or c["to"] not in AWAY or c["from"] in AWAY or utc(c["seen"]) < utc(START):
+            continue
+        if not utc(c["seen"]) <= utc(ran) <= utc(sim["meta"]["as_of"]) < utc(prices["at"]) < utc(page["kickoff"]):
             continue
         if usual.get((s, c["name"]), 0) < NEWS_MINUTES:
             continue
         if (utc(prices["at"]) - utc(ran)).total_seconds() > LATE:
-            looked[c["id"]] = {"game": page["game"], "name": c["name"], "at": prices["at"], "late": True}
+            looked[key] = {"game": page["game"], "name": c["name"], "at": prices["at"], "late": True}
             continue
         found, sold = [], 0
         for p in sim["players"]:
@@ -96,7 +101,7 @@ def after_news(page, sim, changes, prices, log, looked, trust, code):
                         row = {"player": p["id"], "name": p["name"], "team": c["team"], "stat": stat}
                         found.append(entry("B", page, row, b, fair, sim["meta"]["versions"]["code"], code, news={k: c.get(k) for k in ("id", "player", "name", "to", "at", "seen")} | {"ran": ran}))
         made = one_each(found, [*log, *out], lambda x: x["gain"])
-        looked[c["id"]] = {"game": page["game"], "name": c["name"], "at": prices["at"], "prices": sold, "bets": len(made)}      # no bet is an answer too
+        looked[key] = {"game": page["game"], "name": c["name"], "at": prices["at"], "prices": sold, "bets": len(made)}      # no bet is an answer too
         out += made
     return out
 
