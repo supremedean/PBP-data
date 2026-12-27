@@ -51,7 +51,7 @@ def carry_rosters(store, now):
     missing = sides.join(rosters.select("game_id", "team").unique(), on=["game_id", "team"], how="anti")
     known = rosters.join(store.table("schedule").select("game_id", "kickoff"), on="game_id")
     last = known.filter(pl.col("kickoff") == pl.col("kickoff").max().over("team")).sort("as_of").unique(["team", "gsis_id"], keep="last", maintain_order=True)
-    # Sitting out one game says nothing about the next. Injured reserve and the practice squad carry over.
+    # Who sat out one game may be back for the next: `before_report` in sim/models/usage.py says how likely. Injured reserve and the practice squad carry over.
     new = missing.drop("kickoff").join(last.drop("game_id", "season", "week", "kickoff", "as_of"), on="team").with_columns(pl.col("status").replace("INA", "ACT"), pl.lit(now).cast(AS_OF).alias("as_of"))
     if len(new):
         store.put("rosters", pl.concat([rosters, new.select(rosters.columns)]))
