@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from ..calibrate import misses
 from ..engine.cast import SLOTS, box_score, distributions
 from ..engine.game import Game
 from ..ingest.store import Store
@@ -64,8 +65,16 @@ def week(job):
         s = models.prepare(view, [games[j] for j in now], sims, season * 1000 + number, use_market, steady)
         cast, play = s.cast, Game(models.league, sims * n, season * 1000 + number, shifts=s.shifts, cast=s.cast)
         box = box_score(play, play.play())
-        chances.append(distributions(cast, box, s.named, view.at))
         usual = averages(finished(store, view), season)
+        known = misses.quarterbacks(usual)          # the same corrections as on the site
+        for g in range(n):
+            for side in (0, 1):
+                for slot, r in enumerate(cast.players[g][side]):
+                    stat, k = ("rush_yards", known.get(r["gsis_id"], 1)) if slot == 0 else ("long_rec", misses.TIGHT_END if r["group"] == "TE" else 1)
+                    if k != 1:
+                        here = (side, slot, slice(g * sims, (g + 1) * sims))
+                        box[stat][here] = misses.scale(box[stat][here], k)
+        chances.append(distributions(cast, box, s.named, view.at))
         rows, where = [], []
         for g, j in enumerate(now):
             score = play.score[:, g * sims:(g + 1) * sims]

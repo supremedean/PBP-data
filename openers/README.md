@@ -34,8 +34,9 @@ those is a row:
 The difference to sort by is our chance at a book's line minus its fair chance: `open[3] - open[2]`.
 
 **Corrected chances.** Past edges were about three times too big, so `trust` in the game's file says how far from a book's fair chance toward ours to go, in log
-odds: corrected = sigmoid(logit(fair) + trust x (logit(ours) - logit(fair))), with both kept between 0.005 and 0.995. It has `props` and `game`; a missing one has no
-tested correction, so show none. Only NBA props have one now (`trust.json`; the test is in nba/REPORTS.md). It never changes our lines, the marks or the daily top lists.
+odds: corrected = sigmoid(logit(fair) + trust x (logit(ours) - logit(fair))), with both kept between 0.005 and 0.995. It has `props`, `game` or single stats, which go before `props`; a missing one has no
+tested correction, so show none. NBA props have one (the test is in nba/REPORTS.md), and so do nine NFL stats whose books keep both sides near even (sim/REPORTS.md). NFL catches,
+touchdowns, interceptions, carries and kicking have none, because there the books move the price and we have no past prices to test against. It never changes our lines, the marks or the daily top lists.
 
 **First basket (NBA).** `first` in a game's file lists likely starters: `player`, `name`, `team`, `over` (our chance that he makes the first basket if he starts), `starts` (his chance to start),
 and `books`, `open`, `close`, `bet` and `result` as above, with null for the line and the under price. Books sell only the yes side, so their fair chance comes from their whole list,
@@ -51,7 +52,8 @@ are always the ones that count. `versions` holds the first ones, whole (`ours`, 
 seen, by, url}], and the game lines `before` and `after` as [our line, our chance]. `index.json` has the time of the last change as `reworked`, or null.
 Once any book has one line up, nothing changes. If a book turns out to have been up before a change, that change is taken back and marked `undone: true`, and the older lines count.
 In the NBA news is major when a player who usually plays 20 minutes is ruled out or comes back (his chance to play moves by half or more; "questionable" alone isn't enough).
-`ours.who` has each player's usual minutes and chance to play when our lines were made. The NFL has no such rule until `nfl.py` gets a `rework`.
+`ours.who` has each player's usual minutes and chance to play when our lines were made. In the NFL it is major when the quarterback we had starting
+goes on injured reserve; "out" is about his team's next game only. There `who` holds just the two starters, as [share of snaps, chance to play].
 
 `record.json` has `all` {game, props}, `stats` and `days`, each with the same totals: `lines`, `graded`, `chance_gap` (how far our chance was from the
 books' at the open), `open_to_close` and `ours_to_close` (average distance in points), `moved` and `toward_us` (how often the books' line then moved

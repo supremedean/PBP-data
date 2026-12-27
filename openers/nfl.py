@@ -5,6 +5,8 @@ Every Tuesday at 10 am Eastern, when Monday's game is in the data:
     market   spread, total and win chances of the games of the week after the coming one. DraftKings has the coming week up by then
     props    a line on every player stat for the coming week's games
 
+Until a book has a game up, it is made again when the quarterback we had starting goes on injured reserve (`rework`).
+
 A game that got no market a week earlier, such as a playoff game, gets both at once. Nothing from a book goes in: the engine is held at our
 own team ratings instead of the betting line, no prop line is read, and the correction that pulls chances toward the book's line is off.
 
@@ -121,6 +123,8 @@ def start_worker(at, season):
 
 def one(task):
     """(ESPN id, page) for one game, or (ESPN id, None) when it can't be simulated."""
+    from sim.backtest.players import averages, finished
+    from sim.calibrate import misses
     from sim.export import stats
     from sim.export.__main__ import book_lines, people, site_game
     from sim.live import seed_of
@@ -135,7 +139,10 @@ def one(task):
         for w in ("home", "away"):
             if not any(x["team"] == w and x["pos"] == "QB" for x in players):
                 raise ValueError(f"no quarterback for {g[f'{w}_team']}")
-        ours = {"model": code}
+        ours = {"model": code, "who": {}}
+        for s, w in enumerate(("home", "away")):
+            starter = next(r for r in p.cast.players[0][s] if r["group"] == "QB")
+            ours["who"][starter["gsis_id"]] = [round(float(starter["snap_share"]), 2), round(float(starter["p_active"]), 2)]
         if "market" in parts:
             # Our numbers are done by now. A book's is only looked at to say that it was up first.
             ours |= {"at": iso(p.at), "market": market(p.game.score), "early": bool(((site or {}).get("odds") or {}).get("details"))}
@@ -146,7 +153,9 @@ def one(task):
                 snaps[slots[s, j]] = p.box["snaps"][s, j]
             abbr = {w: site[w]["abbr"] if site else g[f"{w}_team"] for w in ("home", "away")}
             up, _ = book_lines(espn, players, {"home": g["home_team"], "away": g["away_team"]}, p.at)
-            rows = props([{**x, "team": abbr[x["team"]]} for x in players], stats.player_stats(log, sims, len(players)), snaps)
+            misses.mark(players, averages(finished(None, SHARED["store"].view(p.at)), g["season"]))
+            made = misses.correct(stats.player_stats(log, sims, len(players)), players)
+            rows = props([{**x, "team": abbr[x["team"]]} for x in players], made, snaps)
             ours |= {"props_at": iso(p.at), "props_early": False, "props": [{**r, **({"early": True} if (r["player"], r["stat"]) in up else {})} for r in rows]}
         side = lambda w: {k: site[w][k] for k in ("abbr", "name")} if site else {"abbr": g[f"{w}_team"], "name": g[f"{w}_team"]}
         return espn, {"league": "nfl", "game": game_id, "espn": espn, "season": g["season"], "week": g["week"], "kickoff": iso(g["kickoff"]), "home": side("home"), "away": side("away"), "ours": ours}
@@ -155,8 +164,10 @@ def one(task):
         return espn, None
 
 
-def build(at):
-    """Fresh data, as the live runs get it, but without the quarterbacks DraftKings lists. Returns the code version."""
+def build(at, gone=()):
+    """Fresh data, as the live runs get it, but without the quarterbacks DraftKings lists. Returns the code version and {ESPN id: player id}.
+
+    gone: ESPN ids of players on injured reserve. The rosters are a day behind, and an ESPN report is only read for a team's next game."""
     import subprocess
     import polars as pl
     from sim.ingest import build as store_of, live, nflverse
@@ -172,8 +183,12 @@ def build(at):
     news = {**live.read_news(DATA / "injuries"), **(live.fresh_news() or {})}
     live.keep_news(store, news, ids)
     live.add_news(store, news, ids, at)
+    if away := [ids[e] for e in gone if e in ids]:
+        later = store.table("schedule").filter(pl.col("kickoff") > at)["game_id"].to_list()
+        store.put("rosters", store.table("rosters").with_columns(
+            pl.when(pl.col("gsis_id").is_in(away) & pl.col("game_id").is_in(later)).then(pl.lit("RES")).otherwise("status").alias("status")))
     store.save()
-    return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip(), ids
 
 
 TRIED = {}      # {ESPN id: when it last failed}, so a game that can't be made doesn't cost a new build at every look
@@ -183,13 +198,16 @@ def make(now, have=None, sims=SIMS):
     """The pages due now. have is {game: saved page}. A page's `ours` holds only the parts made now: market with `at`, props with `props_at`."""
     saved = {str(p["espn"]): {k for k in ("market", "props") if p.get(k)} for p in (have or {}).values()}
     jobs = {e: parts for e, parts in due(now, coming(), saved).items() if e not in TRIED or now - TRIED[e] >= AGAIN}
-    if not jobs:
-        return []
+    return simulate(jobs, now, sims) if jobs else []
+
+
+def simulate(jobs, now, sims=SIMS, gone=()):
+    """Pages for {ESPN id: parts}, from fresh data. The starters in `ours.who` go by their ESPN ids, as the news does."""
     import polars as pl
     from sim.ingest.store import Store
     from sim.live import plan_season
     at = datetime.now(UTC).replace(microsecond=0)
-    code = build(at)
+    code, ids = build(at, gone)
     known = dict(Store().table("schedule").filter(pl.col("espn").is_in(list(jobs))).select("espn", "game_id").iter_rows())
     for espn in jobs.keys() - known.keys():
         print(f"{espn}: not on the nflverse schedule yet", flush=True)
@@ -198,7 +216,42 @@ def make(now, have=None, sims=SIMS):
     with get_context("spawn").Pool(min(os.cpu_count(), max(len(tasks), 1)), start_worker, (at, plan_season(at))) as pool:
         pages = [page for _, page in pool.imap_unordered(one, tasks) if page]
     TRIED.update({e: now for e in jobs.keys() - {p["espn"] for p in pages}})
+    espn_of = {}
+    for e, player in ids.items():
+        espn_of.setdefault(player, e)
+    for p in pages:
+        p["ours"]["who"] = {espn_of[k]: v for k, v in p["ours"]["who"].items() if k in espn_of}
     return pages
+
+
+DONE = set()    # {(ESPN game id, player, when it was seen)} already acted on, because a page may still be turned down when a book was up
+
+
+def rework(now, pages, sims=SIMS):
+    """Games made again because the quarterback we had starting is now on injured reserve. Each page has `why`, the news behind it.
+
+    Only injured reserve is sure to reach a game two weeks out. "Out" is about a team's next game, and says little about the one after."""
+    from news import changes
+    from sim.export.__main__ import site_game
+    made = lambda p: max(utc(p["ours"][k]) for k in ("at", "props_at") if p["ours"].get(k))
+    pages = [p for p in pages if p["ours"].get("who")]
+    if not pages:
+        return []
+    known, why, jobs = changes.read("nfl", min(map(made, pages)), now), {}, {}
+    for p in pages:
+        espn = str(p["espn"])
+        found = [c for c in changes.net([c for c in known if utc(c["seen"]) > made(p)]) if c["to"] == "reserve" and c["player"] in p["ours"]["who"]]
+        new = [c for c in found if (espn, c["player"], c["seen"]) not in DONE]
+        # DraftKings' line on ESPN is a book that is up too.
+        if not new or utc(p["kickoff"]) <= now or espn in TRIED and now - TRIED[espn] < AGAIN or ((site_game(espn) or {}).get("odds") or {}).get("details"):
+            continue
+        why[espn] = [{k: c.get(k) for k in ("player", "name", "team", "from", "to", "seen", "by", "url")} for c in found]
+        jobs[espn] = [k for k in ("market", "props") if p.get(k)]
+    if not jobs:
+        return []
+    out = simulate(jobs, now, sims, {c["player"] for found in why.values() for c in found})
+    DONE.update((p["espn"], c["player"], c["seen"]) for p in out for c in why[p["espn"]])
+    return [{**p, "why": why[p["espn"]]} for p in out]
 
 
 def kickoffs(pages, path=ROOT / "data" / "schedule.js"):

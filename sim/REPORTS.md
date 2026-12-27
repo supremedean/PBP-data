@@ -1555,3 +1555,48 @@ ESPN has lines for NFL props but no prices. `sim/prices.py` buys them from The O
 - **Matching.** A price shows only when it is for the line we show. ESPN has no interception lines, so those come from the same source.
 - **Unchanged.** The simulation, the correction and which picks make a list. Interceptions with a line are now pulled toward it like the rest of their group. Having prices isn't evidence of an edge.
 - **Off switch.** Set the repository variable `PROP_PRICES` to `false`.
+
+## Quarterbacks' rushing yards
+
+Quarterbacks came out 2 to 3 yards too high in 2021 to 2023, 2024 to 2025 and 2026, most for those who rarely run: a pocket passer's few called runs gain about 1 yard, and the
+engine gave them about 4.
+
+- **In the engine: missed, not shipped.** A starting value for each quarterback's called runs that depends on how often they are called, fitted on 2021 to 2023 and replayed on the even
+  weeks of 2024 to 2026 without a line: CRPS +0.25%, 0.8 standard errors, and worse in 2025.
+- **After the simulation: ships** (`sim/calibrate/misses.py`). His yards times a factor that goes from 0.60 at 5 usual yards to 0.90 at 14 and 1 from 25 on.
+
+| Rushing yards, starting quarterbacks | Games | CRPS | Standard errors |
+|---|---|---|---|
+| 2021 to 2023 (fitted) | 1,470 | -2.3% | 5.0 |
+| 2024 to 2026 | 1,376 | -1.9% | 4.2 |
+| 2026 | 406 | -2.9% | 3.7 |
+| 2026 from Tuesday's news without a line, as our openers are made | 392 | -3.2% | 4.1 |
+| 2026 after the correction toward the book's line, as the site shows it | 399 | -0.4% | 1.1 |
+
+So it helps our openers and players without a line. With a line, the site's numbers barely change, because the line already did this work. The three bands behind the factors were chosen
+after seeing all years; the straight lines between them were not tried on other shapes.
+The fit asked for 1.05 for the most frequent runners, but that made them worse on 2024 to 2026 (1.7%, 3.7 standard errors overall), so they are left alone. That choice was made after seeing those years. Longest runs were left alone: with a line they got no better.
+
+## Tight ends' longest catch
+
+About 1.5 yards too high in every season. Simulated ones are now multiplied by 0.92 (`sim/calibrate/misses.py`), fitted on 2021 to 2023: CRPS -0.7% on 2024 and 2025 (3.1 standard errors),
+-1.3% on 2026 as our openers are made (3.4), and -0.3% (1.9) after the correction toward the book's line. Found among 20 stats and positions, so expect a little less.
+The same idea for wide receivers' catches passed on past seasons but missed on the 2026 openers (0.2%, 1.2 standard errors), so it is not used.
+
+## Edges of our NFL openers
+
+The corrected chance on the Openers page is the book's fair chance moved 0.25 of the way to ours, in log odds (`openers/trust.json`; range 0.13 to 0.37). It covers the nine stats whose books keep
+both sides near even. Marks written first. Fitted on weeks 1 to 9 of 2026 made as on a Tuesday (5,829 props), tested on weeks 10 to 16 (4,343 props):
+
+| Raw edge | We said | Corrected | Won |
+|---|---|---|---|
+| 6 points or more | 62.3% | 53.2% | 52.6% ± 1.7 |
+| 10 or more | 65.8% | 54.2% | 52.9% ± 2.2 |
+| 15 or more | 70.3% | 55.5% | 54.7% ± 2.8 |
+
+(± is one standard error.) Brier: ours 0.2560, corrected 0.2496, always half 0.2500. So most of a raw edge is not real, and what is left does not clear a usual price on its own. No past prices exist, so every first
+line was taken as a fair 50%. Catches, touchdowns, interceptions, carries and kicking get no corrected chance: their books move the price, and that can't be tested yet.
+
+**A group to follow, fixed on 27 December 2026 before any new game:** those nine stats, our raw chance of the under 65% or more at the first line a book posts after ours, one bet a player and game, the largest
+gap. On 2026 it won 58.1% of 881 without the one-bet rule, with about 52.9% needed (2.5 standard errors), but it was found by looking. It is judged on the opening price and the closing price,
+from the openers' own files, and not shown on the site as a pick.

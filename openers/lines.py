@@ -14,7 +14,7 @@ READ is [read at, line, the books' fair chance of the over, our chance of the ov
 the under, except those saved in the job's first hour (2026-12-27); the one over all books ends with how many there were. Chances have the book's cut removed.
 
 Past edges were about three times too big. The corrected chance sits between the book's fair chance and ours, at `trust` of the way in log odds.
-trust.json has the share for each league and kind of line that passed a test on unseen games (nba/REPORTS.md); others have no corrected chance.
+trust.json has the share for each league and kind of line that passed a test on unseen games (nba/REPORTS.md, sim/REPORTS.md); others have no corrected chance.
 """
 import json
 import math

@@ -1,1 +1,1 @@
-{"nba": {"props": 0.331}}
+{"nba": {"props": 0.331}, "nfl": {"ATT": 0.25, "CMP": 0.25, "PASSY": 0.25, "RECY": 0.25, "RUSHY": 0.25, "LONGREC": 0.25, "LONGRUSH": 0.25, "RUSHRECY": 0.25, "PASSRUSHY": 0.25}}
