@@ -17,7 +17,7 @@ never go in this repo or on a public branch.
   First means the first we saw, last the last before the start. Alternate lines and every move in between stay in the odds database.
 - `files.py` writes the files. A game's rows are kept in DIR/tracker/rows once it is ten days old, has every
   result and the last sync had no errors. They don't change after that, and files with only such games are left alone.
-- `run.py` does it every 30 minutes, as a job apart from the collector.
+- `run.py` does it every 30 minutes, as a job apart from the collector. It also writes each finished day's prices for research (`oddsdb/extract.py`).
 
 **Edge** in the simulator sheets is the simulator's own chance minus the book's with its cut removed. A pick saved without a price gets the best last
 price for its line from our own collection, and the books' average as the book's chance. Without either the line counts as even. The Top 10 column is

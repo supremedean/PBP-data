@@ -26,6 +26,8 @@ This file covers the pipeline, storage and operations. [SOURCES.md](SOURCES.md) 
 | `archive.py` | Parquet, verification, backup, pruning |
 | `importer.py` | Past data from CSV, JSON, Parquet or The Odds API's history |
 | `probability.py` | Margins, fair chances, consensus, expected value, fitted distributions |
+| `closing.py` | What a bet was worth at the close, below |
+| `extract.py` | Each finished day's prices as two plain files, for research |
 | `size.py` | Measures bytes and forecasts storage |
 
 ## Rules
@@ -46,12 +48,25 @@ Times are UTC seconds, lines are hundredths, prices are American whole numbers. 
 
 SQLite is enough: one writer, a few GB, no server to run. The archive is read with polars, which the simulators already use, so DuckDB and Postgres add nothing today. DuckDB can open the same Parquet files if we want SQL over them later.
 
+## Closing value
+
+Whether a bet beat the market shows much sooner in the closing prices than in results. `closing.close` compares one player prop bet with every book's last prices. The rules were fixed on 2026-12-27, before any bet was scored:
+
+- Each book's cut is removed. A book at another line is moved to **the line we took** with the stat's shape. The chances are averaged in log odds, without the highest and lowest from five books up. This is the price-only run's method (`pricerun/`).
+- `gain` is the expected profit per dollar at the price we took, if that average is right. The cut we paid is in it, so an ordinary bet scores about -6%.
+- A bet counts (`ok`) with three or more books and prices read less than 45 minutes before the start. Otherwise `why` says what is missing. Take the share that counts into account: a player whose prices all go away is often one with news.
+- An offer taken down before the start isn't a price. Prices from a running game are refused.
+- Player props with an over and an under only.
+
+`python -m oddsdb.closing bets.jsonl` scores a list on the Mac, where prices were read about every minute. On GitHub the `prices` branch gives the same shape, 15 to 30 minutes old. On the first evening's 7 games, all 8,992 closing prices that counted scored -6.4% on average against their own close, which is the books' cut, as it should be.
+
 ## Storage
 
     odds.db                                                       last 30 days of ticks, all selections and polls
     archive/league=nba/season=2026/date=2026-12-27/<game>.parquet every tick of a finished game
     archive_polls/...                                             its requests, so freshness survives too
     raw/<date>/                                                   answers as received, 3 days, to debug the parser
+    extract/<date>/ticks.parquet, polls.parquet                   each finished day's main full game prices and looks, made by the sheets job
     config.json, state.json, logs/
 
 Finished games are written to Parquet, read back, compared row by row, copied to `backup`, and only then leave SQLite. Measured on synthetic games: 27 bytes a tick in SQLite, about 6 in Parquet. zstd 3, 9 and 15 are within 2%, so level 9 is used. As a check on real prices, the 12 versions of `data/props.json` saved from December 25 to 26 were replayed through `db.record`: 60,218 prices over 28 games gave 43,852 ticks, 10 bytes each in Parquet, where the forecast's formula says about 12 for games that small. Every archive matched the database, and 409 of 411 player names matched; the other 2 wait for review. Run `python -m oddsdb.size` for the forecast, and again on real data after the first week.
