@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910196","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T17:54:07Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910196","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T18:16:37Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4066328","Jarrett Allen","home","C","REB",78,0.0311,7.74,7.98,"High",1],
 ["4701233","Craig Porter Jr.","home","G","REB",78,0.0311,3.27,3.37,"High",0.988],
 ["4277905","Trae Young","away","G","3PM",77,0.0506,2.33,2.45,"High",1],
