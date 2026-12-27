@@ -8,6 +8,8 @@ the repository and the site isn't rebuilt. The key comes from PROPLINE_API_KEY.
     {"v": 1, "at": "2026-12-26T21:21:22Z", "kickoff": ..., "books": {"fanduel": "FanDuel"}, "players": {id: {"RECY": [["fanduel", 62.5, -110, -110]]}}}
 
 A row is book, line, over, under. A yes-only market such as a first touchdown has no line and its price stands in the over's place.
+usage.json at the top holds {"at", "left"}: the requests PropLine said are left until 00:00 UTC, for everything that uses the key.
+
 The game's own markets are in "game", with the same rows: TOTAL is book, line, over, under. SPREAD is book, the home team's line, home price,
 away price, and ML is book, null, home price, away price. A price nobody shows is null, and a game without props has empty "players".
 """
@@ -33,7 +35,8 @@ from .match import NEAR, ROOT, TEAMS
 
 FOLDERS = {"nfl": "sim", "nba": "sim-nba"}
 YES = ("TD", "FIRST_TD", "FIRST_BASKET", "DOUBLE_DOUBLE")          # shown without the page having a line for them
-SPARE = 200                  # requests left for the Mac's collector, which shares the key
+SPARE = 60                   # requests left at which this stops for the day. The Mac's collector shares the key, keeps 50 back and slows down by itself
+TIGHT = 200                  # with this few left it reads every half hour, even close to a game
 GAME = ("SPREAD", "TOTAL", "ML")
 AHEAD = 7 * 86400            # games further off have no props
 CLOSE, OFTEN, SELDOM = 6 * 3600, 15 * 60, 30 * 60
@@ -195,6 +198,13 @@ def push(root, out, branch):
     _git(root, "push", "--force", "origin", f"{commit}:refs/heads/{branch}")
 
 
+def spent(out, now):
+    """Whether the last run stopped today because few requests were left."""
+    path = Path(out) / "usage.json"
+    usage = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    return bool(usage) and utc(usage["at"]).date() == datetime.fromtimestamp(now, timezone.utc).date() and usage["left"] <= SPARE
+
+
 def pause(root, now):
     """Seconds until the next read, or None when no game is coming."""
     starts = [utc(r["kickoff"]).timestamp() for league in FOLDERS for r, _ in coming(root, league, now)]
@@ -216,13 +226,20 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
     out.mkdir(parents=True, exist_ok=True)
     if a.branch:
         fetch(a.root, out, a.branch)
+    if spent(out, clock()):                # a new start must not ask only to learn that
+        print("the rest of today's requests are for the collector")
+        return 0
     good, since = False, None              # whether any read worked, and when the reads began to fail
     while True:
         wrote, left, fault = read(a.root, out, source, clock())
         tidy(out, clock())
-        if a.branch and wrote:
+        if left is not None:               # the run watcher warns when the day's requests run low
+            (out / "usage.json").write_text(json.dumps({"at": iso(datetime.fromtimestamp(int(clock()), timezone.utc)), "left": left}), encoding="utf-8")
+        if a.branch and (wrote or left is not None):
             push(a.root, out, a.branch)
         wait = pause(a.root, clock())
+        if wait and left is not None and left <= TIGHT:
+            wait = max(wait, SELDOM)
         good, since = good or not fault, (clock() if since is None else since) if fault else None
         if since is not None and clock() - since >= PATIENCE:
             print(f"no good read for {PATIENCE // 60} minutes. {fault}")
