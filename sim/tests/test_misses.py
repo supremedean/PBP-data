@@ -8,7 +8,7 @@ USUAL = pl.DataFrame({"gsis_id": ["pocket", "runner", "new", "middle"], "history
 
 
 def test_factors_follow_usual_yards_and_need_games():
-    assert misses.quarterbacks(USUAL) == {"pocket": .6, "runner": 1.05, "middle": .9}
+    assert misses.quarterbacks(USUAL) == {"pocket": .6, "runner": 1.0, "middle": .9}
 
 
 def test_only_starting_quarterbacks_and_tight_ends_are_marked():

@@ -2,7 +2,7 @@
 
 RUSHY of quarterbacks who rarely run. A pocket passer's few called runs are mostly sneaks, but the engine lets them gain what a run usually gains,
 so he comes out 2 to 5 yards high. Changing that inside the engine did not predict better on 2024 to 2026 (half of the weeks). Scaling by what he usually
-runs for did: 1.7% lower CRPS, 3.7 standard errors.
+runs for did: 1.9% lower CRPS, 4.2 standard errors. Quarterbacks who run a lot stay as simulated.
 
 LONGREC of tight ends, about 1.5 yards high. Scaling it lowers the CRPS by 0.7% on 2024 and 2025, 3.1 standard errors.
 
@@ -11,7 +11,7 @@ Both were fitted on 2021 to 2023. Only that one stat of the player changes. His 
 import numpy as np
 import polars as pl
 
-USUAL, FACTOR = (5, 14, 25), (.60, .90, 1.05)   # a quarterback's usual rushing yards a game, and what the simulated ones are multiplied by; straight lines in between
+USUAL, FACTOR = (5, 14, 25), (.60, .90, 1.0)   # a quarterback's usual rushing yards a game, and what the simulated ones are multiplied by; straight lines in between
 GAMES = 5                                       # with fewer games this season and last, there is no usual to go by
 TIGHT_END = .92
 

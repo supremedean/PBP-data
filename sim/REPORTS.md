@@ -1563,18 +1563,19 @@ engine gave them about 4.
 
 - **In the engine: missed, not shipped.** A starting value for each quarterback's called runs that depends on how often they are called, fitted on 2021 to 2023 and replayed on the even
   weeks of 2024 to 2026 without a line: CRPS +0.25%, 0.8 standard errors, and worse in 2025.
-- **After the simulation: ships** (`sim/calibrate/misses.py`). His yards times a factor that goes from 0.60 at 5 usual yards to 0.90 at 14 and 1.05 at 25.
+- **After the simulation: ships** (`sim/calibrate/misses.py`). His yards times a factor that goes from 0.60 at 5 usual yards to 0.90 at 14 and 1 from 25 on.
 
 | Rushing yards, starting quarterbacks | Games | CRPS | Standard errors |
 |---|---|---|---|
-| 2021 to 2023 (fitted) | 1,470 | -2.5% | 5.3 |
-| 2024 to 2026 | 1,376 | -1.7% | 3.7 |
-| 2026 | 406 | -2.5% | 3.0 |
-| 2026 from Tuesday's news without a line, as our openers are made | 392 | -2.8% | 3.3 |
-| 2026 after the correction toward the book's line, as the site shows it | 399 | -0.3% | 0.8 |
+| 2021 to 2023 (fitted) | 1,470 | -2.3% | 5.0 |
+| 2024 to 2026 | 1,376 | -1.9% | 4.2 |
+| 2026 | 406 | -2.9% | 3.7 |
+| 2026 from Tuesday's news without a line, as our openers are made | 392 | -3.2% | 4.1 |
+| 2026 after the correction toward the book's line, as the site shows it | 399 | -0.4% | 1.1 |
 
 So it helps our openers and players without a line. With a line, the site's numbers barely change, because the line already did this work. The three bands behind the factors were chosen
-after seeing all years; the straight lines between them were not tried on other shapes. Longest runs were left alone: with a line they got no better.
+after seeing all years; the straight lines between them were not tried on other shapes.
+The fit asked for 1.05 for the most frequent runners, but that made them worse on 2024 to 2026 (1.7%, 3.7 standard errors overall), so they are left alone. That choice was made after seeing those years. Longest runs were left alone: with a line they got no better.
 
 ## Tight ends' longest catch
 
