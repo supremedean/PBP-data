@@ -1,0 +1,13 @@
+season,week,game,player,name,stat,book,side,line,chance,gain,moved,actual,won
+2026,16,2026_16_WAS_MIN,00-0040509,Ben Yurosek,RECY,fanduel,under,4.5,0.7232,0.2054,1,0.0,1
+2026,16,2026_16_WAS_MIN,00-0040509,Ben Yurosek,RECY,draftkings,over,0.5,0.5987,0.1635,1,0.0,0
+2026,16,2026_16_WAS_MIN,00-0040509,Ben Yurosek,RECY,bovada,over,0.5,0.5987,0.143,1,0.0,0
+2026,16,2026_16_WAS_MIN,00-0040509,Ben Yurosek,RECY,hardrock,under,1.5,0.6026,0.1267,1,0.0,1
+2026,16,2026_16_WAS_MIN,00-0037809,Chig Okonkwo,REC,bovada,under,3.5,0.5138,0.0533,0,2.0,1
+2026,16,2026_16_WAS_MIN,00-0035891,Cody White,RECY,draftkings,over,0.5,0.566,0.2452,1,23.0,1
+2026,16,2026_16_WAS_MIN,00-0035891,Cody White,RECY,bovada,over,0.5,0.566,0.2452,1,23.0,1
+2026,16,2026_16_WAS_MIN,00-0035891,Cody White,RECY,fanduel,under,5.5,0.7754,0.1922,1,23.0,0
+2026,16,2026_16_WAS_MIN,00-0035891,Cody White,RECY,hardrock,over,0.5,0.5496,0.1266,1,23.0,1
+2026,16,2026_16_WAS_MIN,00-0035891,Cody White,RECY,fanatics,under,10.5,0.8459,0.0875,1,23.0,0
+2026,16,2026_16_WAS_MIN,00-0040242,Jacory Croskey-Merritt,RECY,betrivers,under,5.5,0.5918,0.0653,1,14.0,0
+2026,16,2026_16_WAS_MIN,00-0039910,Jayden Daniels,RUSH,pinnacle,under,4.5,0.438,0.0731,1,4.0,1

@@ -1,0 +1,269 @@
+{
+ "all": {
+  "props": 572,
+  "games": 5,
+  "brier": {
+   "sim": 0.24212,
+   "pulled": 0.24239,
+   "price": 0.24104
+  },
+  "better_by": {
+   "sim": [
+    0.00109,
+    0.00492
+   ],
+   "pulled": [
+    0.00135,
+    0.00137
+   ]
+  }
+ },
+ "stats": {
+  "3PM": {
+   "props": 59,
+   "games": 5,
+   "brier": {
+    "sim": 0.21199,
+    "pulled": 0.2208,
+    "price": 0.22031
+   },
+   "better_by": {
+    "sim": [
+     -0.00832,
+     0.00582
+    ],
+    "pulled": [
+     0.00049,
+     0.00121
+    ]
+   }
+  },
+  "AST": {
+   "props": 59,
+   "games": 5,
+   "brier": {
+    "sim": 0.2407,
+    "pulled": 0.23752,
+    "price": 0.23784
+   },
+   "better_by": {
+    "sim": [
+     0.00285,
+     0.01196
+    ],
+    "pulled": [
+     -0.00032,
+     0.00217
+    ]
+   }
+  },
+  "BLK": {
+   "props": 18,
+   "games": 5,
+   "brier": {
+    "sim": 0.2034,
+    "pulled": 0.22454,
+    "price": 0.21628
+   },
+   "better_by": {
+    "sim": [
+     -0.01288,
+     0.01444
+    ],
+    "pulled": [
+     0.00826,
+     0.00715
+    ]
+   }
+  },
+  "P+A": {
+   "props": 61,
+   "games": 5,
+   "brier": {
+    "sim": 0.2476,
+    "pulled": 0.24615,
+    "price": 0.24688
+   },
+   "better_by": {
+    "sim": [
+     0.00072,
+     0.0109
+    ],
+    "pulled": [
+     -0.00072,
+     0.00262
+    ]
+   }
+  },
+  "P+R": {
+   "props": 68,
+   "games": 5,
+   "brier": {
+    "sim": 0.25168,
+    "pulled": 0.24867,
+    "price": 0.24588
+   },
+   "better_by": {
+    "sim": [
+     0.0058,
+     0.01183
+    ],
+    "pulled": [
+     0.00279,
+     0.00257
+    ]
+   }
+  },
+  "PRA": {
+   "props": 63,
+   "games": 5,
+   "brier": {
+    "sim": 0.24079,
+    "pulled": 0.2471,
+    "price": 0.24641
+   },
+   "better_by": {
+    "sim": [
+     -0.00562,
+     0.0119
+    ],
+    "pulled": [
+     0.00069,
+     0.00252
+    ]
+   }
+  },
+  "PTS": {
+   "props": 70,
+   "games": 5,
+   "brier": {
+    "sim": 0.2547,
+    "pulled": 0.24801,
+    "price": 0.24443
+   },
+   "better_by": {
+    "sim": [
+     0.01028,
+     0.00917
+    ],
+    "pulled": [
+     0.00358,
+     0.00229
+    ]
+   }
+  },
+  "R+A": {
+   "props": 58,
+   "games": 5,
+   "brier": {
+    "sim": 0.25568,
+    "pulled": 0.25816,
+    "price": 0.25853
+   },
+   "better_by": {
+    "sim": [
+     -0.00286,
+     0.00845
+    ],
+    "pulled": [
+     -0.00037,
+     0.00159
+    ]
+   }
+  },
+  "REB": {
+   "props": 68,
+   "games": 5,
+   "brier": {
+    "sim": 0.24085,
+    "pulled": 0.23974,
+    "price": 0.23855
+   },
+   "better_by": {
+    "sim": [
+     0.0023,
+     0.00815
+    ],
+    "pulled": [
+     0.00119,
+     0.00261
+    ]
+   }
+  },
+  "STL": {
+   "props": 48,
+   "games": 5,
+   "brier": {
+    "sim": 0.2438,
+    "pulled": 0.23824,
+    "price": 0.23583
+   },
+   "better_by": {
+    "sim": [
+     0.00797,
+     0.00937
+    ],
+    "pulled": [
+     0.00241,
+     0.00338
+    ]
+   }
+  }
+ },
+ "flags": {
+  "same_line": {
+   "n": 24,
+   "won": 0.3333,
+   "error": 0.1141,
+   "expected": 0.4913
+  },
+  "moved": {
+   "n": 15,
+   "won": 0.4,
+   "error": 0.1514,
+   "expected": 0.5913
+  }
+ },
+ "flagged": {
+  "main": {
+   "bets": 0,
+   "games": 0,
+   "closed": 0,
+   "value": null,
+   "profit": null,
+   "won": null,
+   "expected": null,
+   "verdict": "too early"
+  },
+  "all": {
+   "bets": 0,
+   "games": 0,
+   "closed": 0,
+   "value": null,
+   "profit": null,
+   "won": null,
+   "expected": null,
+   "verdict": "too early"
+  },
+  "same_line": {
+   "bets": 0,
+   "games": 0,
+   "closed": 0,
+   "value": null,
+   "profit": null,
+   "won": null,
+   "expected": null,
+   "verdict": "too early"
+  },
+  "moved": {
+   "bets": 0,
+   "games": 0,
+   "closed": 0,
+   "value": null,
+   "profit": null,
+   "won": null,
+   "expected": null,
+   "verdict": "too early"
+  }
+ }
+}
