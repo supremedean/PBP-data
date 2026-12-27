@@ -26,7 +26,7 @@ export const address = (lg, d) => `${PATH[lg]}/scoreboard?dates=${d}&limit=100`;
 
 // What one look at a scoreboard adds. `last` keeps each game's newest line between looks: { espn: { line, at } }.
 export function compare(lg, board, last, now) {
-  const rows = [], at = new Date(now).toISOString();
+  const rows = [], seen = {}, at = new Date(now).toISOString();
   for (const e of Array.isArray(board?.events) ? board.events : []) {
     const start = Date.parse(e.date), old = last[e.id];
     if (e.status?.type?.state !== "pre" || !(start > now) || start - now > CLOSE) continue;
@@ -38,8 +38,10 @@ export function compare(lg, board, last, now) {
       const team = side => e.competitions[0].competitors.find(c => c.homeAway === side)?.team?.abbreviation || null;
       rows.push({ lg, game: String(e.id), away: team("away"), home: team("home"), start: new Date(start).toISOString(), book: "draftkings", via: "espn", after: old?.at || null, seen: at, from: old ? old.line : null, to: line, first: !old });
     }
-    last[e.id] = { line, at };
+    seen[e.id] = { line, at };
   }
+  // Only now: a fault halfway through must not leave a move noted here and written nowhere.
+  Object.assign(last, seen);
   return rows;
 }
 

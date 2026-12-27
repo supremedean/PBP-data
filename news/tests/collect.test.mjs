@@ -164,6 +164,10 @@ test("the clock keeps a line's moves and its leaving, each with the look before"
   assert.equal(look(9, lined("1", null), lined("2", null)).length, 0);
   assert.equal(look(10, lined("1", -1, 200, "2026-12-26T18:00Z", "in"), lined("3", -1, 200, "2026-12-27T18:00Z")).length, 0);
   assert.equal(compare("nba", { message: "no" }, last, NOW).length, 0);
+  // A board that breaks halfway leaves nothing noted, so the next look still finds the move.
+  const broken = { ...lined("9", -2, 200), competitions: [{ odds: [{ provider: { name: "DraftKings" }, spread: -2 }] }] };
+  assert.throws(() => look(11, lined("1", -10, 214), broken));
+  assert.deepEqual(look(12, lined("1", -10, 214)).map(r => [r.from, r.to]), [[[13.5, 214], [10, 214]]]);
 });
 
 test("the clock asks only for days with a game close, and a fault doesn't stop the wait", async () => {
