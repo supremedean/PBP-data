@@ -45,7 +45,7 @@ def read(league, after, until, home=HOME):
 
 
 def noted(league, kickoff, after, until, home=HOME):
-    """What ESPN's notes said about one game, as changes. An NBA player's status can stay at "Out" while his note calls him questionable for tonight."""
+    """What ESPN's notes, or the NBA's report over them, said about one game, as changes. An NBA player's status can stay at "Out" while his note calls him questionable for tonight."""
     file, day = home / f"{league}.json", f"{utc(kickoff).astimezone(EASTERN):%Y-%m-%d}"
     if league != "nba" or not file.exists():
         return []
@@ -54,7 +54,7 @@ def noted(league, kickoff, after, until, home=HOME):
         n = p.get("note") or {}
         if n.get("day") == day and n.get("from") in RANK and n.get("to") in RANK and n["from"] != n["to"] and after < utc(n["seen"]) <= until:
             out.append({"id": f"{i}-note-{n['to']}-{n['seen']}", "seen": n["seen"], "at": p.get("at") or n["seen"], "player": i, "name": p["name"], "team": p["team"], "pos": p.get("pos"), "from": n["from"], "to": n["to"],
-                        "status": n["to"].capitalize(), "injury": p.get("injury"), "by": "ESPN's note on this game", "url": p.get("url"), "confirmed": False})
+                        "status": n["to"].capitalize(), "injury": p.get("injury"), "by": n.get("by") or "ESPN's note on this game", "url": n.get("url") or p.get("url"), "confirmed": bool(n.get("by"))})
     return out
 
 

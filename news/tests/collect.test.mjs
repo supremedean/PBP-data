@@ -218,6 +218,12 @@ test("a note about tonight is kept with what it changed, once", () => {
   const now = { 1: p("out", "questionable"), 2: p("out", "out"), 3: p("questionable", "questionable"), 4: p("out", "questionable"), 5: p("out") };
   assert.deepEqual(addNotes(now, old, NOW).map(x => [x.note.from, x.note.to]), [["out", "questionable"], ["questionable", "out"]]);
   assert.equal(now[4].note.seen, "x");
+  // The NBA's report says out where ESPN's Out had him due back, and stays the source.
+  const report = { ...p("out", "out"), back: "2026-12-27" };
+  report.note.by = "the NBA's injury report";
+  const by = { 2: structuredClone(report) };
+  assert.deepEqual(addNotes(by, old, NOW).map(x => [x.note.from, x.note.to, x.note.by]), [["questionable", "out", "the NBA's injury report"]]);
+  assert.equal(addNotes({ 2: structuredClone(report) }, by, NOW + 6e4).length, 0);
   // The same player is then ruled out for the same game.
   const later = { 4: p("out", "out") };
   assert.deepEqual(addNotes(later, now, NOW).map(x => [x.note.from, x.note.to]), [["questionable", "out"]]);

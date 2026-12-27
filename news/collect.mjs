@@ -116,12 +116,12 @@ export function addNotes(players, old, now) {
   const fresh = [];
   for (const [id, p] of Object.entries(players)) {
     if (!p.note) continue;
-    const { to, day } = p.note, was = old[id], before = was?.note;
+    const { to, day, ...source } = p.note, was = old[id], before = was?.note;
     if (before?.seen && before.to === to && before.day === day) { p.note = before; continue; }
     // Listed as out but due back by then counts as in doubt, as in the simulator.
     const due = was && was.level === "out" && was.back && was.back <= day;
     const from = before?.day === day ? before.to : due ? "questionable" : was ? was.level : "active";
-    p.note = { to, day, from, seen: stamp(now) };
+    p.note = { to, day, from, seen: stamp(now), ...source };
     if (from !== to) fresh.push(p);
   }
   return fresh;
