@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910201","kickoff":"2026-12-28T00:00:00Z","as_of":"2026-12-27T18:29:17Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910201","kickoff":"2026-12-28T00:00:00Z","as_of":"2026-12-27T19:11:12Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3995","Jrue Holiday","away","G","3PM",12,-0.0748,2.18,2.02,"High",1],
 ["4277843","Gary Trent Jr.","away","G","3PM",12,-0.0748,1.48,1.37,"High",0.864],
 ["4279888","Ja Morant","away","G","3PM",12,-0.0748,1.6,1.48,"High",1],

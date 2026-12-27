@@ -43,7 +43,7 @@
       </div>
     </div>
     <div id="headerMenuPanel" class="hidden">
-      <section><h2>Live updates</h2><button id="btnLivePoll" type="button" aria-pressed="false" title="Checks ESPN every 30 seconds for scores and plays"><span id="livePollDot"></span><span id="livePollLabel">Live 30s: Off</span></button></section>
+      <section><h2>Live updates</h2><button id="btnLivePoll" type="button" aria-pressed="false" title="Checks ESPN every 5 seconds on a live game and every 30 elsewhere"><span id="livePollDot"></span><span id="livePollLabel">Live: Off</span></button></section>
       <section><h2>Time zone</h2><div class="seg" role="group" aria-label="Time zone"><button id="tzBtnAuto" type="button">Auto ET</button><button id="tzBtnFixed" type="button">Fixed EST</button></div></section>
       <section><h2>Display and alerts</h2><button type="button" id="themeSwitch" role="switch" aria-checked="false">Dark mode<i aria-hidden="true"></i></button><button type="button" id="menuAlerts">Alert settings</button></section>
       <section><h2>Track records</h2><div id="menuRecords"></div></section>
@@ -87,7 +87,7 @@
   <main id="playerView" class="hidden">
     <button type="button" id="returnGame" hidden>Back to game</button>
     <div class="profileHead" id="playerHead"><div><div id="pfScope"></div><div class="nameLine"><span id="pfBadge"></span><h1 id="pfTitle"></h1></div></div>
-      <div class="profileActions"><button type="button" id="pfRefresh">Refresh</button> <button type="button" id="pfLive">Live 30s</button></div>
+      <div class="profileActions"><button type="button" id="pfRefresh">Refresh</button> <button type="button" id="pfLive">Live</button></div>
     </div>
     <section id="pfMoments" aria-live="polite" hidden></section>
     <!-- One entry per section: a tab here, and data-pane on what it shows. -->
@@ -2702,6 +2702,7 @@ async function openNflWeekGame(meta, opts = {}) {
   try {
     const _sportPath = opts.league === "cfb" ? "football/college-football" : "football/nfl";
     const _targetLeague = opts.league === "cfb" ? "cfb" : "nfl";
+    const quicker = _targetLeague === "nfl" && existing && isLiveGame(existing) ? fastPlays(meta.id) : null;
     const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${_sportPath}/summary?event=${encodeURIComponent(meta.id)}`, { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -2734,6 +2735,7 @@ async function openNflWeekGame(meta, opts = {}) {
       if(same>=0)drivesRaw.splice(same,1);
       drivesRaw.push(currentDrive);
     }
+    const added = quicker && comp.status?.type?.state !== "post" ? addFastPlays(drivesRaw, await quicker, teams) : 0;
     const plays = [];
     const drivesMeta = [];
     let missingWc = 0;
@@ -2771,8 +2773,15 @@ async function openNflWeekGame(meta, opts = {}) {
 
     // A game that has started opens with its score even if ESPN sends no plays. A refresh never wipes plays already shown.
     if (plays.length === 0 && (existing?.plays?.length || !/^(in|post)$/.test(comp.status?.type?.state))) throw new Error("No play-by-play data returned for this game.");
+    // The quicker feed can be a score ahead of the summary's header.
+    const newest = plays[plays.length - 1];
+    if (added && newest) { away.score = Math.max(away.score, newest.as); home.score = Math.max(home.score, newest.hs); }
+    // Refreshes come every few seconds, so a page with nothing new is left alone.
+    const seen = JSON.stringify([plays, away.score, home.score, away.ls, home.ls, comp.status?.type, data.pickcenter, data.injuries]);
+    if (silent && existing && existing.seen === seen) return;
     const fcStart = formatWallClock(meta.startUtc);
     const loadedGame = {
+      seen,
       id: meta.id,
       label: `${meta.week==null?"":Number.isFinite(+meta.week)?(nflRounds[meta.week]?.[1]||"Wk "+meta.week)+": ":meta.week+": "}${away.abbr} @ ${home.abbr} — ${fcStart.dateStr}${meta.seasonTz||fcStart.tz?` (${meta.seasonTz||fcStart.tz})`:""}`,
       seasonTz: meta.seasonTz,
@@ -2820,6 +2829,46 @@ async function openNflWeekGame(meta, opts = {}) {
       showToast(`Could not fetch game from ESPN: ${err.message || "network error"}`);
     }
   }
+}
+
+// ESPN's second play feed shows a new play some 15 seconds before the summary does (timed 2026-12-27), so it leads
+// while an NFL game is live. The summary backs it up: it is used alone when the second feed fails or doesn't hold the
+// summary's newest play, a play both hold takes whichever copy ESPN changed last, and a finished game is the summary's.
+// An answer is reused for one minute after a failed read.
+const lastFast = new Map();
+async function fastPlays(id) {
+  try {
+    const res = await fetch(coreFeed("nfl", id) + "/plays?limit=1000", { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const items = (await res.json()).items || [];
+    if (items.length) { lastFast.set(id, { items, at: Date.now() }); return items; }
+  } catch {}
+  const kept = lastFast.get(id);
+  return kept && Date.now() - kept.at < 60000 ? kept.items : [];
+}
+// Returns how many plays it added. The drives are built afresh on every refresh, so a play ESPN corrects, moves or
+// drops is never left behind or shown twice.
+function addFastPlays(drives, items, teams) {
+  const ref = (x, kind) => x?.$ref?.match(new RegExp(kind + "/(\\d+)"))?.[1] || "";
+  const have = drives.flatMap(d => d.plays || []), fast = new Map(items.map(p => [String(p.id), p]));
+  const newest = have.reduce((a, p) => Number(p.sequenceNumber) > Number(a?.sequenceNumber || 0) ? p : a, null);
+  if (!newest || !fast.has(String(newest.id))) return 0;
+  // The second feed names teams by link; the rest of the page wants the summary's ids.
+  const spot = (a, b) => b ? { ...b, team: a?.team || { id: ref(b.team, "teams") } } : a;
+  const later = p => {
+    const c = fast.get(String(p.id));
+    return c?.text && c.wallclock && Date.parse(c.modified) > Date.parse(p.modified) ? { ...p, text: c.text.trim(), wallclock: c.wallclock, clock: c.clock, period: c.period, type: c.type, awayScore: c.awayScore, homeScore: c.homeScore, scoringPlay: c.scoringPlay, statYardage: c.statYardage, start: spot(p.start, c.start), end: spot(p.end, c.end) } : p;
+  };
+  drives.forEach((d, i) => { drives[i] = { ...d, plays: (d.plays || []).map(later) }; });
+  const ids = new Set(have.map(p => String(p.id)));
+  const more = items.filter(p => !ids.has(String(p.id)) && Number(p.sequenceNumber) > Number(newest.sequenceNumber) && p.text && p.wallclock).sort((a, b) => a.sequenceNumber - b.sequenceNumber);
+  for (const p of more) {
+    const id = ref(p.drive, "drives"), team = ref(p.team, "teams");
+    let at = drives.findIndex(d => String(d.id) === id);
+    if (at < 0) at = drives.push({ id, team: { abbreviation: teams[team]?.abbr || "" }, plays: [] }) - 1;
+    drives[at] = { ...drives[at], plays: [...drives[at].plays || [], { ...p, text: p.text.trim(), team: { id: team }, start: spot(null, p.start), end: spot(null, p.end) }] };
+  }
+  return more.length;
 }
 
 function getMostRecentFinalNfl() {
@@ -3032,7 +3081,11 @@ async function openNbaDayGame(meta, opts = {}) {
     const _safeIsoDate = meta.date || (meta.startUtc ? getEtIsoDate(meta.startUtc) : "") || (opts.league === "cbb" ? state.cbbDate : state.scoreboardDate) || "";
     const sd = formatShortDay(_safeIsoDate);
     const seasonTz = meta.seasonTz || (meta.startUtc && formatWallClock(meta.startUtc, "auto").tz) || "EST";
+    // Refreshes come every few seconds, so a page with nothing new is left alone.
+    const seen = JSON.stringify([plays, away.score, home.score, away.ls, home.ls, comp.status?.type, data.pickcenter, data.injuries]);
+    if (silent && existing && existing.seen === seen) return;
     const loaded = {
+      seen,
       id: meta.id,
       label: `${away.abbr} @ ${home.abbr} — ${sd.md} (${seasonTz})`,
       seasonTz,
@@ -3184,7 +3237,11 @@ async function openNhlDayGame(meta, opts = {}) {
     if (plays.length === 0 && (existing?.plays?.length || !/^(in|post)$/.test(comp.status?.type?.state))) throw new Error("No play-by-play data returned for this NHL game.");
     const safeIso = meta.date || (meta.startUtc ? getEtIsoDate(meta.startUtc) : "") || state.nhlDate || "";
     const sd = formatShortDay(safeIso);
+    // Refreshes come every few seconds, so a page with nothing new is left alone.
+    const seen = JSON.stringify([plays, away.score, home.score, away.ls, home.ls, comp.status?.type, data.pickcenter, data.injuries]);
+    if (silent && existing && existing.seen === seen) return;
     const loaded = {
+      seen,
       id: meta.id,
       label: `${away.abbr} @ ${home.abbr} — ${sd.md} (${meta.seasonTz || "EST"})`,
       seasonTz: meta.seasonTz || "EST",
@@ -5527,10 +5584,10 @@ document.getElementById("confirmImport").addEventListener("click", handleImport)
 // --- 30-Second Client-Side Live Polling (CORS-enabled ESPN API, $0 server cost) ---
 function updateLivePollButton() {
   pfEl("Live").setAttribute("aria-pressed",String(state.livePoll));
-  pfEl("Live").textContent=state.livePoll?"Live 30s: On":"Live 30s: Off";
+  pfEl("Live").textContent=state.livePoll?"Live: On":"Live: Off";
   document.getElementById("headerMenuLiveDot").classList.toggle("hidden", !state.livePoll);
   document.getElementById("btnLivePoll").setAttribute("aria-pressed",String(state.livePoll));
-  document.getElementById("livePollLabel").textContent = !state.livePoll ? "Live 30s: Off" : state.liveBusy ? "Updating…" : `Live 30s: On, next in ${state.liveCountdown}s`;
+  document.getElementById("livePollLabel").textContent = !state.livePoll ? "Live: Off" : state.liveBusy ? "Updating…" : `Live: On, next in ${state.liveCountdown}s`;
 }
 
 function applyScoreUpdate(g,c){
@@ -5620,7 +5677,8 @@ function refreshVisibleScores(force=false){
  if(state.view==="scoreboard"&&state.league==="cbb")return syncScores("cbb",EMBEDDED_DATA.cbbDays[state.cbbDate]||[],force);
  if(state.view==="scoreboard"&&state.league==="nhl")return syncScores("nhl",(EMBEDDED_DATA.nhlDays||{})[state.nhlDate]||[],force);
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(state.view==="home"&&homeDay!==getTodayEtIso())renderHome();else refreshVisibleScores()}});
+// Coming back to the tab reads an open live game at once.
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){refreshOpenGame();if(state.view==="home"&&homeDay!==getTodayEtIso())renderHome();else refreshVisibleScores()}});
 
 async function refreshCurrentScoreboardFromEspn() {
   if(state.league==="cfb"||state.league==="cbb"||state.league==="nhl")return refreshVisibleScores(true);
@@ -5804,7 +5862,7 @@ async function runLivePollRefresh() {
   } finally {
     silentRender=null;
     state.liveBusy = false;
-    state.liveCountdown = 30;
+    state.liveCountdown = liveEvery();
     updateLivePollButton();
   }
 }
@@ -5817,19 +5875,19 @@ function toggleLivePoll() {
     updateLivePollButton();
     runLivePollRefresh();
     state.liveTimer = setInterval(() => {
-      if (!state.livePoll) return;
-      state.liveCountdown -= 1;
+      if (!state.livePoll || document.hidden) return;
+      state.liveCountdown = Math.min(state.liveCountdown, liveEvery()) - 1;
       if (state.liveCountdown <= 0) {
         runLivePollRefresh();
       } else {
         updateLivePollButton();
       }
     }, 1000);
-    showToast("Live 30s polling enabled (pulls directly from ESPN)");
+    showToast("Live updates on (straight from ESPN)");
   } else {
     state.liveCountdown = 30;
     updateLivePollButton();
-    showToast("Live 30s polling paused");
+    showToast("Live updates paused");
   }
 }
 
@@ -6622,8 +6680,10 @@ function drawBigPlays(){
 }
 
 let homeDay="";
+// An open live game is checked every 5 seconds; everything else every 30.
+const liveEvery=()=>state.view==="explorer"&&state.gameId&&isLiveGame(getCurrentGame())?5:30;
+setInterval(()=>{if(state.view==="explorer"&&!state.livePoll)refreshOpenGame();},5000);
 setInterval(()=>{
- if(state.view==="explorer"){if(!state.livePoll)refreshOpenGame();return;}
  if(state.view!=="home"||document.hidden)return;
  drawNight();
  if(homeDay!==getTodayEtIso())renderHome();
