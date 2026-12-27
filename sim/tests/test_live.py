@@ -408,6 +408,7 @@ def test_published_counts_come_back_exactly(tmp_path):
     folder.mkdir()
     (folder / "A.json").write_text(json.dumps(result()))
     (folder / "A-replay.json").write_text("{}")
+    (folder / "A.updates.json").write_text(json.dumps({"schema": 1, "game": "A", "updates": []}))
     live.keep_first(folder / "A.json")
     players, scores, first, raw = grade.published(tmp_path)
     home, away = (pl.Series(scores[w][0]) for w in ("home", "away"))

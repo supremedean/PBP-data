@@ -187,6 +187,7 @@ def test_rebuilt_games_are_marked_and_have_no_ranks(tmp_path):
     site = tmp_path / "site"
     (site / "2026-wk16").mkdir(parents=True)
     (site / "2026-wk16/A.json").write_text(json.dumps(game()))
+    (site / "2026-wk16/A.updates.json").write_text(json.dumps({"schema": 1, "game": "A", "updates": []}))
     assert save.rebuild("nfl", KICK + hours(5), tmp_path / "picks", site) == 1
     f = json.loads((tmp_path / "picks/nfl/2026-wk16/A.json").read_text())
     assert f["how"] == "rebuilt" and all(x["rank"] is None for x in save.rows_of(f))
