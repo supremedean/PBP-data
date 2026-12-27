@@ -81,7 +81,7 @@ def test_names_match_only_when_one_player_fits():
 
 def test_read_writes_only_leagues_with_games(root, tmp_path):
     source = Source([look(Q("player_pass_yds", "over", -110, 220.5))])
-    assert publish.read(root, tmp_path / "out", source, NOW) == (1, 900)
+    assert publish.read(root, tmp_path / "out", source, NOW) == (1, 900, None)
     assert [a[0] for a in source.asked] == ["nfl"]
     assert not [m for m in source.asked[0][1] if "alternate" in m or m.startswith("team_totals")] and {"h2h", "spreads", "totals"} <= set(source.asked[0][1])
     assert json.loads((tmp_path / "out/nfl/1.json").read_text())["players"]["00-1"]
@@ -105,7 +105,7 @@ def test_a_failed_or_live_read_leaves_the_old_file(root, tmp_path):
     out = tmp_path / "out"
     publish.read(root, out, Source([look(Q("player_pass_yds", "over", -110, 220.5))]), NOW)
     before = (out / "nfl/1.json").read_text()
-    assert publish.read(root, out, Source([], fail=("nfl",)), NOW) == (0, 900)
+    assert publish.read(root, out, Source([], fail=("nfl",)), NOW) == (0, 900, "nfl: refused with 500")
     assert publish.read(root, out, Source([look(Q("player_pass_yds", "over", 500, 1.5), live=True)]), NOW)[0] == 0
     assert (out / "nfl/1.json").read_text() == before
     publish.tidy(out, NOW)
@@ -121,14 +121,34 @@ def test_the_loop_waits_by_kickoff_and_stops_for_the_collector(root, tmp_path, m
     assert run(Source([]), 70) == 0 and naps == [1800, 1800]
     naps.clear()
     clock[0] = utc(ROW["kickoff"]).timestamp() - 3600
-    assert run(Source([]), 40) == 0 and naps == [900, 900]
+    priced = look(Q("player_pass_yds", "over", -110, 220.5), start_at=int(utc(ROW["kickoff"]).timestamp()))
+    assert run(Source([priced]), 40) == 0 and naps == [900, 900]
     naps.clear()
     assert run(Source([], left=publish.SPARE), 300) == 0 and naps == []
 
 
+def test_a_run_that_reads_nothing_ends_red(root, tmp_path, capsys):
+    clock, naps = [NOW], []
+    sleep = lambda s: (naps.append(s), clock.__setitem__(0, clock[0] + s))
+    run = lambda source, minutes: publish.main(["--root", str(root), "--out", str(tmp_path / "out"), "--minutes", str(minutes)], lambda: clock[0], sleep, source)
+    assert run(Source([], fail=("nfl",)), 0) == 1 and "nfl: refused with 500" in capsys.readouterr().out
+    assert run(Source([], fail=("nfl",)), 300) == 1 and sum(naps) == publish.PATIENCE    # it tries for an hour first
+    clock[0] = utc(ROW["kickoff"]).timestamp() - 5 * 3600
+    assert run(Source([]), 0) == 1 and "about to start" in capsys.readouterr().out       # answers we can't use are a fault too
+
+
+def test_a_short_outage_doesnt_end_the_run(root, tmp_path):
+    clock, source = [NOW], Source([look(Q("player_pass_yds", "over", -110, 220.5))])
+    states = iter([(), ("nfl",), (), ("nfl",), ("nfl",)])
+    source.fail = next(states)
+    sleep = lambda s: (clock.__setitem__(0, clock[0] + s), setattr(source, "fail", next(states)))
+    assert publish.main(["--root", str(root), "--out", str(tmp_path / "out"), "--minutes", "130"], lambda: clock[0], sleep, source) == 0
+    assert len(source.asked) == 5
+
+
 def test_without_a_key_nothing_happens(root, tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("PROPLINE_API_KEY", raising=False)
-    assert publish.main(["--root", str(root), "--out", str(tmp_path / "out")]) == 0
+    assert publish.main(["--root", str(root), "--out", str(tmp_path / "out")]) == 1
     assert "no PROPLINE_API_KEY" in capsys.readouterr().out and not (tmp_path / "out").exists()
 
 
