@@ -51,7 +51,7 @@ Rules that keep bad reads out:
 4. The first read of a league makes no changes, since nothing is known about before.
 
 ## `data/news/log/<lg>-<YYYY-MM>.jsonl`
-Every change, one per line, kept for good and only added to. A backtest may use a change only from its `seen` time on.
+Every change, one per line, kept for good and only added to. The NBA openers read it too (`openers/`), so `player`, `name`, `team`, `from`, `to`, `seen`, `by` and `url` keep their names and meaning. A backtest may use a change only from its `seen` time on.
 
 ## `data/news/usage.json`
 `{"days": {"2026-12-26": {"reads", "requests", "failed", "bytes", "ms", "slowest_ms", "commits", "runs_started", "ai": {"calls": 0, "tokens": 0, "usd": 0}}}}`, 30 days.
