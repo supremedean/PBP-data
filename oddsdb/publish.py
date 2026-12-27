@@ -16,12 +16,10 @@ away price, and ML is book, null, home price, away price. A price nobody shows i
 import argparse
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
 import time
-import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -31,7 +29,7 @@ from sim.timeutil import iso, utc
 from . import registry
 from .adapters.common import Error
 from .adapters.propline import PropLine
-from .match import NEAR, ROOT, TEAMS
+from .match import ALIASES, NEAR, ROOT, TEAMS, first_last, short
 
 FOLDERS = {"nfl": "sim", "nba": "sim-nba"}
 YES = ("TD", "FIRST_TD", "FIRST_BASKET", "DOUBLE_DOUBLE")          # shown without the page having a line for them
@@ -64,25 +62,19 @@ def further(root, now, near):
             if g["statusName"] == "STATUS_SCHEDULED" and str(g["id"]) not in seen and now < utc(g["startUtc"]).timestamp() < now + 2 * AHEAD]
 
 
-def _first_last(name):
-    words = unicodedata.normalize("NFKD", re.sub(r"\b(Jr|Sr|II|III|IV|V)\b\.?", "", name)).encode("ascii", "ignore").decode().lower().split()
-    clean = [w for x in words if (w := re.sub("[^a-z]", "", x))]
-    return (clean[0], "".join(clean[1:])) if len(clean) > 1 else (None, None)
-
-
 class People:
     """The game's players on the site, found by name. A short first name counts (Cam for Cameron) when only one player fits."""
     def __init__(self, players):
         self.full, self.parts = {}, []
         for p in players:
             self.full.setdefault(normalize(p["name"]), set()).add(p["id"])
-            self.parts.append((*_first_last(p["name"]), p["id"]))
+            self.parts.append((*first_last(p["name"]), p["id"]))
 
     def find(self, name):
         found = self.full.get(normalize(name))
         if not found:
-            first, last = _first_last(name)
-            found = {i for f, l, i in self.parts if first and f and l == last and min(len(f), len(first)) >= 3 and (f.startswith(first) or first.startswith(f))}
+            wanted = first_last(name)
+            found = {i for f, l, i in self.parts if short(wanted, (f, l))}
         return next(iter(found)) if len(found) == 1 else None
 
 
@@ -113,7 +105,7 @@ def game_file(look, row, game):
             continue
         if not q.player:
             continue
-        who = people.find(q.player)
+        who = people.find(ALIASES.get((look.league, q.player), q.player))
         if who is None or known[0] not in shown[who] and known[0] not in YES:
             continue
         line = 0.5 if q.side in ("yes", "no") and known[0] == "TD" else q.line
