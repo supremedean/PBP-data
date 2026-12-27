@@ -99,6 +99,17 @@ def test_a_game_waits_for_its_line():
     assert live.due([g], done(1, g["tip"], AT - timedelta(hours=6)), AT, None)  # the 10-hour run came since
 
 
+def test_a_fix_runs_every_game_made_before_it_once_more(monkeypatch):
+    g = game(1, AT + timedelta(hours=8))
+    old, new = (done(1, g["tip"], AT - timedelta(minutes=m)) for m in (30, 5))
+    monkeypatch.setattr(live, "REDO", AT - timedelta(minutes=10))
+    assert [j.kind for j in live.due([g], old, AT, None)] == ["redo"]
+    assert live.due([g], new, AT, None) == []
+    assert live.due([game(1, AT + timedelta(minutes=3))], old, AT, None) == []  # too close to the tip
+    monkeypatch.setattr(live, "REDO", AT + timedelta(minutes=10))
+    assert live.due([g], old, AT, None) == []  # the fix isn't live yet
+
+
 def test_lineups_start_the_last_run_once():
     tip = AT + timedelta(minutes=25)
     g, old = game(1, tip), done(1, tip, AT - timedelta(hours=1))

@@ -32,6 +32,8 @@ GIVE_UP = timedelta(minutes=12)  # without lineups by now, run once more on the 
 LOOK = timedelta(minutes=4)
 CHECK = timedelta(minutes=30)  # how often a waiting run starts the watch for missed runs
 REACH = timedelta(hours=6)  # stay for games this far ahead
+# Games last simulated before this run once more. After a fix that changes forecasts, set it to the time the fix went live.
+REDO = datetime(2026, 12, 27, 17, 26, 3, tzinfo=timezone.utc)  # how a player's status is read (PR 152)
 KEEP = timedelta(days=3)  # long enough to be graded the next day
 EMPTY = {"schema": 1, "sample": False, "games": []}
 Job = namedtuple("Job", "game kind")
@@ -77,6 +79,8 @@ def due(games, index, at, lineups_out, news=None):
         elif last and (news or {}).get(str(g["game_id"])):
             # The newest change is part of the kind, so a failed try doesn't stop later news.
             jobs.append(Job(g, "news " + max(c["seen"] for c in news[str(g["game_id"])])))
+        elif last and last < REDO <= at:
+            jobs.append(Job(g, "redo"))
     return jobs
 
 
