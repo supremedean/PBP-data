@@ -1,0 +1,163 @@
+"""The forward log: what goes in, that it never changes, and what it says at the end."""
+import json
+
+import pytest
+
+from openers import log, record, run
+from openers.tests.test_openers import NOW, iso, page, prices
+
+BOOKS = [["x", 6.5, -110, -110], ["y", 6.5, -110, -110], ["z", 6.5, -115, -105]]
+TIP = NOW + 30 * 3600
+
+
+def book():
+    return {"bets": [], "news": {}}
+
+
+def saved(league="nba", **more):
+    return run.merge(None, {**page(**more), "league": league})
+
+
+def take(p, looked, now, kept, root):
+    run.watch(p, looked, now)
+    return run.forward(p, looked, kept, root, now)
+
+
+def test_an_opener_with_a_corrected_edge_goes_in_once(tmp_path):
+    p, kept = saved(), book()
+    assert take(p, prices(NOW - 60, BOOKS), NOW, kept, tmp_path)
+    [x] = kept["bets"]
+    assert (x["group"], x["player"], x["stat"], x["side"], x["line"], x["price"]) == ("A", "7", "PTS", "over", 6.5, -110)
+    assert x["corrected_edge"] == p["props"][0]["bet"][9] >= log.OPENER_EDGE and x["at"] == iso(NOW - 60)
+    before = json.dumps(kept)
+    assert not take(p, prices(NOW + 600, [["x", 9.5, 200, -250]]), NOW + 660, kept, tmp_path) and json.dumps(kept) == before
+
+
+def test_one_bet_a_player_even_when_another_stat_opens_later(tmp_path):
+    x = page()
+    x["ours"]["props"].append({**x["ours"]["props"][0], "stat": "REB"})
+    p, kept = run.merge(None, x), book()
+    take(p, prices(NOW - 60, BOOKS), NOW, kept, tmp_path)
+    later = prices(NOW + 600, BOOKS)
+    later["players"]["7"]["REB"] = [["x", 5.5, -110, -110]]          # a far bigger edge
+    take(p, later, NOW + 660, kept, tmp_path)
+    assert [b["stat"] for b in kept["bets"]] == ["PTS"]
+
+
+def test_a_small_corrected_edge_or_an_early_book_stays_out(tmp_path):
+    kept = book()
+    take(saved(), prices(NOW - 60, [["x", 9.5, 105, -125]]), NOW, kept, tmp_path)
+    take(saved(at=NOW + 60), prices(NOW - 60, BOOKS), NOW, kept, tmp_path)
+    assert kept["bets"] == []
+
+
+def test_nfl_unders(tmp_path):
+    x = {**page(), "league": "nfl"}
+    base = x["ours"]["props"][0]
+    x["ours"]["props"] = [{**base, "stat": s} for s in ("RUSHY", "RECY", "REC")]
+    p, kept, look = run.merge(None, x), book(), prices(NOW - 60, [])
+    look["players"]["7"] = {"RUSHY": [["x", 13.5, -110, -110]], "RECY": [["x", 14.5, -110, -110]], "REC": [["x", 16.5, -110, -110]]}          # 70, 75 and 85% under
+    take(p, look, NOW, kept, tmp_path)
+    [b] = kept["bets"]
+    assert (b["group"], b["stat"], b["side"]) == ("C", "RECY", "under") and b["chance"] == pytest.approx(.75)
+
+
+def sim(ran=NOW - 600, minutes=33):
+    even = {"from": 0, "n": [0] * 5 + [100] * 10}          # 5 to 14, so 9.5 is the middle
+    man = lambda i, side: {"id": i, "name": f"P{i}", "team": side, "stats": {"PTS": even, "REB": even}}
+    return {"meta": {"as_of": iso(ran), "home": {"abbr": "AA"}, "away": {"abbr": "BB"}, "versions": {"code": "abc"}, "out": [{"team": "home", "name": "Star", "minutes": minutes}]},
+            "players": [man("7", "home"), man("8", "home"), man("9", "away")]}
+
+
+def news(seen=NOW - 1200, **more):
+    return {"id": "n1", "player": "1", "name": "Star", "team": "AA", "from": "questionable", "to": "out", "seen": iso(seen), "at": iso(seen - 300), **more}
+
+
+def react(why, s=None, kept=None, at=NOW - 60, ran=None):
+    look = prices(at, [["x", 6.5, -110, -110], ["y", 6.5, 100, -130]])
+    look["players"] |= {"9": look["players"]["7"], "8": {"PTS": [["x", 9.5, -110, -110]]}}
+    kept = kept or book()
+    kept["bets"] += log.after_news(saved(), s or sim(), [{"at": iso(ran or NOW - 600), "why": why}], look, kept["bets"], kept["news"], .331, "c0de")
+    return kept
+
+
+def test_teammates_overs_after_a_regular_is_ruled_out():
+    kept = react([news()])
+    [b] = kept["bets"]          # not the man at a fair line, and not the opponent
+    assert (b["group"], b["player"], b["side"], b["book"], b["price"], b["news"]["id"]) == ("B", "7", "over", "y", 100, "n1")
+    assert b["chance"] == pytest.approx(.8) and b["gain"] == pytest.approx(.6) and b["model"] == "abc" and b["code"] == "c0de"
+    assert kept["news"]["G n1"]["bets"] == 1 and kept["news"]["G n1"]["prices"] == 3
+    assert len(react([], kept=kept, at=NOW)["bets"]) == 1
+
+
+@pytest.mark.parametrize("change, s", [
+    (news(to="doubtful"), None), (news(**{"from": "reserve"}), None), (news(team="CC"), None),
+    (news(), sim(minutes=20)), (news(), sim(ran=NOW)), (news(seen=NOW - 300), None), (news(seen=NOW - 5 * 86400), None)])
+def test_other_news_and_runs_from_before_it_do_nothing(change, s):
+    kept = react([change], s)
+    assert kept == book()
+
+
+def test_prices_long_after_the_run_are_written_off():
+    """A routine run later doesn't make old news new."""
+    kept = react([news(seen=NOW - 9000)], sim(ran=NOW - 600), ran=NOW - 8000)
+    assert kept["bets"] == [] and kept["news"]["G n1"]["late"] and log.build([], kept["news"])["B"]["news_seen"] == 0
+
+
+def test_the_last_look_and_the_result_are_filled_in(tmp_path):
+    p, kept = saved(), book()
+    take(p, prices(NOW - 60, BOOKS), NOW, kept, tmp_path)
+    bet = dict(kept["bets"][0])
+    for early, line in ((2 * 3600, 5.5), (1800, 8.5), (600, 9.5)):
+        look = prices(TIP - early, [["x", line, -110, -110], ["y", line, -110, -110], ["z", line, -110, -110]])
+        take(p, look, TIP - early + 60, kept, tmp_path)
+        assert (kept["bets"][0]["close"] is None) == (early > 2700)          # two hours out isn't a close
+    take(p, prices(TIP + 60, BOOKS), TIP + 120, kept, tmp_path)          # a running game
+    [x] = kept["bets"]
+    assert x["close"]["ok"] and x["close"]["early"] == 600 and x["close"]["chance"] > .55 and p["props"][0]["worth"] == x["close"]
+    assert log.settle(kept["bets"], {("G", "", "TOTAL"): 12, ("G", "7", "PTS"): 12}) and x["result"] == 12 and x["units"] > 0
+    assert {k: v for k, v in x.items() if k not in ("close", "result", "units")} == {k: v for k, v in bet.items() if k not in ("close", "result", "units")}
+    total = log.build(kept["bets"], kept["news"])["A"]
+    assert (total["bets"], total["graded"], total["scored"], total["enough"]) == (1, 1, 1, False) and total["value"] == x["close"]["gain"] and total["value_range"] is None
+    p["props"][0]["result"], p["graded"] = 12, True
+    [row] = [b for bets in record.ledger([p], kept["bets"]).values() for b in bets]
+    row = dict(zip(record.BET, row))
+    assert row["group"] == "A" and row["fair_close"] == x["close"]["chance"] and row["close_gain"] == x["close"]["gain"] and row["read_at"] == x["at"] and row["model"] == "m" and .45 < row["fair_open"] < .55
+
+
+def test_a_man_who_sat_is_void_and_left_out(tmp_path):
+    p, kept = saved(), book()
+    take(p, prices(NOW - 60, BOOKS), NOW, kept, tmp_path)
+    log.settle(kept["bets"], {("G", "", "TOTAL"): 12})
+    assert kept["bets"][0]["result"] == "void" and log.build(kept["bets"], {})["A"]["graded"] == 0
+
+
+def test_a_round_saves_the_log_and_reads_it_back(tmp_path):
+    class League:
+        make = staticmethod(lambda now, have: [] if have else [page()])
+        results = staticmethod(lambda pages: {("G", "", "TOTAL"): 12, ("G", "", "SPREAD"): 5, ("G", "", "ML"): 5, ("G", "7", "PTS"): 12})
+    source, out = tmp_path / "prices/nba", tmp_path / "out"
+    source.mkdir(parents=True)
+    (source / "1.json").write_text(json.dumps(prices(NOW - 60, BOOKS)))
+    run.once("nba", League, tmp_path / "prices", out, NOW, root=tmp_path)
+    assert len(json.loads((out / "nba/log.json").read_text())["bets"]) == 1
+    run.once("nba", League, tmp_path / "prices", out, NOW + 60, root=tmp_path)
+    run.once("nba", League, tmp_path / "prices", out, TIP + 4 * 3600, root=tmp_path)
+    [x] = json.loads((out / "nba/log.json").read_text())["bets"]
+    assert x["result"] == 12 and json.loads((out / "nba/record.json").read_text())["log"]["A"]["graded"] == 1
+
+
+def test_a_routine_run_after_old_news_adds_nothing(tmp_path):
+    """Ruled out two days ago and simulated then; today's planned run and fresh prices are not a first look."""
+    games = tmp_path / "data/sim-nba/games"
+    games.mkdir(parents=True)
+    write = lambda seen, ran: (games / "G.updates.json").write_text(json.dumps({"updates": [{"at": iso(ran), "why": [news(seen=seen)]}]}))
+    (games / "G.json").write_text(json.dumps(sim()))
+    look = prices(NOW - 60, [["x", 9.5, 150, -190]])          # +25% by the simulator, nothing in it for our opener's own bet
+    p, kept = saved(at=NOW), book()
+    write(NOW - 40 * 3600, NOW - 39 * 3600)
+    run.forward(p, look, kept, tmp_path, NOW)
+    assert kept["bets"] == [] and kept["news"]["G n1"]["late"]
+    kept = book()
+    write(NOW - 1200, NOW - 600)
+    assert run.forward(p, look, kept, tmp_path, NOW) and [b["group"] for b in kept["bets"]] == ["B"]
