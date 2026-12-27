@@ -13,9 +13,12 @@ import json
 import os
 import re
 import subprocess
+import urllib.request
 from datetime import datetime, timedelta
 
 from nba import live as nba
+from picks import grade as picks
+from picks import save as saved_picks
 from reports import build as reports
 
 from . import live, plan
@@ -26,6 +29,9 @@ NBA_LATE = timedelta(minutes=45)   # the same for the NBA run three hours before
 LOOK_BACK = timedelta(hours=36)    # how long a lost pregame run stays on the list
 FAILED_FOR = timedelta(hours=24)   # and a failed run
 SPACING, HURRY = timedelta(minutes=45), timedelta(minutes=10)   # least time between two starts of the same workflow; the short one close to a game
+UNGRADED = {"nfl": timedelta(hours=44), "nba": timedelta(hours=30)}   # how long after the start every saved pick should have a result
+STILL_WAITING = timedelta(days=14)   # a game that old is left to whoever looks into it, not listed for ever
+SITE = "https://supremedean.github.io/PBP-data/"
 LABEL = "run-alert"
 BAD = ("failure", "timed_out", "startup_failure")
 # What each workflow does, and how old its last good run may get. The simulators have no limit here: their games are checked one by one.
@@ -36,6 +42,8 @@ WORKFLOWS = {
     "firsttd.yml": ("First touchdown model", timedelta(hours=30)),
     "news.yml": ("News and injury lists", timedelta(hours=3)),
     "tennis.yml": ("Tennis update", timedelta(hours=30)),
+    "player-prices.yml": ("Sportsbook player prices", timedelta(hours=9)),
+    "price-run.yml": ("Price-only run", timedelta(hours=9)),
     "game-reports.yml": ("Reports on finished games", None),
     "watch-runs.yml": ("This check", None),
 }
@@ -94,6 +102,35 @@ def nba_late(games, index, at):
     return out
 
 
+def ungraded(league, at, home=picks.HOME):
+    """Finished games with saved picks that have no result. A grading run can succeed and still leave some out."""
+    done, out = {}, {}
+    for game, pick in picks.read_results(home, league):
+        done.setdefault(game, set()).add(pick)
+    for game, (_, saved) in picks.games(home, league).items():
+        kickoff, want = utc(saved["kickoff"]), {x["id"] for x in saved_picks.rows_of(saved)}
+        missing = want - done.get(game, set())
+        if missing and at - STILL_WAITING < kickoff <= at - UNGRADED[league]:
+            out[f"ungraded {game}"] = f"{league.upper()} grading, {title(saved)} on {when(kickoff)}: {len(missing)} of {len(want)} saved picks have no result."
+    return out
+
+
+def read_page(url):
+    with urllib.request.urlopen(url, timeout=30) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def site_problems(read=read_page):
+    """Whether the public site answers with a whole page."""
+    try:
+        if "</html>" in read(SITE):
+            return {}
+        why = "the page is cut off or empty"
+    except Exception as e:
+        why = str(e)
+    return {"site": f"The website did not load: {why}."}
+
+
 def workflow_problems(runs, at):
     """runs: {workflow file: its newest runs on main, newest first, as GitHub lists them}."""
     out = {}
@@ -102,7 +139,7 @@ def workflow_problems(runs, at):
         failed = [r for r in mine if r["conclusion"] in BAD and at - utc(r["created_at"]) < FAILED_FOR]
         if failed:   # one entry however often it fails, or a game that can't be simulated would send an email every hour
             out[f"failed {file}"] = f"{name}: {len(failed)} failed run{'s' if len(failed) > 1 else ''} in the last day, the newest on {when(utc(failed[0]['created_at']))}. [What it said]({failed[0]['html_url']})"
-        good = next((utc(r["created_at"]) for r in mine if r["conclusion"] == "success"), None)
+        good = next((utc(r["created_at"]) for r in mine if r["conclusion"] in ("success", "skipped")), None)   # skipped: switched off on purpose
         if limit and mine and (good is None or at - good > limit) and not any(r["status"] != "completed" for r in mine):
             out[f"old {file}"] = f"{name}: no good run {f'since {when(good)}' if good else 'among its newest runs'}."
     return out
@@ -204,7 +241,12 @@ def main():
         problems |= nfl_late(games, index, at) | nfl_lost(index, at)
     if nba.LIVE:
         problems |= nba_late(nba_games, nba_index, at)
-    problems |= workflow_problems(runs, at)
+    problems |= workflow_problems(runs, at) | site_problems()
+    for league in UNGRADED:
+        try:
+            problems |= ungraded(league, at)
+        except Exception as e:   # a bad picks file is itself something to hear about
+            problems[f"grading {league}"] = f"{league.upper()} saved picks could not be read: {e}"
     if a.test:
         problems["test"] = "This is a test of the alert. Nothing is wrong."
     print("\n".join(problems.values()) or "nothing is late or failing")

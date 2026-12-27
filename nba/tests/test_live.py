@@ -276,3 +276,23 @@ def test_the_saved_board_is_read_as_lines_and_prices(tmp_path):
     assert board[5][7, "PTS"] == {"line": 20.5, "open": 19.5, "over": -110, "under": -120, "alts": [[25, 180]]}
     assert board[5][8, "STL"]["line"] is None and board[5][8, "STL"]["alts"] == [[1, -236]]
     assert feed.board(tmp_path / "none.json") == (None, {})
+
+
+def test_dashes_in_a_box_score_are_nothing_not_a_crash():
+    """ESPN wrote "-" for a stat on 2026-12-26, and both the NBA run and the game reports failed."""
+    names = ["MIN", "FG", "3PT", "FT", "OREB", "DREB", "AST", "STL", "BLK", "TO", "PF"]
+    athlete = lambda stats: {"athlete": {"id": "1", "displayName": "A"}, "stats": stats}
+    summary = {"boxscore": {"players": [{"team": {"id": "2"}, "statistics": [{"names": names, "athletes": [athlete(["-", "--", "-", "-", "-", "-", "-", "-", "-", "-", "-"]),
+                                                                                                             athlete(["12", "3-7", "1-2", "0-0", "1", "2", "-", "0", "0", "1", "2"])]}]}]}}
+    empty, played = feed.box_rows(summary)[2]
+    assert empty["minutes"] == 0 and empty["two_a"] == 0 and empty["ast"] == 0
+    assert (played["minutes"], played["two_m"], played["three_m"], played["ast"]) == (12, 2, 1, 0)
+
+
+def test_one_unreadable_box_score_does_not_stop_the_others(monkeypatch):
+    games = [{"game_id": str(i), "state": "STATUS_FINAL", "home_id": 1, "away_id": 2} for i in (1, 2)]
+    full = {t: [{"minutes": 240}] for t in (1, 2)}
+    monkeypatch.setattr(feed, "events", lambda *d: games)
+    monkeypatch.setattr(feed, "ask", lambda url: url[-1])
+    monkeypatch.setattr(feed, "box_rows", lambda s: full if s == "2" else {}[s])
+    assert [g["game_id"] for g, _ in feed.finished(AT, set())] == ["2"]
