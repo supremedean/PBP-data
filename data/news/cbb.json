@@ -1,5 +1,5 @@
-{"schema":1,"lg":"cbb","updated":"2026-12-27T09:55:52.922Z",
-"sources":{"news":{"ok":true,"at":"2026-12-27T09:55:52.922Z","tried":"2026-12-27T09:55:52.922Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
+{"schema":1,"lg":"cbb","updated":"2026-12-27T11:01:35.497Z",
+"sources":{"news":{"ok":true,"at":"2026-12-27T11:01:35.497Z","tried":"2026-12-27T11:01:35.497Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
 "items":[
 {"tags":[],"teams":["TTU","MVSU"],"players":[],"game":"401921138","change":null,"id":"e50890178","kind":"news","title":"Gibbs-Lawhorn leads No. 16 Texas Tech against Mississippi Valley State after 22-point outing","at":"2026-12-27T09:43:32.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/ncb/preview?gameId=401921138"},"seen":"2026-12-27T09:55:52.922Z","breaking":false},
 {"tags":[],"teams":["MISS","JKST"],"players":[],"game":"401921041","change":null,"id":"e50890164","kind":"news","title":"Jackson State visits No. 19 Ole Miss on 8-game road slide","at":"2026-12-27T09:42:56.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/ncb/preview?gameId=401921041"},"seen":"2026-12-27T09:55:52.922Z","breaking":false},
