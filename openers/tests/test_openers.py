@@ -200,3 +200,21 @@ def test_a_failed_push_is_tried_again(tmp_path, monkeypatch):
     monkeypatch.setattr(run.time, "time", lambda: next(clock))
     assert run.main(["--out", str(tmp_path / "o"), "--branch", "openers", "--leagues", "nba", "--minutes", "40"]) == 0
     assert len(tries) == 2
+
+
+def test_trouble_with_results_costs_neither_new_lines_nor_the_look_at_the_books(tmp_path):
+    def broken(*args):
+        raise OSError("no download")
+    old = run.merge(None, {**page(kickoff=NOW - 4 * 3600), "game": "OLD", "espn": "2"})
+    run.dump(tmp_path / "out/nba/games/OLD.json", old)
+    League.pages, League.final = [page()], {}
+    source = tmp_path / "prices/nba"
+    source.mkdir(parents=True)
+    (source / "1.json").write_text(json.dumps(prices(NOW - 60, [["x", 7.5, -110, -110]])))
+    trouble = type("Trouble", (), {"make": League.make, "results": staticmethod(broken), "kickoffs": staticmethod(broken)})
+    assert run.once("nba", trouble, tmp_path / "prices", tmp_path / "out", NOW) == 1
+    saved = json.loads((tmp_path / "out/nba/games/G.json").read_text())
+    assert saved["ours"]["at"] == iso(NOW - 3600) and saved["props"][0]["open"][1] == 7.5
+    trouble.make = staticmethod(broken)
+    (source / "1.json").write_text(json.dumps(prices(NOW + 840, [["x", 7.5, -110, -110], ["y", 8.5, -110, -110]])))
+    assert run.once("nba", trouble, tmp_path / "prices", tmp_path / "out", NOW + 900) == 1

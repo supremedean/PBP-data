@@ -118,18 +118,28 @@ def index(out, league, pages, now):
     dump(Path(out) / league / "index.json", {"schema": SCHEMA, "league": league, "games": rows})
 
 
+def attempt(what, otherwise, league, *args):
+    """Calls one part of a league's module. Its trouble must not cost the lines already made or the look at the books."""
+    try:
+        return what(*args)
+    except Exception as e:
+        print(f"::warning::{league} {what.__name__}: {type(e).__name__} {e}", flush=True)
+        return otherwise
+
+
 def once(league, module, prices, out, now, results=True):
     """One round for one league. Returns how many games changed."""
     pages, changed = load(out, league), set()
-    for page in module.make(datetime.fromtimestamp(now, timezone.utc), pages):
+    for page in attempt(module.make, [], league, datetime.fromtimestamp(now, timezone.utc), pages):
         if stamp(page["kickoff"]) > now:
             before = json.dumps(pages.get(page["game"]))
             pages[page["game"]] = merge(pages.get(page["game"]), page)
             if json.dumps(pages[page["game"]]) != before:
                 changed.add(page["game"])
+                dump(Path(out) / league / "games" / f"{page['game']}.json", pages[page["game"]])      # kept whatever happens next
     open_ = [p for p in pages.values() if not p.get("graded")]
     if hasattr(module, "kickoffs"):
-        for game, at in module.kickoffs(open_).items():
+        for game, at in attempt(module.kickoffs, {}, league, open_).items():
             if pages[game]["kickoff"] != at:
                 pages[game]["kickoff"] = at
                 changed.add(game)
@@ -143,7 +153,7 @@ def once(league, module, prices, out, now, results=True):
                 print(f"{page['game']}: {type(e).__name__} {e}", flush=True)
     over = [p for p in open_ if OVER < now - stamp(p["kickoff"]) < GIVE_UP]
     if results and over:
-        changed |= {p["game"] for p in settle(over, module.results(over), now)}
+        changed |= {p["game"] for p in settle(over, attempt(module.results, {}, league, over), now)}
     for game in changed:
         dump(Path(out) / league / "games" / f"{game}.json", pages[game])
     file = Path(out) / league / "top.json"
