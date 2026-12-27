@@ -105,6 +105,7 @@ Set `"fallback": "the-odds-api"` to have it run while PropLine has been failing 
 - The files go to the `prices` branch, `nfl/<ESPN id>.json` and `nba/<ESPN id>.json`. That branch holds one commit and is replaced every time: no history, no alternates, and nothing on main. The format is at the top of `publish.py`.
 - It uses the same PropLine account as the Mac, from the repository secret `PROPLINE_API_KEY`, and stops for the day with 200 requests left so the collector can finish.
 - A game leaves when it starts. A name that fits no player, or more than one, is left out.
+- If a league gets no prices for an hour, or the key is missing, the run ends red and the run watcher opens its alert. The next start tries again.
 - To stop it, set the repository variable `PLAYER_PRICES` to `false`.
 
 ## Known limits

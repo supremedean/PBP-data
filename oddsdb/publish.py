@@ -37,6 +37,7 @@ SPARE = 200                  # requests left for the Mac's collector, which shar
 GAME = ("SPREAD", "TOTAL", "ML")
 AHEAD = 7 * 86400            # games further off have no props
 CLOSE, OFTEN, SELDOM = 6 * 3600, 15 * 60, 30 * 60
+PATIENCE = 3600              # how long reads may fail before the run ends red. The site drops prices after 3 hours
 
 
 def coming(root, league, now):
@@ -127,8 +128,11 @@ def _even(price):
 
 
 def read(root, out, source, now):
-    """Asks once for each league with a coming game and writes its files. Returns (files written, requests left or None)."""
-    wrote, left = 0, None
+    """Asks once for each league with a coming game and writes its files. Returns (files written, requests left or None, fault).
+
+    fault says which league has no prices and why, or is None: its request failed, or a game is close and no file came out of the answer.
+    """
+    wrote, left, fault = 0, None, None
     names = registry.SOURCE_BOOKS[source.name].values()
     for league, folder in FOLDERS.items():
         games = coming(root, league, now)
@@ -141,7 +145,8 @@ def read(root, out, source, now):
             looks, meta = source.odds(league, markets, list(names))
         except Error as e:
             left = e.meta.left if e.meta.left is not None else left
-            print(f"{league}: {e}", flush=True)
+            fault = f"{league}: {e}"
+            print(fault, flush=True)
             continue
         left, written = meta.left if meta.left is not None else left, 0
         for row, game in games:
@@ -154,8 +159,10 @@ def read(root, out, source, now):
             path.write_text(json.dumps(page, separators=(",", ":")), encoding="utf-8")
             written += 1
         wrote += written
+        if not written and any(utc(r["kickoff"]).timestamp() - now <= CLOSE for r, _ in games):
+            fault = f"{league}: no prices for a game about to start"
         print(f"{league}: prices for {written} of {len(games)} games, {left} requests left today", flush=True)
-    return wrote, left
+    return wrote, left, fault
 
 
 def tidy(out, now):
@@ -204,22 +211,29 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
     key = os.environ.get("PROPLINE_API_KEY", "").strip()
     if source is None and not key:
         print("no PROPLINE_API_KEY, so there are no prices")
-        return 0
+        return 1
     source, out, until = source or PropLine(key), Path(a.out).resolve(), clock() + a.minutes * 60
     out.mkdir(parents=True, exist_ok=True)
     if a.branch:
         fetch(a.root, out, a.branch)
+    good, since = False, None              # whether any read worked, and when the reads began to fail
     while True:
-        wrote, left = read(a.root, out, source, clock())
+        wrote, left, fault = read(a.root, out, source, clock())
         tidy(out, clock())
         if a.branch and wrote:
             push(a.root, out, a.branch)
         wait = pause(a.root, clock())
+        good, since = good or not fault, (clock() if since is None else since) if fault else None
+        if since is not None and clock() - since >= PATIENCE:
+            print(f"no good read for {PATIENCE // 60} minutes. {fault}")
+            return 1
         if left is not None and left <= SPARE:
             print("the rest of today's requests are for the collector")
             return 0
         if wait is None or clock() + wait > until:
-            return 0
+            if not good:
+                print(f"no good read. {fault}")
+            return 0 if good else 1
         sleep(wait)
         if a.branch:                       # the simulator may have published new games
             _git(a.root, "fetch", "--depth", "1", "origin", "main")
