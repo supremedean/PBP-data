@@ -46,6 +46,19 @@ def coming(root, league, now):
     return [(r, json.loads((folder / r["file"]).read_text(encoding="utf-8"))) for r in rows if now < utc(r["kickoff"]).timestamp() < now + AHEAD]
 
 
+def further(root, now, near):
+    """NFL games not on the site's list yet, up to two weeks ahead, for their game lines only. The same request brings them, so they cost nothing.
+
+    Late-season games have no time yet, so `set` is false and only the teams can tell which game it is."""
+    path = Path(root) / "data" / "schedule.js"
+    if not path.exists():
+        return []
+    raw, seen = path.read_text(encoding="utf-8"), {str(r["espn"]) for r, _ in near}
+    weeks = json.loads(raw[raw.index("push(") + 5:raw.rindex(")")]).get("nflWeeks", {})
+    return [({"espn": str(g["id"]), "kickoff": iso(utc(g["startUtc"])), "home": g["home"], "away": g["away"], "set": g.get("statusText") != "TBD"}, {"players": []}) for w in weeks.values() for g in w
+            if g["statusName"] == "STATUS_SCHEDULED" and str(g["id"]) not in seen and now < utc(g["startUtc"]).timestamp() < now + 2 * AHEAD]
+
+
 def _first_last(name):
     words = unicodedata.normalize("NFKD", re.sub(r"\b(Jr|Sr|II|III|IV|V)\b\.?", "", name)).encode("ascii", "ignore").decode().lower().split()
     clean = [w for x in words if (w := re.sub("[^a-z]", "", x))]
@@ -119,6 +132,8 @@ def read(root, out, source, now):
     names = registry.SOURCE_BOOKS[source.name].values()
     for league, folder in FOLDERS.items():
         games = coming(root, league, now)
+        if league == "nfl":
+            games += further(root, now, games)
         if not games or left is not None and left <= SPARE:
             continue
         markets = [m for m, (key, period, alternate) in registry.SOURCES[source.name][league].items() if period == "game" and not alternate and (key in GAME or registry.subject_kind(key) == "player")]
@@ -131,7 +146,7 @@ def read(root, out, source, now):
         left, written = meta.left if meta.left is not None else left, 0
         for row, game in games:
             same = lambda x: normalize(TEAMS.get(x.home, x.home)) == normalize(row["home"]["name"]) and normalize(TEAMS.get(x.away, x.away)) == normalize(row["away"]["name"])
-            look = next((x for x in looks if same(x) and abs(x.start_at - utc(row["kickoff"]).timestamp()) <= NEAR and not x.live), None)
+            look = next((x for x in looks if same(x) and (not row.get("set", True) or abs(x.start_at - utc(row["kickoff"]).timestamp()) <= NEAR) and not x.live), None)
             if not look or not (page := game_file(look, row, game))["books"]:
                 continue
             path = Path(out) / league / f"{row['espn']}.json"
@@ -208,7 +223,7 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
         sleep(wait)
         if a.branch:                       # the simulator may have published new games
             _git(a.root, "fetch", "--depth", "1", "origin", "main")
-            _git(a.root, "checkout", "FETCH_HEAD", "--", *(f"data/{f}" for f in FOLDERS.values()))
+            _git(a.root, "checkout", "FETCH_HEAD", "--", *(f"data/{f}" for f in FOLDERS.values()), "data/schedule.js")
 
 
 if __name__ == "__main__":

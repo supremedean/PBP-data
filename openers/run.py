@@ -3,7 +3,8 @@
 Each league has a module here with
 
     make(now, have) -> [page]           pages due for a line of ours. `have` is {game: page} saved so far. No book's number may be used.
-                                        ours: {at, props_at, model, market, props, early, props_early}; early is true when a book already had a line
+                                        ours: {at, props_at, model, market, props, early, props_early}; early is true when a book already had a line.
+                                        A prop can say so for itself with early: true
     results(pages) -> {(game, player id or "", stat): actual or "void"}   finished games; margin (home minus away) and total under "" and SPREAD, TOTAL, ML
     kickoffs(pages) -> {game: time}     optional, when start times can change
     GRADE_EVERY                         optional, seconds between calls of `results`
@@ -41,7 +42,7 @@ APART = 2 * 3600           # further off this often, because each save is a comm
 OVER = 2.5 * 3600          # no game is over sooner
 GIVE_UP = 5 * 86400        # results that haven't come by now won't
 LISTED = 8 * 86400         # how long a finished game stays on the list
-FIXED = ("line", "over", "avg", "ladder")
+FIXED = ("line", "over", "avg", "ladder", "early")
 
 
 def stamp(text):
@@ -87,7 +88,7 @@ def watch(page, prices, now):
     for stat, row in page["market"].items():
         changed |= look(row, stat, prices.get("game", {}).get(stat, []), prices["at"], never if ours.get("early") else ours["at"], None, last)
     for row in page["props"]:
-        changed |= look(row, row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), prices["at"], never if ours.get("props_early") else ours["props_at"], shapes.get(row["stat"]), last)
+        changed |= look(row, row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), prices["at"], never if ours.get("props_early") or row.get("early") else ours["props_at"], shapes.get(row["stat"]), last)
     if changed:
         page["looked"] = prices["at"]
         if last:
@@ -169,7 +170,7 @@ def refresh(root, prices):
         if str(path.relative_to(prices)) not in kept:
             path.unlink()
     _git(root, "fetch", "--depth", "1", "origin", "main")
-    _git(root, "checkout", "FETCH_HEAD", "--", *(f"data/{FOLDERS[x]}" for x in LEAGUES))
+    _git(root, "checkout", "FETCH_HEAD", "--", *(f"data/{FOLDERS[x]}" for x in LEAGUES), "data/schedule.js", "data/props.json")
 
 
 def main(argv=None):
