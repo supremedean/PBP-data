@@ -3864,6 +3864,8 @@ function getCurrentNhlDay(){return nearestGroup(EMBEDDED_DATA.nhlDays)||getToday
 function renderScoreboard() {
   const games = getLeagueGames(), container = document.getElementById("scoreboardContent"), lg = state.league;
   const preloadedIds = new Set(games.map(g => g.id)), byStart = (a, b) => (a.startUtc || "").localeCompare(b.startUtc || "");
+  // After this draw, so the chosen week or day is settled. It redraws only if a score changed.
+  queueMicrotask(() => refreshVisibleScores());
   if (lg === "cfb") { renderCfbScoreboard(container, preloadedIds); return; }
   if (lg === "cbb") { renderCbbScoreboard(container, preloadedIds); return; }
   if (lg === "nba" || lg === "nhl") {
@@ -5676,6 +5678,9 @@ function refreshVisibleScores(force=false){
   }
   return Promise.all(jobs);
  }
+ // The saved files can be caught mid-game, so the games on screen are checked against ESPN too.
+ if(state.view==="scoreboard"&&state.league==="nfl")return syncScores("nfl",(EMBEDDED_DATA.nflWeeks||{})[state.nflWeek]||[],force);
+ if(state.view==="scoreboard"&&state.league==="nba")return syncScores("nba",(EMBEDDED_DATA.nbaDays||{})[state.scoreboardDate]||[],force);
  if(state.view==="scoreboard"&&state.league==="cfb")return syncScores("cfb",EMBEDDED_DATA.cfbWeeks[state.cfbWeek]||[],force);
  if(state.view==="scoreboard"&&state.league==="cbb")return syncScores("cbb",EMBEDDED_DATA.cbbDays[state.cbbDate]||[],force);
  if(state.view==="scoreboard"&&state.league==="nhl")return syncScores("nhl",(EMBEDDED_DATA.nhlDays||{})[state.nhlDate]||[],force);
@@ -6687,7 +6692,9 @@ let homeDay="";
 const liveEvery=()=>state.view==="explorer"&&state.gameId&&isLiveGame(getCurrentGame())?5:30;
 setInterval(()=>{if(state.view==="explorer"&&!state.livePoll)refreshOpenGame();},5000);
 setInterval(()=>{
- if(state.view!=="home"||document.hidden)return;
+ if(document.hidden)return;
+ if(state.view==="scoreboard"&&!state.livePoll)refreshVisibleScores();
+ if(state.view!=="home")return;
  drawNight();
  if(homeDay!==getTodayEtIso())renderHome();
  else if(!state.livePoll)refreshVisibleScores();
