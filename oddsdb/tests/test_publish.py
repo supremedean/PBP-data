@@ -181,3 +181,16 @@ def test_the_branch_is_one_commit_and_the_checkout_is_untouched(tmp_path):
     again.mkdir()
     publish.fetch(here, again, "prices")
     assert (Path(again) / "nfl/1.json").read_text() == "two"
+
+
+def test_requests_beyond_our_own_show_the_collector_is_asking():
+    now = utc("2026-12-27T14:45:00Z").timestamp()
+    before = {"at": "2026-12-27T14:15:00Z", "left": 600, "others_at": "2026-12-27T11:00:00Z"}
+    assert publish.others_at(before, 598, 2, now) == "2026-12-27T11:00:00Z"
+    assert publish.others_at(before, 590, 2, now) == "2026-12-27T14:45:00Z"
+    assert publish.others_at(before, 598, 2, now, soon=False) == "2026-12-27T14:45:00Z"
+    assert publish.others_at(None, 590, 2, now) == "2026-12-27T14:45:00Z"
+    yesterday = {**before, "at": "2026-12-26T23:45:00Z"}
+    assert publish.others_at(yesterday, 998, 2, now) == "2026-12-27T11:00:00Z"                  # only ours since the count came back
+    assert publish.others_at(yesterday, 900, 2, now) == "2026-12-27T14:45:00Z"
+    assert publish.others_at({**yesterday, "left": 60}, 998, 2, now) == "2026-12-27T14:45:00Z"   # it was waiting for the new day

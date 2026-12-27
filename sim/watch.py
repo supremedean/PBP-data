@@ -37,6 +37,7 @@ SITE = "https://supremedean.github.io/PBP-data/"
 LABEL = "run-alert"
 # The two free price services. Warn with room to spare: PropLine's day resets at 00:00 UTC, The Odds API's month on the 1st.
 PROPLINE_DAY, PROPLINE_LOW, PROPLINE_LATE = 1000, 150, timedelta(hours=2)   # running low this close to the reset is no worry
+MAC_QUIET, MAC_FRESH = timedelta(hours=2), timedelta(hours=2)
 CREDITS_MONTH, CREDITS_LOW = 500, 150                                       # 50 of these are never spent
 REPO_LARGE = 700 * 1024            # KB. GitHub recommends a Pages repository stay under 1 GB, and every data commit adds to it
 QUEUED_LONG = timedelta(minutes=15)   # the free plan runs 20 jobs at once; a longer wait for a machine means they are full or GitHub is behind
@@ -148,6 +149,18 @@ def quota_problems(at, propline, credits):
     if credits is not None and credits <= CREDITS_LOW:
         out[f"quota credits {day:%Y-%m}"] = f"The Odds API: {credits} of {CREDITS_MONTH} credits left this month."
     return out
+
+
+def mac_problems(at, usage):
+    """usage.json as the price updater last saved it. Only the updater and the Mac Mini's collector use the PropLine key, and with a game
+    within a day the collector asks at least hourly. So a long stretch of nothing but the updater's requests means it has stopped."""
+    if not usage or "others_at" not in usage or usage["left"] <= PROPLINE_LOW or at - utc(usage["at"]) > MAC_FRESH:
+        return {}
+    last = utc(usage["others_at"])
+    if utc(usage["at"]) - last < MAC_QUIET:
+        return {}
+    return {"mac collector": f"The Mac Mini's odds collector looks stopped: nothing but the site's updater has used PropLine since {when(last)}. "
+                             "Check that the Mac Mini is on, logged in, awake and online. Prices it misses can't be collected later."}
 
 
 def propline_usage(call):
@@ -306,7 +319,7 @@ def main():
     try:
         usage, credits = propline_usage(api), odds_credits(os.environ.get("ODDS_API_KEY"))
         print(f"requests left: PropLine {usage['left'] if usage else 'not saved yet'}, The Odds API {credits if credits is not None else 'not asked'}")
-        problems |= quota_problems(at, usage, credits)
+        problems |= quota_problems(at, usage, credits) | mac_problems(at, usage)
     except Exception as e:   # the other checks matter more than this one
         print(f"request limits not checked: {type(e).__name__}")
     try:
