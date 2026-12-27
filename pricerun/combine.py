@@ -105,7 +105,7 @@ class Board:
                     continue
                 push = split(solve(line, p, self.shape), self.shape, line)[1]
             for side, chance, price in (("over", p, over), ("under", 1 - p, under)):
-                gain = expected_value(price, chance * (1 - push), push)
+                gain = expected_value(price, chance, push)
                 if gain >= (MOVED_GAIN if moved else GAIN):
                     out.append([b, side, line, round(chance, 4), round(gain, 4), moved])
         return sorted(out, key=lambda x: -x[4])

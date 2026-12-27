@@ -28,6 +28,8 @@ The highest and lowest of the others are left out, so one wild book doesn't get 
 When the others had to be moved to that line, the mark is 6% and `moved` is true. The markets in `yes` are never flagged: most books sell only one
 side, so their cut can't be removed. A flag says a book disagrees, not that it is wrong; `graded_flags.csv` will show which.
 
+The first time a save sees a prop side flagged it is logged, and [FLAGS.md](FLAGS.md) says how that log is graded.
+
 ## Files
 
 `<league>/<season>-wk<week>/<game>.json` holds `paired`, the first run on prices read after the simulator's latest run, and `last`, the latest
