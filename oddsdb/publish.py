@@ -33,7 +33,7 @@ from .match import NEAR, ROOT, TEAMS
 
 FOLDERS = {"nfl": "sim", "nba": "sim-nba"}
 YES = ("TD", "FIRST_TD", "FIRST_BASKET", "DOUBLE_DOUBLE")          # shown without the page having a line for them
-SPARE = 200                  # requests left for the Mac's collector, which shares the key
+SPARE = 60                   # requests left at which this stops for the day. The Mac's collector shares the key, keeps 50 back and slows down by itself
 GAME = ("SPREAD", "TOTAL", "ML")
 AHEAD = 7 * 86400            # games further off have no props
 CLOSE, OFTEN, SELDOM = 6 * 3600, 15 * 60, 30 * 60
