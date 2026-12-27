@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910206","kickoff":"2026-12-28T02:00:00Z","as_of":"2026-12-27T21:03:00Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910206","kickoff":"2026-12-28T02:00:00Z","as_of":"2026-12-27T21:24:22Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4066457","Austin Reaves","home","G","PRA",8,-0.0591,35.83,33.71,"High",1],
 ["4397014","Quentin Grimes","home","G","PRA",9,-0.0578,20.85,19.64,"High",1],
 ["4433137","Ziaire Williams","home","F","PRA",9,-0.0574,14.66,13.82,"High",0.999],
