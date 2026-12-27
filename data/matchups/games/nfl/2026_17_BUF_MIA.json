@@ -1,0 +1,19 @@
+{"schema":1,"league":"nfl","game":"2026_17_BUF_MIA","kickoff":"2027-01-03T18:00:00Z","as_of":"2026-12-27T20:05:07Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0039874","Jaylen Wright","home","RB","RUSH",8,-0.0919,7.12,6.46,"Low",0.878],
+["00-0037261","Khalil Shakir","away","WR","TGT",10,-0.0593,6.5,6.11,"Moderate",0.9],
+["00-0038933","Dalton Kincaid","away","TE","TGT",11,-0.0563,5.08,4.79,"Moderate",0.917],
+["00-0040198","Ollie Gordon II","home","RB","RUSH",13,-0.0741,12.82,11.87,"Low",0.913],
+["00-0034827","DJ Moore","away","WR","TGT",13,-0.0516,6.32,6.0,"Moderate",0.912],
+["00-0034857","Josh Allen","away","QB","ATT",14,-0.0507,31.06,29.49,"Moderate",0.932],
+["00-0039874","Jaylen Wright","home","RB","RUSHY",15,-0.1381,25.4,21.89,"High",0.878],
+["00-0039901","Keon Coleman","away","WR","TGT",15,-0.049,3.98,3.79,"Moderate",0.916],
+["00-0038128","Malik Willis","home","QB","CMP",16,-0.0489,15.96,15.18,"Moderate",0.916],
+["00-0040198","Ollie Gordon II","home","RB","RUSHY",21,-0.1111,50.48,44.87,"High",0.913],
+["00-0037248","James Cook","away","RB","RUSH",78,0.0566,19.39,20.48,"Low",0.913],
+["00-0037248","James Cook","away","RB","RUSHY",77,0.1117,90.84,100.98,"High",0.913],
+["00-0038128","Malik Willis","home","QB","ATT",66,0.0194,26.68,27.2,"Moderate",0.916],
+["00-0037252","Greg Dulcich","home","TE","TGT",61,0.014,4.79,4.86,"Moderate",0.913],
+["00-0041523","Caleb Douglas","home","WR","TGT",53,0.0035,6.05,6.07,"Moderate",0.922],
+["00-0034857","Josh Allen","away","QB","CMP",47,-0.0032,20.32,20.26,"Moderate",0.932],
+["00-0041525","Chris Bell","home","WR","TGT",51,0.0017,5.06,5.07,"Moderate",0.916]
+]}

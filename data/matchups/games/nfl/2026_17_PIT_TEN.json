@@ -1,0 +1,21 @@
+{"schema":1,"league":"nfl","game":"2026_17_PIT_TEN","kickoff":"2027-01-03T18:00:00Z","as_of":"2026-12-27T20:05:07Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0035261","Tony Pollard","home","RB","TGT",88,0.0569,3.66,3.87,"Moderate",0.918],
+["00-0040203","Will Howard","away","QB","CMP",85,0.0526,18.42,19.39,"Low",0.763],
+["00-0040584","Gunnar Helm","home","TE","TGT",79,0.0387,4.73,4.91,"Moderate",0.914],
+["00-0035261","Tony Pollard","home","RB","RUSHY",22,-0.105,87.37,78.2,"High",0.918],
+["00-0036139","Rico Dowdle","away","RB","RUSH",75,0.0485,8.43,8.83,"Low",0.89],
+["00-0037228","Jaylen Warren","away","RB","RUSH",75,0.0478,12.57,13.18,"Low",0.918],
+["00-0037228","Jaylen Warren","away","RB","RUSHY",74,0.0971,52.0,57.05,"High",0.918],
+["00-0040522","Xavier Restrepo","home","WR","TGT",74,0.0308,5.43,5.6,"Moderate",0.908],
+["00-0040676","Cam Ward","home","QB","CMP",73,0.0311,19.84,20.46,"Moderate",0.946],
+["00-0040676","Cam Ward","home","QB","ATT",72,0.0285,32.1,33.02,"Moderate",0.946],
+["00-0035261","Tony Pollard","home","RB","RUSH",29,-0.0383,20.98,20.18,"Low",0.918],
+["00-0041438","Carnell Tate","home","WR","TGT",71,0.0266,7.92,8.13,"Moderate",0.906],
+["00-0036139","Rico Dowdle","away","RB","RUSHY",70,0.0804,33.85,36.58,"High",0.89],
+["00-0035640","DK Metcalf","away","WR","TGT",59,0.011,7.12,7.2,"Moderate",0.911],
+["00-0037228","Jaylen Warren","away","RB","TGT",41,-0.0103,3.81,3.77,"Moderate",0.918],
+["00-0036894","Pat Freiermuth","away","TE","TGT",43,-0.0084,4.74,4.7,"Moderate",0.929],
+["00-0040170","Elic Ayomanor","home","WR","TGT",55,0.0056,5.44,5.47,"Moderate",0.912],
+["00-0040203","Will Howard","away","QB","ATT",52,0.0026,30.76,30.84,"Low",0.763],
+["00-0041489","Germie Bernard","away","WR","TGT",51,0.0017,5.89,5.9,"Moderate",0.918]
+]}
