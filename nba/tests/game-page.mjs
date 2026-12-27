@@ -21,9 +21,10 @@ for (const [name, width] of [["small", 320], ["phone", 390], ["desktop", 1280]])
   assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, [...document.querySelectorAll(":is(.smOdds,.smNight) :is(th,td)")].filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent)]), [true, []], name);
   assert.match(await firsts.innerText(), /Starters aren't confirmed yet/); assert.ok(await firsts.locator("tbody tr").count() >= 10);
   if (shots) for (const [k, box] of [["odds", odds], ["players", night], ["firsts", firsts]]) await box.screenshot({ path: `${shots}/${k}-${name}.png` });
+  await page.locator("#previewView [data-gt=props]").click();
   const player = night.locator(".pvPlayer").first(), who = await player.innerText();
   await player.click(); await page.waitForFunction(who => simView.innerText.includes(who), who); assert.match(page.url(), new RegExp(`#sim/${row.game}/player/`));
-  await page.goBack(); await odds.locator(".smOurs").click(); await page.waitForSelector(".sim .smHead"); assert.match(page.url(), new RegExp("#sim/" + row.game));
+  await page.goBack(); await page.locator("#previewView [data-gt=summary]").click(); await odds.locator(".smOurs").click(); await page.waitForSelector(".sim .smHead"); assert.match(page.url(), new RegExp("#sim/" + row.game));
   await open(-1); await page.waitForTimeout(400); assert.equal(await odds.count() + await night.count() + await firsts.count(), 0); assert.deepEqual(errors, []);
   await page.close();
 }

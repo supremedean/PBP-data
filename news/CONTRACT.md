@@ -51,7 +51,7 @@ Rules that keep bad reads out:
 4. The first read of a league makes no changes, since nothing is known about before.
 
 ## `data/news/log/<lg>-<YYYY-MM>.jsonl`
-Every change, one per line, kept for good and only added to. A backtest may use a change only from its `seen` time on.
+Every change, one per line, kept for good and only added to. The NBA openers read it too (`openers/`), so `player`, `name`, `team`, `from`, `to`, `seen`, `by` and `url` keep their names and meaning. A backtest may use a change only from its `seen` time on.
 
 ## `data/news/usage.json`
 `{"days": {"2026-12-26": {"reads", "requests", "failed", "bytes", "ms", "slowest_ms", "commits", "runs_started", "ai": {"calls": 0, "tokens": 0, "usd": 0}}}}`, 30 days.
@@ -80,3 +80,11 @@ A before and after can also include a move of the betting line or weather, so `l
 
 ## `scenarios` in a game file
 For a regular on an injury list whose chance to play is between 5% and 95%: `[{id, name, team, p, players: [[id, name, stat, if he plays, if he sits], ..]}]`, counted from the same simulated games. Nothing is assumed: the simulations already draw him in or out.
+
+## When the page hides a game's edges (`hold.js`)
+Books take a game down or move its line within minutes of news, often before ESPN's list shows it. Until the game is simulated again our old numbers beside the new line look like an edge. So the page leaves the game out of the prop board, "Sim against the line" and "Biggest edges", its preview and the player pages' fair prices, and says why, when:
+1. DraftKings shows no line for a game that had one when it was simulated. Skipped while one of the teams is playing another game, and when ESPN's scoreboard shows no line for any other coming game.
+2. Or DraftKings' spread is 2.5 points or more, or its total 4 or more, from the line the run was aimed at.
+
+The line comes from ESPN's scoreboard when the page opens. The simulator's pages look again once a minute; the preview and player pages only when opened. If ESPN has none, the `prices` branch file counts when it was read after the run, and there a game is down only when FanDuel is missing too. Otherwise only DraftKings is watched, because the runs aim at its line. Nothing is saved: picks, projections and grading don't change. A list that is hidden comes back with the next simulation, or when the line returns to where it was.
+On the minute-level prices of 2026-12-26 (29 games) this hid one game, Thunder at Rockets, from 23:19 UTC, when DraftKings took it down, to the rerun at 23:39. That replay takes ESPN to drop a line when DraftKings does, which hasn't been seen yet.

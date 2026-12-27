@@ -32,10 +32,10 @@
       <button id="btnGoHome" type="button" aria-label="Play by Play, today's games"><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 16V7.500M16 16l6 4" stroke="var(--now)" stroke-width="3.500" stroke-linecap="round"/></svg><span>Play by Play</span></button>
       <!-- The four sections. A bar along the bottom on phones, part of this header on wider screens. -->
       <nav id="phoneTabs" aria-label="Main">
-        <button type="button" data-go="today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></svg>Today</button>
-        <button type="button" data-go="scores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM12 6v12M7.500 10v4M16.500 10v4"/></svg>Scores</button>
-        <button type="button" data-go="research"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M6 20v-6M11 20V9M16 20v-8M20.500 20V4"/></svg>Research</button>
-        <button type="button" data-go="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21"/></svg>Search</button>
+        <button type="button" data-go="games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM12 6v12M7.500 10v4M16.500 10v4"/></svg>Games</button>
+        <button type="button" data-go="players"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>Players</button>
+        <button type="button" data-go="lines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M6 20v-6M11 20V9M16 20v-8M20.500 20V4"/></svg>Board</button>
+        <button type="button" data-go="record"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg>Record</button>
       </nav>
       <div class="tools">
         <button type="button" id="alertsButton" aria-label="Big play alerts" aria-expanded="false" aria-controls="alertsPanel" data-count=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 1H4zM10 21h4"/></svg></button>
@@ -51,8 +51,9 @@
     </div>
   </header>
 
-  <!-- Leagues, at the top of Scores. Drag to reorder, or press and hold first on a phone. -->
+  <!-- Leagues, at the top of Games. Drag to reorder, or press and hold first on a phone. -->
   <div id="scoresBar" class="subbar" hidden>
+    <button type="button" id="gamesToday">Today</button>
     <div id="leagueTabsBar" role="group" aria-label="League. Hold and drag to change the order." title="Drag to change the order">
       <button id="leagueBtnNba" data-league-tab="nba" draggable="true" type="button">NBA</button>
       <button id="leagueBtnNfl" data-league-tab="nfl" draggable="true" type="button">NFL</button>
@@ -62,6 +63,7 @@
       <button id="leagueBtnSoccer" data-league-tab="soccer" draggable="true" type="button">Soccer</button>
       <button id="leagueBtnTennis" data-league-tab="tennis" draggable="true" type="button">Tennis</button>
     </div>
+    <button type="button" id="gamesSim" hidden>Sim</button>
   </div>
   <!-- The parts of Research. Filled from RESEARCH_PARTS. -->
   <div id="researchBar" class="subbar" hidden><div class="seg" role="group" aria-label="Research tools"></div></div>
@@ -71,7 +73,7 @@
 <main id="researchView" class="hidden"></main><main id="firsttdView" class="hidden"></main><main id="simView" class="hidden"></main><main id="tennisView" class="hidden"></main><main id="previewView" class="hidden"></main><main id="teamView" class="hidden"></main>
 
   <main id="searchView" class="hidden">
-    <h1>Search</h1>
+    <h1>Players</h1>
     <form id="pf" role="search" aria-label="Players, teams and games">
       <label class="field"><span>Player, team or game</span><input id="pfName" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="pfNames" placeholder="Try “Jokic” or “Chase touchdowns”" autocomplete="off" required minlength="2" maxlength="80"></label>
       <label class="field"><span>Team</span><select id="pfTeam"></select></label>
@@ -3554,10 +3556,15 @@ function propTrends(x){
  }
  return out.sort((a,b)=>b.hits-a.hits||a.name.localeCompare(b.name));
 }
+// Hides our edges on this game while our numbers are behind the betting line (hold.js).
+async function checkHold(x){
+ const held=x.sim?await simHold(x.lg,x.sim.meta).catch(()=>null):null;
+ if(held&&preview===x){x.held=held;drawPreview();}
+}
 // The simulator's numbers next to this game's odds. The section itself is in sim-page.js.
 function simOdds(x){
  const g=x.g,o=g.odds||{},home=fmtSpreadPair(g).home,num=v=>v==null?undefined:Number(v);
- return SimPage.oddsHtml(x.sim,{spread:home==="PK"?0:home==="—"?null:Number(home),total:o.ou>0?Number(o.ou):null,awaySpread:num(o.awaySpOdds),homeSpread:num(o.homeSpOdds),awayWin:num(o.awayML),homeWin:num(o.homeML),over:num(o.overOdds),under:num(o.underOdds)},{book:String(o.prov||"").replace("Draft Kings","DraftKings"),at:x.oddsAt},x.simTest);
+ return SimPage.oddsHtml(x.sim,{spread:home==="PK"?0:home==="—"?null:Number(home),total:o.ou>0?Number(o.ou):null,awaySpread:num(o.awaySpOdds),homeSpread:num(o.homeSpOdds),awayWin:num(o.awayML),homeWin:num(o.homeML),over:num(o.overOdds),under:num(o.underOdds)},{book:String(o.prov||"").replace("Draft Kings","DraftKings"),at:x.oddsAt},x.simTest,x.held);
 }
 // Every book's player prices for a game that hasn't started.
 function previewPrices(x){
@@ -3635,6 +3642,7 @@ function averageTables(lg,list,side){
 function jumpBar(root){
  const found=new Map();
  for(const el of root.querySelectorAll("section")){
+  if(el.closest("[hidden]"))continue;
   const h=el.querySelector("h2")?.textContent||"";
   const name=/^(Game odds|Fair price to win)/.test(h)?(h[0]==="G"?"Odds":"Win"):/injuries$/.test(h)?"Injuries":/^Who's out/.test(h)?"Who's out":/^News/.test(h)?"News":/^Touchdown scorers/.test(h)?"Touchdowns":/^First basket/.test(h)?"First basket":/^Recent form/.test(h)?"Form":/^How they play/.test(h)?"Matchup":/^Winning margin/.test(h)?"Charts":/^Player averages/.test(h)?"Players":/^Sim against the line/.test(h)?"Vs line":/^Team comparison/.test(h)?"Teams":"";
   if(name&&!found.has(name))found.set(name,el);
@@ -3679,14 +3687,28 @@ function drawPreview(){
  ${met.length?`<section class="pvWide"><h2>Earlier meetings (${e(g.away.abbr)} result)</h2>${met.map(game).join("")}</section>`:""}</div>`;
  if(unfolded)previewRoot.querySelector(".smAgainst")?.setAttribute("open","");
  newsGame(previewRoot.querySelector("[data-news]"),lg,g,{report:x.reportRead?x.injuries:undefined,saved:x.injuries,summary:x.summary,loading:x.loading&&!x.failed},"pvWide");
+ gameTabs(x,started);
  jumpBar(previewRoot);
+}
+// One page per game: its sections are shared out among tabs, and the simulator's page is the last one.
+const gamePart=h=>/^(Touchdown|First basket|Recent form|Player |Tonight)/.test(h)?"props":/^(Team comparison|Recent games|Earlier|How they)/.test(h)?"matchup":"summary";
+function gameTabs(x,started){
+ const grid=previewRoot.querySelector(".pvGrid"),tab=x.tab||"summary",sim=x.sim&&!started;
+ for(const el of grid.children)el.hidden=gamePart(el.querySelector("h2")?.textContent||"")!==tab;
+ const bar=document.createElement("nav");bar.className="gameTabs";bar.setAttribute("aria-label","Game");
+ bar.innerHTML=[["summary","Summary"],["props","Props"],["matchup","Matchup"],...(sim?[["sim","Simulation"]]:[])].map(([k,t])=>`<button type="button" data-gt="${k}"${k===tab?' aria-current="page"':""}>${t}</button>`).join("");
+ previewRoot.insertBefore(bar,grid);
 }
 // Where the reader is on a game page, so Back can return there.
 window.addEventListener("scroll",()=>{if(state.view==="preview"&&preview)preview.top=window.scrollY;},{passive:true});
 previewRoot.addEventListener("click",ev=>{
  const x=preview,b=ev.target.closest("button");
  if(!x||!b)return;
- if(b.matches(".pvLive"))teamOpenGame(x.lg,{...x.g,statusName:"STATUS_IN_PROGRESS"});
+ if(b.dataset.gt){
+  if(b.dataset.gt==="sim")openSim(false,"#sim/"+encodeURIComponent(x.sim.meta.game));
+  else{x.tab=b.dataset.gt;drawPreview();previewRoot.querySelector(`[data-gt="${x.tab}"]`)?.focus({preventScroll:true});}
+ }
+ else if(b.matches(".pvLive"))teamOpenGame(x.lg,{...x.g,statusName:"STATUS_IN_PROGRESS"});
  else if(b.dataset.side)showClub(x.lg,[x.g.away,x.g.home][b.dataset.side].abbr);
  else if(b.dataset.name)pfStart({lg:x.lg,team:[x.g.away,x.g.home][b.dataset.team].abbr,name:b.dataset.name});
  else if(b.dataset.old){const g=pfSchedule(x.lg).find(g=>String(g.id)===b.dataset.old);if(g)teamOpenGame(x.lg,g);}
@@ -3707,8 +3729,8 @@ async function previewGame(lg,g,restore=false){
  Promise.all([g.away,g.home].map(t=>currentRoster(lg,t.id))).then(r=>{if(preview===x){x.rosters=r;drawPreview();}});
  loadChance(lg,g).then(c=>{if(c&&preview===x){x.chance=c;drawPreview();}}).catch(()=>{});
  if(["nfl","nba"].includes(lg))pagesReady.then(()=>previewPrices(x));
- if(lg==="nfl")pagesReady.then(()=>Promise.all([firstTdFor(g.id,g.away.abbr,g.home.abbr).catch(()=>null),simGame(g.id).catch(()=>null),simFile("edges.json").catch(()=>null)])).then(([f,sim,test])=>{if((f||sim)&&preview===x){x.firstTd=f;x.sim=sim;x.simTest=test;drawPreview();}});
- if(lg==="nba")pagesReady.then(()=>Promise.all([simGame(g.id,lg),simFile("edges.json",lg).catch(()=>null)])).then(([sim,test])=>{if(sim&&preview===x){x.sim=sim;x.simTest=test;drawPreview();}}).catch(()=>{});
+ if(lg==="nfl")pagesReady.then(()=>Promise.all([firstTdFor(g.id,g.away.abbr,g.home.abbr).catch(()=>null),simGame(g.id).catch(()=>null),simFile("edges.json").catch(()=>null)])).then(([f,sim,test])=>{if((f||sim)&&preview===x){x.firstTd=f;x.sim=sim;x.simTest=test;drawPreview();checkHold(x);}});
+ if(lg==="nba")pagesReady.then(()=>Promise.all([simGame(g.id,lg),simFile("edges.json",lg).catch(()=>null)])).then(([sim,test])=>{if(sim&&preview===x){x.sim=sim;x.simTest=test;drawPreview();checkHold(x);}}).catch(()=>{});
  if(Date.parse(g.startUtc)>Date.now())loadProps(lg,g).then(list=>{if(preview===x){x.props=list;if(!x.loading)drawPreview();}}).catch(()=>{});
  const get=async id=>{const res=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[lg][1]+"/summary?event="+encodeURIComponent(id),{signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error("Unavailable");return res.json();};
  try{
@@ -4863,11 +4885,18 @@ const phoneTabs=document.getElementById("phoneTabs"),phoneSections=document.getE
 let phoneGameId="",nflViewChoice="flat";
 phoneTabs.onclick=e=>{
  const go=e.target.closest("[data-go]")?.dataset.go;
- if(go==="today"){if(state.view==="home")window.scrollTo(0,0);else document.getElementById("btnGoHome").click();}
- else if(go==="scores")openScores();
- else if(go==="research")openResearchSection();
- else if(go==="search")openSearch();
+ if(go==="games"){
+  // From a game, team or player-free page inside Games, go back to its day. Otherwise show today.
+  if(DETAIL.includes(state.view)&&SECTIONS[state.view]==="games")openScores();
+  else if(state.view==="home")window.scrollTo(0,0);
+  else document.getElementById("btnGoHome").click();
+ }
+ else if(go==="players")openSearch();
+ else if(go==="lines")withPages(()=>openSim(false,"#sim/plays"));
+ else if(go==="record")withPages(()=>openSim(false,"#sim/record"));
 };
+document.getElementById("gamesToday").onclick=()=>{if(state.view!=="home")document.getElementById("btnGoHome").click();};
+document.getElementById("gamesSim").onclick=()=>withPages(()=>openSim(false,"#sim"));
 // The section that was open when the page was refreshed.
 let refreshedTab=null;try{refreshedTab=JSON.parse(sessionStorage.getItem("gameTab"));}catch{}
 function keepGameTab(tab){try{sessionStorage.setItem("gameTab",JSON.stringify([String(state.gameId),tab]));}catch{}}
@@ -4909,7 +4938,9 @@ function renderPhone(){
 }
 // ---------- SECTIONS ----------
 // Four sections hold every page. The bar at the bottom of a phone and the one in the header are the same element.
-const SECTIONS={home:"today",scoreboard:"scores",explorer:"scores",preview:"scores",player:"scores",team:"scores",tennis:"scores",sim:"research",research:"research",firsttd:"research",search:"search"};
+const SECTIONS={home:"games",scoreboard:"games",explorer:"games",preview:"games",player:"players",team:"games",tennis:"games",sim:"lines",research:"lines",firsttd:"lines",search:"players"};
+// The simulator's pages sit in three sections: its game pages in Games, its saved results in Record, its lists in Lines.
+const sectionNow=()=>{const top=state.view==="sim"&&typeof SimPage!=="undefined"&&SimPage.top();return top==="games"?"games":top==="record"?"record":SECTIONS[state.view];};
 const VIEWS={home:"homeView",scoreboard:"scoreboardView",explorer:"explorerView",preview:"previewView",player:"playerView",team:"teamView",tennis:"tennisView",sim:"simView",research:"researchView",firsttd:"firsttdView",search:"searchView"};
 const DETAIL=["explorer","preview","player","team"];
 const researchRoot=document.getElementById("researchView"),firsttdRoot=document.getElementById("firsttdView");
@@ -4923,7 +4954,7 @@ const partsOn=()=>RESEARCH_PARTS.filter(p=>p.on());
 const kept=(key,value)=>{try{if(value===undefined)return localStorage.getItem(key);localStorage.setItem(key,value);}catch{}return null;};
 function drawResearchBar(){
  const on=partsOn(),shown=RESEARCH_PARTS.filter(p=>p.on()||p.view===state.view),bar=document.getElementById("researchBar");
- bar.hidden=SECTIONS[state.view]!=="research"||shown.length<2;
+ bar.hidden=SECTIONS[state.view]!=="lines"||shown.length<2;
  bar.firstElementChild.innerHTML=shown.map(p=>`<button type="button" id="${p.button}" data-part="${p.view}" aria-pressed="${p.view===state.view}">${p.label}</button>`).join("");
  for(const [id,view] of [["homeSim","sim"],["homeResearch","research"]])document.getElementById(id).hidden=!on.some(p=>p.view===view);
  const records=document.getElementById("menuRecords");
@@ -4938,9 +4969,9 @@ document.getElementById("homeResearch").onclick=()=>openPart("research");
 function openResearchSection(){const on=partsOn(),last=kept("pbp-research");openPart((on.find(p=>p.view===last)||on[0]||RESEARCH_PARTS[0]).view);}
 const leagueButton=lg=>document.getElementById("leagueBtn"+lg[0].toUpperCase()+lg.slice(1));
 function openScores(){
- const last=kept("pbp-league"),lg=SECTIONS[state.view]==="scores"?state.view==="tennis"?"tennis":state.league:last&&leagueButton(last)?last:"nba";
+ const last=kept("pbp-league"),lg=SECTIONS[state.view]==="games"&&state.view!=="home"&&state.view!=="sim"?state.view==="tennis"?"tennis":state.league:last&&leagueButton(last)?last:"nba";
  // From one of this league's pages, go back to the day or week that was showing.
- if(DETAIL.includes(state.view)&&lg!=="soccer"){
+ if(DETAIL.includes(state.view)&&SECTIONS[state.view]==="games"&&lg!=="soccer"){
   const own=state.view==="explorer"||state.view==="preview";
   if(own){state.view="scoreboard";pushAppHistory();render();window.scrollTo(0,0);return;}
  }
@@ -4950,13 +4981,15 @@ function openScores(){
 // The league buttons replace the current entry, so add one first when coming from another page.
 function stepHistory(){if(!_isPoppingHistory)try{history.pushState(history.state,"",location.href);appSteps++;}catch{}}
 function drawShell(){
- const section=SECTIONS[state.view],board=state.view==="scoreboard"||state.view==="tennis",lg=state.view==="tennis"?"tennis":state.league;
+ const section=sectionNow(),board=state.view==="scoreboard"||state.view==="tennis",simList=state.view==="sim"&&typeof SimPage!=="undefined"&&!!SimPage.list(),lg=state.view==="tennis"?"tennis":state.league;
  document.body.dataset.section=section;
  for(const b of phoneTabs.children)b.dataset.go===section?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current");
- document.getElementById("scoresBar").hidden=!board;
+ document.getElementById("scoresBar").hidden=!(board||simList||state.view==="home");
+ document.getElementById("gamesToday").setAttribute("aria-pressed",String(state.view==="home"));
+ const simTab=document.getElementById("gamesSim");simTab.hidden=!document.body.classList.contains("hasSim");simTab.setAttribute("aria-pressed",String(simList));
  for(const b of document.querySelectorAll("[data-league-tab]"))b.setAttribute("aria-pressed",String(board&&b.dataset.leagueTab===lg));
  if(board){kept("pbp-league",lg);if(drawShell.at!==lg){drawShell.at=lg;centerPill(leagueButton(lg));}}else drawShell.at="";
- if(section==="research"&&RESEARCH_PARTS.some(p=>p.view===state.view&&p.on()))kept("pbp-research",state.view);
+ if(section==="lines"&&RESEARCH_PARTS.some(p=>p.view===state.view&&p.on()))kept("pbp-research",state.view);
  document.getElementById("btnBackScores").classList.toggle("hidden",!DETAIL.includes(state.view));
  drawResearchBar();
  const show=state.view==="scoreboard"&&state.league==="soccer"?"soccerView":VIEWS[state.view];
@@ -4965,7 +4998,7 @@ function drawShell(){
  document.getElementById("tzBtnFixed").setAttribute("aria-pressed",String(state.tzMode==="fixed_est"));
 }
 // The larger page scripts load after the first screen is up. Anything that needs one waits here.
-const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","sim-page.js","live-page.js","tennis-page.js"];
+const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","sim-page.js","live-page.js","tennis-page.js"];
 let pagesLoaded=false;
 const pagesReady=Promise.all(PAGE_SCRIPTS.map(src=>new Promise(done=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=s.onerror=done;setTimeout(()=>document.head.append(s),0);}))).then(()=>{pagesLoaded=true;if(state.view==="explorer"||state.view==="preview")render();});
 function withPages(f){if(pagesLoaded){f();return;}pagesReady.then(f);}
