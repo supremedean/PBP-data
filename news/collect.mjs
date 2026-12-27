@@ -195,6 +195,9 @@ export async function league(lg, old, sched, now, count, report = null) {
       if (r.suspect) bad(sources.injuries, now, `suspect: only ${listed} players, ${Object.keys(was.players).length} before`);
       else {
         ({ players, changes } = r);
+        // What a note said about today's game is what he was taken for, not his general status.
+        for (const c of changes) { const n = was.players[c.player]?.note; if (n?.day === Report.today(now)) c.from = n.to; }
+        changes = changes.filter(c => c.from !== c.to);
         notes = addNotes(players, was.players, now);
         good(sources.injuries, now, listed);
         for (const c of changes) fresh.push(E.injuryItem(lg, c, c.player, now, c));

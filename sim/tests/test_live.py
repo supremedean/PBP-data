@@ -1,6 +1,7 @@
 """The run planner, the publishing rules, inputs for coming games, and grading what was published."""
 import json
 import subprocess
+from dataclasses import replace
 from datetime import timedelta
 
 import numpy as np
@@ -380,6 +381,21 @@ def test_last_weeks_list_does_not_overrule_the_injury_page_or_the_listed_passer(
     # A listed passer who was ruled out since does not start.
     assert inputs.with_passers(kept, {"9": {"ATL": ("london", "L")}}, homes, news) == kept
     assert inputs.with_passers(kept, {}, homes, None) == kept
+
+
+def test_a_list_that_dresses_a_ruled_out_player_is_last_weeks():
+    kickoff = inputs.utc("2026-12-27T21:25Z")
+    side = lambda out, dressed: {"out": out, "in": dressed, "qb": "purdy"}
+    old = {"9": {"home": side(["a"], ["b"]), "away": side(["lenoir"], ["evans", "purdy"])}, "8": {"home": side(["c"], ["d"]), "away": side(["e"], ["f"])}}
+    news = {"evans": ("Out", "Achilles", None), "d": ("Doubtful", "", None), "f": ("Questionable", "", None)}
+    look = lambda sheets, before, n=news: set(inputs.current(sheets, n, {"9": kickoff, "8": kickoff}, kickoff - minutes(before)))
+    assert look(old, 90) == {"8"} and look(old, 41) == {"8"}
+    assert look(old, 40) == look(old, 90, None) == {"8", "9"}
+    today = {**old, "9": {**old["9"], "away": side(["lenoir", "evans"], ["purdy"])}}
+    assert look(today, 90) == {"8", "9"}
+    # Not used, so the runs at 80, 70, .. minutes look for it again.
+    game = plan.Game("9", kickoff, kickoff - minutes(89), inactives=False)
+    assert plan.due([game], kickoff - minutes(79))[0].kind == "pregame" and not plan.due([replace(game, inactives=True)], kickoff - minutes(79))
 
 
 def test_inactives_and_starters_reach_the_projection_only_once_seen(store):

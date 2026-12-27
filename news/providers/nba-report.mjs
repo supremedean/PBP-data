@@ -130,7 +130,8 @@ export function over(players, report, games, now) {
       const word = Date.parse(p?.at || r.since), since = Date.parse(r.since);
       // An Out also wins when the league has repeated it well after ESPN's word.
       const newer = r.to === "out" ? word - since > LATE && Date.parse(report.at) - word <= LATE : word > since;
-      if (newer) continue;
+      // ESPN's status can stay at Day-To-Day while its newer note repeats the report's word for this game.
+      if (newer && (p.note?.day === next ? p.note.to : p.level) !== r.to) continue;
       if ((p ? p.level : "active") === r.to) {
         // ESPN's general Out can come with a return date that lets him play tonight. The report's Out is about tonight, so it is kept like ESPN's own note on a game.
         if (r.to === "out") out[id] = { ...p, note: { to: "out", day: next, by: "the NBA's injury report", url: report.url } };

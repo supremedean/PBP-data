@@ -87,6 +87,21 @@ def sheets(espn_ids):
         return {k: v for k, v in ex.map(one, espn_ids) if v}
 
 
+SURE = timedelta(minutes=40)       # this close to kickoff the list is today's, so a leftover on the injury page doesn't hold it up
+
+
+def current(found, news, kickoffs, now):
+    """The lists without last week's. ESPN shows last week's list until it has today's, so one that has a ruled out player as dressed isn't out yet:
+    the injury reports count for that game, and the run at the next planned time looks again. `kickoffs` is {ESPN game id: kickoff}.
+
+    On 2026-12-27 a run at 2:55 pm had Mike Evans and Deebo Samuel playing at Kansas City, two days after both were ruled out. ESPN had the list at 2:56."""
+    out = {p for p, (status, *_) in (news or {}).items() if status == "Out"}
+    old = {espn for espn, sheet in found.items() if kickoffs[espn] - now > SURE and any(out & set(s["in"]) for s in sheet.values())}
+    if old:
+        print(f"last week's inactive list still shown for {sorted(old)}, not used")
+    return {espn: sheet for espn, sheet in found.items() if espn not in old}
+
+
 def confirmed(found, news):
     """The lists with only the players ESPN's injury page also has as out. Returns (lists, how many names were dropped).
 
