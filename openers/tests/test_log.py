@@ -5,6 +5,7 @@ import pytest
 
 from openers import log, record, run
 from openers.tests.test_openers import NOW, iso, page, prices
+from sim.timeutil import utc
 
 BOOKS = [["x", 6.5, -110, -110], ["y", 6.5, -110, -110], ["z", 6.5, -115, -105]]
 TIP = NOW + 30 * 3600
@@ -161,3 +162,57 @@ def test_a_routine_run_after_old_news_adds_nothing(tmp_path):
     kept = book()
     write(NOW - 1200, NOW - 600)
     assert run.forward(p, look, kept, tmp_path, NOW) and [b["group"] for b in kept["bets"]] == ["B"]
+
+
+def ten(saved, **more):
+    row = {"rank": 3, "id": "prop|7|PTS", "game": "G", "as_of": iso(saved - 60), "player": "7", "name": "A Player", "team": "AA", "stat": "PTS", "over": False, "line": 8.5, "price": -110, "sim": .7, "book": .5, "win": .54, "lose": .46}
+    return {"saved": iso(saved), "rows": [{**row, **more}]}
+
+
+LISTED = utc(log.LIST_START).timestamp() + 3600
+
+
+def look(picks, rows, at=LISTED + 60, listed=None, **more):
+    return log.daily(saved(kickoff=LISTED + 9 * 3600), picks, prices(at, rows, **more), {} if listed is None else listed, "c0de")
+
+
+def test_a_listed_prop_goes_in_once_at_the_best_us_price_for_its_line():
+    listed, rows = {}, [["draftkings", 8.5, -110, -110], ["fanduel", 8.5, -120, 100], ["pinnacle", 8.5, -130, 115], ["betmgm", 9.5, -110, 120]]
+    [x] = look(ten(LISTED), rows, listed=listed)
+    assert (x["group"], x["side"], x["line"], x["book"], x["price"]) == ("D", "under", 8.5, "fanduel", 100)
+    assert x["chance"] == .7 and x["corrected"] == .54 and x["gain"] == pytest.approx(.4) and x["fair"] == pytest.approx(.5 / (.5 + 120 / 220), abs=1e-4) and x["listed"]["rank"] == 3
+    assert look(ten(LISTED + 600, line=9.5), rows, LISTED + 900, listed) == []          # the same man again, at another line
+    total = log.build([x], {}, listed)["D"]
+    assert (total["bets"], total["listed"], total["no_price"]) == (1, 1, 0)
+
+
+def test_a_push_on_a_listed_whole_line_is_counted_once():
+    [x] = look(ten(LISTED, line=9, win=.486, lose=.414), [["draftkings", 9, -110, 100]])
+    assert x["corrected"] == pytest.approx(.54) and x["gain"] == pytest.approx(.9 * .4, abs=1e-3)
+
+
+def test_a_listed_line_no_us_book_has_is_written_off_but_a_missing_stat_waits():
+    listed = {}
+    assert look(ten(LISTED), [["pinnacle", 8.5, -110, -110]], listed=listed) == [] and listed == {}
+    assert look(ten(LISTED), [["draftkings", 9.5, -110, -110]], listed=listed) == []
+    assert look(ten(LISTED), [["draftkings", 8.5, -110, -110]], LISTED + 900, listed) == [] and log.build([], {}, listed)["D"]["no_price"] == 1
+
+
+def test_prices_from_before_the_list_or_the_start_dont_count():
+    rows = [["draftkings", 8.5, -110, -110]]
+    assert look(ten(LISTED), rows, LISTED - 60) == [] and look(ten(LISTED - 7200), rows, LISTED - 3700) == [] and look(ten(LISTED, game="H"), rows) == []
+
+
+def test_the_run_reads_the_days_list_and_follows_it(tmp_path):
+    tip = LISTED + 9 * 3600
+    p, kept = saved(kickoff=tip), {"bets": [], "news": {}}          # a log from before group D
+    days = tmp_path / "data/picks/nba/days"
+    days.mkdir(parents=True)
+    (days / f"{record.day(p)}.json").write_text(json.dumps(ten(LISTED)))
+    books = [["draftkings", 8.5, -110, -110], ["fanduel", 8.5, -110, -110], ["betmgm", 8.5, -110, -110]]
+    assert run.forward(p, prices(LISTED + 60, books, tip), kept, tmp_path, LISTED + 90)
+    assert not run.forward(p, prices(LISTED + 400, books, tip), kept, tmp_path, LISTED + 430)
+    assert run.forward(p, prices(tip - 600, [[b, 7.5, -110, -110] for b, *_ in books], tip), kept, tmp_path, tip - 570)
+    log.settle(kept["bets"], {("G", "", "TOTAL"): 12, ("G", "7", "PTS"): 12})
+    [x] = kept["bets"]
+    assert x["close"]["ok"] and x["close"]["gain"] > -.05 and x["units"] == -1 and log.build(kept["bets"], {}, kept["listed"])["D"]["scored"] == 1
