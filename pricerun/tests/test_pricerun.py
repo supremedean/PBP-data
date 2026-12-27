@@ -267,3 +267,12 @@ def test_logged_flags_are_graded_at_the_close_without_keeping_a_price():
 def test_a_group_passes_only_clear_of_zero_after_enough_bets():
     rows = lambda value: [[2026, 16, f"g{i % 60}", "p", "n", "RECY", "fanduel", "over", 50.5, 0.55, 0.05, 0, "t", 0.55, value + (i % 3 - 1) / 100, 60.0, 1, 0.9] for i in range(360)]
     assert grade.judged(rows(0.03))["verdict"] == "passes" and grade.judged(rows(-0.03))["verdict"] == "fails" and grade.judged(rows(0.03)[:200])["verdict"] == "too early"
+
+
+def test_a_push_is_taken_out_once():
+    rows = [*[[f"b{i}", 50, -110, -110] for i in range(4)], ["wild", 50, 120, -150]]
+    [flag] = c.Board(rows, RECY).flags()
+    book, side, line, chance, gain, moved = flag
+    push = grade.push_chance(line, chance, RECY)
+    assert book == "wild" and push > 0 and abs(gain - (chance * 1.2 - (1 - chance)) * (1 - push)) < 2e-4
+    assert abs(grade.odds_paid(chance, gain, push) - 1.2) < 1e-3

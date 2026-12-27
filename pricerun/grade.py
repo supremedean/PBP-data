@@ -123,7 +123,7 @@ def bets(page, found):
             there = over is not None and push_chance(line, over, shape)
             if over is not None and there is not None:
                 close = over if side == "over" else 1 - over
-                value = expected_value(price, close * (1 - there), there)
+                value = expected_value(price, close, there)
         actual = float(t["actual"])
         won = settle(actual, line, side == "over")
         profit = 0.0 if won is None else paid if won else -1.0
