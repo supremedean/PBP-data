@@ -197,7 +197,7 @@
 .sim .smBoard :is(th,td):first-child{width:38%}.sim .smBoard .smHits{font-variant-numeric:tabular-nums}
 .sim .smBoard th button{min-height:var(--tap);font:inherit;color:inherit;font-weight:700}
 .sim .smAll{display:block;width:100%;min-height:var(--tap);text-align:inherit;color:inherit;padding:0}.sim .smAll small{text-decoration:underline dotted}
-.sim .smMore td{width:auto;background:var(--surface-2);text-align:left}.smMore span{display:inline-block;margin:2px 14px 2px 0}
+.sim .smMore td{width:auto;background:var(--surface-2);text-align:left}
 .sim label.smPick{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:700}.sim label.smPick select{min-height:var(--tap)}
 @media(max-width:420px){.sim .smBoard{font-size:var(--t1)}.sim .smBoard :is(th,td){padding-left:2px;padding-right:2px}}
 .smSr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -209,5 +209,11 @@
 @media(max-width:420px){.sim .smProps .smTake{flex-direction:column;align-items:flex-end;gap:2px}}
 #simView>.smSr+.smChips{margin-top:14px}.sim .smProps .smName{color:var(--accent)}.sim .smProps .smAll{color:var(--ink)}.sim .smProps .smAll small{color:var(--muted)}
 .smAge{margin:0 0 10px;font-size:13px;color:var(--muted)}.smAge.old{display:inline-block;padding:4px 9px;border-radius:6px;background:var(--now);color:#17262b;font-weight:700}
-.smMine{margin:0 0 10px}.smMine summary{min-height:var(--tap);display:flex;align-items:center;font-weight:700;cursor:pointer;color:var(--accent)}.smMine fieldset{display:flex;flex-wrap:wrap;gap:0 16px;border:0;padding:0;margin:0}.smMine label{display:flex;align-items:center;gap:8px;min-height:var(--tap)}
+.sim .smBooks{flex-wrap:wrap;align-items:center;overflow:visible}.smBooks>span{font-weight:700;font-size:14px}
+.sim .smShop p b{display:inline;font-size:inherit}@media(max-width:600px){.sim .smBooks{flex-wrap:nowrap;overflow-x:auto}}
+.smRow{cursor:pointer}.smProps .smName i{font-style:normal;color:var(--muted)}
+.smShop{white-space:normal}.smShop p{margin:4px 0 8px;font-size:14px}.smShop ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin:0;padding:0}
+.smShop li{display:grid;justify-items:center;gap:2px;padding:7px 4px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);text-align:center;font-variant-numeric:tabular-nums}
+.smShop li span{font-size:13px;color:var(--muted)}.smShop li b{font-size:15px}.smShop li strong{padding:2px 10px;border-radius:999px;background:var(--surface-2);font-size:15px}.smShop li small{font-size:13px;color:var(--muted);min-height:1.4em}
+.smShop li.best{border:2px solid var(--accent)}.smShop li.other{border-style:dashed}.smShop .smShopNote{font-size:13px;color:var(--muted)}
 @media(min-width:900px){#simView .smCard:has(.smProps){max-width:960px}.sim .smProps :is(th,td){padding-top:5px;padding-bottom:5px}.sim .smProps .smAll{min-height:32px}.sim .smProps :is(td,th) small,.sim .smProps .smAll small{display:inline;margin-left:8px}}

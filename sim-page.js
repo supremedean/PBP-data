@@ -1147,14 +1147,23 @@ const SimPage = (() => {
     const percent = v => `${Math.round(v * 100) > 0 ? "+" : Math.round(v * 100) < 0 ? "−" : ""}${Math.abs(Math.round(v * 100))}%`;
     const row = r => {
       const m = r.d.meta, key = `${m.game}|${r.p.id}|${r.stat}`, open = st.row === key, hit = recent.get(r), other = m[r.p.team === "home" ? "away" : "home"].abbr;
-      const books = open ? booksFor(usable.get(m.game), r.p.id, r.stat).filter(b => b.line === r.line && isPrice(b[r.side])) : [];
-      return `<tr><th scope="row"><button type="button" class="smName" data-player="${esc(r.p.id)}" data-stat="${esc(r.stat)}" data-in="${esc(m.game)}" data-lg="${leagueOf(m)}">${esc(r.p.name)}</button><small>${esc(m[r.p.team].abbr)} v ${esc(other)} · ${esc(small(r.stat))}${r.p.p_play < .97 ? ` · ${pct(r.p.p_play)} to play` : ""}</small></th><td><b>${num(middle(r), Number.isInteger(middle(r)) ? 0 : 1)}</b><small>${r.side === "over" ? "Over" : "Under"} ${r.line}</small></td><td class="smHits"><b>${hit && hit.of >= 5 ? `${hit.n}/${hit.of}` : "—"}</b></td><td><button type="button" class="smAll" data-row="${esc(key)}" aria-expanded="${open}"><span class="smTake"><b>${odds(r.price)}</b><em${r.edge >= .005 ? ' class="up"' : ""}>${percent(r.edge)}</em></span><small>${esc(r.book)}</small></button></td></tr>${open ? `<tr class="smMore"><td colspan="4">${books.length ? books.map(b => `<span>${esc(b.book)} <b>${odds(b[r.side])}</b></span>`).join("") : "<span>Only DraftKings has this line right now.</span>"}</td></tr>` : ""}`;
+      const player = `data-player="${esc(r.p.id)}" data-stat="${esc(r.stat)}" data-in="${esc(m.game)}" data-lg="${leagueOf(m)}"`, side = r.side === "over" ? "Over" : "Under";
+      return `<tr class="smRow" data-open="${esc(key)}"><th scope="row"><button type="button" class="smName" data-row="${esc(key)}" aria-expanded="${open}">${esc(r.p.name)} <i aria-hidden="true">${open ? "▴" : "▾"}</i></button><small>${esc(m[r.p.team].abbr)} v ${esc(other)} · ${esc(small(r.stat))}${r.p.p_play < .97 ? ` · ${pct(r.p.p_play)} to play` : ""}</small></th><td><b>${num(middle(r), Number.isInteger(middle(r)) ? 0 : 1)}</b><small>${side} ${r.line}</small></td><td class="smHits"><b>${hit && hit.of >= 5 ? `${hit.n}/${hit.of}` : "—"}</b></td><td><button type="button" class="smAll" data-take="${esc(key)}" data-row="${esc(key)}" aria-expanded="${open}"><span class="smTake"><b>${odds(r.price)}</b><em${r.edge >= .005 ? ' class="up"' : ""}>${percent(r.edge)}</em></span><small>${esc(r.book)}</small></button></td></tr>${open ? `<tr class="smMore"><td colspan="4">${shop(r, side, player)}</td></tr>` : ""}`;
+    };
+    // The drop-down under a player: every ticked book's line and price for the side picked. The row's line comes first, best price first.
+    const shop = (r, side, player) => {
+      const listed = booksFor(usable.get(r.d.meta.game), r.p.id, r.stat).filter(b => isPrice(b[r.side]));
+      const books = (listed.length ? listed : [{ book: r.book, line: r.line, [r.side]: r.price }]).sort((a, b) => (a.line !== r.line) - (b.line !== r.line) || (r.side === "over" ? a.line - b.line : b.line - a.line) || pays(b[r.side]) - pays(a[r.side]));
+      const chance = line => { const c = split(r.x, line); return c.over + c.under > 0 ? c[r.side] / (c.over + c.under) : null; };
+      const ours = chance(r.line), best = bestAt(books, r.line, r.side);
+      const tile = b => { const p = chance(b.line), edge = p == null ? null : p - implied(b[r.side]); return `<li class="${b.line !== r.line ? "other" : best && b[r.side] === best[r.side] ? "best" : ""}"><span>${esc(b.book)}</span><b>${b.line}</b><strong>${odds(b[r.side])}</strong><small>${edge == null ? "" : percent(edge)}${b.line === r.line && best && b[r.side] === best[r.side] ? '<span class="smSr">, best price at this line</span>' : ""}</small></li>`; };
+      return `<div class="smShop"><p><b>${side} ${r.line}</b>${ours == null ? "" : ` · our chance ${pct(ours)}`}</p><ul>${books.map(tile).join("")}</ul><p class="smShopNote">Outlined: best price at ${r.line}. Dashed: a book with a different line. The small number is our edge there.</p><button type="button" class="smBack" ${player}>Player page →</button></div>`;
     };
     const chip = (attr, value, now, text) => `<button type="button" data-${attr}="${value}" aria-pressed="${value === now}">${text}</button>`;
     const presets = `<div class="smChips" role="group" aria-label="Board">${[["edges", "Best edges"], ["all", "All props"]].map(([k, t]) => chip("preset", k, preset, t)).join("")}<button type="button" data-top="openers">Us vs openers</button>${chip("preset", "hot", preset, "Hot streaks")}</div>`;
     const choose = (name, label_, now, any, options) => `<select data-choose="${name}" aria-label="${label_}"><option value="all">${any}</option>${options.map(([v, t]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
     const filters = `<div class="smChips smFilters" role="group" aria-label="Filters">${[["all", "All"], ["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => chip("bl", k, want, t)).join("")}${choose("prop", "Stat", stat, "Every stat", stats.map(s => [s, label(s)]))}${choose("only", "Game", only, "Every game", all.map(d => [d.meta.game, `${d.meta.away.abbr} at ${d.meta.home.abbr}`]))}</div>`;
-    const mineRow = names.size > 1 ? `<details class="smMine" data-fold="mine"${st.open.has("mine") ? " open" : ""}><summary>My books: ${mine.size ? `${mine.size} of ${names.size}` : "all"}</summary><fieldset><legend class="smSr">Books you can use</legend>${[...names].sort((a, b) => a[1].localeCompare(b[1])).map(([k, t]) => `<label><input type="checkbox" data-book="${esc(k)}"${mine.has(k) ? " checked" : ""}> ${esc(t)}</label>`).join("")}</fieldset><p class="smNote">Tick the books you can bet at. Prices and edges then use only those. Tick none to use all.</p></details>` : "";
+    const mineRow = names.size > 1 ? `<div class="smChips smBooks" role="group" aria-label="Sportsbooks"><span>Books</span>${[["", "All"], ...[...names].sort((a, b) => a[1].localeCompare(b[1]))].map(([k, name]) => `<button type="button" data-mybook="${esc(k)}" aria-pressed="${k ? mine.has(k) : !mine.size}">${esc(name)}</button>`).join("")}</div>` : "";
     // How old the numbers are, up where the rows are read.
     const runs = all.map(d => d.meta.as_of).sort(), reads = [...costs.values()].map(c => c.at).sort();
     const age = runs.length ? `<p class="smAge${now - Date.parse(runs[0]) > 432e5 ? " old" : ""}">Oldest sim run ${esc(when(runs[0]))}${reads.length ? ` · prices read ${esc(when(reads[0], false))}` : ""}</p>` : "";
@@ -1163,7 +1172,7 @@ const SimPage = (() => {
     const unlined = bare.length ? `<p class="smNote">Our latest ${bare.join(" and ")} simulations have no player lines yet, so there are no ${bare.join(" or ")} rows yet. Player lines usually arrive the morning of the game.</p>` : "";
     const foot = all.length ? `<p class="smFoot">${days.sort((a, b) => b[0].localeCompare(a[0])).map(([lg, day]) => `${lg.toUpperCase()} ${esc(dayName(day))}`).join(" · ")}</p>` : "";
     const table = list.length ? `<table class="smPlays smVs smBoard smProps" data-say="${esc(`Board sorted by ${{ gap: "middle against the line", hit: "Last 10", edge: "edge" }[sort]}, ${list.length} ${list.length === 1 ? "row" : "rows"}`)}"><caption class="smSr">Player props</caption><thead><tr><th scope="col">Player</th>${head("gap", "Middle / line")}${head("hit", "Last 10")}${head("edge", "Price / edge")}</tr></thead><tbody>${list.slice(0, count).map(row).join("")}</tbody></table>${list.length > count ? `<button type="button" class="smBack" data-board="${count + 40}">Show more (${list.length - count} left)</button>` : ""}` : `<p class="smNote">${!all.length ? failed ? "Couldn't load the board. Check your connection and reload." : "No coming games are simulated right now." : preset === "edges" ? "No price is better than our numbers right now." : shown.every(d => holds.has(d.meta.game)) ? "Nothing to show until then." : "No priced props for this choice right now."}</p>`;
-    const html = `<h1 class="smSr">Prop board</h1>${presets}${filters}${mineRow}${age}${failed && all.length ? `<p class="smAlert">Some games couldn't be loaded, so their players are missing.</p>` : ""}${unlined}<section class="smCard wide">${heldNote(shown, holds)}${table}<p class="smNote">Tap a price for every book. <b>Edge</b> is our chance for that side minus the price's, and hasn't been shown to win. <b>Last 10</b> is how often the player landed on that side, shown from five games up. <b>Middle</b> is the simulator's middle result before it leans on the book: half the sims land above it and half below. Neither <b>Last 10</b> nor <b>Hot streaks</b> has been tested as a way to win.</p>${foot}</section><p class="smMoreLinks"><button type="button" class="smBack" data-top="matchups">Matchups</button><button type="button" class="smBack" data-top="lists">Projected leaders and past results</button></p>`;
+    const html = `<h1 class="smSr">Prop board</h1>${presets}${filters}${mineRow}${age}${failed && all.length ? `<p class="smAlert">Some games couldn't be loaded, so their players are missing.</p>` : ""}${unlined}<section class="smCard wide">${heldNote(shown, holds)}${table}<p class="smNote">Tap a player for every book. <b>Edge</b> is our chance for that side minus the price's, and hasn't been shown to win. <b>Last 10</b> is how often the player landed on that side, shown from five games up. <b>Middle</b> is the simulator's middle result before it leans on the book: half the sims land above it and half below. Neither <b>Last 10</b> nor <b>Hot streaks</b> has been tested as a way to win.</p>${foot}</section><p class="smMoreLinks"><button type="button" class="smBack" data-top="matchups">Matchups</button><button type="button" class="smBack" data-top="lists">Projected leaders and past results</button></p>`;
     return { html, sample };
   }
 
@@ -1539,7 +1548,10 @@ const SimPage = (() => {
   function go(next, top = true) { const before = hash(); Object.assign(st, next); if (hash() !== before) changed?.(hash()); return draw({ top }); }
 
   function onClick(e) {
-    const b = e.target.closest("button"); if (!b || !root.contains(b)) return;
+    const b = e.target.closest("button");
+    // Anywhere on a Board row opens its books, not only the name or the price.
+    if (!b) { const tr = e.target.closest("tr[data-open]"); if (tr && root.contains(tr)) go({ row: st.row === tr.dataset.open ? null : tr.dataset.open }, false); return; }
+    if (!root.contains(b)) return;
     const d = b.dataset;
     if (d.league) go({ league: d.league, game: null, player: null, tab: "game", record: "all", prop: "all", day: null, slot: null, where: "all", team: "all", sure: "all", opn: 25 });
     else if (d.slot || d.step) go({ slot: d.slot || d.step }, false);
@@ -1556,6 +1568,7 @@ const SimPage = (() => {
     else if (d.prop) go({ prop: d.prop }, false);
     else if (d.basis) go({ basis: d.basis }, false);
     else if (d.sort) go({ sort: d.sort }, false);
+    else if ("mybook" in d) { const keys = myBooks(); if (!d.mybook) keys.clear(); else if (!keys.delete(d.mybook)) keys.add(d.mybook); keepBooks([...keys]); go({ bn: 40 }, false); }
     else if (d.row) go({ row: st.row === d.row ? null : d.row }, false);
     else if (d.opv) go({ opv: d.opv, opn: 25 }, false);
     else if (d.opm) go({ opm: d.opm, opn: 25 }, false);
@@ -1579,7 +1592,6 @@ const SimPage = (() => {
     else if (e.type !== "change") return;
     else if ("target" in d) go({ target: t.value }, false);
     else if ("record" in d) go({ record: t.value }, false);
-    else if ("book" in d) { const keys = myBooks(); t.checked ? keys.add(d.book) : keys.delete(d.book); keepBooks([...keys]); go({ row: null, bn: 40 }, false); }
     else if ("choose" in d) go({ [d.choose]: t.value }, false);
     else if ("speed" in d) { st.speed = +t.value; if (timer) run(); }
     else if (t.id === "smLine") { const v = parseFloat(t.value); go({ line: Number.isFinite(v) && v >= 0 ? Math.round(v * 2) / 2 : null }, false); }
