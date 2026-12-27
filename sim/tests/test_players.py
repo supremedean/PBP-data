@@ -1,5 +1,6 @@
 """Checks on the players: totals that add up, sensible hand-overs, and nothing learned from the future."""
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
@@ -185,6 +186,43 @@ def test_the_trees_inputs_never_see_their_own_game():
     (a, x), (b, y) = look((9, 1)), look((1, 9))
     assert a.equals(b) and (x, y) == ([0.9, 0.1], [0.1, 0.9])
     assert a["part_targets_last"].to_list() == [0.8, 0.2]
+
+
+def early_week(coming, practice="none"):
+    """Forty teams with two finished games and one to come. The second man of each was ruled out of the last finished game."""
+    start, rows = datetime(2024, 9, 8, 17, tzinfo=UTC), []
+    for t in range(40):
+        for g in range(3):
+            for p in "abcdefghijkl":
+                out = p == "b" and g == 1
+                rows.append({"game_id": f"{t}-{g}", "team": f"T{t}", "season": 2024, "kickoff": start + timedelta(days=7 * g), "gsis_id": f"{t}{p}", "status": "INA" if out else "ACT", "played_game": g < 2,
+                             "report": "out" if out else coming if g == 2 and p == "b" else "none", "practice": "dnp" if out else practice if g == 2 and p == "b" else "none", "share_usual": 0.8, "partial": False})
+    return pl.DataFrame(rows), start + timedelta(days=9)
+
+
+def test_who_was_ruled_out_last_game_is_less_likely_to_play_until_the_report():
+    # One season earlier, a quarter of such men were back a game later.
+    d, at = early_week("none")
+    past = d.with_columns(pl.lit(2023, pl.Int64).alias("season"), (pl.col("kickoff") - pl.duration(days=364)).alias("kickoff"), pl.lit(True).alias("played_game"), pl.format("old {}", "game_id").alias("game_id"))
+    past = past.with_columns(pl.when((pl.col("gsis_id").str.ends_with("b")) & pl.col("game_id").str.ends_with("-2") & (pl.col("team").str.slice(1).cast(pl.Int64) % 4 > 0)).then(pl.lit("INA")).otherwise("status").alias("status"))
+
+    def chance(x, when, who):
+        x = pl.concat([past, x])
+        x = x.with_columns(pl.Series("p", us.Usage.before_report(SimpleNamespace(), x, when, np.full(len(x), 0.9))))
+        return x.filter((pl.col("season") == 2024) & pl.col("game_id").str.ends_with("-2") & pl.col("gsis_id").str.ends_with(who))["p"].mean()
+
+    assert chance(d, at, "b") < 0.5 < 0.9 < chance(d, at, "a")
+    assert chance(early_week("none", "limited")[0], at, "b") < 0.5       # a midweek practice note is not the last word
+    assert chance(early_week("none", "full")[0], at, "b") == pytest.approx(0.9)
+    assert chance(early_week("questionable", "limited")[0], at, "b") == pytest.approx(0.9)      # the club has spoken
+    assert chance(early_week("none", "limited")[0], at + timedelta(days=5), "b") == pytest.approx(0.9)
+    # Off a report that names a teammate he counts as healthy, and a man both opponents had in their last games still gets one row.
+    named = d.with_columns(pl.when((pl.col("gsis_id").str.ends_with("a")) & ~pl.col("played_game")).then(pl.lit("limited")).otherwise("practice").alias("practice"))
+    assert chance(named, at, "b") == pytest.approx(0.9)
+    meet = d.with_columns(pl.when(~pl.col("played_game") & (pl.col("team") == "T1")).then(pl.lit("0-2")).otherwise("game_id").alias("game_id"))
+    moved = pl.concat([meet, meet.filter((pl.col("gsis_id") == "0c") & (pl.col("game_id") == "0-1")).with_columns(pl.lit("1-1").alias("game_id"), pl.lit("T1").alias("team"))])
+    rows = us.last_game(moved).filter(~pl.col("later") & (pl.col("gsis_id") == "0c"))
+    assert sorted(rows["team"]) == ["T0", "T1"] and len(us.Usage.before_report(SimpleNamespace(), moved, at, np.full(len(moved), 0.9))) == len(moved)
 
 
 @pytest.mark.skipif(not (ROOT / "schedule.parquet").exists(), reason="no local store")

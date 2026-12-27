@@ -7,6 +7,7 @@ the coming game uses exactly the same columns, so the two cannot drift apart. Ev
 import numpy as np
 import polars as pl
 
+from ..timeutil import final_injury_report
 from . import split
 from .tables import points, rates, table
 
@@ -181,9 +182,38 @@ def report_code(df):
     order = {"none": 0, "questionable": 1, "doubtful": 2, "out": 3}
     practice = {"none": 0, "full": 1, "limited": 2, "dnp": 3}
     listed = (df["report"] != "none") | (df["practice"] != "none")
-    public = listed.to_frame("x").with_columns(df["game_id"], df["team"]).select(pl.col("x").any().over("game_id", "team"))["x"].to_numpy()
+    # Every club's report has practice notes. A lone ESPN note says nothing about the player's teammates.
+    public = listed.to_numpy() | (df["practice"] != "none").to_frame("x").with_columns(df["game_id"], df["team"]).select(pl.col("x").any().over("game_id", "team"))["x"].to_numpy()
     status = np.where(public, df["report"].replace_strict(order).to_numpy() * 4 + df["practice"].replace_strict(practice).to_numpy(), UNKNOWN)
     return status * 4 + np.digitize(df["share_usual"].fill_null(0.0).to_numpy(), ROLE_EDGES)
+
+
+LAST = ["played", "short", "scratch", "listed", "out"]  # a player's last game: played, left early, inactive without an injury, inactive as questionable or with a practice note, ruled out or doubtful
+AHEAD = 2                         # the next game, or a later one
+
+
+def last_game(df):
+    """What each player did in his team's last finished game this season, as one number with the size of his role and how many games ahead this one is.
+
+    One row per game_id, team and gsis_id with `last_code`, null without such a game, and `later`: whether the row is a finished game that tells how often players like him play.
+    """
+    side = ["team", "season"]
+    games = df.group_by(*side, "game_id").agg(pl.col("kickoff").first(), pl.col("played_game").first()).sort("kickoff").with_columns(pl.int_range(pl.len()).over(side).alias("number"))
+    listed = (pl.col("report") != "none") | (pl.col("practice") != "none")
+    away = pl.col("status") == "INA"
+    did = pl.when(away & pl.col("report").is_in(["out", "doubtful"])).then(4).when(away & listed).then(3).when(away).then(2).when(pl.col("partial").fill_null(False)).then(1).otherwise(0)
+    role = pl.col("share_usual").fill_null(0.0).cut(ROLE_EDGES, left_closed=True).to_physical().cast(pl.Int64)
+    base = df.filter("played_game").join(games.select("game_id", "team", "number"), on=["game_id", "team"]).select("gsis_id", *side, pl.col("number").alias("base"), (did * 4 + role).alias("what"))
+    newest = games.filter("played_game").group_by(side).agg(pl.col("number").max().alias("newest"))
+    games = games.join(newest, on=side)
+    out = []
+    for k in range(AHEAD):
+        # A finished game is compared with the one `k + 1` before it. For a coming game that is the newest finished one.
+        gap = pl.col("number") - pl.col("newest")
+        at = games.filter("played_game").with_columns((pl.col("number") - k - 1).alias("base"), pl.lit(True).alias("later"))
+        to = games.filter(~pl.col("played_game") & (gap.clip(1, AHEAD) == k + 1)).with_columns(pl.col("newest").alias("base"), pl.lit(False).alias("later"))
+        out.append(pl.concat([at, to]).join(base, on=[*side, "base"]).select("game_id", "team", "gsis_id", (pl.col("what") + 4 * len(LAST) * k).alias("last_code"), "later", pl.lit(k).alias("ahead")))
+    return pl.concat(out)
 
 
 SHARE_BINS = 12
@@ -211,8 +241,9 @@ class Usage:
         # Nobody's report is out: every past player of that role, whatever his report said later.
         role = code % 4
         self.active[4 * UNKNOWN:] = [active[done & (role == r)].mean() for r in range(4)]
+        chance = self.before_report(df, view.at, self.active[code])
         known = df["kickoff"].dt.epoch("s").to_numpy() - 90 * 60 <= view.at.timestamp()
-        df = df.with_columns(pl.Series("p_active", np.where(known, active.astype(float), self.active[code])))
+        df = df.with_columns(pl.Series("p_active", np.where(known, active.astype(float), chance)))
         df = crowd(df)
         self.everyone = df.select("gsis_id", "group").unique("gsis_id", keep="last", maintain_order=True)
         fit = df.filter(pl.col("played_game") & (pl.col("status") == "ACT"))
@@ -260,6 +291,24 @@ class Usage:
 
     def kicker(self, game_id, team):
         return self.kickers.get((game_id, team))
+
+    def before_report(self, df, at, chance):
+        """Chances to play, with those of coming games whose injury report is not out taken from each player's last game."""
+        rows = last_game(df)
+        active = df.filter(pl.col("status") == "ACT").select("game_id", "team", "gsis_id", pl.lit(True).alias("on"))
+        past = rows.filter("later").join(active, on=["game_id", "team", "gsis_id"], how="left")
+        n = 4 * len(LAST) * AHEAD
+        if not len(past):
+            return chance
+        # Players who left the roster or went on injured reserve in between count as not playing.
+        self.back = rates(past["last_code"], past["on"].fill_null(False), n, k=20, within=[np.arange(n) // 4, np.arange(n) // (4 * len(LAST))])
+        coming = df.select("game_id", "team", "gsis_id", "kickoff", "report", "practice", "played_game").with_columns(pl.Series("code", report_code(df) // 4))
+        coming = coming.join(rows.filter(~pl.col("later")).select("game_id", "team", "gsis_id", "last_code"), on=["game_id", "team", "gsis_id"], how="left", maintain_order="left")
+        early = np.array([at < final_injury_report(k) if not p else False for k, p in coming.select("kickoff", "played_game").iter_rows()])
+        # Midweek a limited or missed practice without a game status is not the club's last word. Full practice, or no place on the report, says he is back.
+        open_ = (coming["code"] == UNKNOWN).to_numpy() | (early & ((coming["report"] == "none") & coming["practice"].is_in(["limited", "dnp"])).to_numpy())
+        use = open_ & coming["last_code"].is_not_null().to_numpy()
+        return np.where(use, self.back[coming["last_code"].fill_null(0).to_numpy()], chance)
 
     def team(self, game_id, team):
         """Players for one side: quarterbacks first, in the order they would play."""

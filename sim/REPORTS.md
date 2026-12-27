@@ -1600,3 +1600,30 @@ line was taken as a fair 50%. Catches, touchdowns, interceptions, carries and ki
 **A group to follow, fixed on 27 December 2026 before any new game:** those nine stats, our raw chance of the under 65% or more at the first line a book posts after ours, one bet a player and game, the largest
 gap. On 2026 it won 58.1% of 881 without the one-bet rule, with about 52.9% needed (2.5 standard errors), but it was found by looking. It is judged on the opening price and the closing price,
 from the openers' own files, and not shown on the site as a pick.
+
+## Chance to play after missing a game hurt (27 December 2026)
+
+Until a club's injury report is out, everyone with the same role used to get the same chance to play, about 0.9. That included players who had just been ruled out of a game.
+Players who usually play 70% or more of the snaps and were ruled out played the next game 39% of the time in 2020 to 2023 and 45% in 2024 to 2026. Those who played their last game: 95%.
+
+`before_report` in `sim/models/usage.py` now starts from what a player did in his team's last game: played, left early, inactive without an injury, inactive with one, or ruled out. It also counts his role and whether the
+coming game is the next one or a later one. The rates come from games finished before the projection. The report takes over as soon as it names a game status, and full practice counts as back.
+
+Replayed as of Tuesday 10 am Eastern without a betting line, weeks 2 to 18 of 2024 and 2025 and 2 to 15 of 2026, 1,000 sims a game. The pass mark was written before the replay, but after the rates above had been counted for all these years. No setting was chosen on them.
+
+| Check | Before | After | Standard errors |
+|---|---|---|---|
+| Brier score of the chance to play, 2024 | .1283 | .0922 | 17.0 |
+| 2025 | .1365 | .1000 | 17.8 |
+| 2026 | .1347 | .0982 | 15.7 |
+| Miss (CRPS) of all player stats, 720 games | | 0.58% lower | 5.5 |
+| Passing yards | | 2.95% lower | 5.5 |
+| Players in the same position group as a regular who missed the last game hurt | | 1.49% lower | 1.8 |
+| Brier score at the first book line, 2026 | | 0.24% lower | 1.3 |
+
+- Players given 23% played 22 to 24% of the time, and those given 39% played 37 to 40%.
+- Most of the gain is quarterbacks: backups get their share when the starter was just out. Receiving stats hardly change.
+- Teammates do better when the man stays out (6.1% lower) and worse when he returns (5.5% higher), as they should with a chance near one half.
+- Players under 50% get no line of ours on Tuesday and no place on a list of picks. In 2026 that would have been 607 of 13,982 props the books listed.
+- Not tested: Wednesday to Friday. The saved history has only each week's final report, so the rule that a limited or missed practice doesn't settle it yet is a judgment. A player who isn't on a published report counts as healthy.
+- Not used: ESPN's return date, which has no history here.
