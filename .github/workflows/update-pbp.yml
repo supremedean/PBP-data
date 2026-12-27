@@ -49,4 +49,11 @@ jobs:
           git add index.html data
           git diff --staged --quiet && exit 0
           git commit -m "Auto-update PBP schedule data"
-          git push || (git pull --rebase && git push)
+          # Other jobs push to main all day, and one can land between our pull and our push, so try several times.
+          # A real conflict stops here: the next run starts again from the newest files.
+          for wait in 3 6 12 24 48; do
+            git push && exit 0
+            sleep "$wait"
+            git pull --rebase || { git rebase --abort; exit 1; }
+          done
+          git push

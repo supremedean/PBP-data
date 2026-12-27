@@ -1,4 +1,5 @@
 """Missed and failed runs: what counts as one, when a run is started again, and when an email goes out."""
+import json
 from datetime import timedelta
 
 import pytest
@@ -125,3 +126,32 @@ def test_one_issue_is_opened_kept_and_closed():
 @pytest.mark.parametrize("body", [None, "", "written by hand"])
 def test_an_issue_someone_edited_does_not_break_the_check(body):
     assert watch.read_keys(body) == set()
+
+
+# ---- grading that left something out, and the site itself
+
+def saved_game(home, league, ids, graded, kickoff=SUNDAY):
+    folder = home / league / "2026-wk16"
+    folder.mkdir(parents=True)
+    (folder / "g1.json").write_text(json.dumps({"game": "g1", "kickoff": iso(kickoff), "as_of": iso(kickoff - hours(1)), "saved": iso(kickoff - hours(1)), "how": "live",
+                                                "away": "GB", "home": "CHI"}), encoding="utf-8")
+    (home / league / "results").mkdir()
+    (home / league / "results" / "r.csv").write_text("game,id\n" + "".join(f"g1,{i}\n" for i in graded), encoding="utf-8")
+
+
+def test_a_game_graded_only_in_part_is_named(tmp_path, monkeypatch):
+    monkeypatch.setattr(watch.saved_picks, "rows_of", lambda g: [{"id": "a"}, {"id": "b"}])
+    saved_game(tmp_path, "nfl", ["a", "b"], graded=["a"])
+    assert not watch.ungraded("nfl", SUNDAY + hours(20), tmp_path)   # the morning run may not have happened yet
+    said = watch.ungraded("nfl", SUNDAY + hours(45), tmp_path)["ungraded g1"]
+    assert "GB at CHI" in said and "1 of 2 saved picks" in said
+    (tmp_path / "nfl" / "results" / "r.csv").write_text("game,id\ng1,a\ng1,b\n", encoding="utf-8")
+    assert not watch.ungraded("nfl", SUNDAY + hours(45), tmp_path)
+
+
+def test_a_site_that_does_not_load_is_named():
+    def down(url):
+        raise OSError("503")
+    assert not watch.site_problems(lambda url: "<html></html>")
+    assert "503" in watch.site_problems(down)["site"]
+    assert "cut off" in watch.site_problems(lambda url: "<html>")["site"]

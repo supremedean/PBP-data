@@ -103,8 +103,10 @@ def box_rows(summary):
         rows = []
         for a in s["athletes"]:
             v = dict(zip(s["names"], a.get("stats") or []))
-            n = lambda k: int(v.get(k) or 0)
-            made = {k: [int(x) for x in v[k].split("-")] if v.get(k) else [0, 0] for k in ("FG", "3PT", "FT")}
+            # ESPN sometimes writes dashes where it has no number yet. That is nothing, not a fault: finished() still checks the minutes add up.
+            known = lambda k: (v.get(k) or "").strip("-")
+            n = lambda k: int(v[k]) if known(k) else 0
+            made = {k: [int(x) for x in v[k].split("-")] if known(k) else [0, 0] for k in ("FG", "3PT", "FT")}
             rows.append({"player": int(a["athlete"]["id"]), "name": a["athlete"]["displayName"], "pos": (a["athlete"].get("position") or {}).get("abbreviation"), "minutes": float(n("MIN")),
                          "starter": bool(a.get("starter")), "reason": a.get("reason"), "two_a": made["FG"][1] - made["3PT"][1], "two_m": made["FG"][0] - made["3PT"][0], "three_a": made["3PT"][1], "three_m": made["3PT"][0],
                          "fta": made["FT"][1], "ftm": made["FT"][0], "orb": n("OREB"), "drb": n("DREB"), "ast": n("AST"), "stl": n("STL"), "blk": n("BLK"), "tov": n("TO"), "pf": n("PF")})
@@ -115,8 +117,16 @@ def box_rows(summary):
 def finished(at, known, back=4):
     """(game, sides) for recent finished games that are not in `known`."""
     games = [g for g in events(*dates(at, back, 0)) if g["state"] == "STATUS_FINAL" and g["game_id"] not in known]
+    def box(g):
+        try:
+            return box_rows(ask(f"{SITE}summary?event={g['game_id']}"))
+        except Exception as e:   # one game's box score must not stop the projections for all the others
+            print(f"no box score for {g['game_id']}, left out of this run: {e!r}")
+            return {}
     with ThreadPoolExecutor(6) as ex:
-        boxes = list(ex.map(lambda g: box_rows(ask(f"{SITE}summary?event={g['game_id']}")), games))
+        boxes = list(ex.map(box, games))
+    if len(games) > 1 and not any(boxes):   # every one failing is the source or our reading of it, so the run has to fail and be seen
+        raise RuntimeError(f"none of {len(games)} box scores could be read")
     return [(g, [(t, b[t]) for t in (g["home_id"], g["away_id"])]) for g, b in zip(games, boxes)
             if all(230 <= sum(r["minutes"] for r in b.get(t, [])) <= 330 for t in (g["home_id"], g["away_id"]))]
 
