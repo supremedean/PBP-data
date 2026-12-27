@@ -415,3 +415,19 @@ test("sim against the line: the leaned side, the best price and the odds differe
   assert.equal(P.against([d], "REC", costs).length, 0);                                       // no price to correct an NFL catches line
   assert.equal(P.against([d], null, costs, Date.parse("2031-01-01T00:00:00Z")).length, 0);    // the game has started
 });
+
+test("openers: the biggest gap first, the side it favors, and which way the books moved", () => {
+  const game = { game: "nba-1", kickoff: "2030-01-01T00:00:00Z", home: { abbr: "HOM" }, away: { abbr: "AWY" },
+    market: { SPREAD: { line: 2.5, over: .5, open: ["t", 6.5, .5, .62, 2], close: ["t", 5.5, .5, .59, 2], books: { draftkings: { open: ["t", 6.5, .5, .62], close: ["t", 5.5, .5, .59] }, fanduel: { open: ["t", 7.5, .5, .65], early: true } } } },
+    props: [{ player: "p", name: "<A>", team: "HOM", stat: "PTS", line: 12.5, over: .48, open: ["t", 13.5, .5, .4, 1], close: ["t", 14.5, .5, .35, 1], books: { betmgm: { open: ["t", 13.5, .5, .4], close: ["t", 14.5, .5, .35] } } },
+      { player: "q", name: "No book", team: "AWY", stat: "REB", line: 4.5, over: .5, books: {} }] };
+  const rows = P.openerRows([game]);
+  assert.deepEqual(rows.map(r => [r.stat, r.side, r.best.book]), [["SPREAD", "over", "draftkings"], ["PTS", "under", "betmgm"]]);   // a line up before ours doesn't lead
+  assert.equal(rows[0].move.toward, 1);
+  assert.equal(rows[1].move.toward, -1);
+  const html = P.openerList([game], "diff", "all", 25, new Set(), Date.parse("2029-01-01T00:00:00Z"));
+  assert.match(html, /\+12%<\/b><small>HOM/); assert.match(html, /\+10%<\/b><small>Under/); assert.match(html, /&lt;A&gt;/); assert.doesNotMatch(html, /undefined|NaN|null|<A>/);
+  assert.doesNotMatch(P.openerList([game], "moves", "game", 25, new Set()), /PTS|Points|undefined|NaN/);
+  assert.match(P.openerList([game], "diff", "all", 25, new Set(), Date.parse("2031-01-01T00:00:00Z")), /No book has opened a line on a coming game/);
+  assert.match(P.openerRecord({ all: { game: { graded: 0 } } }), /Nothing is graded yet/);
+});
