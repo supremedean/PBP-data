@@ -17,6 +17,7 @@ grades (record.py). Files, on a branch of their own: <league>/index.json, <leagu
 import argparse
 import importlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -27,7 +28,6 @@ from pathlib import Path
 from oddsdb.probability import implied
 from oddsdb.publish import FOLDERS, ROOT, _git, fetch
 from pricerun.combine import SHAPES
-from pricerun.run import push
 from sim.timeutil import iso, utc
 
 from . import record
@@ -42,6 +42,7 @@ GRADE_EVERY = 30 * 60
 TROUBLE = set()          # (league, part) that failed the last time it was called
 APART = 2 * 3600           # further off this often, because each save is a commit. First lines are always kept
 OVER = 2.5 * 3600          # no game is over sooner
+ODDS = 7 * 86400           # how long after a game each book's own prices stay; their source doesn't allow a public archive
 GIVE_UP = 5 * 86400        # results that haven't come by now won't
 LISTED = 8 * 86400         # how long a finished game stays on the list
 FIXED = ("line", "over", "avg", "ladder", "early")
@@ -115,6 +116,33 @@ def settle(pages, found, now):
     return done
 
 
+def forget(page):
+    """Drops each book's own prices. The lines, the fair chances and the price of our bet stay. Returns True when there were any."""
+    found = False
+    for _, _, row in record.rows(page):
+        for book in row["books"].values():
+            for k in ("open", "close"):
+                found |= len(book[k]) > 4
+                book[k] = book[k][:4]
+    return found
+
+
+def push(root, out, branch, message):
+    """Replaces the branch with one commit that has no past, or old prices could still be read there. Never with fewer games than it has."""
+    with tempfile.TemporaryDirectory() as t:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(t) / "index")}
+        _git(root, f"--work-tree={out}", "add", "-A", "--force", str(out), env=env)
+        tree = _git(root, "write-tree", env=env)
+    now = (_git(root, "ls-remote", "origin", f"refs/heads/{branch}").split() or [""])[0]
+    if now:
+        _git(root, "fetch", "--depth", "1", "origin", branch)
+        files = lambda x: {f for f in _git(root, "ls-tree", "-r", "--name-only", x).splitlines() if "/games/" in f}
+        if lost := files(now) - files(tree):
+            raise ValueError(f"not saved, because {len(lost)} games would be lost: {sorted(lost)[:3]}")
+    commit = _git(root, "commit-tree", tree, "-m", message)
+    _git(root, "push", f"--force-with-lease=refs/heads/{branch}:{now}", "origin", f"{commit}:refs/heads/{branch}")
+
+
 def index(out, league, pages, now):
     keep = [p for p in pages.values() if stamp(p["kickoff"]) > now - LISTED]
     rows = [{"game": p["game"], "espn": p["espn"], "season": p["season"], "week": p["week"], "kickoff": p["kickoff"], "home": p["home"], "away": p["away"], "file": f"games/{p['game']}.json",
@@ -163,6 +191,7 @@ def once(league, module, prices, out, now, results=True):
     over = [p for p in open_ if OVER < now - stamp(p["kickoff"]) < GIVE_UP]
     if results and over:
         changed |= {p["game"] for p in settle(over, attempt(module.results, {}, league, over), now)}
+    changed |= {p["game"] for p in pages.values() if now - stamp(p["kickoff"]) > ODDS and forget(p)}
     for game in changed:
         dump(Path(out) / league / "games" / f"{game}.json", pages[game])
     file = Path(out) / league / "top.json"

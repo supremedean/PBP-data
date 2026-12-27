@@ -1,4 +1,5 @@
 import json
+import subprocess
 from datetime import datetime, timezone
 
 import pytest
@@ -282,3 +283,40 @@ def test_each_book_keeps_its_own_prices_and_the_middle_of_all_books_has_none(tmp
     t = NOW + 28 * 3600
     assert run.watch(p, prices(t, [["x", 7.5, -160, 125]]), t + 60)
     assert row["books"]["x"]["open"] == old and row["books"]["x"]["close"][4:] == [-160, 125]
+
+
+def test_book_prices_go_a_week_after_the_game_and_nothing_else_does(tmp_path):
+    p = run.merge(None, page())
+    run.watch(p, prices(NOW - 60, [["x", 7.5, -140, 110]]), NOW)
+    before, League.pages, League.final = json.loads(json.dumps(p)), [], {}
+    run.dump(tmp_path / "out/nba/games/G.json", p)
+    read = lambda: json.loads((tmp_path / "out/nba/games/G.json").read_text())
+    end = NOW + 30 * 3600
+    run.once("nba", League, tmp_path, tmp_path / "out", end + 6.9 * 86400)
+    assert read()["props"][0] == before["props"][0]
+    assert run.once("nba", League, tmp_path, tmp_path / "out", end + 7.1 * 86400) == 1
+    row, old = read()["props"][0], before["props"][0]
+    assert row["books"]["x"] == {"open": old["books"]["x"]["open"][:4], "close": old["books"]["x"]["close"][:4]}
+    assert {k: v for k, v in row.items() if k != "books"} == {k: v for k, v in old.items() if k != "books"} and row["bet"][3] == old["bet"][3]
+    assert run.once("nba", League, tmp_path, tmp_path / "out", end + 7.2 * 86400) == 0
+
+
+def git(at, *args):
+    return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def test_the_branch_has_no_past_and_never_loses_a_game(tmp_path):
+    far, here, out = tmp_path / "far", tmp_path / "here", tmp_path / "out"
+    subprocess.run(["git", "init", "-q", "--bare", str(far)], check=True)
+    subprocess.run(["git", "clone", "-q", str(far), str(here)], check=True, capture_output=True)
+    git(here, "config", "user.name", "t")
+    git(here, "config", "user.email", "t@example.com")
+    for text in ("one", "two"):
+        for f in ("a", "b"):
+            run.dump(out / f"nba/games/{f}.json", text)
+        run.push(here, out, "openers", text)
+        assert git(far, "log", "--format=%s", "openers") == text
+    (out / "nba/games/b.json").unlink()
+    with pytest.raises(ValueError, match="1 games would be lost"):
+        run.push(here, out, "openers", "three")
+    assert git(far, "show", "openers:nba/games/b.json") == '"two"'
