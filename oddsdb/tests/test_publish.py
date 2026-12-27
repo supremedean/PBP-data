@@ -129,6 +129,10 @@ def test_the_loop_waits_by_kickoff_and_stops_for_the_collector(root, tmp_path, m
     naps.clear()
     assert run(Source([], left=publish.SPARE), 300) == 0 and naps == []
     assert json.loads((tmp_path / "out/usage.json").read_text())["left"] == publish.SPARE
+    again = Source([priced])
+    assert run(again, 0) == 0 and again.asked == []                                   # the next start leaves the rest alone
+    day = clock[0] // 86400 * 86400
+    assert publish.spent(tmp_path / "out", day + 86399) and not publish.spent(tmp_path / "out", day + 86400)
 
 
 def test_a_run_that_reads_nothing_ends_red(root, tmp_path, capsys):

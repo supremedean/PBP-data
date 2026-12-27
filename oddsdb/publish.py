@@ -198,6 +198,13 @@ def push(root, out, branch):
     _git(root, "push", "--force", "origin", f"{commit}:refs/heads/{branch}")
 
 
+def spent(out, now):
+    """Whether the last run stopped today because few requests were left."""
+    path = Path(out) / "usage.json"
+    usage = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    return bool(usage) and utc(usage["at"]).date() == datetime.fromtimestamp(now, timezone.utc).date() and usage["left"] <= SPARE
+
+
 def pause(root, now):
     """Seconds until the next read, or None when no game is coming."""
     starts = [utc(r["kickoff"]).timestamp() for league in FOLDERS for r, _ in coming(root, league, now)]
@@ -219,6 +226,9 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
     out.mkdir(parents=True, exist_ok=True)
     if a.branch:
         fetch(a.root, out, a.branch)
+    if spent(out, clock()):                # a new start must not ask only to learn that
+        print("the rest of today's requests are for the collector")
+        return 0
     good, since = False, None              # whether any read worked, and when the reads began to fail
     while True:
         wrote, left, fault = read(a.root, out, source, clock())
