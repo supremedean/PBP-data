@@ -156,10 +156,10 @@ def follow(log, page, prices):
 
 
 def settle(log, found):
+    """Fills in results. `found` can have a game again, after a stat correction."""
     changed = False
     for x in log:
-        if x["result"] is None and (x["game"], "", "TOTAL") in found:
-            y = found.get((x["game"], x["player"], x["stat"]), "void")
+        if (x["game"], "", "TOTAL") in found and x["result"] != (y := found.get((x["game"], x["player"], x["stat"]), "void")):
             x["result"], x["units"], changed = y, 0.0 if y == "void" else round(record.units([None, x["side"], x["line"], x["price"]], x["stat"], y), 3), True
     return changed
 

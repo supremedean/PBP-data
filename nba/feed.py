@@ -109,7 +109,7 @@ def box_rows(summary):
         rows = []
         for a in s["athletes"]:
             v = dict(zip(s["names"], a.get("stats") or []))
-            # ESPN sometimes writes dashes where it has no number yet. That is nothing, not a fault: finished() still checks the minutes add up.
+            # ESPN sometimes writes dashes where it has no number yet. That is nothing, not a fault: both finished() here and in record.py check the minutes add up.
             known = lambda k: (v.get(k) or "").strip("-")
             n = lambda k: int(v[k]) if known(k) else 0
             made = {k: [int(x) for x in v[k].split("-")] if known(k) else [0, 0] for k in ("FG", "3PT", "FT")}
@@ -237,6 +237,15 @@ def board(path=ROOT / "data" / "props.json"):
     from feeds import saved
     d = json.loads(path.read_text(encoding="utf-8"))
     return d.get("updated"), saved.nba_board(saved.current({**d, "games": {k: g for k, g in d["games"].items() if g["lg"] == "nba"}}, {}))
+
+
+def read_times(path=ROOT / "data" / "props.json"):
+    """{game: when its lines were last really read}. The file's own time is newer than that when one game's request failed and its
+    old lines were kept, and the whole file is old when the update itself failed. A file from before read times were saved gives none."""
+    try:
+        return {int(k): v for k, v in (json.loads(path.read_text(encoding="utf-8")).get("read") or {}).items()}
+    except (OSError, ValueError):
+        return {}
 
 
 def available(game, team, hurt, lines):

@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from news import changes, effects
-from sim import lists
+from sim import lineups, lists
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA, OUT = ROOT / "data" / "sim-nba", ROOT / "nba" / "cache" / "out"
@@ -32,6 +32,7 @@ GIVE_UP = timedelta(minutes=12)  # without lineups by now, run once more on the 
 LOOK = timedelta(minutes=4)
 CHECK = timedelta(minutes=30)  # how often a waiting run starts the watch for missed runs
 REACH = timedelta(hours=6)  # stay for games this far ahead
+LINES_OLD = timedelta(minutes=90)  # lines read longer ago say nothing about who the book still lists
 # Games last simulated before this run once more. After a fix that changes forecasts, set it to the time the fix went live.
 REDO = datetime(2026, 12, 27, 17, 26, 3, tzinfo=timezone.utc)  # how a player's status is read (PR 152)
 KEEP = timedelta(days=3)  # long enough to be graded the next day
@@ -123,6 +124,13 @@ def one(task):
         return x[0]["game_id"], None, traceback.format_exc(limit=4)
 
 
+def lines_fresh(read, at):
+    """Whether lines read at `read` are new enough to show whom the book still lists."""
+    from .feed import moment
+    seen = moment(read) if read else None
+    return bool(seen) and at - seen <= LINES_OLD
+
+
 def prepare(games, at):
     """Everything known about each game right now: [(game, sides, context), extra facts, who is out, prop lines, what `export.build` takes as extras]."""
     from . import feed, features, first, health, ingest
@@ -132,6 +140,7 @@ def prepare(games, at):
     extra = feed.finished(at, set(known))
     state, _ = features.latest(seasons, extra)
     hurt, (props_at, board) = feed.injuries(), feed.board()
+    reads = feed.read_times()
     try:
         ingest.download([ingest.CURRENT], names=("pbp",))
         starts = first.current(ingest.CURRENT)
@@ -141,9 +150,14 @@ def prepare(games, at):
     out = []
     for g in games:
         lines, sides, facts, missing, reports = board.get(g["game_id"], {}), [], {}, {}, {}
+        read = reads.get(g["game_id"], props_at)
+        # A book drops a player's props when he is ruled out, so only a fresh board can tell who it still expects to play.
+        offered = lines if lines_fresh(read, at) else {}
+        if lines and not offered:
+            print(f"::warning::{g['away']['abbr']} at {g['home']['abbr']}: the book's lines were last read {read}, so they don't count as a sign of who plays", flush=True)
         for w in ("home", "away"):
             team = g[w + "_id"]
-            rows, more, gone = feed.available(g, team, hurt, lines)
+            rows, more, gone = feed.available(g, team, hurt, offered)
             feats = [f | {k: v for k, v in more[f["player"]].items() if k != "status"} for f in state.before(g, team, rows)]
             usual = state.regulars(team)
             missing[w] = sorted(({**o, "usual": usual.get(o["player"], 0.), "per_game": state.per_game(o["player"], ingest.CURRENT)} for o in gone), key=lambda o: -o["usual"])
@@ -153,7 +167,7 @@ def prepare(games, at):
         # Lines from before a regular was ruled out would hold his teammates where they were.
         old = {f["player"] for w, (_, _, feats) in zip(("home", "away"), sides) if w in changes.outdated("nba", g["game_id"], DATA, at) for f in feats}
         lines = {k: v for k, v in lines.items() if k[0] not in old}
-        out.append(((g, sides, context), facts, missing, lines, {"starts": starts, "prices": feed.specials(g["game_id"]), "health": reports}))
+        out.append(((g, sides, context), facts, missing, lines, {"starts": starts, "prices": feed.specials(g["game_id"]), "health": reports, "props_at": read}))
     print(f"{len(known)} games in the release files, {len(extra)} newer ones from ESPN", flush=True)
     return out, props_at
 
@@ -166,7 +180,7 @@ def simulate(jobs, folder, sims=SIMS, workers=None):
     at = now()
     ready, props_at = prepare([j.game for j in jobs], at)
     p, trust = players.params(), export.load_trust()
-    tasks = [(x, dict(p=p, facts=facts, outs=outs, lines=lines, at=iso(at), sims=sims, seed=x[0]["game_id"] % 2 ** 31, trust=trust, props_at=props_at, versions={"code": os.environ.get("GITHUB_SHA", "")[:7]}, **extras)) for x, facts, outs, lines, extras in ready]
+    tasks = [(x, dict(p=p, facts=facts, outs=outs, lines=lines, at=iso(at), sims=sims, seed=x[0]["game_id"] % 2 ** 31, trust=trust, versions={"code": os.environ.get("GITHUB_SHA", "")[:7]}, **extras)) for x, facts, outs, lines, extras in ready]
     done = []
     with ProcessPoolExecutor(min(workers or os.cpu_count(), len(tasks)), mp_context=get_context("spawn")) as pool:
         for (game, result, note), job in zip(pool.map(one, tasks), jobs):
@@ -275,7 +289,7 @@ def main():
     a = ap.parse_args()
     if a.anything_due:
         index = read_index(DATA)
-        return print(f"work={'true' if LIVE and anything_due(feed.upcoming(now()), index, now(), changes.safe('nba', index['games'], DATA, now())) else 'false'}")
+        return print(f"work={'true' if LIVE and anything_due(feed.upcoming(now()), index, now(), lineups.with_reruns('nba', changes.safe('nba', index['games'], DATA, now()), now())) else 'false'}")
     if a.publish:
         if os.environ.get("GITHUB_ACTIONS") != "true" or not LIVE:
             raise SystemExit("--publish throws away uncommitted changes, so it only runs inside GitHub Actions while LIVE is True")
@@ -295,6 +309,7 @@ def main():
                 news.note("nba", rows, OUT, DATA)
                 effects.record("nba", rows, OUT, DATA)
                 take(rows, OUT, DATA, now())
+                lineups.tried("nba", rows, now())
                 picks.publish("nba", rows, odds)
             publish(f"Update NBA simulations for {len(rows)} game{'s' if len(rows) != 1 else ''}", change, ("data/sim-nba", "data/picks/nba", "data/alerts/nba.json"))
             refresh_matchups("nba", 180)
@@ -311,7 +326,7 @@ def main():
         jobs = [Job(g, "by hand") for g in state(now())[0] if g["spread"] is not None]
         sys.exit(0 if not jobs or len(work(jobs)) == len(jobs) else 1)
     failed = {}
-    again = loop(a.minutes, work, state, feed.lineups_out, **(dict(version=code_version, idle=start_watch, news=lambda at: changes.safe("nba", read_index(DATA)["games"], DATA, at)) if a.publish else {}), failed=failed)
+    again = loop(a.minutes, work, state, feed.lineups_out, **(dict(version=code_version, idle=start_watch, news=lambda at: lineups.with_reruns("nba", changes.safe("nba", read_index(DATA)["games"], DATA, at), at)) if a.publish else {}), failed=failed)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"again={'true' if again else 'false'}\n")

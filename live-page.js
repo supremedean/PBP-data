@@ -78,26 +78,50 @@ var LiveCard = (() => {
   }
 
   // ---------- hockey ----------
-  function rink(w, dots, teams) {
+  // Drawn like the court: the home club's colors on the border and at center ice, its name at both ends, and a puck
+  // that travels to the net on the last shot. Spots are ESPN's feet from center ice, so the ends swap with the periods.
+  const inkOn = hex => { const [r, g, b] = [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2); return .2126 * r + .7152 * g + .0722 * b > .22 ? "#17262b" : "#fff"; };
+  function rink(w, dots, teams, move = 0) {
     const h = Math.round(w * 85 / 200), k = w / 200, X = x => (x + 100) * k, Y = y => (42.5 - y) * k, f = v => v.toFixed(1), r = 28 * k;
+    const home = color(teams[0]), pad = Math.min(30, Math.max(12, w * .042));
     let out = `<rect class="ice" x="1" y="1" width="${w - 2}" height="${h - 2}" rx="${f(r)}"/>`;
-    for (const x of [-89, 89]) { const cut = Math.sqrt(28 ** 2 - 17 ** 2); out += `<line class="red thin" x1="${f(X(x))}" x2="${f(X(x))}" y1="${f((28 - cut) * k)}" y2="${f(h - (28 - cut) * k)}"/><path class="crease" d="M${f(X(x))} ${f(Y(4))}A${f(6 * k)} ${f(6 * k)} 0 0 ${x > 0 ? 0 : 1} ${f(X(x))} ${f(Y(-4))}Z"/>`; }
+    // Resurfacer bands, as the court has floor planks and the field has mowing stripes.
+    for (let x = -72; x < 72; x += 24) out += `<rect class="iceBand" x="${f(X(x))}" y="1.5" width="${f(12 * k)}" height="${h - 3}"/>`;
+    for (const x of [-89, 89]) {
+      const cut = Math.sqrt(28 ** 2 - 17 ** 2), out1 = x > 0 ? 1 : -1;
+      out += `<line class="red thin" x1="${f(X(x))}" x2="${f(X(x))}" y1="${f((28 - cut) * k)}" y2="${f(h - (28 - cut) * k)}"/><path class="crease" d="M${f(X(x))} ${f(Y(4))}A${f(6 * k)} ${f(6 * k)} 0 0 ${x > 0 ? 0 : 1} ${f(X(x))} ${f(Y(-4))}Z"/>`;
+      out += `<rect class="net" x="${f(Math.min(X(x), X(x + out1 * 3.6)))}" y="${f(Y(3))}" width="${f(3.6 * k)}" height="${f(6 * k)}" rx="${f(k)}"/>`;
+    }
     for (const x of [-25, 25]) out += `<line class="blue" x1="${f(X(x))}" x2="${f(X(x))}" y1="1" y2="${h - 1}"/>`;
-    out += `<line class="red" x1="${w / 2}" x2="${w / 2}" y1="1" y2="${h - 1}"/><circle class="blue thin" cx="${w / 2}" cy="${h / 2}" r="${f(15 * k)}"/>`;
+    out += `<line class="red" x1="${w / 2}" x2="${w / 2}" y1="1" y2="${h - 1}"/>`;
     for (const x of [-69, 69]) for (const y of [-22, 22]) out += `<circle class="red thin" cx="${f(X(x))}" cy="${f(Y(y))}" r="${f(15 * k)}"/><circle class="spot" cx="${f(X(x))}" cy="${f(Y(y))}" r="${f(1.4 * k + 1)}"/>`;
-    out += `<rect class="boards" x="1" y="1" width="${w - 2}" height="${h - 2}" rx="${f(r)}"/>`;
-    const dot = Math.max(3.2, w * .008);
-    for (const d of dots) out += `<circle class="puck${d.goal ? " goalIn" : ""}${d.now ? " now" : ""}" fill="${color(teams[d.side])}" cx="${f(X(d.x))}" cy="${f(Y(d.y))}" r="${f(d.now ? dot * 1.7 : d.goal ? dot * 1.4 : dot)}"/>`;
-    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Rink with ${dots.length} shots this period.">${out}</svg>`;
+    for (const x of [-20, 20]) for (const y of [-22, 22]) out += `<circle class="spot" cx="${f(X(x))}" cy="${f(Y(y))}" r="${f(1.2 * k + 1)}"/>`;
+    out += `<circle fill="${home}" cx="${w / 2}" cy="${h / 2}" r="${f(15 * k)}"/><circle class="mark" cx="${w / 2}" cy="${h / 2}" r="${f(12.5 * k)}"/><text class="hub" text-anchor="middle" dominant-baseline="central" x="${w / 2}" y="${h / 2}" style="font-size:${f(9 * k)}px;fill:${inkOn(home)}">${esc(teams[0].abbr)}</text><rect class="dim" width="${w}" height="${h}" rx="${f(r)}"/>`;
+    const dot = Math.max(3.6, w * .0085);
+    for (const d of dots) out += `<circle class="puck${d.goal ? " goalIn" : ""}${d.now ? " now" : ""}" fill="${color(teams[d.side])}" cx="${f(X(d.x))}" cy="${f(Y(d.y))}" r="${f(d.now ? dot * 1.5 : d.goal ? dot * 1.35 : dot)}"/>`;
+    const last = dots.find(d => d.now && d.shot);
+    if (last) {
+      const x = X(last.x), y = Y(last.y), nx = X(last.x < 0 ? -89 : 89), ny = Y(0), end = last.goal ? [nx, ny] : [x + (nx - x) * .86, y + (ny - y) * .86], route = `M${f(x)} ${f(y)}L${f(end[0])} ${f(end[1])}`;
+      const puck = `<ellipse class="rubber" rx="${f(dot * 1.15)}" ry="${f(dot * .8)}"/>`;
+      out += `<path class="flight" d="${route}"/>` + (move ? `<g class="fbBall go" style="--t:${move}ms;offset-path:path('${route}')">${puck}</g>` : `<g class="fbBall" transform="translate(${f(end[0])} ${f(end[1])})">${puck}</g>`);
+      if (last.goal) out += `<g class="gain" transform="translate(${f(Math.min(w - 32, Math.max(32, nx + (last.x < 0 ? 34 : -34))))} ${f(ny - 22)})"><rect x="-28" y="-11" width="56" height="22" rx="4"/><text text-anchor="middle" dominant-baseline="central">GOAL</text></g>`;
+    }
+    // The border, with the home club's name behind each goal.
+    const full = String(teams[0].name || teams[0].abbr), nick = full.match(/(Maple Leafs|Blue Jackets|Red Wings|Golden Knights|\S+)$/)?.[0] || full, city = full.slice(0, -nick.length).trim() || nick;
+    const end = (word, x, turn) => `<text class="apron" text-anchor="middle" dominant-baseline="central" transform="translate(${f(x)} ${f(h / 2)}) rotate(${turn})" style="font-size:${f(Math.min(pad * .62, h * 1.25 / Math.max(8, word.length)))}px;fill:${inkOn(home)}">${esc(word.toUpperCase())}</text>`;
+    const inner = `<g transform="translate(${f(pad)} ${f(pad * .55)}) scale(${((w - 2 * pad) / w).toFixed(4)} ${((h - 1.1 * pad) / h).toFixed(4)})">${out}<rect class="boards" x="1" y="1" width="${w - 2}" height="${h - 2}" rx="${f(r)}"/></g>`;
+    const shots = dots.filter(d => d.shot).length;
+    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Rink. ${esc(teams[1].abbr)} at ${esc(teams[0].abbr)}. ${shots} shots this period."><rect fill="${home}" width="${w}" height="${h}" rx="8"/>${inner}${end(nick, pad / 2, -90)}${end(city, w - pad / 2, 90)}</svg>`;
   }
   function hockey(game, teams) {
-    const items = game.plays.filter(p => p.k && !SKIP.test(p.k)), side = p => p.tm === teams[1].abbr ? 1 : 0, ok = p => p.at && Math.abs(p.at.x) <= 100 && Math.abs(p.at.y) <= 43;
+    const items = game.plays.filter(p => p.k && !SKIP.test(p.k)), side = p => p.tm === teams[1].abbr ? 1 : 0, ok = p => p.at && Math.abs(p.at.x) <= 100 && Math.abs(p.at.y) <= 43, isShot = p => /^(shot|goal)$/i.test(p.k);
     if (!items.length) return null;
-    const shots = i => items.slice(0, i + 1).filter(p => p.q === items[i].q && /^(shot|goal)$/i.test(p.k));
+    const shots = i => items.slice(0, i + 1).filter(p => p.q === items[i].q && isShot(p));
+    const dot = (p, now) => ({ ...p.at, side: side(p), goal: p.sc, shot: isShot(p), now });
     return {
       items, rink: true,
-      draw: (i, w) => rink(w, [...shots(i).filter(p => p !== items[i] && ok(p)).map(p => ({ ...p.at, side: side(p), goal: p.sc })), ...(ok(items[i]) && items[i].tm ? [{ ...items[i].at, side: side(items[i]), goal: items[i].sc, now: true }] : [])], teams),
-      head: i => ({ title: "<b>Shots on goal this period</b>", stats: [1, 0].map(s => [teams[s].abbr, String(shots(i).filter(p => side(p) === s).length)]), key: [1, 0].map(s => `<span><i class="lcDot" style="background:${color(teams[s])}"></i>${esc(teams[s].abbr)}</span>`).join("") + "<span>Big dot: last play</span>" }),
+      draw: (i, w, move) => rink(w, [...shots(i).filter(p => p !== items[i] && ok(p)).map(p => dot(p)), ...(ok(items[i]) && items[i].tm ? [dot(items[i], true)] : [])], teams, move),
+      head: i => ({ title: "<b>Shots on goal this period</b>", stats: [1, 0].map(s => [teams[s].abbr, String(shots(i).filter(p => side(p) === s).length)]), key: [1, 0].map(s => `<span><i class="lcDot" style="background:${color(teams[s])}"></i>${esc(teams[s].abbr)}</span>`).join("") + "<span>Ringed: goal</span><span>Big dot: last play</span>" }),
       where: () => "",
     };
   }

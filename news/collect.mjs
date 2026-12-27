@@ -161,7 +161,7 @@ export async function official(old, espn, teams, now, count) {
   return old;
 }
 
-export async function league(lg, old, sched, now, count, report = null) {
+export async function league(lg, old, sched, now, count, report = null, last = {}) {
   const spec = LEAGUES[lg], teams = sched[lg].teams;
   const sources = { news: source(old?.sources?.news), injuries: source(old?.sources?.injuries, spec.injuries ? "full" : "none"), moves: source(old?.sources?.moves, spec.moves ? "full" : "none") };
   let fresh = [], players = old?.players || {}, changes = [], notes = [];
@@ -183,6 +183,7 @@ export async function league(lg, old, sched, now, count, report = null) {
   if (spec.injuries) {
     try {
       read = E.players(lg, await get(`${SITE}${spec.paths[0]}/injuries`, count));
+      last["list " + lg] = listed(read);
       if (lg === "nba") {
         // The report is an extra: without one everything goes on with ESPN's list alone.
         try { report = await official(report, read, teams, now, count); }
@@ -191,12 +192,15 @@ export async function league(lg, old, sched, now, count, report = null) {
         read = Report.over(read, report, sched[lg].games, now);
       }
       const was = { players: old?.players || {}, at: old?.sources?.injuries?.at || null }, r = M.refresh(was, read, now);
-      const listed = Object.values(read).filter(p => p.level !== "active").length;
-      if (r.suspect) bad(sources.injuries, now, `suspect: only ${listed} players, ${Object.keys(was.players).length} before`);
+      const size = Object.values(read).filter(p => p.level !== "active").length;
+      if (r.suspect) bad(sources.injuries, now, `suspect: only ${size} players, ${Object.keys(was.players).length} before`);
       else {
         ({ players, changes } = r);
+        // What a note said about today's game is what he was taken for, not his general status.
+        for (const c of changes) { const n = was.players[c.player]?.note; if (n?.day === Report.today(now)) c.from = n.to; }
+        changes = changes.filter(c => c.from !== c.to);
         notes = addNotes(players, was.players, now);
-        good(sources.injuries, now, listed);
+        good(sources.injuries, now, size);
         for (const c of changes) fresh.push(E.injuryItem(lg, c, c.player, now, c));
         // Nothing is known about before the first read, so only recent entries are shown as items.
         if (!was.at) for (const [id, p] of Object.entries(players)) if (p.at && now - Date.parse(p.at) <= 3 * DAY) fresh.push(E.injuryItem(lg, p, id, now));
@@ -247,12 +251,12 @@ const writeReport = r => `{"schema":1,"at":${row(r.at)},"url":${row(r.url)},"wai
 // What a file says, apart from when it was read.
 const substance = doc => doc && row({ ...doc, updated: 0, sources: Object.fromEntries(Object.entries(doc.sources).map(([k, s]) => [k, { ...s, at: !!s.at, tried: 0 }])), items: doc.items, players: doc.players });
 
-export async function read(out, now = clock()) {
+export async function read(out, now = clock(), last = {}) {
   const began = Date.now(), count = { requests: 0, failed: 0, bytes: 0, slowest_ms: 0 }, sched = schedule(), changed = [], urgent = [];
   await Promise.all(Object.keys(LEAGUES).map(async lg => {
     const file = path.join(out, lg + ".json"), old = readJson(file, null), saved = path.join(out, "nba-report.json");
     try {
-      const { doc, changes, notes, report } = await league(lg, old, sched, now, count, lg === "nba" ? readJson(saved, null) : null), text = write(doc);
+      const { doc, changes, notes, report } = await league(lg, old, sched, now, count, lg === "nba" ? readJson(saved, null) : null, last), text = write(doc);
       if (report) save(saved, writeReport(report));
       if (!old || substance(old) !== substance(JSON.parse(text)) || now - Date.parse(old.updated) >= 30 * MIN) save(file, text);
       if (changes.length) {
@@ -351,7 +355,8 @@ export const listed = players => JSON.stringify(Object.entries(players).filter((
 export const watched = (sched, now) => Object.keys(SOON).filter(lg => coming(sched[lg]?.games || [], now).some(g => Date.parse(g.startUtc) - now <= DAY));
 
 // Looks at the scoreboards and the injury lists once a minute until the next read. It ends early when a list changed, so that the read comes at once.
-// `last` lives as long as the job, so a change between two waits is seen too. A fault here never stops the news.
+// `last` lives as long as the job and holds the lists as last read, not as last looked at: ESPN's servers can answer the read with an older copy
+// than the look before it, and then the change is still open and brings another read. A fault here never stops the news.
 export async function pause(ms, sched, last, out, end = Date.now() + ms) {
   let found = 0, early = false;
   for (;;) {
@@ -368,8 +373,8 @@ export async function pause(ms, sched, last, out, end = Date.now() + ms) {
       await Promise.all(watched(sched, clock()).map(async lg => {
         try {
           const now = listed(E.players(lg, await get(`${SITE}${LEAGUES[lg].paths[0]}/injuries`, count))), was = last["list " + lg];
-          last["list " + lg] = now;
-          if (was && was !== now) { changed = true; console.log(`${lg}: the injury list changed`); }
+          if (!was) last["list " + lg] = now;
+          else if (was !== now) { changed = true; console.log(`${lg}: the injury list changed`); }
         } catch (err) { console.log(`${lg} injury list not looked at: ${err.message}`); }
       }));
       // A new official report is read at once too. It comes out seconds after the quarter hour.
@@ -401,10 +406,11 @@ async function main(argv) {
     if (!LIVE) return console.log("LIVE is false, nothing to do");
   }
   const end = Date.now() + minutes * MIN;
+  const last = {};
   let pending = [], urgent = [], lines = 0;
-  const last = {}, code = () => { try { return git("rev-parse", "HEAD:news"); } catch { return ""; } }, began = publishing ? code() : "";
+  const code = () => { try { return git("rev-parse", "HEAD:news"); } catch { return ""; } }, began = publishing ? code() : "";
   for (;;) {
-    const now = clock(), r = await read(out, now);
+    const now = clock(), r = await read(out, now, last);
     pending.push(...r.changes);
     urgent.push(...r.urgent);
     if (publishing && due(urgent, readJson(path.join(out, "usage.json"), {}).committed, now)) {

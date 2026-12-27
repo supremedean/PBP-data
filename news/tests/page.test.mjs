@@ -126,3 +126,11 @@ test("hurt players are ordered by playing time, and nobody is dropped", () => {
   // Without a simulator file it stays by status, with no fold.
   assert.deepEqual(P.byPart(list, null, "away").show, 0);
 });
+
+test("a healthy player left inactive is not shown as injured", () => {
+  const say = (status, injury, at) => P.hurtWords({ status, injury }, at);
+  assert.equal(say("Out", "Coach's Decision", "2026-12-27T19:38:00Z"), "Inactive Dec 27, coach's decision");
+  assert.equal(say("Out", "Coach's Decision"), "Inactive, coach's decision");
+  assert.equal(say("Out", "Left Knee", "2026-12-27T19:38:00Z"), "Out · Left Knee");
+  assert.equal(say("Questionable", ""), "Questionable");
+});

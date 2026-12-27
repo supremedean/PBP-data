@@ -13,6 +13,9 @@ var NewsPage = (() => {
  const LEVELS = { active: "Available", questionable: "Questionable", doubtful: "Doubtful", out: "Out", reserve: "Injured reserve", starting: "Starting", backup: "Not starting" };
  // ESPN's injury words can repeat, as in "Concussion Concussion".
  const tidy = s => String(s || "").replace(/\b(\w+)( \1\b)+/gi, "$1");
+ // ESPN files healthy players a team leaves inactive under injuries too, due back at the next game. That was one game's choice, not an injury.
+ const scratch = p => /^coach.?s decision$/i.test(p.injury || "") && /^out$/i.test(p.status || "");
+ const hurtWords = (p, at) => scratch(p) ? `Inactive${at ? ` ${dayOf(at)}` : ""}, coach's decision` : [p.status, tidy(p.injury)].filter(Boolean).join(" · ");
  // Injured reserve here and "Out" on the club's report say the same thing.
  const clash = p => !!p?.conflict && !!p.club && !(p.level === "reserve" && /^out$/i.test(p.club.status));
  const DOWN = ["out", "doubtful", "reserve"], FIVE = 3e5, ROWS = 5;
@@ -253,8 +256,8 @@ var NewsPage = (() => {
    return `<p class="npNote">${o.loading || c.fileState === "loading" ? "Checking ESPN…" : "Injury report unavailable right now."}</p>`;
   }
   const item = p => {
-   const back = calendar(p.back), mine = p.state, club = clash(mine) ? `Club report: ${mine.club.status}` : "";
-   return `<li><span><b>${esc(p.name)}</b>${p.pos ? ` <small>${esc(p.pos)}</small>` : ""}</span><span>${esc([p.status, tidy(p.injury)].filter(Boolean).join(" · "))}${back ? `<small>Expected back ${esc(back)}</small>` : ""}${club ? `<small class="npClash">${esc(club)}</small>` : ""}</span></li>`;
+   const back = scratch(p) ? "" : calendar(p.back), mine = p.state, club = clash(mine) ? `Club report: ${mine.club.status}` : "";
+   return `<li><span><b>${esc(p.name)}</b>${p.pos ? ` <small>${esc(p.pos)}</small>` : ""}</span><span>${esc(hurtWords(p, mine?.at))}${back ? `<small>Expected back ${esc(back)}</small>` : ""}${club ? `<small class="npClash">${esc(club)}</small>` : ""}</span></li>`;
   };
   const onGame = o.view === "game" || o.view === "sim", ranked = byPart(list, onGame ? c.sim?.file : null, o.teams?.[0]?.abbr === club.abbr ? "away" : "home");
   list = ranked.list;
@@ -266,14 +269,14 @@ var NewsPage = (() => {
   const { lg, o, data, now, listState } = c, p = c.state, live = o.report?.find(n => samePlayer(n.name, o.name));
   let html = "";
   if (p) {
-   const back = calendar(p.back), club = p.club;
-   html = `<p class="npNow"><b>${esc(p.status)}</b>${p.injury ? ` ${esc(tidy(p.injury))}` : ""}${back ? `<span>Expected back ${esc(back)}</span>` : ""}</p><p class="npNote">Reported by ${sourceLink(p.url, p.by || "ESPN's injury list")}${p.at ? `, <time datetime="${esc(p.at)}" title="${esc(full(p.at))}">${esc(when(p.at, now))}</time>` : ""}.</p>`;
+   const back = scratch(p) ? "" : calendar(p.back), club = p.club;
+   html = `<p class="npNow">${scratch(p) ? `<b>${esc(hurtWords(p, p.at))}</b>` : `<b>${esc(p.status)}</b>${p.injury ? ` ${esc(tidy(p.injury))}` : ""}`}${back ? `<span>Expected back ${esc(back)}</span>` : ""}</p><p class="npNote">Reported by ${sourceLink(p.url, p.by || "ESPN's injury list")}${p.at ? `, <time datetime="${esc(p.at)}" title="${esc(full(p.at))}">${esc(when(p.at, now))}</time>` : ""}.</p>`;
    if (club) html += `<p class="npNote">Club report: ${esc([club.status, club.practice].filter(Boolean).join(", "))}${club.at ? ` (first read ${esc(when(club.at, now))})` : ""}.</p>`;
    if (clash(p)) html += `<p class="npNote npClash">The club and ESPN don't agree on this.</p>`;
    if (live?.status && live.status !== p.status) html += `<p class="npNote npClash">The next game's ESPN page now says ${esc(live.status)}.</p>`;
   } else if (live?.status) {
-   const back = calendar(live.returnDate);
-   html = `<p class="npNow"><b>${esc(live.status)}</b>${live.injury ? ` ${esc(tidy(live.injury))}` : ""}${back ? `<span>Expected back ${esc(back)}</span>` : ""}</p><p class="npNote">From the next game's ESPN page.</p>`;
+   const back = scratch(live) ? "" : calendar(live.returnDate);
+   html = `<p class="npNow">${scratch(live) ? `<b>${esc(hurtWords(live))}</b>` : `<b>${esc(live.status)}</b>${live.injury ? ` ${esc(tidy(live.injury))}` : ""}`}${back ? `<span>Expected back ${esc(back)}</span>` : ""}</p><p class="npNote">From the next game's ESPN page.</p>`;
   } else if (NO_LIST.includes(lg) || listState === "none") html = `<p class="npNote">ESPN keeps no injury list for ${NAMES[lg]}, so check the team.</p>`;
   else if (listState === "ok" && data.sources.injuries.ok !== false) html = `<p class="npNow">Not on ESPN's injury list.</p>`;
   else if (c.fileState !== "loading") html = `<p class="npNote">We can't check his status right now.</p>`;
@@ -439,6 +442,6 @@ var NewsPage = (() => {
  // Times move on and the files are read again after five minutes, on whatever section is in front.
  if (typeof document !== "undefined") setInterval(() => { if (document.hidden) return; if (today.el?.isConnected && today.el.offsetParent) drawChanged(); for (const s of sections.values()) if (s.el.isConnected && s.el.offsetParent) draw(s); }, 6e4);
 
- return { section, reason, whatChanged, reasonFor, wasText, netChanges, feedRows, feedHtml, byPart, safeUrl, ago, when, calendar, confidenceWord, matches, hot, freshness, sourceNote, topMoves, lineText, lineMoved, originalVsCurrent, whyIds, statName };
+ return { section, reason, whatChanged, reasonFor, wasText, netChanges, feedRows, feedHtml, byPart, hurtWords, safeUrl, ago, when, calendar, confidenceWord, matches, hot, freshness, sourceNote, topMoves, lineText, lineMoved, originalVsCurrent, whyIds, statName };
 })();
 if (typeof module !== "undefined") module.exports = NewsPage;
