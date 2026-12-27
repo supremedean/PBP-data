@@ -255,3 +255,17 @@ def test_results_are_asked_for_again_sooner_after_a_failure(tmp_path, monkeypatc
     monkeypatch.setattr(run, "once", lambda *a: asked.append(a[-1]) or 0)
     run.main(["--out", str(tmp_path), "--leagues", "nba", "--minutes", "62"])
     assert 2 <= sum(asked) <= 3
+
+
+def test_a_look_or_a_refresh_that_keeps_failing_turns_the_run_red(tmp_path, monkeypatch):
+    def broken(*args):
+        raise OSError("no")
+    monkeypatch.setattr(run, "TROUBLE", set())
+    monkeypatch.setattr(run, "refresh", lambda *a: None)
+    monkeypatch.setattr(run, "once", broken)
+    args = ["--out", str(tmp_path), "--leagues", "nba"]
+    assert run.main(args) == 1
+    monkeypatch.setattr(run, "once", lambda *a: 0)
+    assert run.main(args) == 0
+    monkeypatch.setattr(run, "refresh", broken)
+    assert run.main(args) == 1

@@ -195,3 +195,44 @@ def test_branch_keeps_its_past(tmp_path):
         run.push(here, out, "price-run", text)
     assert git(tmp_path / "far", "log", "--format=%s", "price-run").split() == ["two", "one"]
     assert git(tmp_path / "far", "show", "price-run:nfl/a.json") == "two"
+
+
+def looks(tmp_path, monkeypatch, minutes=12, **broken):
+    """Runs the job with a made-up clock. Returns (exit code, pushes, times each league was graded)."""
+    now, pushes, graded = [10.0 ** 9], [], []
+
+    def push(*args):
+        pushes.append(args)
+        if broken.get("push", lambda n: False)(len(pushes)):
+            raise subprocess.CalledProcessError(1, "git")
+
+    def update(league, *args):
+        graded.append(league)
+        if broken.get("grade", lambda x, n: False)(league, len(graded)):
+            raise KeyError("line")
+        return 1
+    monkeypatch.setattr(run, "refresh", lambda *a: None)
+    monkeypatch.setattr(run, "_git", lambda *a, **k: "")
+    monkeypatch.setattr(run, "once", lambda site, prices, out, now: run.write(out / "nba/G.json", {}) or ["G"])
+    monkeypatch.setattr(run, "coming", lambda *a: [1] if broken.get("coming", True) else [])
+    monkeypatch.setattr(run, "push", push)
+    monkeypatch.setattr(run.grade, "update", update)
+    monkeypatch.setattr(run.time, "time", lambda: now[0])
+    monkeypatch.setattr(run.time, "sleep", lambda s: now.__setitem__(0, now[0] + s))
+    return run.main(["--out", str(tmp_path / "o"), "--branch", "price-run", "--minutes", str(minutes)]), len(pushes), graded
+
+
+def test_grading_that_fails_stops_no_push_and_turns_the_run_red(tmp_path, monkeypatch):
+    code, pushes, graded = looks(tmp_path, monkeypatch, grade=lambda league, n: league == "nfl")
+    assert (code, pushes, graded.count("nba"), graded.count("nfl")) == (1, 3, 1, 3)
+
+
+def test_trouble_that_passes_leaves_the_run_green(tmp_path, monkeypatch):
+    code, pushes, graded = looks(tmp_path, monkeypatch, grade=lambda league, n: n == 1, push=lambda n: n == 1)
+    assert (code, pushes, len(graded)) == (0, 3, 3)
+
+
+def test_a_failed_push_is_tried_again_even_with_no_games_coming(tmp_path, monkeypatch):
+    assert looks(tmp_path, monkeypatch, coming=False, push=lambda n: n == 1)[:2] == (0, 2)
+    assert looks(tmp_path, monkeypatch, coming=False, push=lambda n: True)[:2] == (1, 3)
+    assert looks(tmp_path, monkeypatch, coming=False)[:2] == (0, 1)
