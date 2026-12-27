@@ -82,8 +82,8 @@ def test_one_finding_has_one_key_whatever_the_chances(tmp_path):
         (tmp_path / "data/sim/g.json").write_text(json.dumps(game(player("Drake London", p_play), as_of="2026-12-27T17:00:00Z")))
         return lineups.problems(utc("2026-12-27T17:30Z"), tmp_path, lambda url: listed)
 
-    assert list(run(1.0)) == list(run(.9)) == ["lineup 1 Drake London is out but projected"]
-    assert "TEN at LV" in run(1.0)["lineup 1 Drake London is out but projected"]
+    # Hours ahead a rerun comes first, so nothing is said yet.
+    assert not run(1.0)
 
 
 def test_the_nbas_report_stops_false_alarms_and_raises_its_own():
@@ -106,3 +106,36 @@ def test_an_old_or_missing_nba_report_is_told(tmp_path):
     assert lineups.report_stopped(path, at) is None
     path.write_text(json.dumps({"at": "2026-12-27T14:00:00Z"}))
     assert "stopped updating" in lineups.report_stopped(path, at)
+
+
+def test_a_rerun_is_asked_for_twice_at_most_and_only_then_reported(tmp_path, monkeypatch):
+    row = {**ROW, "as_of": "2026-12-27T17:00:00Z"}
+    for folder, rows in (("data/sim", [row]), ("data/sim-nba", [])):
+        (tmp_path / folder).mkdir(parents=True)
+        (tmp_path / folder / "index.json").write_text(json.dumps({"games": rows}))
+    (tmp_path / "data/props.json").write_text(json.dumps({"games": {}}))
+    (tmp_path / "data/sim/g.json").write_text(json.dumps(game(player("Drake London"), as_of=row["as_of"])))
+    listed = {"injuries": [{"displayName": "Tennessee Titans", "injuries": [{"status": "Out", "date": "2026-12-27T10:00Z", "athlete": {"displayName": "Drake London", "links": [{"href": "https://x/id/9/y"}]}}]}]}
+    ask, key = lambda url: listed, "lineup 1 Drake London is out but projected"
+    for attempt, when in enumerate(("2026-12-27T17:30Z", "2026-12-27T17:50Z")):
+        at = utc(when)
+        assert lineups.requests("nfl", at, tmp_path, ask) == {"1": [{"seen": row["as_of"]}]}, attempt
+        assert not lineups.problems(at, tmp_path, ask)
+        lineups.tried("nfl", [row], at, tmp_path)
+    at = utc("2026-12-27T18:10Z")
+    assert not lineups.requests("nfl", at, tmp_path, ask)
+    assert "after 2 reruns" in lineups.problems(at, tmp_path, ask)[key]
+
+
+def test_no_rerun_right_after_a_run_and_a_late_finding_is_told_at_once(tmp_path):
+    row = {**ROW, "as_of": "2026-12-27T20:30:00Z"}
+    for folder, rows in (("data/sim", [row]), ("data/sim-nba", [])):
+        (tmp_path / folder).mkdir(parents=True)
+        (tmp_path / folder / "index.json").write_text(json.dumps({"games": rows}))
+    (tmp_path / "data/props.json").write_text(json.dumps({"games": {}}))
+    (tmp_path / "data/sim/g.json").write_text(json.dumps(game(player("Drake London"), as_of=row["as_of"])))
+    listed = {"injuries": [{"displayName": "Tennessee Titans", "injuries": [{"status": "Out", "date": "2026-12-27T10:00Z", "athlete": {"displayName": "Drake London", "links": [{"href": "https://x/id/9/y"}]}}]}]}
+    at = utc("2026-12-27T20:35Z")
+    assert not lineups.requests("nfl", at, tmp_path, lambda url: listed)
+    assert "start is close" in lineups.problems(at, tmp_path, lambda url: listed)["lineup 1 Drake London is out but projected"]
+    assert lineups.with_reruns("nfl", {"2": [{"seen": "x"}]}, utc("2026-12-27T18:00Z"), tmp_path / "nowhere") == {"2": [{"seen": "x"}]}
