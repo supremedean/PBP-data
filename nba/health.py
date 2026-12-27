@@ -16,7 +16,7 @@ def seen(players, hurt, facts, lines, at):
     """{player id: [when, status, injury, expected return, whether DraftKings offers his props, the chance we gave him]} for the listed
     players of one team. The fifth is None while it offers fewer than five of his teammates."""
     offered = {p for p, _ in lines} & players
-    return {str(p): [at, *hurt[p], int(p in offered) if len(offered) >= 5 else None, facts[p]["chance"] if p in facts else 0.] for p in sorted(players & hurt.keys())}
+    return {str(p): [at, *hurt[p][:3], int(p in offered) if len(offered) >= 5 else None, facts[p]["chance"] if p in facts else 0.] for p in sorted(players & hurt.keys())}
 
 
 def merge(old, new, at):
