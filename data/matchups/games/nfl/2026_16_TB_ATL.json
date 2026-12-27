@@ -1,17 +1,17 @@
-{"schema":1,"league":"nfl","game":"2026_16_TB_ATL","kickoff":"2026-12-27T18:00:00Z","as_of":"2026-12-27T00:30:48Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
-["00-0037746","Brian Robinson","home","RB","RUSHY",21,-0.111,67.13,59.68,"High",0.924],
-["00-0040129","Emeka Egbuka","away","WR","TGT",21,-0.0373,6.08,5.86,"Moderate",0.983],
-["00-0038129","Cade Otton","away","TE","TGT",24,-0.0329,4.41,4.26,"Moderate",0.979],
-["00-0035567","Craig Reynolds","away","RB","RUSHY",74,0.0985,26.88,29.52,"Moderate",0.73],
-["00-0034855","Baker Mayfield","away","QB","ATT",26,-0.0305,28.55,27.68,"Moderate",0.982],
-["00-0037746","Brian Robinson","home","RB","RUSH",27,-0.0417,16.02,15.35,"Low",0.924],
-["00-0038951","Sean Tucker","away","RB","RUSHY",70,0.0777,76.98,82.97,"High",0.805],
-["00-0041048","Ted Hurst III","away","WR","TGT",31,-0.023,4.02,3.92,"Moderate",0.967],
-["00-0038951","Sean Tucker","away","RB","RUSH",66,0.0288,17.65,18.16,"Low",0.805],
-["00-0035710","Daniel Jones","home","QB","CMP",64,0.0177,19.2,19.54,"Moderate",0.98],
-["00-0041044","Zachariah Branch","home","WR","TGT",36,-0.0171,5.02,4.94,"Moderate",0.964],
-["00-0036970","Kyle Pitts","home","TE","TGT",55,0.0065,6.56,6.61,"Moderate",0.994],
-["00-0034855","Baker Mayfield","away","QB","CMP",45,-0.006,18.22,18.11,"Moderate",0.982],
-["00-0037741","Jahan Dotson","home","WR","TGT",52,0.0021,5.73,5.75,"Moderate",0.982],
-["00-0035710","Daniel Jones","home","QB","ATT",50,0.0,31.34,31.34,"Moderate",0.98]
+{"schema":1,"league":"nfl","game":"2026_16_TB_ATL","kickoff":"2026-12-27T18:00:00Z","as_of":"2026-12-27T13:02:59Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0037746","Brian Robinson","home","RB","RUSHY",17,-0.1283,66.27,57.76,"High",0.924],
+["00-0037746","Brian Robinson","home","RB","RUSH",19,-0.0584,15.91,14.98,"Low",0.924],
+["00-0035710","Daniel Jones","home","QB","CMP",74,0.0317,19.19,19.8,"Moderate",0.98],
+["00-0038951","Sean Tucker","away","RB","RUSHY",71,0.0842,78.32,84.91,"High",0.804],
+["00-0038951","Sean Tucker","away","RB","RUSH",66,0.0302,17.93,18.47,"Low",0.804],
+["00-0035567","Craig Reynolds","away","RB","RUSHY",64,0.0527,26.29,27.67,"Moderate",0.724],
+["00-0040129","Emeka Egbuka","away","WR","TGT",39,-0.0131,5.98,5.9,"Moderate",0.981],
+["00-0034855","Baker Mayfield","away","QB","ATT",39,-0.013,28.19,27.82,"Moderate",0.982],
+["00-0034855","Baker Mayfield","away","QB","CMP",60,0.0126,18.05,18.28,"Moderate",0.982],
+["00-0038129","Cade Otton","away","TE","TGT",41,-0.0114,4.44,4.39,"Moderate",0.98],
+["00-0041048","Ted Hurst III","away","WR","TGT",41,-0.0106,3.99,3.94,"Moderate",0.969],
+["00-0041044","Zachariah Branch","home","WR","TGT",58,0.0099,4.82,4.87,"Moderate",0.962],
+["00-0036970","Kyle Pitts","home","TE","TGT",58,0.0096,6.51,6.57,"Moderate",0.994],
+["00-0035710","Daniel Jones","home","QB","ATT",55,0.0061,31.31,31.5,"Moderate",0.98],
+["00-0037741","Jahan Dotson","home","WR","TGT",46,-0.0043,5.49,5.46,"Moderate",0.98]
 ]}

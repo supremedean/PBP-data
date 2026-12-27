@@ -1,0 +1,19 @@
+{"schema":1,"league":"nfl","game":"2026_17_WAS_JAX","kickoff":"2027-01-02T21:30:00Z","as_of":"2026-12-27T13:02:59Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0040242","Jacory Croskey-Merritt","away","RB","RUSHY",10,-0.1679,58.45,48.63,"High",0.908],
+["00-0040242","Jacory Croskey-Merritt","away","RB","RUSH",14,-0.0717,14.44,13.41,"Low",0.908],
+["00-0041040","Antonio Williams","away","WR","TGT",86,0.0525,5.95,6.26,"Moderate",0.912],
+["00-0037809","Chig Okonkwo","away","TE","TGT",81,0.0437,5.34,5.57,"Moderate",0.917],
+["00-0039910","Jayden Daniels","away","QB","ATT",77,0.0356,30.08,31.15,"Moderate",0.917],
+["00-0037742","Treylon Burks","away","WR","TGT",76,0.0347,3.6,3.73,"Moderate",0.91],
+["00-0038935","Brenton Strange","home","TE","TGT",75,0.033,3.99,4.12,"Moderate",0.917],
+["00-0036971","Trevor Lawrence","home","QB","CMP",74,0.0321,19.93,20.57,"Moderate",0.93],
+["00-0038606","Parker Washington","home","WR","TGT",73,0.0295,7.42,7.64,"Moderate",0.906],
+["00-0039910","Jayden Daniels","away","QB","CMP",72,0.0291,18.92,19.47,"Moderate",0.917],
+["00-0031588","Stefon Diggs","away","WR","TGT",72,0.0289,6.5,6.69,"Moderate",0.906],
+["00-0036971","Trevor Lawrence","home","QB","ATT",66,0.0205,30.72,31.35,"Moderate",0.93],
+["00-0034960","Jakobi Meyers","home","WR","TGT",63,0.0165,7.22,7.34,"Moderate",0.913],
+["00-0036158","J.K. Dobbins","home","RB","RUSHY",46,-0.0141,35.91,35.4,"High",0.872],
+["00-0040719","Bhayshul Tuten","home","RB","RUSH",54,0.0064,14.05,14.14,"Low",0.912],
+["00-0040719","Bhayshul Tuten","home","RB","RUSHY",47,-0.0102,64.24,63.59,"High",0.912],
+["00-0036158","J.K. Dobbins","home","RB","RUSH",53,0.0054,8.04,8.09,"Low",0.872]
+]}
