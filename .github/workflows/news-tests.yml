@@ -2,7 +2,7 @@ name: Test news and availability
 
 on:
   pull_request:
-    paths: ['news/**', 'news-page.*', 'template.html', 'sim/live.py', 'sim/plan.py', 'nba/live.py', '.github/workflows/news-tests.yml']
+    paths: ['news/**', 'hold.js', 'sim-page.js', 'news-page.*', 'template.html', 'sim/live.py', 'sim/plan.py', 'nba/live.py', '.github/workflows/news-tests.yml']
 
 permissions:
   contents: read
