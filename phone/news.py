@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HOME = ROOT / "data" / "alerts"
 KEEP = timedelta(days=3)
 IN, OUT = .75, .2           # chances to play that count as in and out
+GONE, LIKELY = .02, .3     # an "Out" player still in a file: no chance at all, or enough of one to call him questionable
 WAS = .5                    # a player already unlikely to play is no news when he is ruled out
 SHARE, MINUTES = .5, 24     # snaps or minutes of a player whose absence is always worth an alert
 SOME_SHARE, SOME_MINUTES = .25, 12  # of one whose absence is worth it only when a teammate's projection moves a lot
@@ -44,8 +45,16 @@ def ruled_out(main, side):
     return listed | {r.split(" is out")[0] for r in notes if " is out" in r}
 
 
+def is_doubtful(player):
+    """NBA files name the status they used. A doubtful player gets a small chance, which must not read as ruled out.
+    One ESPN lists as out but due back by this game stays among the players, so his chance decides."""
+    word = str(player.get("status") or "")
+    return word.startswith("Doubtful") or word.startswith("Out") and GONE < player["p_play"] < LIKELY
+
+
 def is_out(player, name, names):
-    return player["p_play"] <= OUT if player else name in names
+    """Out, or as good as: a doubtful player counts too, so say which with `is_doubtful`."""
+    return player["p_play"] <= OUT or is_doubtful(player) if player else name in names
 
 
 def movers(old, new, side, skip):
@@ -85,11 +94,13 @@ def changes(old, new):
         if not lost and not back:
             continue
         lost.sort(key=lambda p: -role(p)); back.sort(key=lambda p: -role(p))
+        unsure = [p for p in lost if p["id"] in b and is_doubtful(b[p["id"]])]
+        gone = [p for p in lost if p not in unsure]
         names = lambda ps: ", ".join(p["name"] for p in ps[:3]) + (f" and {len(ps) - 3} more" if len(ps) > 3 else "")
-        title = f"{m[side]['abbr']}: " + "; ".join([f"{names(lost)} out"] * bool(lost) + [f"{names(back)} back in"] * bool(back))
+        title = f"{m[side]['abbr']}: " + "; ".join([f"{names(gone)} out"] * bool(gone) + [f"{names(unsure)} doubtful"] * bool(unsure) + [f"{names(back)} back in"] * bool(back))
         said = [f"{p['name']} was projected for {s}." for p in lost[:1] if (s := main_stat(p))] + [f"{p['name']} is projected for {s}." for p in back[:1] if (s := main_stat(p))]
         said.append("Biggest changes: " + ", ".join(f"{n} {x:.0f} to {y:.0f} {NAMES[s]}" for n, s, x, y in moved[:3]) + "." if moved else "No teammate's projection moved much.")
-        key = "|".join([m["game"], side] + sorted(f"{p['id']}-out" for p in lost) + sorted(f"{p['id']}-in" for p in back))
+        key = "|".join([m["game"], side] + sorted(f"{p['id']}-{'doubtful' if p in unsure else 'out'}" for p in lost) + sorted(f"{p['id']}-in" for p in back))
         out.append({"id": key, "at": m["as_of"], "league": m.get("league", "nfl"), "game": m["game"], "kickoff": m["kickoff"], "title": title, "body": f"{m['away']['abbr']} at {m['home']['abbr']}. " + " ".join(said)})
     return out
 

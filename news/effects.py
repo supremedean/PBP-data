@@ -7,7 +7,7 @@ import json
 import traceback
 from datetime import datetime
 
-from phone.news import LEAST, UNITS, is_out, mean, role, ruled_out
+from phone.news import LEAST, UNITS, GONE, OUT, is_doubtful, mean, role, ruled_out
 from sim.timeutil import UTC, utc
 
 from . import changes as news
@@ -22,21 +22,32 @@ def summary(main, league):
             "players": {p["id"]: {"name": p["name"], "team": m[p["team"]]["abbr"], "p": p["p_play"], "stats": {s: p["stats"][s]["mean"] for s in STATS[league] if s in p["stats"]}} for p in main["players"]}}
 
 
+def level(player, name, names):
+    """What a file took one player for. Its own word comes first: a doubtful player's chance is about the same as an absent one's."""
+    word = str((player or {}).get("status") or "").lower()
+    if word.startswith("out") and player["p_play"] > GONE:      # due back by this game
+        return "doubtful" if is_doubtful(player) else "questionable"
+    for start, found in (("out", "out"), ("doubtful", "doubtful"), ("questionable", "questionable"), ("day-to-day", "questionable"), ("probable", "active")):
+        if word.startswith(start):
+            return found
+    return "out" if (player["p_play"] <= OUT if player else name in names) else "active"
+
+
 def seen_in_files(old, new):
-    """Players who went out or came back between two files, for runs that read ESPN before the collector did."""
+    """Players who went out or doubtful, or came back, between two files, for runs that read ESPN before the collector did."""
     out = []
     for side in ("away", "home"):
         a, b = ({p["id"]: p for p in f["players"] if p["team"] == side} for f in (old, new))
         gone_now, gone_before = ({news.plain(n) for n in ruled_out(f, side)} for f in (new, old))
         for i in a.keys() | b.keys():
             p = a.get(i) or b[i]
-            now, before = is_out(b.get(i), news.plain(p["name"]), gone_now), is_out(a.get(i), news.plain(p["name"]), gone_before)
-            if now != before and role(p):
+            to, was = level(b.get(i), news.plain(p["name"]), gone_now), level(a.get(i), news.plain(p["name"]), gone_before)
+            if to != was and max(news.RANK[to], news.RANK[was]) >= 2 and role(p):
                 # A healthy quarterback who loses or gets the job is neither out nor back.
-                bench = p["pos"] == "QB" and not {news.plain(p["name"])} & (gone_now | gone_before)
-                was, to = ("starting", "backup") if bench else ("active", "out")
-                out.append({"id": f"{i}-{'out' if now else 'active'}-{new['meta']['as_of']}", "seen": new["meta"]["as_of"], "at": new["meta"]["as_of"], "player": i, "name": p["name"], "team": new["meta"][side]["abbr"], "pos": p["pos"],
-                            "from": was if now else to, "to": to if now else was, "status": {"active": "Active", "out": "Out", "starting": "Starting", "backup": "Backup"}[to if now else was], "injury": "", "by": "the simulator's own read of ESPN", "url": None, "confirmed": False})
+                if p["pos"] == "QB" and {was, to} == {"active", "out"} and not {news.plain(p["name"])} & (gone_now | gone_before):
+                    was, to = ("starting" if x == "active" else "backup" for x in (was, to))
+                out.append({"id": f"{i}-{to}-{new['meta']['as_of']}", "seen": new["meta"]["as_of"], "at": new["meta"]["as_of"], "player": i, "name": p["name"], "team": new["meta"][side]["abbr"], "pos": p["pos"],
+                            "from": was, "to": to, "status": to.capitalize(), "injury": "", "by": "the simulator's own read of ESPN", "url": None, "confirmed": False})
     return out
 
 

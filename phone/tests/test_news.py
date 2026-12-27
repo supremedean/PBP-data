@@ -70,3 +70,9 @@ def test_note_writes_once_and_never_raises(tmp_path):
     assert json.loads((home / "nfl.json").read_text())["alerts"] == [], "old notes go"
     (fresh / "g.json").write_text("broken")
     assert news.note("nfl", rows, fresh, site, home, at) == 0
+
+
+def test_a_doubtful_player_is_not_announced_as_out():
+    new = after(lambda ps: [{**ps[0], "p_play": .2, "status": "Doubtful (left ankle)"}, *ps[1:]])
+    (a,) = news.changes(BEFORE, new)
+    assert a["title"] == "CHI: Star doubtful" and "-doubtful" in a["id"]

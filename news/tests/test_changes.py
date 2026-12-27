@@ -236,3 +236,17 @@ def test_a_benched_quarterback_is_not_called_out(site):
     hurt = main([qb("2", "New Arm", 1., 220.)], AT, [("Old Arm", {})])
     _, doc, _ = record(site, old, hurt, [])
     assert ("Old Arm", "active", "out") in {(c["name"], c["from"], c["to"]) for c in doc["updates"][-1]["why"]}
+
+
+def test_a_doubtful_player_is_called_doubtful_not_out(site):
+    """2026-12-27: a chance of 20% read as out, so Wembanyama was listed as out, and Embiid at 35% as available."""
+    man = lambda p, status: {**player("7", "Star Man", p=p, pos="C"), "minutes": {"projected": 33}, "status": status}
+    ask = lambda a, b, out=(): [(c["from"], c["to"]) for c in effects.seen_in_files(main([a] if a else [], AT - minutes(60), out if not a else ()), main([b] if b else [], AT, out if not b else ()))]
+    gone = [("Star Man", {"minutes": 33.})]
+    assert ask(man(.6, "Day-To-Day (knee)"), man(.2, "Doubtful (knee)")) == ask(man(.6, "Questionable"), man(.204, "Doubtful")) == [("questionable", "doubtful")]
+    assert ask(None, man(.35, "Questionable (ankle)"), gone) == [("out", "questionable")]
+    assert ask(man(.2, "Doubtful (knee)"), None, gone) == [("doubtful", "out")]
+    assert ask(man(1., None), man(.55, "Questionable")) == [] and ask(man(.2, "Doubtful"), man(.204, "Doubtful")) == []
+    # Listed as out but due back by this game: he is still among the players, with a chance.
+    assert ask(man(1., None), man(.66, "Out (right hamstring)")) == [] and ask(man(1., None), man(.08, "Out (left hip)")) == [("active", "doubtful")]
+    assert ask(man(1., None), man(0., "Out (left hip)")) == [("active", "out")]

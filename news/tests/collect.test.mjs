@@ -6,7 +6,7 @@ import path from "node:path";
 import http from "node:http";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { addNotes, due, nap, pause, pressing, write } from "../collect.mjs";
+import { addNotes, due, listed, nap, pause, pressing, watched, write } from "../collect.mjs";
 import { boards, compare } from "../clock.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), COLLECT = path.join(here, "../collect.mjs");
@@ -198,4 +198,22 @@ test("a note about tonight is kept with what it changed, once", () => {
   // The same player is then ruled out for the same game.
   const later = { 4: p("out", "out") };
   assert.deepEqual(addNotes(later, now, NOW).map(x => [x.note.from, x.note.to]), [["questionable", "out"]]);
+});
+
+test("a changed injury list ends the wait, an unchanged or broken one doesn't", async () => {
+  const soon = new Date(Date.now() + 20 * 36e5).toISOString(), far = new Date(Date.now() + 30 * 36e5).toISOString();
+  const sched = { nba: { games: [{ startUtc: soon, statusName: "STATUS_SCHEDULED" }] }, nfl: { games: [{ startUtc: far, statusName: "STATUS_SCHEDULED" }] } };
+  assert.deepEqual(watched(sched, Date.now()), ["nba"]);
+  const list = (status, comment = "") => JSON.stringify({ injuries: [{ injuries: [{ status, date: "2026-12-26T16:00Z", shortComment: comment, athlete: { id: "7", displayName: "Al Able" } }] }] });
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "list-")), was = globalThis.fetch, last = {};
+  const wait = async body => { globalThis.fetch = async () => ({ ok: true, text: async () => body }); const t = Date.now(); await pause(1300, sched, last, out); return Date.now() - t; };
+  try {
+    assert.ok(await wait(list("Out")) > 250, "the first look has nothing to compare with");
+    assert.ok(await wait(list("Out")) > 250);
+    assert.ok(await wait(list("Questionable")) < 250);
+    assert.ok(await wait(list("Questionable", "Able (knee) is doubtful for Sunday's game.")) < 250, "a new note counts");
+    assert.ok(await wait('{"message":"no"}') > 250);
+    assert.ok(await wait(list("Active")) < 250);
+    assert.equal(listed({ 7: { level: "active", status: "Active" } }), "[]");
+  } finally { globalThis.fetch = was; fs.rmSync(out, { recursive: true, force: true }); }
 });
