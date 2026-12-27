@@ -3,7 +3,7 @@ import json
 
 import numpy as np
 
-from ..calibrate import distribution, trust as belief
+from ..calibrate import distribution, quarterback, trust as belief
 from . import scenarios, stats as st
 
 SCHEMA = 1
@@ -95,7 +95,7 @@ def build(log, sims, players, meta, lines=None, snaps=None, stages=(), steps=(),
     for w in ("home", "away"):
         if not any(p["team"] == w and p["pos"] == "QB" for p in players):
             raise ValueError(f"{meta['game']}: the {w} team has no quarterback, so its roster is probably not out yet")
-    stats, team, quarters = st.player_stats(log, sims, len(players), snaps), st.team_stats(log, sims), st.period_points(log, sims)
+    stats, team, quarters = quarterback.correct(st.player_stats(log, sims, len(players), snaps), players), st.team_stats(log, sims), st.period_points(log, sims)
     score = quarters.sum(1)
     margin, total = score[0] - score[1], score.sum(0)
     market = meta.get("market") or {}

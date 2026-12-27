@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from ..calibrate import quarterback
 from ..engine.cast import SLOTS, box_score, distributions
 from ..engine.game import Game
 from ..ingest.store import Store
@@ -64,8 +65,14 @@ def week(job):
         s = models.prepare(view, [games[j] for j in now], sims, season * 1000 + number, use_market, steady)
         cast, play = s.cast, Game(models.league, sims * n, season * 1000 + number, shifts=s.shifts, cast=s.cast)
         box = box_score(play, play.play())
-        chances.append(distributions(cast, box, s.named, view.at))
         usual = averages(finished(store, view), season)
+        known = quarterback.factors(usual)
+        for g in range(n):
+            for side in (0, 1):
+                if (k := known.get(cast.players[g][side][0]["gsis_id"], 1)) != 1:   # the starting quarterback, as on the site
+                    here = (side, 0, slice(g * sims, (g + 1) * sims))
+                    box["rush_yards"][here] = quarterback.scale(box["rush_yards"][here], k)
+        chances.append(distributions(cast, box, s.named, view.at))
         rows, where = [], []
         for g, j in enumerate(now):
             score = play.score[:, g * sims:(g + 1) * sims]

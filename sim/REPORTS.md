@@ -1555,3 +1555,23 @@ ESPN has lines for NFL props but no prices. `sim/prices.py` buys them from The O
 - **Matching.** A price shows only when it is for the line we show. ESPN has no interception lines, so those come from the same source.
 - **Unchanged.** The simulation, the correction and which picks make a list. Interceptions with a line are now pulled toward it like the rest of their group. Having prices isn't evidence of an edge.
 - **Off switch.** Set the repository variable `PROP_PRICES` to `false`.
+
+## Quarterbacks' rushing yards
+
+Quarterbacks came out 2 to 3 yards too high in 2021 to 2023, 2024 to 2025 and 2026, most for those who rarely run: a pocket passer's few called runs gain about 1 yard, and the
+engine gave them about 4.
+
+- **In the engine: missed, not shipped.** A starting value for each quarterback's called runs that depends on how often they are called, fitted on 2021 to 2023 and replayed on the even
+  weeks of 2024 to 2026 without a line: CRPS +0.25%, 0.8 standard errors, and worse in 2025.
+- **After the simulation: ships** (`sim/calibrate/quarterback.py`). His yards times a factor that goes from 0.60 at 5 usual yards to 0.90 at 14 and 1.05 at 25.
+
+| Rushing yards, starting quarterbacks | Games | CRPS | Standard errors |
+|---|---|---|---|
+| 2021 to 2023 (fitted) | 1,470 | -2.5% | 5.3 |
+| 2024 to 2026 | 1,376 | -1.7% | 3.7 |
+| 2026 | 406 | -2.5% | 3.0 |
+| 2026 from Tuesday's news without a line, as our openers are made | 392 | -2.8% | 3.3 |
+| 2026 after the correction toward the book's line, as the site shows it | 399 | -0.3% | 0.8 |
+
+So it helps our openers and players without a line. With a line, the site's numbers barely change, because the line already did this work. The three bands behind the factors were chosen
+after seeing all years; the straight lines between them were not tried on other shapes. Longest runs were left alone: with a line they got no better.
