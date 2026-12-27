@@ -182,6 +182,11 @@ def test_a_note_says_which_game_it_is_about(text, want):
     assert feed.said(text, "2026-12-27T02:16Z") == want          # still Saturday evening in the East
 
 
+def test_a_note_after_midnight_is_about_the_game_just_played():
+    assert feed.said("Garland (ankle) is listed as out for Saturday's game versus Memphis.", "2026-12-27T06:01Z") == ("out", "2026-12-26")
+    assert feed.said("He is questionable for Friday's game.", "2026-12-27T17:00Z") == ("questionable", "2027-01-01")
+
+
 def test_the_note_about_this_game_beats_the_general_status(monkeypatch):
     names, tip = {i: (f"P{i}", "G") for i in range(1, 12)}, AT.astimezone(feed.EASTERN).date().isoformat()
     monkeypatch.setattr(feed, "squad", lambda t: names)

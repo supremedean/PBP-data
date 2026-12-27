@@ -138,7 +138,8 @@ def finished(at, known, back=4):
 # ---- who is available
 
 def said(text, dated):
-    """("questionable", "2026-12-27") from "is listed as questionable for Sunday's game", or None. The day is the first one from the note's own date on.
+    """("questionable", "2026-12-27") from "is listed as questionable for Sunday's game", or None. The day is the first one from the eve of the note's own date on,
+    because notes on last night's game come after midnight too.
 
     ESPN's status often says only "Out" or "Day-To-Day", with a guessed return date, while its note has the team's report for one game."""
     text = (text or "").replace("\u2019", "'")
@@ -146,7 +147,7 @@ def said(text, dated):
     if not found or not dated or CLEARED.search(text):
         return None
     day = datetime.fromisoformat(dated.replace("Z", "+00:00")).astimezone(EASTERN).date()
-    return WORDS[found[1].lower()], (day + timedelta(days=(DAYS.index(found[2].lower()) - day.weekday()) % 7)).isoformat()
+    return WORDS[found[1].lower()], (day + timedelta(days=(DAYS.index(found[2].lower()) - day.weekday() + 1) % 7 - 1)).isoformat()
 
 
 def injuries():
