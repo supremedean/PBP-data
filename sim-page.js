@@ -4,7 +4,7 @@ const SimPage = (() => {
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   // Bets are named in odds.js, for the whole site. The rest are numbers nobody bets on here.
   const Prices = typeof Odds === "undefined" ? require("./odds.js") : Odds;
-  const STAT = { ...Prices.NAMES, TGT: "Targets", SNAPS: "Snaps", PLAYS: "Plays", SACK: "Sacks Taken", TO: "Turnovers", FD: "First Downs", MIN: "Minutes", "3PA": "3-Point Attempts", FGA: "Field Goal Attempts", FTM: "Free Throws", FTA: "Free Throw Attempts" };
+  const STAT = { ...Prices.NAMES, TGT: "Targets", SNAPS: "Snaps", PLAYS: "Plays", SACK: "Sacks Taken", TO: "Turnovers", FD: "First Downs", MIN: "Minutes", "3PA": "3-Point Attempts", FGA: "Field Goal Attempts", FTM: "Free Throws", FTA: "Free Throw Attempts", LONGPASS: "Longest Completion", PASSRUSHY: "Pass + Rush Yards", RUSHRECY: "Rush + Rec Yards" };
   const label = s => STAT[s], small = s => s === "TD" ? "Touchdowns" : Prices.SHORT[s] || STAT[s];
   const SIDES = ["home", "away"], SMALL = ["TD", "PASSTD", "RUSHTD", "RECTD", "INT", "FGM"], isNba = m => m.league === "nba";
   const sum = l => l.reduce((a, b) => a + b, 0), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -44,7 +44,7 @@ const SimPage = (() => {
   }
 
   // ---------- time ----------
-  const when = (iso, date = true) => new Intl.DateTimeFormat(undefined, { ...(date ? { weekday: "short", month: "short", day: "numeric" } : {}), hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(iso));
+  const when = (iso, date = true) => new Intl.DateTimeFormat(undefined, { ...(date ? { weekday: "short", month: "short", day: "numeric" } : {}), hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone: "America/New_York" }).format(new Date(iso));
   const day = iso => new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(iso + "T12:00:00Z"));
 
   // ---------- replay ----------
@@ -1105,6 +1105,9 @@ const SimPage = (() => {
 
   // ---------- the prop board ----------
   // Every priced prop on coming games, both leagues together (Dean's pick of design B, 2026-12-26). Rows come from against().
+  // The books a person can use, kept on this device. Empty means all of them.
+  const myBooks = () => { try { return new Set(JSON.parse(localStorage.getItem("pbp-books")) || []); } catch { return new Set(); } };
+  const keepBooks = keys => { try { keys.length ? localStorage.setItem("pbp-books", JSON.stringify(keys)) : localStorage.removeItem("pbp-books"); } catch {} };
   async function boardHtml() {
     const want = st.bl || (st.league === "nba" ? "nba" : "all"), preset = st.preset || "edges", now = Date.now(), all = [], costs = new Map(), days = [];
     let failed = 0, sample = false;
@@ -1127,28 +1130,39 @@ const SimPage = (() => {
     const stats = [...new Set(["nfl", "nba"].filter(lg => all.some(d => leagueOf(d.meta) === lg)).flatMap(lg => PROPS[lg]))], stat = stats.includes(st.prop) ? st.prop : null;
     const only = all.some(d => d.meta.game === st.only) ? st.only : "all", shown = all.filter(d => only === "all" || d.meta.game === only);
     // With one stat picked, only the games of the league that has it are asked, so the other league's players aren't looked up.
-    const every = preset === "edges" ? against(stat ? shown.filter(d => PROPS[leagueOf(d.meta)].includes(stat)) : shown, stat, costs, now, false, holds) : against(stat ? shown.filter(d => PROPS[leagueOf(d.meta)].includes(stat)) : shown, stat, costs, now, true, holds);
+    const names = new Map([["draftkings", "DraftKings"]]);
+    for (const c of costs.values()) for (const k of Object.keys(c.books || {})) names.set(k, bookName(c, k));
+    const mine = new Set([...myBooks()].filter(k => names.has(k))), ok = new Set([...mine].map(k => names.get(k)));
+    // Only my books' prices go in. A row left with DraftKings' saved price is dropped when DraftKings isn't one of them.
+    const usable = !mine.size ? costs : new Map([...costs].map(([game, c]) => [game, { ...c, players: Object.fromEntries(Object.entries(c.players || {}).map(([id, s]) => [id, Object.fromEntries(Object.entries(s).map(([k, rows]) => [k, rows.filter(r => mine.has(r[0]))]))])) }]));
+    const asked = stat ? shown.filter(d => PROPS[leagueOf(d.meta)].includes(stat)) : shown;
+    const every = against(asked, stat, usable, now, preset !== "edges", holds).filter(r => !mine.size || ok.has(r.book));
     const hits = r => { const last = log ? log(leagueOf(r.d.meta), r.p.name, r.d.meta[r.p.team].abbr, r.stat).slice(0, 10) : []; return last.length ? { n: last.filter(v => r.side === "over" ? v > r.line : v < r.line).length, of: last.length } : null; };
     const recent = new Map(every.map(r => [r, hits(r)])), rate = r => recent.get(r) && recent.get(r).of >= 5 ? recent.get(r).n / recent.get(r).of : -1;
-    const sort = preset === "hot" ? "hit" : st.sort, by = { edge: r => r.edge, hit: rate, gap: r => Math.abs(ownOf(r.x).mean - r.line) / (r.line || 1) };
+    const middle = r => ownOf(r.x).q?.[2] ?? ownOf(r.x).mean;
+    const sort = preset === "hot" ? "hit" : st.sort, by = { edge: r => r.edge, hit: rate, gap: r => Math.abs(middle(r) - r.line) / (r.line || 1) };
     const list = [...every].sort((a, b) => by[sort](b) - by[sort](a) || b.edge - a.edge), count = st.bn || 40;
     const head = (k, t) => `<th scope="col" aria-sort="${sort === k ? "descending" : "none"}">${preset === "hot" ? t : `<button type="button" data-sort="${k}">${t}${sort === k ? " ▾" : ""}</button>`}</th>`;
     const percent = v => `${Math.round(v * 100) > 0 ? "+" : Math.round(v * 100) < 0 ? "−" : ""}${Math.abs(Math.round(v * 100))}%`;
     const row = r => {
       const m = r.d.meta, key = `${m.game}|${r.p.id}|${r.stat}`, open = st.row === key, hit = recent.get(r), other = m[r.p.team === "home" ? "away" : "home"].abbr;
-      const books = open ? booksFor(costs.get(m.game), r.p.id, r.stat).filter(b => b.line === r.line && isPrice(b[r.side])) : [];
-      return `<tr><th scope="row"><button type="button" class="smName" data-player="${esc(r.p.id)}" data-stat="${esc(r.stat)}" data-in="${esc(m.game)}" data-lg="${leagueOf(m)}">${esc(r.p.name)}</button><small>${esc(m[r.p.team].abbr)} v ${esc(other)} · ${esc(small(r.stat))}${r.p.p_play < .97 ? ` · ${pct(r.p.p_play)} to play` : ""}</small></th><td><b>${num(ownOf(r.x).mean)}</b><small>${r.side === "over" ? "Over" : "Under"} ${r.line}</small></td><td class="smHits"><b>${hit ? `${hit.n}/${hit.of}` : "—"}</b></td><td><button type="button" class="smAll" data-row="${esc(key)}" aria-expanded="${open}"><span class="smTake"><b>${odds(r.price)}</b><em${r.edge >= .005 ? ' class="up"' : ""}>${percent(r.edge)}</em></span><small>${esc(r.book)}</small></button></td></tr>${open ? `<tr class="smMore"><td colspan="4">${books.length ? books.map(b => `<span>${esc(b.book)} <b>${odds(b[r.side])}</b></span>`).join("") : "<span>Only DraftKings has this line right now.</span>"}</td></tr>` : ""}`;
+      const books = open ? booksFor(usable.get(m.game), r.p.id, r.stat).filter(b => b.line === r.line && isPrice(b[r.side])) : [];
+      return `<tr><th scope="row"><button type="button" class="smName" data-player="${esc(r.p.id)}" data-stat="${esc(r.stat)}" data-in="${esc(m.game)}" data-lg="${leagueOf(m)}">${esc(r.p.name)}</button><small>${esc(m[r.p.team].abbr)} v ${esc(other)} · ${esc(small(r.stat))}${r.p.p_play < .97 ? ` · ${pct(r.p.p_play)} to play` : ""}</small></th><td><b>${num(middle(r), Number.isInteger(middle(r)) ? 0 : 1)}</b><small>${r.side === "over" ? "Over" : "Under"} ${r.line}</small></td><td class="smHits"><b>${hit && hit.of >= 5 ? `${hit.n}/${hit.of}` : "—"}</b></td><td><button type="button" class="smAll" data-row="${esc(key)}" aria-expanded="${open}"><span class="smTake"><b>${odds(r.price)}</b><em${r.edge >= .005 ? ' class="up"' : ""}>${percent(r.edge)}</em></span><small>${esc(r.book)}</small></button></td></tr>${open ? `<tr class="smMore"><td colspan="4">${books.length ? books.map(b => `<span>${esc(b.book)} <b>${odds(b[r.side])}</b></span>`).join("") : "<span>Only DraftKings has this line right now.</span>"}</td></tr>` : ""}`;
     };
     const chip = (attr, value, now, text) => `<button type="button" data-${attr}="${value}" aria-pressed="${value === now}">${text}</button>`;
     const presets = `<div class="smChips" role="group" aria-label="Board">${[["edges", "Best edges"], ["all", "All props"]].map(([k, t]) => chip("preset", k, preset, t)).join("")}<button type="button" data-top="openers">Us vs openers</button>${chip("preset", "hot", preset, "Hot streaks")}</div>`;
     const choose = (name, label_, now, any, options) => `<select data-choose="${name}" aria-label="${label_}"><option value="all">${any}</option>${options.map(([v, t]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
     const filters = `<div class="smChips smFilters" role="group" aria-label="Filters">${[["all", "All"], ["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => chip("bl", k, want, t)).join("")}${choose("prop", "Stat", stat, "Every stat", stats.map(s => [s, label(s)]))}${choose("only", "Game", only, "Every game", all.map(d => [d.meta.game, `${d.meta.away.abbr} at ${d.meta.home.abbr}`]))}</div>`;
+    const mineRow = names.size > 1 ? `<details class="smMine" data-fold="mine"${st.open.has("mine") ? " open" : ""}><summary>My books: ${mine.size ? `${mine.size} of ${names.size}` : "all"}</summary><fieldset><legend class="smSr">Books you can use</legend>${[...names].sort((a, b) => a[1].localeCompare(b[1])).map(([k, t]) => `<label><input type="checkbox" data-book="${esc(k)}"${mine.has(k) ? " checked" : ""}> ${esc(t)}</label>`).join("")}</fieldset><p class="smNote">Tick the books you can bet at. Prices and edges then use only those. Tick none to use all.</p></details>` : "";
+    // How old the numbers are, up where the rows are read.
+    const runs = all.map(d => d.meta.as_of).sort(), reads = [...costs.values()].map(c => c.at).sort();
+    const age = runs.length ? `<p class="smAge${now - Date.parse(runs[0]) > 432e5 ? " old" : ""}">Oldest sim run ${esc(when(runs[0]))}${reads.length ? ` · prices read ${esc(when(reads[0], false))}` : ""}</p>` : "";
     // A run made before the books posted player lines has nothing to compare.
     const bare = days.map(([lg]) => lg).filter(lg => !all.some(d => leagueOf(d.meta) === lg && d.players.some(p => Object.values(p.stats).some(x => x.line)))).map(lg => lg.toUpperCase());
     const unlined = bare.length ? `<p class="smNote">Our latest ${bare.join(" and ")} simulations have no player lines yet, so there are no ${bare.join(" or ")} rows yet. Player lines usually arrive the morning of the game.</p>` : "";
-    const times = all.map(d => d.meta.as_of).sort(), foot = all.length ? `<p class="smFoot">${days.sort((a, b) => b[0].localeCompare(a[0])).map(([lg, day]) => `${lg.toUpperCase()} ${esc(dayName(day))}`).join(" · ")} · oldest run ${esc(when(times[0]))}</p>` : "";
-    const table = list.length ? `<table class="smPlays smVs smBoard smProps"><thead><tr><th scope="col">Player</th>${head("gap", "Sim / line")}${head("hit", "Last 10")}${head("edge", "Price / edge")}</tr></thead><tbody>${list.slice(0, count).map(row).join("")}</tbody></table>${list.length > count ? `<button type="button" class="smBack" data-board="${count + 40}">Show more (${list.length - count} left)</button>` : ""}` : `<p class="smNote">${!all.length ? failed ? "Couldn't load the board. Check your connection and reload." : "No coming games are simulated right now." : preset === "edges" ? "No price is better than our numbers right now." : shown.every(d => holds.has(d.meta.game)) ? "Nothing to show until then." : "No priced props for this choice right now."}</p>`;
-    const html = `<h1 class="smSr">Prop board</h1>${presets}${filters}${failed && all.length ? `<p class="smAlert">Some games couldn't be loaded, so their players are missing.</p>` : ""}${unlined}<section class="smCard wide">${heldNote(shown, holds)}${table}<p class="smNote">Tap a price for every book. <b>Edge</b> is our chance for that side minus the price's, and hasn't been shown to win. <b>Last 10</b> is how often the player landed on that side; a few games say little. <b>Sim</b> is the simulator's average before it leans on the book. A few big games pull an average up, so it can sit above a line that goes under more often.</p>${foot}</section><p class="smMoreLinks"><button type="button" class="smBack" data-top="matchups">Matchups</button><button type="button" class="smBack" data-top="lists">Projected leaders and past results</button></p>`;
+    const foot = all.length ? `<p class="smFoot">${days.sort((a, b) => b[0].localeCompare(a[0])).map(([lg, day]) => `${lg.toUpperCase()} ${esc(dayName(day))}`).join(" · ")}</p>` : "";
+    const table = list.length ? `<table class="smPlays smVs smBoard smProps"><thead><tr><th scope="col">Player</th>${head("gap", "Middle / line")}${head("hit", "Last 10")}${head("edge", "Price / edge")}</tr></thead><tbody>${list.slice(0, count).map(row).join("")}</tbody></table>${list.length > count ? `<button type="button" class="smBack" data-board="${count + 40}">Show more (${list.length - count} left)</button>` : ""}` : `<p class="smNote">${!all.length ? failed ? "Couldn't load the board. Check your connection and reload." : "No coming games are simulated right now." : preset === "edges" ? "No price is better than our numbers right now." : shown.every(d => holds.has(d.meta.game)) ? "Nothing to show until then." : "No priced props for this choice right now."}</p>`;
+    const html = `<h1 class="smSr">Prop board</h1>${presets}${filters}${mineRow}${age}${failed && all.length ? `<p class="smAlert">Some games couldn't be loaded, so their players are missing.</p>` : ""}${unlined}<section class="smCard wide">${heldNote(shown, holds)}${table}<p class="smNote">Tap a price for every book. <b>Edge</b> is our chance for that side minus the price's, and hasn't been shown to win. <b>Last 10</b> is how often the player landed on that side, shown from five games up. <b>Middle</b> is the simulator's middle result before it leans on the book: half the sims land above it and half below.</p>${foot}</section><p class="smMoreLinks"><button type="button" class="smBack" data-top="matchups">Matchups</button><button type="button" class="smBack" data-top="lists">Projected leaders and past results</button></p>`;
     return { html, sample };
   }
 
@@ -1328,7 +1342,7 @@ const SimPage = (() => {
     const table = `<table class="smPlays opBooks"><thead><tr><th scope="col">${money ? "Book" : `Book · ${esc(opSide(r, side))}`}</th><th scope="col">Opened</th><th scope="col">${started ? "Closed" : "Now"}</th></tr></thead><tbody>${r.books.sort((a, b) => Math.abs(b.diff ?? 0) - Math.abs(a.diff ?? 0)).map(b => `<tr><th scope="row">${esc(bookTitle(b.book))}${b.early ? "<small>up before ours</small>" : ""}</th><td>${each(b.open)}</td><td>${each(b.close)}</td></tr>`).join("")}</tbody></table>`;
     const bet = r.bet ? `<p class="smNote">Tracked bet: ${esc(opSide(r, r.bet[1]))} ${r.stat === "ML" ? "" : esc(opLine(r, r.bet[1], r.bet[2]))} at ${odds(r.bet[3])}, ${esc(bookTitle(r.bet[0]))}.${r.bet[9] == null ? "" : ` Corrected edge ${signedPct(r.bet[9])}, raw ${signedPct(r.bet[7])}.`}</p>` : "";
     const done = r.result == null ? "" : `<p class="smNote">Result: <b>${esc(r.result === "void" ? "didn't play" : r.stat === "SPREAD" || r.stat === "ML" ? r.result === 0 ? "tie" : `${opTeam(g, r.result > 0 ? "over" : "under")} by ${Math.abs(r.result)}` : r.result)}</b></p>`;
-    return `<details class="opRow" data-fold="op-${esc(`${g.game}-${r.player || ""}-${r.stat}`)}"><summary><span class="opName"><b>${esc(name)}</b><small>${esc(under)}${r.market ? "" : ` · ${esc(at)}`}${reworkedOf(g).length ? " · updated after news" : ""}</small></span>${cells}</summary>${table}<p class="smNote">${hasPrices(r) ? "Book prices are what each book offered." : "Book prices here have the book\'s margin taken out, so the real price is a bit worse."} Ours is our fair price for the same line.</p>${newsNote(r)}${bet}${done}</details>`;
+    return `<details class="opRow" data-fold="op-${esc(`${g.game}-${r.player || ""}-${r.stat}`)}"><summary><span class="opName"><b>${esc(name)}</b><small>${esc(under)}${r.market ? "" : ` · ${esc(at)}`}${reworkedOf(g).length ? " · updated after news" : ""}${view === "diff" && Math.abs(r.best.diff) >= .2 ? " · very large gap, check the news" : ""}</small></span>${cells}</summary>${table}<p class="smNote">${hasPrices(r) ? "Book prices are what each book offered." : "Book prices here have the book\'s margin taken out, so the real price is a bit worse."} Ours is our fair price for the same line.</p>${newsNote(r)}${bet}${done}</details>`;
   }
   // Our lines made again because of major news (openers/README.md): the changes that stand, and our first line for this row.
   const reworkedOf = g => (g.reworked || []).filter(c => !c.undone);
@@ -1363,9 +1377,13 @@ const SimPage = (() => {
   function openerList(games, view, filter, count, open, now = Date.now()) {
     let rows = openerRows(view === "diff" ? games.filter(g => Date.parse(g.kickoff) > now) : games).filter(r => filter === "game" ? r.market : filter === "props" ? !r.market : true);
     if (view === "moves") rows = rows.filter(r => r.move).sort((a, b) => b.move.size - a.move.size);
+    else {   // each player's biggest gap first, then everyone's second, so one player can't fill the top
+      const seen = new Map(), nth = new Map(rows.map(r => { const k = r.player || `${r.g.game}-${r.stat}`, n = seen.get(k) || 0; seen.set(k, n + 1); return [r, n]; }));
+      rows.sort((a, b) => nth.get(a) - nth.get(b));
+    }
     const chips = `<div class="smChips" role="group" aria-label="Lines shown">${[["all", "All"], ["game", "Game lines"], ["props", "Player props"]].map(([k, t]) => `<button type="button" data-opm="${k}" aria-pressed="${k === filter}">${t}</button>`).join("")}</div>`;
     const real = rows.some(hasPrices), head = view === "diff" ? ["Ours", "Book opened", "Gap"] : ["Ours", "Opened", "Latest"];
-    const lead = view === "diff" ? "The book openers furthest from ours, biggest gap first. Tap a line to see every book." : "Where the books started and finished, biggest move first. Once a game starts, latest is the close.";
+    const lead = view === "diff" ? "The book openers furthest from ours, biggest gap first, one line a player before anyone's second. Tap a line to see every book." : "Where the books started and finished, biggest move first. Once a game starts, latest is the close.";
     const list = rows.slice(0, count).map(r => opRow(r, view, now)).join("").replace(/data-fold="([^"]*)"/g, (m, k) => open?.has(k) ? `${m} open` : m);
     return `<section class="smCard wide"><p class="smLead">${lead}</p>${chips}${rows.length ? `<div class="opHead" aria-hidden="true"><span>Line</span>${head.map(t => `<span>${t}</span>`).join("")}</div>${list}${rows.length > count ? `<button type="button" class="smBack" data-more="${count + 25}">Show more (${rows.length - count} left)</button>` : ""}` : `<p class="smNote">${view === "diff" ? "No book has opened a line on a coming game yet." : "No lines to compare yet."}</p>`}<p class="smNote">${view === "diff" ? "<b>Gap</b> is our chance for that side at the book's line minus the book's own chance. " : ""}${view === "diff" && rows.some(r => opCorrected(r, r.best.open) != null) ? "<b>Corrected</b> shrinks that gap to what gaps like it have been worth in past games. It doesn't show a profit. " : ""}${real ? "" : "Book prices have the book's margin taken out for now. "}These aren't picks, and our openers haven't been shown to beat a sportsbook.</p></section>`;
   }
@@ -1412,7 +1430,7 @@ const SimPage = (() => {
   async function openersHtml() {
     const league = st.league, view = st.opv || "diff", get = path => openers ? openers(league, path) : Promise.resolve(null);
     const chips = `<div class="smChips" role="group" aria-label="Openers view">${[["diff", "Differences"], ["moves", "Open to close"], ["record", "Record"]].map(([k, t]) => `<button type="button" data-opv="${k}" aria-pressed="${k === view}">${t}</button>`).join("")}</div>`;
-    const top = note => titleHtml(`${league === "nba" ? "NBA" : "NFL"} Openers`, note) + chips, none = `<section class="smCard wide"><p class="smNote">No openers saved yet. Our ${league === "nba" ? "NBA" : "NFL"} lines show up here once the first ones are saved.</p></section>`;
+    const top = note => titleHtml(`${league === "nba" ? "NBA" : "NFL"} Openers`, note) + chips, none = `<section class="smCard wide"><p class="smNote">No openers saved yet. ${league === "nba" ? "Our NBA lines show up here once the first ones are saved." : "NFL lines are saved Tuesdays at 10 AM Eastern, so they show up here then."}</p></section>`;
     if (view === "record") {
       const [x, ix] = await Promise.all([get("record.json"), get("index.json")]);
       if (!x) return top("How our openers compare, game by game") + none;
@@ -1539,6 +1557,7 @@ const SimPage = (() => {
     else if (e.type !== "change") return;
     else if ("target" in d) go({ target: t.value }, false);
     else if ("record" in d) go({ record: t.value }, false);
+    else if ("book" in d) { const keys = myBooks(); t.checked ? keys.add(d.book) : keys.delete(d.book); keepBooks([...keys]); go({ row: null, bn: 40 }, false); }
     else if ("choose" in d) go({ [d.choose]: t.value }, false);
     else if ("speed" in d) { st.speed = +t.value; if (timer) run(); }
     else if (t.id === "smLine") { const v = parseFloat(t.value); go({ line: Number.isFinite(v) && v >= 0 ? Math.round(v * 2) / 2 : null }, false); }
