@@ -2788,7 +2788,7 @@ async function openNflWeekGame(meta, opts = {}) {
       week: meta.week,
       startUtc: meta.startUtc,
       feedStatus: comp.status?.type || data.header?.status?.type || null,
-      statusName: comp.status?.type?.name || meta.statusName || existing?.statusName,
+      statusName: liveName(comp.status?.type) || meta.statusName || existing?.statusName,
       statusText: comp.status?.type?.shortDetail || meta.statusText || existing?.statusText,
       venue: (data.gameInfo && data.gameInfo.venue && data.gameInfo.venue.fullName) || meta.venue || "",
       away,
@@ -3092,7 +3092,7 @@ async function openNbaDayGame(meta, opts = {}) {
       dateGroup: meta.date,
       startUtc: meta.startUtc,
       feedStatus: comp.status?.type || data.header?.status?.type || null,
-      statusName: comp.status?.type?.name || meta.statusName || existing?.statusName,
+      statusName: liveName(comp.status?.type) || meta.statusName || existing?.statusName,
       statusText: comp.status?.type?.shortDetail || meta.statusText || existing?.statusText,
       venue: (data.gameInfo && data.gameInfo.venue && data.gameInfo.venue.fullName) || meta.venue || "",
       away, home, missingWc, minByQ, playerTeams, plays,gamePeople:peopleFromBox(data),
@@ -3248,7 +3248,7 @@ async function openNhlDayGame(meta, opts = {}) {
       dateGroup: safeIso,
       startUtc: meta.startUtc,
       feedStatus: comp.status?.type || data.header?.status?.type || null,
-      statusName: comp.status?.type?.name || meta.statusName || existing?.statusName,
+      statusName: liveName(comp.status?.type) || meta.statusName || existing?.statusName,
       statusText: comp.status?.type?.shortDetail || meta.statusText || existing?.statusText,
       venue: (data.gameInfo && data.gameInfo.venue && data.gameInfo.venue.fullName) || meta.venue || "",
       away, home, missingWc, playerTeams, nhlBox, plays,gamePeople:peopleFromBox(data),
@@ -5590,6 +5590,8 @@ function updateLivePollButton() {
   document.getElementById("livePollLabel").textContent = !state.livePoll ? "Live: Off" : state.liveBusy ? "Updating…" : `Live: On, next in ${state.liveCountdown}s`;
 }
 
+// ESPN names a game in play several ways (in progress, halftime, end of period, delayed). The page knows one: in progress.
+const liveName=st=>st?.state==="in"?"STATUS_IN_PROGRESS":st?.name;
 function applyScoreUpdate(g,c){
  const st=c?.status?.type;
  if(!st?.name||g.statusName==="STATUS_FINAL"||!Array.isArray(c.competitors))return false;
@@ -5604,8 +5606,9 @@ function applyScoreUpdate(g,c){
   if(rec)patch[side].rec=rec;
  }
  const done=st.completed===true||st.name==="STATUS_FINAL";
- if(!done&&st.name!=="STATUS_IN_PROGRESS")return false;
- Object.assign(g,patch,{statusName:done?"STATUS_FINAL":st.name,statusText:st.shortDetail||st.detail||(done?"Final":"Live")});
+ const name=liveName(st);
+ if(!done&&name!=="STATUS_IN_PROGRESS")return false;
+ Object.assign(g,patch,{statusName:done?"STATUS_FINAL":name,statusText:st.shortDetail||st.detail||(done?"Final":"Live")});
  return true;
 }
 function publishResult(lg,id,comp){
@@ -5615,7 +5618,7 @@ function publishResult(lg,id,comp){
 const scorePending=new Map(),scoreChecked=new Map();
 async function syncScores(lg,games,force=false){
  const now=Date.now();
- const targets=games.filter(g=>g.statusName==="STATUS_IN_PROGRESS"||g.statusName==="STATUS_SCHEDULED"&&Date.parse(g.startUtc)<=now);
+ const targets=games.filter(g=>g.statusName==="STATUS_IN_PROGRESS"||/^STATUS_(SCHEDULED|HALFTIME|END_PERIOD)$/.test(g.statusName)&&Date.parse(g.startUtc)<=now);
  const dates=new Set(targets.map(g=>getEtIsoDate(g.startUtc)));
  for(const date of dates){
   const key=lg+date;
@@ -5698,7 +5701,7 @@ async function refreshCurrentScoreboardFromEspn() {
         if (!ev) return;
         const comp = ev.competitions && ev.competitions[0];
         if (!comp) return;
-        g.statusName = (ev.status && ev.status.type && ev.status.type.name) || g.statusName;
+        g.statusName = liveName(ev.status && ev.status.type) || g.statusName;
         g.statusText = (ev.status && ev.status.type && (ev.status.type.shortDetail || ev.status.type.detail)) || g.statusText;
         (comp.competitors || []).forEach(c => {
           const target = c.homeAway === "home" ? g.home : g.away;
@@ -5722,7 +5725,7 @@ async function refreshCurrentScoreboardFromEspn() {
         if (!ev) return;
         const comp = ev.competitions && ev.competitions[0];
         if (!comp) return;
-        g.statusName = (ev.status && ev.status.type && ev.status.type.name) || g.statusName;
+        g.statusName = liveName(ev.status && ev.status.type) || g.statusName;
         g.statusText = (ev.status && ev.status.type && (ev.status.type.shortDetail || ev.status.type.detail)) || g.statusText;
         (comp.competitors || []).forEach(c => {
           const target = c.homeAway === "home" ? g.home : g.away;
