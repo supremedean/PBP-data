@@ -5,7 +5,7 @@ deliberately does not reuse how the simulators read their inputs, so a fault the
 """
 import json
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from nba import feed
@@ -24,6 +24,7 @@ OUT = ("out", "injured reserve", "suspension")
 OUT_MOST, DOUBT_MOST, REGULAR = .25, .4, .5
 READ = timedelta(minutes=10)         # a run reads the injury page this long before its file is stamped, or less
 REGULAR_MINUTES = 20
+REPORT_OLD, REPORT_DUE = timedelta(hours=3), timedelta(hours=12)   # the NBA publishes every quarter hour; it matters on a game day
 SAME_TEAM = {"WSH": "WAS", "LAR": "LA"}
 
 
@@ -169,6 +170,17 @@ def nba_report(game, notes, hurt, report, day, at):
     return out
 
 
+def report_stopped(path, at):
+    """A sentence when the NBA's injury report we keep is missing or old, so that only ESPN's list is being used."""
+    try:
+        when = datetime.fromisoformat(json.loads(path.read_text(encoding="utf-8"))["at"].replace("Z", "+00:00"))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return "The NBA's injury report is not being read: there is no usable copy. Only ESPN's list is used."
+    if at - when > REPORT_OLD:
+        return f"The NBA's injury report has stopped updating: the newest copy is from {when.astimezone(EASTERN):%a %H:%M} Eastern. Only ESPN's list is used."
+    return None
+
+
 def nba_official(game, row):
     """Once the starters are marked, ESPN's game roster has dropped the inactives."""
     out = []
@@ -204,6 +216,9 @@ def problems(at, root=ROOT, ask=None):
         except Exception as e:
             out[f"lineups {league}"] = f"{league} lineups could not be checked: {type(e).__name__}."
             continue
+        if league == "NBA" and any(utc(r["kickoff"]) - at <= REPORT_DUE for r, _ in games):
+            if stopped := report_stopped(Path(root) / "data/news/nba-report.json", at):
+                out["lineups nba report"] = stopped
         for row, game in games:
             try:
                 day = utc(row["kickoff"]).astimezone(EASTERN).date().isoformat()

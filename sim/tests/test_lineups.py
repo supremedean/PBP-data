@@ -97,3 +97,12 @@ def test_the_nbas_report_stops_false_alarms_and_raises_its_own():
     notes = ["P1 is out but projected (90% to play)", "P9 may play but is projected as out", "P8 may play but is projected as out"]
     assert lineups.nba_report(game, notes, hurt, report, day, at) == ["P8 may play but is projected as out", "P2 is out in the NBA's report but projected (100% to play)"]
     assert lineups.nba_report(game, notes, hurt, {}, day, at) == notes
+
+
+def test_an_old_or_missing_nba_report_is_told(tmp_path):
+    at, path = utc("2026-12-27T18:00Z"), tmp_path / "r.json"
+    assert "no usable copy" in lineups.report_stopped(path, at)
+    path.write_text(json.dumps({"at": "2026-12-27T17:45:00Z"}))
+    assert lineups.report_stopped(path, at) is None
+    path.write_text(json.dumps({"at": "2026-12-27T14:00:00Z"}))
+    assert "stopped updating" in lineups.report_stopped(path, at)
