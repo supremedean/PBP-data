@@ -1,0 +1,214 @@
+"""Coming games whose published projection disagrees with ESPN's injury page and notes, the official inactives, or DraftKings' passer.
+
+The run watcher calls problems() and puts what it finds in the alert. This only reads: the published files, ESPN and data/props.json. It
+deliberately does not reuse how the simulators read their inputs, so a fault there shows here. Standard library only.
+"""
+import json
+import re
+from datetime import timedelta
+from pathlib import Path
+
+from nba import feed
+from news.changes import plain
+
+from .timeutil import EASTERN, utc
+
+ROOT = Path(__file__).resolve().parents[1]
+NFL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/"
+NFL_GAME = "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/{0}/competitions/{0}"
+AHEAD = timedelta(hours=30)       # only each team's next game, and only when it is this close
+GRACE = timedelta(minutes=30)     # news newer than the projection gets this long to start a rerun
+SHEET = {"nfl": timedelta(minutes=75), "nba": timedelta(minutes=20)}   # from here the official lists are looked at
+OUT = ("out", "injured reserve", "suspension")
+# The most a projection may give a player to play, by what is said of him, and what makes one a regular for the official list.
+OUT_MOST, DOUBT_MOST, REGULAR = .25, .4, .5
+READ = timedelta(minutes=10)         # a run reads the injury page this long before its file is stamped, or less
+REGULAR_MINUTES = 20
+SAME_TEAM = {"WSH": "WAS", "LAR": "LA"}
+
+
+def coming(folder, at):
+    """(index row, game file) for each team's next game, if it starts soon."""
+    seen, out = set(), []
+    for row in sorted(json.loads((folder / "index.json").read_text(encoding="utf-8"))["games"], key=lambda r: r["kickoff"]):
+        tip = utc(row["kickoff"])
+        if tip <= at or tip - at > AHEAD:
+            continue
+        sides = {row["home"]["abbr"], row["away"]["abbr"]}
+        if sides & seen:
+            continue
+        seen |= sides
+        out.append((row, json.loads((folder / row["file"]).read_text(encoding="utf-8"))))
+    return out
+
+
+def injury_page(answer):
+    """{ESPN id: {"name", "team", "status", "at", "note"}} from ESPN's injury page."""
+    out = {}
+    for t in answer.get("injuries", []):
+        for i in t.get("injuries", []):
+            found = re.search(r"/id/(\d+)", " ".join(x.get("href", "") for x in i["athlete"].get("links", [])))
+            if found:
+                out[int(found[1])] = {"name": i["athlete"].get("displayName"), "team": t.get("displayName"), "status": (i.get("status") or "").lower(),
+                                      "at": i.get("date"), "note": i.get("shortComment"), "back": (i.get("details") or {}).get("returnDate")}
+    return out
+
+
+def fresh(entry, as_of, at):
+    """Whether this news is too new to hold against a projection made before it."""
+    return bool(entry.get("at")) and utc(entry["at"]) > as_of - READ and at - utc(entry["at"]) < GRACE
+
+
+def level(entry, day, notes=True):
+    """What is said of a player for the game on `day`: the note's word when it is about that day, else the status. None when he may well play.
+
+    A note on a healthy player is often about a teammate ("Tucker starts after Irving was ruled out for Sunday"), so it counts only when
+    ESPN lists the player himself. NFL statuses are kept current and its notes are not read at all."""
+    if entry["status"] in ("", "active"):
+        return None
+    note = feed.said(entry.get("note"), entry.get("at")) if notes else None
+    if note and note[1] == day:
+        return "out" if note[0] == "out" else "doubtful" if note[0] == "doubtful" else None
+    if entry.get("back") and entry["back"] <= day:
+        return None
+    return "out" if entry["status"] in OUT else "doubtful" if entry["status"] == "doubtful" else None
+
+
+def injured(game, found, day, at, notes=True):
+    """Players the projection gives a chance they no longer have. `found` is [(player, his injury page entry)]."""
+    out, as_of = [], utc(game["meta"]["as_of"])
+    for player, entry in found:
+        word = level(entry, day, notes)
+        most = {"out": OUT_MOST, "doubtful": DOUBT_MOST}.get(word)
+        if most is not None and player["p_play"] > most and not fresh(entry, as_of, at):
+            out.append(f"{player['name']} is {word} but projected ({player['p_play']:.0%} to play)")
+    return out
+
+
+def nfl_passers(game, row, listed, hurt):
+    """DraftKings' one listed passer for a team should be its projected quarterback. `listed` is this game's lines in data/props.json."""
+    passers, out = {}, []
+    for x in listed:
+        if x.get("stat") == "PASSY":
+            passers.setdefault(x["team"], {})[plain(x["name"])] = x["name"]
+    ruled = {plain(e["name"]) for e in hurt.values() if e["status"] in OUT}
+    for team, who in passers.items():
+        abbr = SAME_TEAM.get(team, team)
+        side = next((s for s in ("home", "away") if SAME_TEAM.get(row[s]["abbr"], row[s]["abbr"]) == abbr), None)
+        if not side or len(who) != 1:
+            continue
+        key, name = next(iter(who.items()))
+        mine = [p for p in game["players"] if p["team"] == side and p["pos"] == "QB"]
+        top = max(mine, key=lambda p: p["p_play"], default=None)
+        if key not in ruled and (not top or plain(top["name"]) != key):
+            out.append(f"DraftKings lists {name} as the {team} passer, but we project {top['name'] if top else 'no quarterback'}")
+    return out
+
+
+def nfl_inactives(game, row, ask):
+    """Regulars on today's official inactive list who are still projected.
+
+    Before kickoff ESPN's game roster is last week's list with today's names added, so only names that weren't out last game count.
+    """
+    def lists(event):
+        found = {}
+        for c in ask(NFL_GAME.format(event))["competitors"]:
+            entries = ask(NFL_GAME.format(event) + f"/competitors/{c['id']}/roster")["entries"]
+            found[c["homeAway"]] = str(c["id"]), {str(e["playerId"]) for e in entries if e.get("didNotPlay")}
+        return found
+
+    out = []
+    for side, (team, gone) in lists(row["espn"]).items():
+        before = [e for e in ask(f"{NFL}teams/{team}/schedule")["events"] if utc(e["date"]) < utc(row["kickoff"])]
+        if not before:
+            continue
+        last = next((ids for t, ids in lists(before[-1]["id"]).values() if t == team), set())
+        new = gone - last
+        if not new:
+            continue
+        names = {str(a["id"]): a["displayName"] for group in ask(f"{NFL}teams/{team}/roster")["athletes"] for a in group["items"]}
+        mine = {plain(p["name"]): p for p in game["players"] if p["team"] == side}
+        for i in new:
+            p = mine.get(plain(names.get(i)))
+            if p and p["p_play"] > REGULAR:
+                out.append(f"{p['name']} is on the official inactive list but projected ({p['p_play']:.0%} to play)")
+    return out
+
+
+def cleared(game, entries, day, at):
+    """NBA regulars the projection holds out although nothing says so any more. `entries` is the injury page."""
+    out, as_of = [], utc(game["meta"]["as_of"])
+    by_name = {plain(e["name"]): e for e in entries.values()}
+    for o in game["meta"].get("out", []):
+        if o.get("status") not in ("Out", "Doubtful") or (o.get("per_game") or 0) < REGULAR_MINUTES:
+            continue
+        entry = by_name.get(plain(o["name"]))
+        if entry and not level(entry, day) and not fresh(entry, as_of, at):
+            out.append(f"{o['name']} may play but is projected as {o['status'].lower()}")
+    return out
+
+
+def nba_official(game, row):
+    """Once the starters are marked, ESPN's game roster has dropped the inactives."""
+    out = []
+    for side in ("home", "away"):
+        team = next((c for c in feed.ask(f"{feed.SITE}summary?event={row['espn']}")["header"]["competitions"][0]["competitors"] if c["homeAway"] == side), None)
+        ids, first = feed.sheet(row["espn"], team["id"]) if team else (set(), set())
+        if not first:
+            continue
+        mine = {int(p["id"]): p for p in game["players"] if p["team"] == side}
+        out += [f"{p['name']} is not on the official list but projected ({p['p_play']:.0%} to play)" for i, p in mine.items() if i not in ids and p["p_play"] > REGULAR]
+        names = feed.squad(team["id"])
+        out += [f"{names[i][0]} is starting but not projected" for i in first if i in names and (i not in mine or not mine[i]["p_play"])]
+    return out
+
+
+def sentence(league, row, found):
+    game = f"{row['away']['abbr']} at {row['home']['abbr']}"
+    return f"{league} {game}: {'; '.join(sorted(found))}."
+
+
+def problems(at, root=ROOT, ask=None):
+    """{key: sentence} for every coming game that disagrees. A key holds the findings, so a new one is told again."""
+    ask = ask or feed.ask
+    out = {}
+    for league, folder, url in (("NFL", "data/sim", NFL), ("NBA", "data/sim-nba", feed.SITE)):
+        try:
+            games = coming(Path(root) / folder, at)
+            if not games:
+                continue
+            hurt = injury_page(ask(url + "injuries"))
+            props = json.loads((Path(root) / "data/props.json").read_text(encoding="utf-8")).get("games", {}) if league == "NFL" else {}
+        except Exception as e:
+            out[f"lineups {league}"] = f"{league} lineups could not be checked: {type(e).__name__}."
+            continue
+        for row, game in games:
+            try:
+                day = utc(row["kickoff"]).astimezone(EASTERN).date().isoformat()
+                near = utc(row["kickoff"]) - at <= SHEET[league.lower()]
+                if league == "NFL":
+                    by = {(e["team"], plain(e["name"])): e for e in hurt.values()}
+                    found = [(p, by[k]) for p in game["players"] if (k := (row[p["team"]]["name"], plain(p["name"]))) in by]
+                    notes = injured(game, found, day, at, notes=False) + nfl_passers(game, row, props.get(str(row["espn"]), {}).get("lines", []), hurt)
+                    official = nfl_inactives
+                else:
+                    found = [(p, hurt[int(p["id"])]) for p in game["players"] if int(p["id"]) in hurt]
+                    notes = injured(game, found, day, at) + cleared(game, hurt, day, at)
+                    official = lambda game, row, ask: nba_official(game, row)
+                try:
+                    notes += official(game, row, ask) if near else []
+                except Exception as e:   # ESPN drops a request now and then, and the next look tries again
+                    print(f"official list for {row['away']['abbr']} at {row['home']['abbr']} not read: {type(e).__name__}")
+                if notes:
+                    notes = sorted(set(notes))
+                    who = ",".join(re.sub(r" \(.*?\)", "", n) for n in notes)   # without the chances, which move between runs
+                    out[f"lineup {row['espn']} {who}"] = "Lineup check, " + sentence(league, row, notes)
+            except Exception as e:   # one game's trouble must not hide the others
+                out[f"lineups {row['espn']}"] = f"{league} lineup check failed for {row['away']['abbr']} at {row['home']['abbr']}: {type(e).__name__}."
+    return out
+
+
+if __name__ == "__main__":
+    from datetime import datetime
+    from .timeutil import UTC
+    print("\n".join(problems(datetime.now(UTC)).values()) or "every coming game agrees")

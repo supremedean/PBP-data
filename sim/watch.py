@@ -22,7 +22,7 @@ from picks import grade as picks
 from picks import save as saved_picks
 from reports import build as reports
 
-from . import live, plan, prices
+from . import lineups, live, plan, prices
 from .timeutil import EASTERN, UTC, iso, utc
 
 LATE = {"daily": timedelta(minutes=90), "injuries": timedelta(minutes=60), "pregame": timedelta(minutes=15)}   # how long after its planned time a result may take
@@ -264,7 +264,7 @@ def read_keys(body):
 
 
 def body_of(problems, at):
-    return "\n".join(["Something in the simulator's schedule went wrong. This list is kept up to date, and the issue closes by itself once it is empty.", "",
+    return "\n".join(["Something on the site or in its jobs needs a look. This list is kept up to date, and the issue closes by itself once it is empty.", "",
                       *(f"- {problems[k]}" for k in sorted(problems)), "", f"Last change {when(at)}. A missed run is started again by itself if there is still time.",
                       f"<!-- keys {json.dumps(sorted(problems))} -->"])
 
@@ -327,6 +327,10 @@ def main():
     if nba.LIVE:
         problems |= nba_late(nba_games, nba_index, at)
     problems |= workflow_problems(runs, at) | site_problems()
+    try:
+        problems |= lineups.problems(at)
+    except Exception as e:   # the other checks matter more than this one
+        problems["lineups"] = f"The pre-game lineup check did not run: {type(e).__name__}."
     try:
         usage, credits = propline_usage(api), odds_credits(os.environ.get("ODDS_API_KEY"))
         print(f"requests left: PropLine {usage['left'] if usage else 'not saved yet'}, The Odds API {credits if credits is not None else 'not asked'}")
