@@ -26,3 +26,7 @@ When a game is over, `reports/build.py` compares it with our last run before the
 | `best`, `worst` | Props closest to our average for the width of their range, and those furthest outside it. Main stats only, one per player |
 | `players` | Every prop with a line. NBA sums such as points + rebounds are left out, because they repeat the others |
 | `notes` | `[title, text]`. Every sentence is counted from the files. None guesses why a game went as it did |
+
+## Play feed check
+
+The live NFL play-by-play takes ESPN's quick play feed first. `reports/feedcheck.py` compares it with the summary feed once each game is over (`feed-check.yml`, early each morning) and writes `feed-check.md` and `feed-check.json` here. It compares the two feeds' final versions, not what was on screen during the game.
