@@ -14,10 +14,10 @@ NAMES = {**registry.MARKETS, "ML": "Moneyline"}
 BOOKS = list(registry.BOOKS.items())
 FORMATS = {"pct": "0.0%", "odds": "+0;-0;0", "money": "$0.00;[Red]-$0.00", "num": "0.##", "one": "0.0", "text": "@", "date": "yyyy-mm-dd", "": "General"}
 SIDE = {"over": "Over", "under": "Under", "yes": "Yes"}
-EDGE_HELP = ["Edge is the simulator's own chance minus the book's chance with its cut taken out. With no price from any book, the line is counted as even.",
+EDGE_HELP = ["Edge is the simulator's own chance minus the book's chance with its cut taken out. Where Book chance is blank, the line is counted as even, so that edge can be too big.",
              "Edge after adjusting is our corrected chance minus the chance the price implies. Above zero means it would pay on average if that chance is right.",
              "These edges haven't been shown to win. Big ones often mean the book knows something, such as an injury.",
-             "Price is DraftKings' as saved with the pick. Where we had none, it is the best last price at any book for the same line, and Book chance is the average of the books at that line.",
+             "Price is DraftKings' as saved with the pick. Where we had none, it is the best last price at any book for the same line, and Book chance is the average of the books at that line. That makes Profit look a little better than betting at one book.",
              "On spreads and moneylines, Projection and Actual are the home team's margin.",
              "Top 10 is the pick's place in the site's daily list, which counts NFL lines as even, so the order can differ from Edge rank.",
              "Profit is for a $1 bet. A pick locks when its game starts. 'rebuilt' marks picks from before we started saving them live."]

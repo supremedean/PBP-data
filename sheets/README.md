@@ -15,7 +15,8 @@ never go in this repo or on a public branch.
   `openers` branch drops the books' prices a week after a game, and the copy keeps them.
 - `rows.py` turns one game into rows. Book prices come from the odds database, or from our copy of the openers where it has none.
   First means the first we saw, last the last before the start. Alternate lines and every move in between stay in the odds database.
-- `files.py` writes the files. A game's rows are saved in DIR/tracker/rows and stop changing ten days after it, so old weeks don't need the database.
+- `files.py` writes the files. A game's rows are kept in DIR/tracker/rows once it is ten days old, has every
+  result and the last sync had no errors. They don't change after that, and files with only such games are left alone.
 - `run.py` does it every 30 minutes, as a job apart from the collector.
 
 **Edge** in the simulator sheets is the simulator's own chance minus the book's with its cut removed. A pick saved without a price gets the best last

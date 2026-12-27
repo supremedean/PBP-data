@@ -1,5 +1,4 @@
 import json
-import os
 from datetime import date
 
 import openpyxl
@@ -114,27 +113,39 @@ def test_files_have_a_tab_a_day_and_open_on_today(home, tmp_path):
     assert made[2].read_text(encoding="utf-8-sig").splitlines()[0].startswith("Date,Start (ET),Game,Player")
 
 
-def test_a_settled_game_no_longer_needs_the_database(home):
+def grade(home):
     settle(home)
-    late = START + run.SETTLED + 60
-    path = home / "tracker/rows/nba/1.json"
-    first, _ = one(home)
+    path = home / "tracker/openers/nba/games/nba-1.json"
+    put(path, json.loads(path.read_text()) | {"graded": KICKOFF})
 
-    os.utime(path, (late, late))
+
+def test_a_game_is_final_only_with_age_results_and_a_good_sync(home):
+    late, kept = START + run.SETTLED + 60, home / "tracker/rows/nba/1.json"
+
+    def look(now, synced=True):
+        db = odds.connect(home / "odds.db")
+        found = run.League("nba", home, db, now, synced).game("1")
+        db.close()
+        return found
+    look(late)
+    assert not kept.exists()                # no results yet
+    grade(home)
+    look(START + run.SETTLED - 60)
+    look(late, synced=False)
+    assert not kept.exists()
+    found = look(late)
+    assert kept.exists() and found["picks"][0]["result"] == "won"
     (home / "tracker/openers/nba/games/nba-1.json").unlink()
-    assert run.League("nba", home, None, late + 60).game("1") == json.loads(json.dumps(first))
+    assert run.League("nba", home, None, late).game("1") == json.loads(json.dumps(found))
 
 
 def test_finished_files_are_left_alone(home, tmp_path):
-    settle(home)
+    grade(home)
     late = START + run.SETTLED + 60
-    files_ = run.make(home, tmp_path / "sheets", late)
-    assert len(files_) == 3
-    for f in [*files_, home / "tracker/rows/nba/1.json"]:
-        os.utime(f, (late, late))
-    assert run.make(home, tmp_path / "sheets", late + 60) == []
-    files_[0].unlink()
-    assert run.make(home, tmp_path / "sheets", late + 60) == files_[:1]
+    made = run.make(home, tmp_path / "sheets", late)
+    assert len(made) == 3 and run.make(home, tmp_path / "sheets", late + 60) == []
+    made[0].unlink()
+    assert run.make(home, tmp_path / "sheets", late + 60) == made[:1]
 
 
 def test_sync_fetches_changes_once_and_keeps_dropped_prices(tmp_path):
