@@ -62,3 +62,9 @@ test("the saved list drops a held game's picks, but not those already locked", (
   assert.ok(P.gapsCard(files, { rows: [pick("nba-1", past, "Held Player")] }, "", null, new Map(), holds).includes("Held Player"));
   assert.ok(P.gapsCard(files, saved, "", null).includes("Held Player"));
 });
+test("no list of edges takes a row from a held game", () => {
+  const soon = new Date(Date.now() + 36e5).toISOString(), stat = { mean: 24, from: 0, n: Array.from({ length: 50 }, (_, i) => i > 9 ? 1 : 0), line: { value: 20.5, over: .7, push: 0, price: [100, -120] } };
+  const d = { meta: { ...meta, kickoff: soon }, players: [{ id: "7", name: "A Player", team: "home", p_play: 1, stats: { PTS: stat } }] };
+  assert.equal(P.against([d], null).length, 1);
+  assert.equal(P.against([d], null, new Map(), Date.now(), true, new Map([["nba-1", { why: "down" }]])).length, 0);
+});

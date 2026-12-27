@@ -82,7 +82,7 @@ A before and after can also include a move of the betting line or weather, so `l
 For a regular on an injury list whose chance to play is between 5% and 95%: `[{id, name, team, p, players: [[id, name, stat, if he plays, if he sits], ..]}]`, counted from the same simulated games. Nothing is assumed: the simulations already draw him in or out.
 
 ## When the page hides a game's edges (`hold.js`)
-Books take a game down or move its line within minutes of news, often before ESPN's list shows it. Until the game is simulated again our old numbers beside the new line look like an edge. So the page leaves the game out of "Sim against the line" and "Biggest edges", its preview and the player pages' fair prices, and says why, when:
+Books take a game down or move its line within minutes of news, often before ESPN's list shows it. Until the game is simulated again our old numbers beside the new line look like an edge. So the page leaves the game out of the prop board, "Sim against the line" and "Biggest edges", its preview and the player pages' fair prices, and says why, when:
 1. DraftKings shows no line for a game that had one when it was simulated. Skipped while one of the teams is playing another game, and when ESPN's scoreboard shows no line for any other coming game.
 2. Or DraftKings' spread is 2.5 points or more, or its total 4 or more, from the line the run was aimed at.
 
