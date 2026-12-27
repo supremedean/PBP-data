@@ -3678,7 +3678,7 @@ function drawPreview(){
  ${x.sim&&!started?`<section>${simOdds(x)}</section>`:""}
  <section class="pvWide np" data-news><h2>News &amp; Updates</h2>${teams.map(t=>{const hurt=x.injuries.filter(n=>n.team===t.abbr);return `<h3>${e(t.abbr)} injuries</h3>${hurt.length?`<ul class="pvList">${hurt.slice(0,14).map(n=>`<li><strong>${e(n.name)} ${n.pos?"· "+e(n.pos):""}</strong><span>${e([n.status,n.injury].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>`:`<p class="pvNote">${x.loading?"Checking ESPN…":"Injury report unavailable right now."}</p>`}`}).join("")}</section>
  ${x.firstTd?`<section class="pvWide ftSection">${firstTdSection(x.firstTd,x.sim,started?null:x.costs)}</section>`:""}
- ${chance&&!(x.sim&&!started)?`<section class="pvWide"><h2>To win</h2><div class="pvChance"><span>${e(g.away.abbr)} ${Odds.html(chance.away)}</span><span>${e(g.home.abbr)} ${Odds.html(chance.home)}</span></div><div class="pvBar" aria-hidden="true"><i style="flex:${chance.away};background:${clubColor(g.away.color)}"></i><i style="flex:${chance.home};background:${clubColor(g.home.color)}"></i></div><p class="pvNote">Fair prices before the game, ${chance.from}</p></section>`:""}
+ ${chance&&!(x.sim&&!started)?`<section class="pvWide"><h2>To win</h2><div class="pvChance"><span>${e(g.away.abbr)} ${Odds.html(chance.away)}</span><span>${e(g.home.abbr)} ${Odds.html(chance.home)}</span></div><div class="pvBar" aria-hidden="true"><i style="flex:${chance.away};background:${clubColor(g.away.color)}"></i><i style="flex:${chance.home};background:${homeColor(g)}"></i></div><p class="pvNote">Fair prices before the game, ${chance.from}</p></section>`:""}
  ${trends.length?`<section class="pvWide"><h2>Recent form against today's lines</h2><div class="pvGrid" style="margin:0">${[true,false].map(over=>{const list=trends.filter(t=>t.over===over).filter((t,i,a)=>a.findIndex(o=>o.name===t.name&&o.team===t.team)===i).slice(0,8);return `<div class="pvScroll"><h3>${over?"OVER":"UNDER"}</h3>${list.length?`<table><thead><tr><th>Player</th><th>Line</th><th>Last 5</th></tr></thead><tbody>${list.map(t=>`<tr><td><button type="button" class="pvPlayer" data-team="${t.team===g.away.abbr?0:1}" data-name="${e(t.name)}">${e(t.name)}</button></td><td class="pvLine"><b>${t.line}</b> ${e(t.label)}${trendPrice(x,t,over)}</td><td class="pvHits"><b>${t.hits} of 5</b><small>${t.values.join(", ")}</small></td></tr>`).join("")}</tbody></table>`:`<p class="pvNote">None right now.</p>`}</div>`}).join("")}</div><p class="pvNote">DraftKings lines from ESPN, compared with each player's last five games, newest first. This is past results, not a prediction. Lines move, so check the current number.</p></section>`:""}
  ${x.sim&&!started&&lg==="nba"?`<section class="pvWide">${SimPage.playersHtml(x.sim)}</section>${SimPage.firstsHtml(x.sim,x.costs)?`<section class="pvWide">${SimPage.firstsHtml(x.sim,x.costs)}</section>`:""}`:""}
  ${x.sim&&x.costs&&!x.firstTd&&!started&&lg==="nfl"&&SimPage.scorersHtml(x.sim,x.costs)?`<section class="pvWide">${SimPage.scorersHtml(x.sim,x.costs)}</section>`:""}
@@ -6483,6 +6483,11 @@ function renderHomeSection(el, title, isoDate, items, expanded, expandKey) {
 // Reads straight down: live games, then what's coming up, then what's finished.
 let nightItems=[],nightCounts=[],nightDate="",nightOpen=false;
 const clubColor=c=>/^#[0-9a-f]{3,8}$/i.test(c||"")?c:"#8aa0a8";
+// The home team's color on a two-color bar. When it is too close to the visitor's to tell apart, the text color stands in.
+function homeColor(g){
+ const a=clubColor(g.away.color),h=clubColor(g.home.color),rgb=c=>c.length>6?[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)):null,x=rgb(a),y=rgb(h);
+ return x&&y&&Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])<80?"var(--ink)":h;
+}
 function drawNight(){
  const root=document.getElementById("nightClock"),now=Date.now();
  if(!root||!nightDate)return;
