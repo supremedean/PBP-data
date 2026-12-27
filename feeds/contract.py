@@ -18,7 +18,7 @@ OTHER = {"ML": "Moneyline", "SPREAD": "Spread", "TOTAL": "Total", "FIRST_TD": "F
 MARKETS = {**PROPS, **OTHER}
 PERIODS = ("game", "1H", "2H", "1Q", "2Q", "3Q", "4Q")
 PAIRS = ({"over", "under"}, {"home", "away"}, {"yes", "no"})
-SOURCES = ("espn", "the-odds-api", "nflverse")
+SOURCES = ("espn", "the-odds-api", "nflverse", "propline")
 FLAGS = ("after_start", "stale", "one_sided", "sides_inferred", "unmatched", "closing_unproven", "no_read_time", "synthetic")
 # Proposed limits on the age of a read, to be tuned once the update job's real timing is known.
 STALE, STALE_NEAR, NEAR = timedelta(hours=6), timedelta(minutes=90), timedelta(hours=2)
@@ -86,7 +86,7 @@ def problems(record):
     subject = record["subject"]
     if subject.get("type") not in ("player", "team", "game"):
         out.append("subject type")
-    elif subject["type"] != "game" and not subject.get("id") and "unmatched" not in record["flags"]:
+    elif subject["type"] != "game" and not subject.get("id") and not subject.get("ids", {}).get("gsis") and "unmatched" not in record["flags"]:
         out.append("a subject without an id must be flagged unmatched")
     if not record["outcomes"]:
         out.append("no outcomes")

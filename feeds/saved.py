@@ -109,6 +109,38 @@ def game_lines(games):
     return out
 
 
+# ---- the prices branch (oddsdb/publish.py): each book's current main lines
+
+def books(espn, sport, page, games, players=()):
+    """One game's file on the `prices` branch: one record per market, subject and book.
+
+    `players` is the `players` list of the simulator's file for the game, which gives names and teams. The NFL's ids there
+    are gsis ids, so those subjects carry `ids.gsis` and no ESPN id. The NBA's are ESPN ids.
+    """
+    event, read = event_of(espn, page["kickoff"], games), page["at"]
+    people = {p["id"]: p for p in players}
+    out = []
+
+    def add(subject, market, book, outcomes):
+        out.append(record(sport, event, subject, market, outcomes, read=read, snapshot=f"prices@{read}", source="propline", book=book))
+
+    def pair(names, line, first, second, other=None):
+        return [{"side": names[0], "line": line, "price": first}, {"side": names[1], "line": line if other is None else other, "price": second}]
+    for market, rows in page.get("game", {}).items():
+        for book, line, first, second, *_ in rows if market in contract.MARKETS else ():      # a newer file may hold more
+            add(GAME, market, book, pair(("over", "under"), line, first, second) if market == "TOTAL" else
+                pair(("home", "away"), line, first, second, None if line is None else -line))
+    for who, markets in page.get("players", {}).items():
+        p = people.get(who, {})
+        key = "gsis" if sport == "nfl" else "espn"
+        subject = {"type": "player", "id": who if key == "espn" else None, "ids": {key: who}, "name": p.get("name"),
+                   "team": event.get(p.get("team")), "match": "id"}
+        for market, rows in markets.items():
+            for book, line, first, second, *_ in rows if market in contract.MARKETS else ():    # no line: yes-only, its price where the over's goes
+                add(subject, market, book, pair(("yes", "no") if line is None else ("over", "under"), line, first, second))
+    return out
+
+
 # ---- data/sim/lines (NFL, lines without prices)
 
 def kept(week, games):
