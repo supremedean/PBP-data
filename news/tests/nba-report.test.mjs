@@ -65,9 +65,15 @@ test("the newer of the report and ESPN decides", () => {
   assert.equal(get(espn("questionable", "16:00"), report("out")), "out");
   assert.equal(get(espn("questionable", "17:10"), report("out")), "out", "a writer repeating the report before");
   assert.equal(get(espn("questionable", "17:40"), report("out")), "questionable");
+  const repeat = espn("questionable", "17:50");
+  repeat[7].note = { to: "doubtful", day: "2026-12-27" };
+  const doubtful = report("questionable", { status: "Doubtful", to: "doubtful" });
+  assert.equal(get(repeat, doubtful), "doubtful", "Day-To-Day with a note that repeats the report");
+  repeat[7].note.to = "out";
+  assert.equal(get(repeat, doubtful), "questionable", "a newer note that says something else is left to ESPN");
   // Both say out, but ESPN's may end before the game: the report's word is kept as a note on this game.
   assert.deepEqual(over(espn("out", "16:00"), report("out"), games, now)[7].note, { to: "out", day: "2026-12-27", by: "the NBA's injury report", url: "u" });
-  assert.equal(over(espn("out", "17:40"), report("out"), games, now)[7].note, undefined);
+  assert.equal(over(espn("out", "17:40"), report("out"), games, now)[7].note.to, "out", "also when ESPN is the newer one");
   assert.equal(get(espn("questionable", "17:14"), report("out", { since: at("12:00") })), "out", "the league has repeated it since");
   assert.equal(get(espn("questionable", "17:16"), report("out", { since: at("12:00") })), "questionable");
   assert.equal(get(espn("out", "17:10"), report("questionable")), "out", "ESPN heard it before the report did");

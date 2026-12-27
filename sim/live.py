@@ -119,7 +119,7 @@ def build_store():
     soon = store.table("schedule").filter((pl.col("kickoff") > at) & (pl.col("kickoff") < at + timedelta(minutes=100)))
     ids = IdMap(nflverse.read("players"), nflverse.read("rosters", season)).espn
     fresh = live.fresh_news()
-    sheets, dropped = live.confirmed(live.sheets(soon["espn"].to_list()), fresh)
+    sheets, dropped = live.confirmed(live.current(live.sheets(soon["espn"].to_list()), fresh, dict(soon.select("espn", "kickoff").iter_rows()), at), fresh)
     listed = ROOT / "data" / "props.json"
     listed = json.loads(listed.read_text(encoding="utf-8")) if listed.exists() else {}
     homes = {g["espn"]: (g["home_team"], g["away_team"]) for g in soon.iter_rows(named=True)}
