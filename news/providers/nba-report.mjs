@@ -127,8 +127,10 @@ export function over(players, report, games, now) {
       const p = players[id];
       if (p && p.level !== "active") r.listed = true;
       else if (!p && r.listed && r.to !== "out") continue;
-      const late = p?.at ? Date.parse(p.at) - Date.parse(r.since) : 0;
-      if (late > (r.to === "out" ? LATE : 0) || (p ? p.level : "active") === r.to) continue;
+      const word = Date.parse(p?.at || r.since), since = Date.parse(r.since);
+      // An Out also wins when the league has repeated it well after ESPN's word.
+      const newer = r.to === "out" ? word - since > LATE && Date.parse(report.at) - word <= LATE : word > since;
+      if (newer || (p ? p.level : "active") === r.to) continue;
       out[id] = { name: p?.name || r.name, team, pos: p?.pos || r.pos, status: r.to === "active" ? "Active" : r.status, level: r.to, injury: r.reason, back: p?.back || "", at: r.since, by: "the NBA's injury report", url: report.url, club: null, conflict: false, confirmed: true };
     }
   }

@@ -161,7 +161,7 @@ def moment(text):
 
 
 def official(at=None, path=None):
-    """{player id: {day: (status, reason, since when, whether ESPN listed him since)}} from the NBA's report. Empty when it is missing, old or not readable:
+    """{player id: {day: (status, reason, since when, whether ESPN listed him since, the report's time)}} from the NBA's report. Empty when it is missing, old or not readable:
     then ESPN alone decides. Players assigned to the G League are left to the rules for rosters."""
     try:
         d = json.loads((path or REPORT).read_text(encoding="utf-8"))
@@ -171,7 +171,7 @@ def official(at=None, path=None):
         for day, teams in d["days"].items():
             for p, r in ((p, r) for team in teams.values() for p, r in team.items()):
                 if not r["reason"].lower().startswith("g league") and moment(r["since"]):
-                    out.setdefault(int(p), {})[day] = (r["status"], r["reason"], moment(r["since"]), bool(r.get("listed")))
+                    out.setdefault(int(p), {})[day] = (r["status"], r["reason"], moment(r["since"]), bool(r.get("listed")), moment(d["at"]))
         return out
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {}
@@ -180,13 +180,14 @@ def official(at=None, path=None):
 def word(entry, day):
     """(status, what, expected return, whether it is the NBA's report that says so) for one player and the game on `day`.
 
-    The newer of the report and ESPN wins, by the time the report first said it and ESPN's own date."""
+    The newer of the report and ESPN wins, by the time the report first said it and ESPN's own date. An Out also wins when the league
+    has repeated it more than half an hour after ESPN's word."""
     status, what, back, note, dated, days = (*entry, *(None, None, None)[len(entry) - 3:])
     if days and day in days:
-        said_so, reason, since, listed = days[day]
-        late = LATE if said_so == "Out" else timedelta(0)
+        said_so, reason, since, listed, at = days[day]
+        is_out = said_so == "Out"
         # Someone ESPN has dropped since then was cleared after the report.
-        newer = dated - since > late if dated else not status and listed and said_so != "Out"
+        newer = (dated - since > LATE and at - dated <= LATE if is_out else dated > since) if dated else not status and listed and not is_out
         if not newer:
             return said_so, what or reason, None, True
     if status and note and note[1] == day:

@@ -61,7 +61,7 @@ The league puts out a PDF every quarter hour. Dean chose to use it on 2026-12-27
 `{schema: 1, at: the report's time, url, waiting: {day: [teams that have not submitted]}, days: {day: {team: {espn id: {name, pos, status, to, reason, since, listed}}}}}`. `day` is the game's Eastern date and `team` ESPN's abbreviation. `to` is our level, `active` for Available and Probable. `since` is when the report first gave this status; after a gap, the last report that didn't have it, or three hours back. `listed` means ESPN has listed him since.
 
 The collector lays it over ESPN's list for each team's next game, and the result makes changes like any other read, `by` "the NBA's injury report" and `confirmed`. `nba/feed.py` (`official`, `word`) reads this file and decides the same way:
-1. The newer word wins: `since` against ESPN's own date. An Out in the report holds for 30 minutes against ESPN, whose writers can still be repeating the report before.
+1. The newer word wins: `since` against ESPN's own date. An Out in the report holds for 30 minutes against ESPN, whose writers can still be repeating the report before, and holds whenever a report more than 30 minutes after ESPN's word still says it.
 2. A player ESPN listed and then dropped was cleared after the report, unless the report has him Out.
 3. A team that has not submitted, and a player who isn't in the report, say nothing. G League assignments are kept here but make no news and don't reach the simulator.
 4. A report over three hours old counts for nothing, and one whose layout isn't the known one is refused whole. ESPN's list then decides alone, as before.

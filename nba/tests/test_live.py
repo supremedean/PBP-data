@@ -359,7 +359,7 @@ def report_file(tmp_path, rows, at="2026-12-27T17:45:00.000Z"):
 
 def test_an_old_missing_or_broken_report_says_nothing(tmp_path):
     now, row = datetime(2026, 12, 27, 18, tzinfo=timezone.utc), {"7": {"name": "A", "status": "Out", "to": "out", "reason": "Knee", "since": "2026-12-27T17:00:00.000Z"}}
-    assert feed.official(now, report_file(tmp_path, row)) == {7: {"2026-12-27": ("Out", "Knee", now - timedelta(hours=1), False)}}
+    assert feed.official(now, report_file(tmp_path, row)) == {7: {"2026-12-27": ("Out", "Knee", now - timedelta(hours=1), False, now - timedelta(minutes=15))}}
     assert feed.official(now + timedelta(hours=3), report_file(tmp_path, row)) == {}
     assert feed.official(now, report_file(tmp_path, {"7": {**row["7"], "reason": "G League - Two-Way"}})) == {}
     assert feed.official(now, tmp_path / "none.json") == {}
@@ -384,16 +384,18 @@ def test_the_newer_of_the_report_and_espn_decides(monkeypatch):
     names = {i: (f"P{i}", "G") for i in range(1, 12)}
     monkeypatch.setattr(feed, "squad", lambda team: names)
     monkeypatch.setattr(feed, "sheet", lambda g, team: (set(), set()))
-    says = lambda status, listed=False: {day: (status, "Foot", t, listed)}
+    says = lambda status, listed=False, at=t + timedelta(minutes=45): {day: (status, "Foot", t, listed, at)}
     m = timedelta(minutes=1)
     hurt = {1: (None, "", None, None, None, says("Out")), 2: ("Out", "Knee", day, None, t - m, says("Out")), 3: ("Out", "Knee", None, None, t - m, says("Available")),
             4: ("Day-To-Day", "Knee", None, ("questionable", day), t + 10 * m, says("Out")), 5: ("Day-To-Day", "Knee", None, ("questionable", day), t + 40 * m, says("Out")),
             6: ("Out", "Knee", None, ("out", day), t + m, says("Questionable")), 7: (None, "", None, None, None, says("Questionable", True)), 8: ("Day-To-Day", "Knee", None, None, t - m, says("Doubtful")),
-            9: ("Out", "Knee", None, None, t, {"2020-01-01": ("Available", "Foot", t, False)}), 10: (None, "", None, None, None, says("Questionable"))}
+            9: ("Out", "Knee", None, None, t, {"2020-01-01": ("Available", "Foot", t, False, t)}), 10: (None, "", None, None, None, says("Questionable"))}
     game = {"game_id": 1, "tip": AT}
     rows, facts, out = feed.available(game, 9, hurt, {})
     assert {o["player"]: o["injury"] for o in out} == {1: "Foot", 2: "Knee", 4: "Knee", 6: "Knee", 9: "Knee"}
     assert {p: facts[p]["chance"] for p in (3, 5, 7, 8, 10)} == {3: 1., 5: .55, 7: 1., 8: .2, 10: .55} and facts[3]["status"] is None and facts[10]["status"] == "Questionable (foot)"
+    # The league repeats its Out well after ESPN's word, so it stands. It doesn't repeat a man who came back.
+    assert feed.word((*hurt[5][:5], says("Out", at=t + 71 * m)), day)[0] == "Out" and feed.word((*hurt[5][:5], says("Out", at=t + 70 * m)), day)[0] == "Questionable"
     # Posted props still move a questionable player, and marked starters still win over both.
     lines = {(p, "PTS"): {} for p in (3, 7, 8, 10, 11)}
     assert feed.available(game, 9, hurt, lines)[1][10]["chance"] == feed.LISTED

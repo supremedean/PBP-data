@@ -65,6 +65,8 @@ test("the newer of the report and ESPN decides", () => {
   assert.equal(get(espn("questionable", "16:00"), report("out")), "out");
   assert.equal(get(espn("questionable", "17:10"), report("out")), "out", "a writer repeating the report before");
   assert.equal(get(espn("questionable", "17:40"), report("out")), "questionable");
+  assert.equal(get(espn("questionable", "17:14"), report("out", { since: at("12:00") })), "out", "the league has repeated it since");
+  assert.equal(get(espn("questionable", "17:16"), report("out", { since: at("12:00") })), "questionable");
   assert.equal(get(espn("out", "17:10"), report("questionable")), "out", "ESPN heard it before the report did");
   assert.equal(get(espn("out", "16:00"), report("active")), "active");
   assert.equal(get({}, report("active")), undefined);
