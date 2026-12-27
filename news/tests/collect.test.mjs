@@ -250,18 +250,26 @@ test("a changed injury list ends the wait, an unchanged or broken one doesn't", 
   const list = (status, comment = "") => JSON.stringify({ injuries: [{ injuries: [{ status, date: "2026-12-26T16:00Z", shortComment: comment, athlete: { id: "7", displayName: "Al Able" } }] }] });
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "list-")), was = globalThis.fetch, last = {};
   const wait = async body => { delete last.early; globalThis.fetch = async url => String(url).endsWith(".pdf") ? { ok: false, status: 403 } : { ok: true, text: async () => body }; const t = Date.now(); await pause(1300, sched, last, out); return Date.now() - t; };
+  // What a read does: it keeps the list it got.
+  const seen = body => { last["list nba"] = listed(globalThis.NewsEspn.players("nba", JSON.parse(body))); };
   try {
     assert.ok(await wait(list("Out")) > 1000, "the first look has nothing to compare with");
     assert.ok(await wait(list("Out")) > 1000);
     assert.ok(await wait(list("Questionable")) < 1000);
+    assert.ok(await wait(list("Questionable")) < 1000, "still open while the read got an older copy");
+    seen(list("Questionable"));
+    assert.ok(await wait(list("Questionable")) > 1000);
     assert.ok(await wait(list("Questionable", "Able (knee) is doubtful for Sunday's game.")) < 1000, "a new note counts");
+    seen(list("Questionable", "Able (knee) is doubtful for Sunday's game."));
     assert.ok(await wait('{"message":"no"}') > 1000);
     assert.ok(await wait(list("Active")) < 1000);
+    seen(list("Active"));
     // Two changed answers in a row: the second one waits.
     globalThis.fetch = async url => String(url).endsWith(".pdf") ? { ok: false, status: 403 } : { ok: true, text: async () => list("Out") };
     const t = Date.now();
     await pause(1300, sched, last, out);
     assert.ok(Date.now() - t > 1000);
+    seen(list("Out"));
     // A new official report ends the wait once.
     const report = async () => { delete last.early; globalThis.fetch = async url => String(url).endsWith(".pdf") ? { ok: true, arrayBuffer: async () => new ArrayBuffer(8) } : { ok: true, text: async () => list("Out") }; const t = Date.now(); await pause(1300, sched, last, out); return Date.now() - t; };
     assert.ok(await report() < 1000);

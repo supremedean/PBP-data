@@ -125,9 +125,9 @@ def build_store():
     homes = {g["espn"]: (g["home_team"], g["away_team"]) for g in soon.iter_rows(named=True)}
     sheets = live.with_passers(sheets, live.listed_passers(listed, list(sheets)), homes, fresh)
     found = live.add_sheets(store, sheets, ids, at)
-    saved = {**live.read_news(DATA / "injuries"), **(fresh or {})}
-    live.keep_news(store, saved, ids)
-    news = live.add_news(store, saved, ids, at)
+    saved = live.read_news(DATA / "injuries")
+    live.keep_news(store, {**saved, **(fresh or {})}, ids)
+    news = live.add_news(store, live.still_listed(saved, fresh), ids, at)
     week = store.table("schedule").filter((pl.col("kickoff") > at) & (pl.col("kickoff") < at + plan.AHEAD + timedelta(days=1)) & ~pl.col("game_id").is_in(list(found)))
     lost = live.add_passers(store, live.listed_passers(listed, week["espn"].to_list()), ids, at)
     store.save()
