@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910200","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T22:21:12Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910200","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T22:31:08Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4066336","Lauri Markkanen","away","F","BLK",66,0.0641,0.63,0.67,"High",1],
 ["4277919","Mo Bamba","away","C","BLK",66,0.0641,0.91,0.97,"Moderate",0.526],
 ["4277961","Jaren Jackson Jr.","away","F","BLK",66,0.0641,0.92,0.98,"High",0.999],
