@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HOME = ROOT / "data" / "alerts"
 KEEP = timedelta(days=3)
 IN, OUT = .75, .2           # chances to play that count as in and out
+GONE, LIKELY = .02, .3     # an "Out" player still in a file: no chance at all, or enough of one to call him questionable
 WAS = .5                    # a player already unlikely to play is no news when he is ruled out
 SHARE, MINUTES = .5, 24     # snaps or minutes of a player whose absence is always worth an alert
 SOME_SHARE, SOME_MINUTES = .25, 12  # of one whose absence is worth it only when a teammate's projection moves a lot
@@ -45,8 +46,10 @@ def ruled_out(main, side):
 
 
 def is_doubtful(player):
-    """NBA files name the status they used. A doubtful player gets a small chance, which must not read as ruled out."""
-    return str(player.get("status") or "").startswith("Doubtful")
+    """NBA files name the status they used. A doubtful player gets a small chance, which must not read as ruled out.
+    One ESPN lists as out but due back by this game stays among the players, so his chance decides."""
+    word = str(player.get("status") or "")
+    return word.startswith("Doubtful") or word.startswith("Out") and GONE < player["p_play"] < LIKELY
 
 
 def is_out(player, name, names):

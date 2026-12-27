@@ -247,3 +247,6 @@ def test_a_doubtful_player_is_called_doubtful_not_out(site):
     assert ask(None, man(.35, "Questionable (ankle)"), gone) == [("out", "questionable")]
     assert ask(man(.2, "Doubtful (knee)"), None, gone) == [("doubtful", "out")]
     assert ask(man(1., None), man(.55, "Questionable")) == [] and ask(man(.2, "Doubtful"), man(.204, "Doubtful")) == []
+    # Listed as out but due back by this game: he is still among the players, with a chance.
+    assert ask(man(1., None), man(.66, "Out (right hamstring)")) == [] and ask(man(1., None), man(.08, "Out (left hip)")) == [("active", "doubtful")]
+    assert ask(man(1., None), man(0., "Out (left hip)")) == [("active", "out")]

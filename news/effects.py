@@ -7,7 +7,7 @@ import json
 import traceback
 from datetime import datetime
 
-from phone.news import LEAST, UNITS, OUT, mean, role, ruled_out
+from phone.news import LEAST, UNITS, GONE, OUT, is_doubtful, mean, role, ruled_out
 from sim.timeutil import UTC, utc
 
 from . import changes as news
@@ -25,6 +25,8 @@ def summary(main, league):
 def level(player, name, names):
     """What a file took one player for. Its own word comes first: a doubtful player's chance is about the same as an absent one's."""
     word = str((player or {}).get("status") or "").lower()
+    if word.startswith("out") and player["p_play"] > GONE:      # due back by this game
+        return "doubtful" if is_doubtful(player) else "questionable"
     for start, found in (("out", "out"), ("doubtful", "doubtful"), ("questionable", "questionable"), ("day-to-day", "questionable"), ("probable", "active")):
         if word.startswith(start):
             return found
