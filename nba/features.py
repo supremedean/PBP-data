@@ -165,15 +165,17 @@ def available(rows):
     return [r for r in rows if r["minutes"] > 0 or (r["reason"] or "").upper().startswith("COACH")]
 
 
-def walk(seasons, first=None, state=None):
-    """Yields (game, [(team, rows available, features)] for home then away, context) for games from season `first` on."""
+def walk(seasons, first=None, state=None, early=timedelta(0)):
+    """Yields (game, [(team, rows available, features)] for home then away, context) for games from season `first` on.
+
+    `early` leaves out what happened that long before the tip, for a forecast made that far ahead."""
     g, b = load(seasons)
     by = defaultdict(list)
     for r in b.iter_rows(named=True):
         by[r["game_id"], r["team_id"]].append(r)
     state, queue, season = state or State(), [], None
     for i, game in enumerate(g.iter_rows(named=True)):
-        while queue and queue[0][0] <= game["tip"]:
+        while queue and queue[0][0] <= game["tip"] - early:
             state.add(*heapq.heappop(queue)[2:])
         if season and season != game["season"]:
             state.new_season()
