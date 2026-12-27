@@ -70,7 +70,7 @@ def test_first_and_last_lines_and_the_bet():
     p = run.merge(None, page())
     assert run.watch(p, prices(NOW - 60, [["x", 7.5, -110, -110], ["y", 8.5, 120, -140]]), NOW)
     row = p["props"][0]
-    assert row["books"]["x"]["open"] == [iso(NOW - 60), 7.5, .5, .6] and "early" not in row["books"]["x"]
+    assert row["books"]["x"]["open"] == [iso(NOW - 60), 7.5, .5, .6, -110, -110] and "early" not in row["books"]["x"]
     assert row["bet"][:4] == ["y", "over", 8.5, 120] and row["bet"][5] == pytest.approx(.55 * 2.2 - 1, abs=1e-4)
     assert not run.watch(p, prices(NOW - 60, [["x", 7.5, -110, -110]]), NOW)          # the same look
     t = NOW + 28 * 3600
@@ -269,3 +269,16 @@ def test_a_look_or_a_refresh_that_keeps_failing_turns_the_run_red(tmp_path, monk
     assert run.main(args) == 0
     monkeypatch.setattr(run, "refresh", broken)
     assert run.main(args) == 1
+
+
+def test_each_book_keeps_its_own_prices_and_the_middle_of_all_books_has_none(tmp_path):
+    p = run.merge(None, page())
+    run.watch(p, prices(NOW - 60, [["x", 7.5, -140, 110], ["y", 7.5, -200, 160]], game={"ML": [["x", None, -150, 130]]}), NOW)
+    row, money = p["props"][0], p["market"]["ML"]
+    assert row["books"]["x"]["open"][4:] == [-140, 110] and row["books"]["y"]["open"][4:] == [-200, 160]
+    assert money["books"]["x"]["open"][1] is None and money["books"]["x"]["open"][4:] == [-150, 130]
+    assert len(row["open"]) == 5 and row["open"][4] == 2
+    old = row["books"]["x"]["open"] = row["books"]["x"]["open"][:4]          # saved before prices were kept
+    t = NOW + 28 * 3600
+    assert run.watch(p, prices(t, [["x", 7.5, -160, 125]]), t + 60)
+    assert row["books"]["x"]["open"] == old and row["books"]["x"]["close"][4:] == [-160, 125]

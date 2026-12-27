@@ -10,8 +10,8 @@ A row is one market or one player's stat:
     bet           [book, side, line, price, our chance, expected profit per dollar, read at, edge] or null. The edge is our
                   chance minus the one the price implies, as on the rest of the site
 
-READ is [read at, line, the books' fair chance of the over, our chance of the over at that line]; over all books it ends with how many there were.
-The books' chances have their cut removed. Raw prices aren't kept, except the one a bet was made at.
+READ is [read at, line, the books' fair chance of the over, our chance of the over at that line]. A book's ends with its American prices for the over and
+the under, except those saved in the job's first hour (2026-12-27); the one over all books ends with how many there were. Chances have the book's cut removed.
 """
 import math
 
@@ -92,7 +92,7 @@ def look(row, stat, rows, at, ours_at_time, shape=None, last=True):
     changed, books, early = False, row.setdefault("books", {}), at <= ours_at_time
     first = not books
     for b, line, over, under in rows:
-        now = read(line, no_vig(over, under))
+        now = [*read(line, no_vig(over, under)), over, under]
         if b not in books:
             books[b] = {"open": now, "close": now, **({"early": True} if early else {})}
             changed = True

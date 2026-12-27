@@ -8,10 +8,16 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from oddsdb.probability import from_decimal
 from sim.timeutil import iso, utc
 
 from . import record, run
 from .lines import GAME, bet, ours_at
+
+
+def american(chance):
+    """A made-up book's price for a fair chance, with a usual cut."""
+    return round(from_decimal(1 / min(chance * 1.05, .97)))
 
 
 def invent(page, rng, finished):
@@ -24,13 +30,14 @@ def invent(page, rng, finished):
         for b in row["books"].values():
             b.pop("early", None)
             b["open"][0] = opened
-            at, line, fair, _ = b["open"]
+            at, line, fair, *_ = b["open"]
             move = rng.choice((-step, 0, 0, step))
             now = None if line is None else line + move
             b["close"] = [page["kickoff"], now, round(min(max(fair + rng.gauss(0, .02), .05), .95), 4), round(mine[0], 4) if (mine := ours_at(row, now)) else None]
+            b["close"] += [american(b["close"][2]), american(1 - b["close"][2])]
         first = next(iter(row["books"].values()))
-        row["open"], row["close"] = [*first["open"], len(row["books"])], [*first["close"], len(row["books"])]
-        row["bet"] = bet(row, [(name, b["open"][1], -110, -110) for name, b in row["books"].items()], opened)
+        row["open"], row["close"] = [*first["open"][:4], len(row["books"])], [*first["close"][:4], len(row["books"])]
+        row["bet"] = bet(row, [(name, b["open"][1], *b["open"][4:]) for name, b in row["books"].items()], opened)
     if finished:
         for who, stat, row in record.rows(page):
             row["result"] = round(row.get("avg", 0) * (-1 if stat == "SPREAD" else 1) + rng.gauss(0, 12 if stat in GAME else 3 + row["avg"] / 5)) if rng.random() > .03 or stat in GAME else "void"

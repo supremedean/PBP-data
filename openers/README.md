@@ -22,8 +22,8 @@ those is a row:
 |---|---|
 | `line`, `over`, `avg` | Our line, our chance of the over there, and our average. SPREAD is the home team's line, "over" means the home team covers, and `avg` is written as a line too, so a home team we have winning by 4.5 on average is -4.5. ML has no line and "over" is a home win |
 | `ladder` | [line, our chance of the over] at half points |
-| `books` | For each book, `open` and `close`: [read at, line, its fair chance of the over, **our** chance at that line or null]. `early: true` means it was up before ours |
-| `open`, `close` | The same over all books, then how many there were. `open` is the first time any book had it |
+| `books` | For each book, `open` and `close`: [read at, line, its fair chance of the over, **our** chance at that line or null, price of the over, price of the under]. Prices are American; for ML they are home and away. Lines saved in the job's first hour (2026-12-27) have no prices, and a book that prices only one side isn't saved. `early: true` means it was up before ours |
+| `open`, `close` | The first four over all books, then how many there were. `open` is the first time any book had it |
 | `bet` | The one bet at the open: [book, side, line, price, our chance, expected profit per dollar, read at, edge]. The edge is our chance minus the one the price implies (the book's cut left in), as on the rest of the site. Null when ours wasn't first or no side had an expected profit |
 | `result` | The player's number, the total, or the home margin. "void" when he didn't play |
 
