@@ -55,7 +55,12 @@ def page(tmp_path, espn=900):
     return json.loads((tmp_path / "out" / "games" / f"{espn}.json").read_text())
 
 
-def tallied(tmp_path, mark="aaaa"):
+def ruled(mark):
+    """The group a model's forecasts are kept under: the model and the rules they were made by."""
+    return f"{mark}-r{shadow.RULES}"
+
+
+def tallied(tmp_path, mark=ruled("aaaa")):
     return json.loads((tmp_path / "out" / "record.json").read_text())["models"][mark]
 
 
@@ -148,10 +153,37 @@ def test_the_spread_is_the_home_teams_line_and_nobody_is_left_out(tmp_path):
     model = Fake()
     assert go(tmp_path, model=model) == 0
     d = model.seen[0]
-    assert len(d) == 14 and set(d["n_avail"]) == {7}  # the doubtful one counts too
+    assert len(d) == 14 and set(d["n_avail"]) == {7}  # likelier to play than not, so he counts too
     assert d.filter(pl.col("home") == 1)["team_spread"].unique().to_list() == [-4.5]
     assert d.filter(pl.col("home") == 0)["team_spread"].unique().to_list() == [4.5]
     assert d.filter(pl.col("home") == 1)["team_total"].unique().to_list() == [112.25]
+
+
+def test_a_doubtful_player_counts_only_for_himself(tmp_path):
+    e = entry(props={"100|PTS": [15.5, -120, -102, .55, .52], "106|PTS": [5.5, -110, -110, .5, .5]})
+    for w in ("home", "away"):
+        e["who"][w][6][3] = .2  # 106 has a line, 206 has none
+    publish(tmp_path / "data", 900, e)
+    model = Fake()
+    assert go(tmp_path, model=model) == 0
+    likely, his = model.seen
+    count = lambda d: dict(d.group_by("home").len().iter_rows())
+    assert count(likely) == {1: 6, 0: 6} and not {106, 206} & set(likely["player"])
+    assert count(his) == {1: 7, 0: 6} and 106 in set(his["player"])
+    assert [r[0] for r in page(tmp_path)["entries"][0]["rows"]] == [100, 106]
+
+
+def test_a_doubtful_man_does_not_change_his_teammates_numbers(tmp_path):
+    class Counts(Fake):
+        """Gives everyone the number of men available as his average."""
+        def predict(self, d):
+            return super().predict(d).drop("c_mean").join(d.select("player", c_mean=pl.col("n_avail").cast(pl.Float64)), on="player")
+    e = entry(props={"100|PTS": [15.5, -120, -102, .55, .52], "106|PTS": [5.5, -110, -110, .5, .5]})
+    e["who"]["home"][6][3] = .2
+    publish(tmp_path / "data", 900, e)
+    assert go(tmp_path, model=Counts()) == 0
+    rows = [dict(zip(shadow.COLUMNS, r)) for r in page(tmp_path)["entries"][0]["rows"]]
+    assert {r["player"]: r["challenger_mean"] for r in rows} == {100: 6., 106: 7.}
 
 
 def test_chances_leave_pushes_out_and_the_blend_is_half_and_half(tmp_path):
@@ -208,8 +240,8 @@ def made_up(tmp_path, n, challenger, hit=20):
     for i in range(n):
         c = challenger + .001 * (i % 7)
         row = [100, "P", "PTS", 15.5, -110, -110, .5, .5, .5, c, (.5 + c) / 2, 16., 17., 30., 28.]
-        (tmp_path / "out" / "games" / f"{1000 + i}.json").write_text(json.dumps({"game": "g", "espn": str(1000 + i), "tip": live.iso(TIP + timedelta(hours=i)), "made": "", "model": "aaaa",
-                                                                           "entries": [{"at": ago(1), "model": "aaaa", "rows": [row]}], "result": {"100": {"PTS": hit, "MIN": 30}}}))
+        (tmp_path / "out" / "games" / f"{1000 + i}.json").write_text(json.dumps({"game": "g", "espn": str(1000 + i), "tip": live.iso(TIP + timedelta(hours=i)), "made": "", "model": ruled("aaaa"),
+                                                                           "entries": [{"at": ago(1), "model": ruled("aaaa"), "rows": [row]}], "result": {"100": {"PTS": hit, "MIN": 30}}}))
 
 
 @pytest.mark.parametrize("n, challenger, want", [(149, .7, "too early"), (150, .7, "passes"), (150, .3, "fails")])
@@ -259,9 +291,9 @@ def test_a_new_model_starts_its_own_groups(tmp_path):
     assert go(tmp_path, "aaaa") == 0
     publish(tmp_path / "data", 900, entry(ago(30)), entry(ago(1)))
     assert go(tmp_path, "bbbb", finished=lambda espn: box(p100=20)) == 0
-    assert [e["model"] for e in page(tmp_path)["entries"]] == ["aaaa", "bbbb"] and page(tmp_path)["model"] == "bbbb"
+    assert [e["model"] for e in page(tmp_path)["entries"]] == [ruled("aaaa"), ruled("bbbb")] and page(tmp_path)["model"] == ruled("bbbb")
     for mark in ("aaaa", "bbbb"):
-        assert tallied(tmp_path, mark)["last"]["games"] == 1
+        assert tallied(tmp_path, ruled(mark))["last"]["games"] == 1
 
 
 def test_a_saved_model_forecasts_the_same(tmp_path):

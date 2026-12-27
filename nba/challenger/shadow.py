@@ -7,8 +7,8 @@ uses only the games that were over at the live run's own time, so one made after
 games/<espn>.json and record.json, and --branch keeps them on that branch. The model comes from the branch nba-challenger-model. The marks it
 is judged by are in SHADOW.md.
 
-The challenger was tested knowing who sat out, so here it takes everyone the live run did not rule out as available, including for ranks and
-for what is missing. A player's chance to play is not used, because every number is "if he plays".
+The challenger was tested knowing who sat out. Here it takes those who will more likely play than not as available, for ranks and for what is
+missing. Someone doubtful gets his own numbers "if he plays", from a second look with him in, and takes nothing from his teammates' numbers.
 """
 import argparse
 import json
@@ -38,6 +38,8 @@ FIRST = 2021  # the first season the frozen model's history starts from
 COLUMNS = ("player", "name", "stat", "line", "over", "under", "book", "live_raw", "live_shown", "challenger", "blend", "live_mean", "challenger_mean", "live_minutes", "challenger_minutes")
 WHO = ("book", "live_raw", "live_shown", "challenger", "blend")  # the chances that are graded
 AGAINST = ("challenger", "blend")  # each set against the live model's own chance
+RULES = 2  # goes up when forecasts are made in another way, which starts new groups in the record as a new model does
+PLAYS = .5  # from this chance to play on, a player counts as available for his teammates
 JUDGED, MARK = 150, 2.  # games with a last entry, and the z that counts (SHADOW.md)
 
 
@@ -74,9 +76,17 @@ def forecast(entry, espn, tip, past, models):
     home, away = entry["teams"]
     # `spread` is the home team's line, as nba.ingest has it, so a home favorite is below zero.
     game = {"game_id": espn, "season": entry["season"], "season_type": entry["season_type"], "tip": tip, "home_id": home, "away_id": away, "spread": -entry["home_by"], "total": entry["total"]}
-    sides = [(t, [player(*x) for x in entry["who"][w]]) for t, w in ((home, "home"), (away, "away"))]
-    pred = models[bool(entry["lineups"])].predict(fit.prepare(pl.DataFrame(past.ask(game, sides), infer_schema_length=None)))
-    found = {(x["player"], x["stat"]): x for x in pred.iter_rows(named=True)}
+    model = models[bool(entry["lineups"])]
+
+    def look(extra=None):
+        """Forecasts with the likely players, and with one doubtful man more."""
+        sides = [(t, [player(*x) for x in entry["who"][w] if x[3] >= PLAYS or x[0] == extra]) for t, w in ((home, "home"), (away, "away"))]
+        pred = model.predict(fit.prepare(pl.DataFrame(past.ask(game, sides), infer_schema_length=None)))
+        return {(x["player"], x["stat"]): x for x in pred.iter_rows(named=True) if extra in (None, x["player"])}
+    found = look()
+    offered = {int(k.split("|")[0]) for k in entry["props"]}
+    for x in (x for w in ("home", "away") for x in entry["who"][w] if x[3] < PLAYS and x[0] in offered):
+        found |= look(x[0])
     names = {x[0]: x[1] for w in ("home", "away") for x in entry["who"][w]}
     out = []
     for key, (line, up, down, raw, shown) in entry["props"].items():
@@ -122,6 +132,7 @@ def forecasts(data, out, load_model, load_history):
     if not todo:
         return failed
     models, mark = load_model()
+    mark = f"{mark}-r{RULES}"
     past = load_history()
     for at, espn, entry in todo:
         try:
