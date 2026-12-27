@@ -162,7 +162,7 @@ def test_edge_is_kept_with_the_bet_and_splits_the_record():
 
 
 def slate(gain_by_player, kickoff=NOW, at=NOW - 3600, game="G"):
-    bet = lambda g, t: ["x", "over", 9.5, -110, .6, g, iso(t), .1]
+    bet = lambda g, t: ["x", "over", 9.5, -110, .6, g, iso(t), .1, None, None]
     rows = [{"player": who, "name": who, "stat": s, "books": {"x": {}}, "open": [iso(at), 9.5, .5, .6, 1], "close": [iso(at), 9.5, .5, .6, 1], "line": 9.5, "bet": bet(g, t)} for who, s, g, t in gain_by_player]
     return {"game": game, "kickoff": iso(kickoff), "market": {}, "props": rows}
 
@@ -224,9 +224,10 @@ def test_trouble_with_results_costs_neither_new_lines_nor_the_look_at_the_books(
 def test_a_bet_saved_without_an_edge_gets_one(tmp_path):
     p = run.merge(None, page())
     run.watch(p, prices(NOW - 60, [["x", 7.5, -110, -110]]), NOW)
-    edge = p["props"][0]["bet"].pop()
+    bet = p["props"][0]["bet"]
+    edge, p["props"][0]["bet"] = bet[7], bet[:7]
     run.dump(tmp_path / "nba/games/G.json", p)
-    assert run.load(tmp_path, "nba")["G"]["props"][0]["bet"][7] == edge
+    assert run.load(tmp_path, "nba")["G"]["props"][0]["bet"][7:] == [edge, None, None]
 
 
 def test_lines_that_can_not_be_made_turn_the_run_red_until_they_can(tmp_path, monkeypatch):
@@ -320,3 +321,156 @@ def test_the_branch_has_no_past_and_never_loses_a_game(tmp_path):
     with pytest.raises(ValueError, match="1 games would be lost"):
         run.push(here, out, "openers", "three")
     assert git(far, "show", "openers:nba/games/b.json") == '"two"'
+
+
+def test_the_corrected_chance_sits_a_third_of_the_way_from_the_book_to_ours():
+    third = lines.corrected(.5, .6, .331)
+    assert third == pytest.approx(.5335, abs=1e-4) and lines.corrected(.5, .6, 1) == pytest.approx(.6) and lines.corrected(.5, .6, 0) == pytest.approx(.5)
+    assert lines.corrected(.5, .4, .331) == pytest.approx(1 - third)
+    assert .5 < lines.corrected(.5, 1.0, .331) < .9
+
+
+def test_a_prop_bet_has_a_corrected_edge_and_a_game_line_has_none():
+    p = run.merge(None, page())
+    assert p["trust"] == {"props": .331}
+    run.watch(p, prices(NOW - 60, [["x", 7.5, -110, -110]], game={"TOTAL": [["x", 7.5, -110, -110]]}), NOW)
+    b = p["props"][0]["bet"]
+    assert b[4] == .6 and b[7] == pytest.approx(.6 - 110 / 210, abs=1e-4) and b[8] == pytest.approx(.5335, abs=1e-4) and b[9] == pytest.approx(.5335 - 110 / 210, abs=1e-4)
+    assert p["market"]["TOTAL"]["bet"][8:] == [None, None]
+    q = run.merge(None, page())
+    run.watch(q, prices(NOW - 60, [["x", 11.5, -110, -110]]), NOW)          # an under, where the book's own side is one minus its over
+    assert q["props"][0]["bet"][1] == "under" and q["props"][0]["bet"][8] == pytest.approx(.5335, abs=1e-4)
+    p["props"][0]["result"], p["market"]["TOTAL"]["result"] = 12, 12
+    out = record.build([p])["all"]
+    assert out["game"]["corrected"] is None and [x["n"] for x in out["props"]["corrected"]] == [1, 0, 0, 0, 0]
+    assert out["props"]["corrected"][0]["said"] == b[8] and out["props"]["corrected"][0]["hit"] == 1 and out["props"]["edges"][2]["said"] == .6
+    row = dict(zip(record.BET, next(x for v in record.ledger([p]).values() for x in v if x[4] == "PTS"), strict=True))
+    assert row["corrected"] == b[8] and row["corrected_edge"] == b[9] and row["edge"] == b[7]
+
+
+def test_the_nfl_has_no_correction_until_it_has_its_own():
+    p = run.merge(None, {**page(), "league": "nfl"})
+    assert p["trust"] == {}
+    run.watch(p, prices(NOW - 60, [["x", 7.5, -110, -110]]), NOW)
+    assert p["props"][0]["bet"][7] > 0 and p["props"][0]["bet"][8:] == [None, None]
+
+
+WHY = [{"player": "9", "name": "A Star", "team": "AA", "from": "active", "to": "out", "seen": iso(NOW + 500), "by": "x", "url": None}]
+
+
+def newer(at, **more):
+    """The game made again after news: a lower total, and a different line on the player."""
+    x = {**page(at=at, **more), "why": WHY}
+    x["ours"]["market"]["TOTAL"] |= {"line": 5.5, "over": .52}
+    x["ours"]["props"][0] |= {"line": 12.5, "ladder": [[k + 3, p] for k, p in LADDER]}
+    return x
+
+
+def news(tmp_path, monkeypatch, fresh):
+    """One saved game, and a league whose `rework` gives `fresh`. Returns (look at a time with these prices, what is saved)."""
+    monkeypatch.setattr(run, "TROUBLE", set())
+    League.pages, League.final = [page()], {}
+    asked, source = [], tmp_path / "prices/nba"
+    source.mkdir(parents=True)
+
+    def again(now, pages):
+        asked.append([p["game"] for p in pages])
+        return [x for x in fresh if x["game"] in asked[-1]]
+    module = type("News", (), {"make": League.make, "results": League.results, "rework": staticmethod(again)})
+
+    def look(t, price=None):
+        if price:
+            (source / "1.json").write_text(json.dumps(price))
+        return run.once("nba", module, tmp_path / "prices", tmp_path / "out", t)
+    return look, lambda: json.loads((tmp_path / "out/nba/games/G.json").read_text()), asked
+
+
+def test_major_news_replaces_our_lines_and_keeps_the_old_ones(tmp_path, monkeypatch):
+    fresh = []
+    look, saved, asked = news(tmp_path, monkeypatch, fresh)
+    look(NOW)
+    first = saved()
+    fresh.append(newer(NOW + 600))
+    assert look(NOW + 600) == 1
+    p = saved()
+    assert p["market"]["TOTAL"]["line"] == 5.5 and p["props"][0]["line"] == 12.5 and p["ours"]["at"] == p["ours"]["props_at"] == iso(NOW + 600)
+    assert p["versions"] == [{k: first[k] for k in ("ours", "market", "props")}]
+    assert p["reworked"][0]["why"] == WHY and p["reworked"][0]["before"]["TOTAL"] == [9.5, .5] and p["reworked"][0]["after"]["TOTAL"] == [5.5, .52]
+    [row] = json.loads((tmp_path / "out/nba/index.json").read_text())["games"]
+    assert row["reworked"] == iso(NOW + 600) and row["lines"]["TOTAL"][0] == 5.5
+    fresh.clear()
+    look(NOW + 1200, prices(NOW + 1190, [["x", 9.5, -110, -110]], game={"TOTAL": [["x", 9.5, -110, -110]]}))
+    p = saved()
+    new, old = p["props"][0], p["versions"][0]["props"][0]
+    assert "early" not in new["books"]["x"] and new["bet"][1] == "over" and new["open"][3] == .65 and old["open"][3] == .5 and old["bet"] is None
+    League.final = {("G", "", "SPREAD"): 5, ("G", "", "ML"): 5, ("G", "", "TOTAL"): 12, ("G", "7", "PTS"): 15}
+    look(NOW + 34 * 3600)
+    rec = json.loads((tmp_path / "out/nba/record.json").read_text())
+    assert rec["all"]["props"]["lines"] == 1 and rec["all"]["props"]["bets"]["0%"]["n"] == 1
+    r = rec["reworked"]
+    assert r["games"] == 1 and r["after"]["props"]["miss"]["ours"] == 2.5 and r["before"]["props"]["miss"]["ours"] == 5.5 and r["after"]["props"]["miss"]["open"] == r["before"]["props"]["miss"]["open"]
+    look(NOW + 30 * 3600 + 8 * 86400)
+    assert all(len(x["props"][0]["books"]["x"]["open"]) == 4 for x in (saved(), saved()["versions"][0]))
+
+
+def test_nothing_is_reworked_once_any_book_is_up(tmp_path, monkeypatch):
+    fresh = [newer(NOW + 600)]
+    look, saved, asked = news(tmp_path, monkeypatch, fresh)
+    game = {"ML": [["x", None, -110, -110]]}          # a single market of a single book is enough, even at an hour we don't use
+    look(NOW, prices(NOW - 7200, [], game=game))
+    assert asked == [] and "versions" not in saved()
+    look(NOW + 600, prices(NOW + 590, [], game=game))
+    look(NOW + 1200)
+    assert asked == [] and saved()["market"]["TOTAL"]["line"] == 9.5
+    (tmp_path / "prices/nba/1.json").write_text("{")
+    assert run.on_sale({"market": {}, "props": []}, tmp_path / "prices/nba/1.json")
+
+
+@pytest.mark.parametrize("more", [{"early": True}, {"props_early": True}])
+def test_a_book_seen_while_reworking_stops_it(more):
+    p = run.merge(None, page())
+    before = json.dumps(p)
+    assert not run.rework(p, newer(NOW, **more)) and json.dumps(p) == before
+
+
+def test_a_book_that_was_up_before_the_rework_brings_the_older_lines_back():
+    p = run.merge(None, page())
+    assert run.rework(p, newer(NOW)) and run.rework(p, {**newer(NOW + 1800), "why": WHY})
+    assert len(p["versions"]) == 2
+    t = NOW + 2000
+    assert run.watch(p, prices(NOW + 900, [["x", 9.5, -110, -110]]), t)          # after the first rework and before the second
+    assert p["ours"]["at"] == iso(NOW) and [bool(x.get("undone")) for x in p["reworked"]] == [False, True] and len(p["versions"]) == 1
+    assert p["versions"][0]["ours"]["at"] == iso(NOW - 3600) and p["props"][0]["bet"] and "early" not in p["props"][0]["books"]["x"]
+    q = run.merge(None, page())
+    run.rework(q, newer(NOW))
+    run.watch(q, prices(NOW - 60, [["x", 7.5, -110, -110]]), NOW + 60)
+    assert q["versions"] == [] and q["props"][0]["line"] == 9.5 and q["props"][0]["bet"] and record.build([q])["reworked"] is None
+
+
+def test_only_the_parts_that_were_made_again_change():
+    p = run.merge(None, page())
+    x = newer(NOW)
+    x["ours"] = {k: v for k, v in x["ours"].items() if k != "props"}
+    assert run.rework(p, x) and p["market"]["TOTAL"]["line"] == 5.5 and p["props"][0]["line"] == 9.5 and p["ours"]["props_at"] == iso(NOW - 3600) and p["ours"]["at"] == iso(NOW)
+
+
+@pytest.mark.parametrize("minutes,then,today,spread,want", [(30, 1, 0, None, True), (30, .6, 0, None, True), (30, 0, .6, None, True), (30, 1, .6, None, False), (30, 1, 1, None, False),
+                                                            (15, 1, 0, None, False), (30, 1, 0, -4.5, False)])
+def test_what_counts_as_major_in_the_nba(monkeypatch, minutes, then, today, spread, want):
+    from datetime import timedelta
+
+    from openers import nba
+    now = datetime.fromtimestamp(NOW, timezone.utc)
+    p = {**run.merge(None, page()), "game": "nba-1"}
+    p["ours"]["who"] = {"9": [minutes, then]}
+    change = {"player": "9", "name": "A Star", "team": "AA", "from": "active", "to": "out", "seen": iso(NOW - 60)}
+    game = {"game_id": 1, "tip": now + timedelta(hours=30), "home_id": 1, "away_id": 2, "spread": spread}
+    monkeypatch.setattr(nba.changes, "read", lambda *a: [change])
+    monkeypatch.setattr(nba.feed, "upcoming", lambda *a: [game])
+    monkeypatch.setattr(nba.feed, "injuries", lambda: {})
+    monkeypatch.setattr(nba, "chances", lambda g, t, hurt: {"9": today} if t == 1 else {})
+    monkeypatch.setattr(nba, "build", lambda games, coming, at: [{"game": f"nba-{g['game_id']}"} for g in games])
+    got = nba.rework(now, [p])
+    assert [x["why"][0]["name"] for x in got] == (["A Star"] if want else [])
+    monkeypatch.setattr(nba.changes, "read", lambda *a: [{**change, "seen": iso(NOW - 7200)}])          # known when our lines were made
+    assert nba.rework(now, [p]) == []
