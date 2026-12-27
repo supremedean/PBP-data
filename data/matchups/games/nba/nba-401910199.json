@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910199","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T19:11:12Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910199","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T20:00:51Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4395725","Tyler Herro","away","G","PTS",12,-0.0531,19.73,18.68,"High",1],
 ["4397233","Pete Nance","away","F","PTS",12,-0.0531,8.31,7.87,"High",1],
 ["4397475","AJ Green","away","G","PTS",12,-0.0531,9.56,9.05,"High",0.999],
@@ -21,7 +21,7 @@
 ["4397233","Pete Nance","away","F","PRA",15,-0.0458,14.47,13.81,"High",1],
 ["4591725","Ryan Rollins","away","G","PRA",15,-0.0448,27.29,26.07,"High",1],
 ["5082206","Brayden Burries","away","G","REB",17,-0.0376,6.93,6.67,"High",1],
-["4277922","Jericho Sims","away","C","REB",17,-0.0373,4.21,4.05,"High",0.978],
+["4277922","Jericho Sims","away","C","REB",17,-0.0373,4.21,4.05,"High",0.98],
 ["5105623","Kel'el Ware","away","C","REB",17,-0.0372,10.94,10.53,"High",1],
 ["4397233","Pete Nance","away","F","REB",17,-0.0366,4.14,3.99,"High",1],
 ["5164559","Nate Ament","away","F","REB",17,-0.0364,3.85,3.71,"High",0.998],
@@ -59,7 +59,7 @@
 ["4397233","Pete Nance","away","F","AST",42,-0.0159,2.02,1.99,"High",1],
 ["4591725","Ryan Rollins","away","G","AST",42,-0.0159,5.18,5.1,"High",1],
 ["5082206","Brayden Burries","away","G","AST",42,-0.0159,3.84,3.78,"High",1],
-["5214640","Kasparas Jakucionis","away","G","AST",42,-0.0159,2.19,2.16,"Moderate",0.64],
+["5214640","Kasparas Jakucionis","away","G","AST",42,-0.0159,2.19,2.16,"Moderate",0.642],
 ["4066320","Desmond Bane","home","G","BLK",56,0.0247,0.51,0.52,"High",1],
 ["4277847","Wendell Carter Jr.","home","C","BLK",56,0.0247,0.95,0.97,"High",1],
 ["4432165","Jalen Suggs","home","G","BLK",56,0.0247,0.51,0.52,"High",1],

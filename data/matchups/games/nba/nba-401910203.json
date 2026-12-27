@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910203","kickoff":"2026-12-28T01:00:00Z","as_of":"2026-12-27T19:11:12Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910203","kickoff":"2026-12-28T01:00:00Z","as_of":"2026-12-27T20:00:51Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3112335","Nikola Jokic","home","C","PTS",21,-0.0362,24.18,23.31,"High",1],
 ["3138196","Cameron Johnson","home","F","PTS",21,-0.0362,12.31,11.86,"High",1],
 ["3936099","Derrick Jones Jr.","home","F","PTS",21,-0.0362,11.13,10.73,"High",1],
