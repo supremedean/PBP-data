@@ -2,6 +2,7 @@
 
 Our spread, total, moneyline and player props, saved before the books open theirs, and then compared with what each book opened and closed at.
 Nothing here goes into the simulators, and no book's number goes into our openers. Files are on the `openers` branch, not on main.
+The branch is one commit that is replaced each time, because its past would keep the books' prices, and their source doesn't allow a public archive.
 
 - `run.py`: the job. Saves a line of ours once, watches the books on the `prices` branch, and grades.
 - `lines.py`: one line of ours and what the books did with it.
@@ -22,7 +23,7 @@ those is a row:
 |---|---|
 | `line`, `over`, `avg` | Our line, our chance of the over there, and our average. SPREAD is the home team's line, "over" means the home team covers, and `avg` is written as a line too, so a home team we have winning by 4.5 on average is -4.5. ML has no line and "over" is a home win |
 | `ladder` | [line, our chance of the over] at half points |
-| `books` | For each book, `open` and `close`: [read at, line, its fair chance of the over, **our** chance at that line or null, price of the over, price of the under]. Prices are American; for ML they are home and away. Lines saved in the job's first hour (2026-12-27) have no prices, and a book that prices only one side isn't saved. `early: true` means it was up before ours |
+| `books` | For each book, `open` and `close`: [read at, line, its fair chance of the over, **our** chance at that line or null, price of the over, price of the under]. Prices are American and are deleted a week after the game; for ML they are home and away. Lines saved in the job's first hour (2026-12-27) have no prices, and a book that prices only one side isn't saved. `early: true` means it was up before ours |
 | `open`, `close` | The first four over all books, then how many there were. `open` is the first time any book had it |
 | `bet` | The one bet at the open: [book, side, line, price, our chance, expected profit per dollar, read at, edge]. The edge is our chance minus the one the price implies (the book's cut left in), as on the rest of the site. Null when ours wasn't first or no side had an expected profit |
 | `result` | The player's number, the total, or the home margin. "void" when he didn't play |
