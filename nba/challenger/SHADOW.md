@@ -11,7 +11,13 @@ Written 2026-12-27, before any forecast had been graded.
 - Brier score of the chance of the over, pushes left out, for the book's fair chance, the live model's own chance, the chance the site showed, the challenger and the blend.
 - Minutes miss, and the miss of the average on points + rebounds + assists.
 - A game is one piece of evidence for every z. Lower is better everywhere, so a negative difference favors the new one.
-- Each model hash has its own group. A new model starts from nothing.
+- Each model hash has its own group, and so does each set of forecasting rules (`-r2` after the hash). A new one starts from nothing.
+
+## Who counts as available
+
+The challenger was fitted on games where it was known who sat out. In the quiet run it isn't, so players who are more likely to play than not count as available, for ranks and for what is missing. A doubtful player gets his own numbers "if he plays" but changes nothing for his teammates.
+
+Changed on 2026-12-27, before any forecast had been graded. The first forecasts that day counted doubtful players for everyone; they have the hash without `-r2`, stay in their own group and don't count toward the 150 games. The marks below did not change.
 
 ## The marks
 
