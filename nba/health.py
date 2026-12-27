@@ -7,16 +7,25 @@ Every run now saves the reports it saw, see `health` in sim/export/FORMAT.md. Re
 """
 import json
 
+from .feed import word
 from .live import DATA, utc
 
 EARLY = 2.  # hours before the tip: later than this, news and lineups have settled most of it
 
 
-def seen(players, hurt, facts, lines, at):
+def seen(players, hurt, facts, lines, at, day=None):
     """{player id: [when, status, injury, expected return, whether DraftKings offers his props, the chance we gave him]} for the listed
-    players of one team. The fifth is None while it offers fewer than five of his teammates."""
+    players of one team. The fifth is None while it offers fewer than five of his teammates. When the word came from the NBA's own report
+    for the game on `day`, "report" stands at the end."""
     offered = {p for p, _ in lines} & players
-    return {str(p): [at, *hurt[p][:3], int(p in offered) if len(offered) >= 5 else None, facts[p]["chance"] if p in facts else 0.] for p in sorted(players & hurt.keys())}
+    out = {}
+    for p in sorted(players & hurt.keys()):
+        status, what, back, report = word(hurt[p], day)
+        if not report:
+            status, what, back = hurt[p][:3]
+        if status:
+            out[str(p)] = [at, status, what, back, int(p in offered) if len(offered) >= 5 else None, facts[p]["chance"] if p in facts else 0.] + ["report"] * report
+    return out
 
 
 def merge(old, new, at):

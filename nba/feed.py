@@ -23,6 +23,8 @@ WORDS = {"ruled out": "out", "listed as out": "out", "won't play": "out", "doubt
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 SAID = re.compile(rf".*\b({'|'.join(WORDS)})\b[^.]*?\b({'|'.join(DAYS)})\b", re.I | re.S)          # the last such word before a day
 CLEARED = re.compile(r"\b(will play|will start|will return|is available|available to play|been cleared|(?:hasn't|has not|won't|not|isn't) (?:yet )?(?:be |been )?(?:officially )?ruled out)\b", re.I)          # a note that says the opposite, or nothing yet
+REPORT = ROOT / "data" / "news" / "nba-report.json"  # the NBA's own injury report, as the news job saved it (news/CONTRACT.md)
+FRESH, LATE = timedelta(hours=3), timedelta(minutes=30)  # how long a report counts, and how long ESPN's writers may still repeat the one before it
 LISTED, UNLISTED = .85, .35  # the same when DraftKings does, or does not, offer his props while offering his teammates'
 
 
@@ -150,9 +152,52 @@ def said(text, dated):
     return WORDS[found[1].lower()], (day + timedelta(days=(DAYS.index(found[2].lower()) - day.weekday() + 1) % 7 - 1)).isoformat()
 
 
-def injuries():
-    """{player id: (status, what, expected return date or None, what the note says about one game or None)}"""
-    out = {}
+def moment(text):
+    try:
+        t = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+        return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def official(at=None, path=None):
+    """{player id: {day: (status, reason, since when, whether ESPN listed him since, the report's time)}} from the NBA's report. Empty when it is missing, old or not readable:
+    then ESPN alone decides. Players assigned to the G League are left to the rules for rosters."""
+    try:
+        d = json.loads((path or REPORT).read_text(encoding="utf-8"))
+        if not timedelta(minutes=-5) <= (at or datetime.now(timezone.utc)) - moment(d["at"]) <= FRESH:
+            return {}
+        out = {}
+        for day, teams in d["days"].items():
+            for p, r in ((p, r) for team in teams.values() for p, r in team.items()):
+                if not r["reason"].lower().startswith("g league") and moment(r["since"]):
+                    out.setdefault(int(p), {})[day] = (r["status"], r["reason"], moment(r["since"]), bool(r.get("listed")), moment(d["at"]))
+        return out
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def word(entry, day):
+    """(status, what, expected return, whether it is the NBA's report that says so) for one player and the game on `day`.
+
+    The newer of the report and ESPN wins, by the time the report first said it and ESPN's own date. An Out also wins when the league
+    has repeated it more than half an hour after ESPN's word."""
+    status, what, back, note, dated, days = (*entry, *(None, None, None)[len(entry) - 3:])
+    if days and day in days:
+        said_so, reason, since, listed, at = days[day]
+        is_out = said_so == "Out"
+        # Someone ESPN has dropped since then was cleared after the report.
+        newer = (dated - since > LATE and at - dated <= LATE if is_out else dated > since) if dated else not status and listed and not is_out
+        if not newer:
+            return said_so, what or reason, None, True
+    if status and note and note[1] == day:
+        return note[0].capitalize(), what, None, False
+    return status, what, back, False
+
+
+def injuries(at=None):
+    """{player id: (status, what, expected return date or None, what the note says about one game or None, when, what the NBA's report says by day)}"""
+    out, report = {}, official(at)
     for t in ask(SITE + "injuries").get("injuries", []):
         for i in t.get("injuries", []):
             links = " ".join(x.get("href", "") for x in i["athlete"].get("links", []))
@@ -160,8 +205,9 @@ def injuries():
             d = i.get("details") or {}
             if found and i.get("status") not in (None, "", "Active"):
                 what = " ".join(x for x in (d.get("side"), d.get("type")) if x and x != "Not Specified")
-                out[int(found[1])] = (i["status"], what, d.get("returnDate"), said(i.get("shortComment"), i.get("date")))
-    return out
+                out[int(found[1])] = (i["status"], what, d.get("returnDate"), said(i.get("shortComment"), i.get("date")), moment(i.get("date")), report.get(int(found[1])))
+    # Only in the report: ruled out before ESPN has it.
+    return {p: (None, "", None, None, None, days) for p, days in report.items()} | out
 
 
 def squad(team):
@@ -201,12 +247,11 @@ def available(game, team, hurt, lines):
     # Until the starters are marked, the game's roster can be older than the team's: a man signed since isn't on it, and nobody has been dropped.
     final = bool(first) and len(names.keys() & ids) >= 8
     for p in sorted(names.keys() & ids if final else names):
-        status, what, back, *note = hurt.get(p, (None, "", None))
+        status, what, back, _ = word(hurt.get(p, (None, "", None)), tip)
         chance = 1.
+        if status == "Available":
+            status = None
         if status and p not in first:
-            if note and note[0] and note[0][1] == tip:
-                status = note[0][0].capitalize()
-                back = None
             kind = status.lower()
             if kind in CHANCE:
                 chance = CHANCE[kind]
@@ -223,5 +268,7 @@ def available(game, team, hurt, lines):
             facts[p]["first"] = float(p in first)
     # Dropped from the game's roster without being on the injury list: resting, on assignment or a late scratch.
     if final:
-        out += [{"player": p, "name": names[p][0], "status": hurt.get(p, ("Not on today's roster",))[0], "injury": hurt.get(p, ("", ""))[1]} for p in sorted(names.keys() - ids)]
+        for p in sorted(names.keys() - ids):
+            status, what = word(hurt.get(p, (None, "", None)), tip)[:2]
+            out.append({"player": p, "name": names[p][0], "status": status or "Not on today's roster", "injury": what})
     return rows, facts, out

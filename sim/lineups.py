@@ -1,4 +1,4 @@
-"""Coming games whose published projection disagrees with ESPN's injury page and notes, the official inactives, or DraftKings' passer.
+"""Coming games whose published projection disagrees with ESPN's injury page and notes, the NBA's own report, the official inactives, or DraftKings' passer.
 
 The run watcher calls problems() and puts what it finds in the alert. This only reads: the published files, ESPN and data/props.json. It
 deliberately does not reuse how the simulators read their inputs, so a fault there shows here. Standard library only.
@@ -148,6 +148,27 @@ def cleared(game, entries, day, at):
     return out
 
 
+def nba_report(game, notes, hurt, report, day, at):
+    """The findings from ESPN's page that the NBA's own report doesn't contradict, and players it rules out who are still projected.
+    `report` is feed.official(): {player id: {day: (status, reason, since, ..)}}. Where the two disagree, the simulator follows the newer
+    one, so ESPN alone is no reason for an alarm."""
+    today = {p: days[day] for p, days in report.items() if day in days}
+    word = lambda p: today[p][0].lower() if p in today else None
+    names = {int(p["id"]): p["name"] for p in game["players"]} | {i: e["name"] for i, e in hurt.items()}
+    # What ESPN's page led to starts with the player's name.
+    maybe = tuple(f"{names[p]} is " for p in today if p in names and word(p) not in ("out", "doubtful"))
+    sits = tuple(f"{names[p]} may play" for p in today if p in names and word(p) in ("out", "doubtful"))
+    out = [n for n in notes if not n.startswith(maybe + sits)]
+    for p in game["players"]:
+        i = int(p["id"])
+        most = {"out": OUT_MOST, "doubtful": DOUBT_MOST}.get(word(i))
+        since = today[i][2] if i in today else None
+        newer = i in hurt and hurt[i].get("at") and utc(hurt[i]["at"]) > since if since else False
+        if most is not None and p["p_play"] > most and at - since >= GRACE and not newer:
+            out.append(f"{p['name']} is {word(i)} in the NBA's report but projected ({p['p_play']:.0%} to play)")
+    return out
+
+
 def nba_official(game, row):
     """Once the starters are marked, ESPN's game roster has dropped the inactives."""
     out = []
@@ -178,6 +199,7 @@ def problems(at, root=ROOT, ask=None):
             if not games:
                 continue
             hurt = injury_page(ask(url + "injuries"))
+            report = feed.official(at, Path(root) / "data/news/nba-report.json") if league == "NBA" else {}
             props = json.loads((Path(root) / "data/props.json").read_text(encoding="utf-8")).get("games", {}) if league == "NFL" else {}
         except Exception as e:
             out[f"lineups {league}"] = f"{league} lineups could not be checked: {type(e).__name__}."
@@ -193,7 +215,7 @@ def problems(at, root=ROOT, ask=None):
                     official = nfl_inactives
                 else:
                     found = [(p, hurt[int(p["id"])]) for p in game["players"] if int(p["id"]) in hurt]
-                    notes = injured(game, found, day, at) + cleared(game, hurt, day, at)
+                    notes = nba_report(game, injured(game, found, day, at) + cleared(game, hurt, day, at), hurt, report, day, at)
                     official = lambda game, row, ask: nba_official(game, row)
                 try:
                     notes += official(game, row, ask) if near else []

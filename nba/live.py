@@ -148,7 +148,7 @@ def prepare(games, at):
             usual = state.regulars(team)
             missing[w] = sorted(({**o, "usual": usual.get(o["player"], 0.), "per_game": state.per_game(o["player"], ingest.CURRENT)} for o in gone), key=lambda o: -o["usual"])
             sides.append((team, rows, feats)); facts |= more
-            reports |= health.seen({r["player"] for r in rows} | {o["player"] for o in gone}, hurt, more, lines, iso(at))
+            reports |= health.seen({r["player"] for r in rows} | {o["player"] for o in gone}, hurt, more, lines, iso(at), g["tip"].astimezone(feed.EASTERN).date().isoformat())
         context = [(t, state.team(state.made, t), state.team(state.allowed, t)) for t, _, _ in sides]
         # Lines from before a regular was ruled out would hold his teammates where they were.
         old = {f["player"] for w, (_, _, feats) in zip(("home", "away"), sides) if w in changes.outdated("nba", g["game_id"], DATA, at) for f in feats}

@@ -7,6 +7,7 @@ a missing player does to his teammates stays in each simulator's own tested mode
 | File | What it does |
 |---|---|
 | `news/providers/espn.js` | Reads ESPN's answers into items and player states. Another provider is another file with the same exports |
+| `news/providers/nba-report.mjs` | Reads the NBA's official injury report and sets it beside ESPN's list |
 | `news/model.js` | Provider-free rules: sort into kinds, judge confidence, remove duplicates, rank, compare states. Runs in Node and in the browser as `globalThis.NewsModel` |
 | `news/collect.mjs` | Fetches every league, saves `data/news/`, and starts a simulator when a change matters |
 | `news/changes.py` | What the simulators read: changes as of a moment |
@@ -54,6 +55,16 @@ Rules that keep bad reads out:
 
 ## `data/news/log/<lg>-<YYYY-MM>.jsonl`
 Every change, one per line, kept for good and only added to. The NBA openers read it too (`openers/`), so `player`, `name`, `team`, `from`, `to`, `seen`, `by` and `url` keep their names and meaning. A backtest may use a change only from its `seen` time on.
+
+## `data/news/nba-report.json`, the NBA's official injury report
+The league puts out a PDF every quarter hour. Dean chose to use it on 2026-12-27, told that NBA.com's terms bar use of its statistics with gambling. On the night of 2026-12-26 it had 30 changes a median 23 minutes before our read of ESPN. We keep facts only, not the PDF:
+`{schema: 1, at: the report's time, url, waiting: {day: [teams that have not submitted]}, days: {day: {team: {espn id: {name, pos, status, to, reason, since, listed}}}}}`. `day` is the game's Eastern date and `team` ESPN's abbreviation. `to` is our level, `active` for Available and Probable. `since` is when the report first gave this status; after a gap, the last report that didn't have it, or three hours back. `listed` means ESPN has listed him since.
+
+The collector lays it over ESPN's list for each team's next game, and the result makes changes like any other read, `by` "the NBA's injury report" and `confirmed`. `nba/feed.py` (`official`, `word`) reads this file and decides the same way:
+1. The newer word wins: `since` against ESPN's own date. An Out in the report holds for 30 minutes against ESPN, whose writers can still be repeating the report before, and holds whenever a report more than 30 minutes after ESPN's word still says it.
+2. A player ESPN listed and then dropped was cleared after the report, unless the report has him Out.
+3. A team that has not submitted, and a player who isn't in the report, say nothing. G League assignments are kept here but make no news and don't reach the simulator.
+4. A report over three hours old counts for nothing, and one whose layout isn't the known one is refused whole. ESPN's list then decides alone, as before.
 
 ## `data/news/clock/<lg>-<YYYY-MM>.jsonl`, for `nfl` and `nba`
 The news clock. In the three hours before a game the collector looks once a minute at the DraftKings line on ESPN's scoreboard and adds a row when it moved, left or came back:
@@ -105,6 +116,6 @@ On the minute-level prices of 2026-12-26 (29 games) this hid one game, Thunder a
 
 ## How soon we hear
 
-While a job waits between reads it looks at the injury list of each league with an NFL or NBA game in the next day, once a minute. When a status or a note about a game changed, the full read comes at once instead of up to 10 minutes later. When this folder's code changes on main, the job hands over to a fresh one after its next push.
+While a job waits between reads it looks at the injury list of each league with an NFL or NBA game in the next day, once a minute. When a status or a note about a game changed, or the NBA has a new official report, the full read comes at once instead of up to 10 minutes later, though never twice within a minute. When this folder's code changes on main, the job hands over to a fresh one after its next push.
 
 A projection's `why` names the level each simulator file used (`out`, `doubtful`, `questionable`, `active`), so a doubtful player is never called out.

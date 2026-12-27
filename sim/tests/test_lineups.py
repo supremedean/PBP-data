@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta, timezone
 
 from sim import lineups
 from sim.timeutil import utc
@@ -83,3 +84,16 @@ def test_one_finding_has_one_key_whatever_the_chances(tmp_path):
 
     assert list(run(1.0)) == list(run(.9)) == ["lineup 1 Drake London is out but projected"]
     assert "TEN at LV" in run(1.0)["lineup 1 Drake London is out but projected"]
+
+
+def test_the_nbas_report_stops_false_alarms_and_raises_its_own():
+    at, day = datetime(2026, 12, 27, 18, tzinfo=timezone.utc), "2026-12-27"
+    player = lambda i, p: {"id": str(i), "name": f"P{i}", "team": "home", "pos": "G", "p_play": p}
+    game = {"meta": {"as_of": "2026-12-27T16:00:00Z", "out": []}, "players": [player(1, .9), player(2, 1.), player(3, 1.), player(4, 1.), player(5, .2)]}
+    hurt = {4: {"name": "P4", "at": "2026-12-27T17:20Z"}, 9: {"name": "P9", "at": None}}
+    since = at - timedelta(hours=1)
+    says = lambda status, when=since: {day: (status, "Knee", when, False, at)}
+    report = {1: says("Available"), 2: says("Out"), 3: says("Out", at - timedelta(minutes=10)), 4: says("Out"), 5: says("Doubtful"), 9: says("Out"), 7: {"2026-12-28": ("Out", "Knee", since, False, at)}}
+    notes = ["P1 is out but projected (90% to play)", "P9 may play but is projected as out", "P8 may play but is projected as out"]
+    assert lineups.nba_report(game, notes, hurt, report, day, at) == ["P8 may play but is projected as out", "P2 is out in the NBA's report but projected (100% to play)"]
+    assert lineups.nba_report(game, notes, hurt, {}, day, at) == notes
