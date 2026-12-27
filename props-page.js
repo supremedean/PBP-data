@@ -145,6 +145,9 @@ function newsFlag(r) {
 async function fairLines(lg, g, team, name, lines) {
   if (!pp.ready || !historyLoaded) await (pp.loading ??= loadPropsData());
   if (lg === "nfl" && !pp.sims.has(String(g.id))) { const file = await simGame(g.id).catch(() => null); if (file && M.simUsable(file)) pp.sims.set(String(g.id), file); }
+  // No fair price beside a line that jumped after our simulation: the book knows something we don't yet.
+  const sim = await simGame(g.id, lg).catch(() => null);
+  if (sim && await simHold(lg, sim.meta).catch(() => null)) return null;
   const out = {};
   for (const l of lines) {
     const r = propRow(lg, g, g.home.abbr === team, name, l.stat);
