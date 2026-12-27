@@ -37,6 +37,16 @@ def test_our_chance_at_any_line():
     assert .55 < lines.ours_at({"ladder": [[5.5, .7], [9.5, .5]]}, 7.5)[0] < .65
 
 
+def test_a_push_is_counted_once_in_the_expected_profit():
+    """A fair bet at +100 stays at zero however often it is a push, and an edge shrinks only by the share of pushes."""
+    even = {"line": 9.5, "over": .5, "ladder": [[8.5, .54], [9.5, .46]]}
+    b = lines.bet(even, [("x", 9, 101, 101)], "t")
+    assert b[5] == pytest.approx(.46 * .01, abs=1e-4)
+    b = lines.bet({**even, "ladder": [[8.5, .60], [9.5, .52]]}, [("x", 9, -110, -110)], "t")
+    assert b[1] == "over" and b[4] == pytest.approx(.52 / .92, abs=1e-4)
+    assert b[5] == pytest.approx(.52 * 100 / 110 - .40, abs=1e-4)          # what 1 unit makes when it wins 52% and loses 40%
+
+
 def test_push_on_a_spread():
     row = ours()["market"]["SPREAD"]
     win, push = lines.ours_at(row, -3)          # home by 4 or more wins, by 3 is a push
@@ -137,7 +147,7 @@ def test_a_game_from_opener_to_record(tmp_path):
     assert saved["props"][0]["result"] == "void" and saved["market"]["SPREAD"]["result"] == 5 and saved["graded"]
     rec = json.loads((out / "nba/record.json").read_text())
     month = json.loads((out / "nba" / rec["bet_files"][0]).read_text())
-    assert len(month["bets"]) == 3 and all(len(b) == len(month["columns"]) for b in month["bets"])
+    assert len(month["bets"]) == 4 and all(len(b) == len(month["columns"]) for b in month["bets"])
     assert json.loads((out / "nba/top.json").read_text())["2026-12-30"]["bets"] == [["G", "7", "PTS"]]
     assert rec["all"]["game"]["lines"] == 3 and rec["all"]["game"]["bets"]["0%"]["n"] >= 1 and rec["all"]["props"]["bets"]["0%"]["n"] == 0
     assert rec["days"][0]["day"] == "2026-12-30" and any(b["result"] == "void" and b["units"] == 0 for b in rec["bets"])
@@ -164,7 +174,7 @@ def test_edge_is_kept_with_the_bet_and_splits_the_record():
 def slate(gain_by_player, kickoff=NOW, at=NOW - 3600, game="G"):
     bet = lambda g, t: ["x", "over", 9.5, -110, .6, g, iso(t), .1, None, None]
     rows = [{"player": who, "name": who, "stat": s, "books": {"x": {}}, "open": [iso(at), 9.5, .5, .6, 1], "close": [iso(at), 9.5, .5, .6, 1], "line": 9.5, "bet": bet(g, t)} for who, s, g, t in gain_by_player]
-    return {"game": game, "kickoff": iso(kickoff), "market": {}, "props": rows}
+    return {"game": game, "kickoff": iso(kickoff), "ours": {}, "market": {}, "props": rows}
 
 
 def test_top_list_locks_one_line_a_player_and_never_changes():
@@ -254,7 +264,7 @@ def test_results_are_asked_for_again_sooner_after_a_failure(tmp_path, monkeypatc
     now = [10.0 ** 9]
     monkeypatch.setattr(run.time, "time", lambda: now[0])
     monkeypatch.setattr(run.time, "sleep", lambda s: now.__setitem__(0, now[0] + s))
-    monkeypatch.setattr(run, "once", lambda *a: asked.append(a[-1]) or 0)
+    monkeypatch.setattr(run, "once", lambda *a: asked.append(a[5]) or 0)
     run.main(["--out", str(tmp_path), "--leagues", "nba", "--minutes", "62"])
     assert 2 <= sum(asked) <= 3
 
@@ -318,7 +328,7 @@ def test_the_branch_has_no_past_and_never_loses_a_game(tmp_path):
         run.push(here, out, "openers", text)
         assert git(far, "log", "--format=%s", "openers") == text
     (out / "nba/games/b.json").unlink()
-    with pytest.raises(ValueError, match="1 games would be lost"):
+    with pytest.raises(ValueError, match="1 files would be lost"):
         run.push(here, out, "openers", "three")
     assert git(far, "show", "openers:nba/games/b.json") == '"two"'
 

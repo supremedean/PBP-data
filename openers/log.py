@@ -1,0 +1,147 @@
+"""The forward log: three groups of bets, fixed on 2026-12-27 before the first one, each followed to its closing price and its result.
+
+LOG.md has the rules. A bet is written down at the look that found it and is never changed or dropped; only its closing value, its result and
+its units are filled in later. Nothing is added afterwards, and a new idea needs a new group with its own start.
+"""
+from oddsdb.closing import FRESH, close
+from oddsdb.probability import expected_value, implied, no_vig
+from sim.timeutil import utc
+
+from . import record
+from .lines import corrected, usable
+
+RULES = 1
+NEED = {"A": {"games": 150, "bets": 500}, "B": {"news": 100}, "C": {"season": 2027}}      # when a group may be judged, and not before
+OPENER_EDGE = .02                       # A: corrected edge
+NEWS_GAIN, NEWS_MINUTES = .10, 28       # B: expected profit by the simulator's own chance, and the usual minutes of the man who is out
+NEWS_STATS = ("PTS", "REB", "AST", "PRA", "P+R", "P+A", "R+A")
+UNDER_CHANCE = .65                      # C: our chance of the under
+UNDER_STATS = ("ATT", "CMP", "PASSY", "RECY", "RUSHY", "LONGREC", "LONGRUSH", "RUSHRECY", "PASSRUSHY")
+LATE = 3600                             # B: prices read longer than this after the simulator ran aren't a first look
+AWAY = ("out", "reserve")
+
+
+def entry(group, page, row, b, fair, model, code, **more):
+    """One bet. `b` is as in lines.py: [book, side, line, price, chance, gain, read at, edge, corrected chance, corrected edge]."""
+    return {"group": group, "rules": RULES, "league": page["league"], "season": page["season"], "game": page["game"], "espn": page["espn"], "kickoff": page["kickoff"], "player": row["player"], "name": row["name"], "team": row["team"],
+            "stat": row["stat"], "side": b[1], "line": b[2], "book": b[0], "price": b[3], "at": b[6], "chance": b[4], "fair": round(fair, 4), "gain": b[5], "edge": b[7], "corrected": b[8], "corrected_edge": b[9],
+            "model": model, "code": code, "close": None, "result": None, "units": None, **more}
+
+
+def one_each(found, log, key):
+    """The best bet of each player who isn't in the log for that group and game yet."""
+    best = {}
+    taken = {(x["group"], x["game"], x["player"]) for x in log}
+    for x in found:
+        if (x["group"], x["game"], x["player"]) not in taken and (x["player"] not in best or key(x) > key(best[x["player"]])):
+            best[x["player"]] = x
+    return [best[k] for k in sorted(best)]
+
+
+def opened(page, at, log, code):
+    """Groups A and C: opening bets made at this look."""
+    found = []
+    for row in page["props"]:
+        b = row.get("bet")
+        if not b or b[6] != at:
+            continue
+        over = row["books"][b[0]]["open"][2]
+        fair = over if b[1] == "over" else 1 - over
+        if page["league"] == "nba" and b[9] is not None and b[9] >= OPENER_EDGE:
+            found.append(entry("A", page, row, b, fair, page["ours"].get("props_model"), code))
+        if page["league"] == "nfl" and row["stat"] in UNDER_STATS and b[1] == "under" and b[4] >= UNDER_CHANCE:
+            found.append(entry("C", page, row, b, fair, page["ours"].get("props_model"), code))
+    return one_each(found, log, (lambda x: x["corrected_edge"]) if page["league"] == "nba" else lambda x: x["chance"] - x["fair"])
+
+
+def chance_over(dist, line):
+    """(chance of over given no push, chance of a push) from a simulator file's {from, n}: how many simulations gave each value."""
+    total = sum(dist["n"])
+    over = sum(n for k, n in enumerate(dist["n"], dist["from"]) if k > line)
+    push = sum(n for k, n in enumerate(dist["n"], dist["from"]) if k == line)
+    return (over / (total - push), push / total) if total > push else None
+
+
+def after_news(page, sim, changes, prices, log, looked, trust, code):
+    """Group B: teammates' overs at the first look at the books after the simulator has run again without a regular who was just ruled out.
+
+    changes: the news layer's changes for this league. looked: {news id: ...} already acted on, which this adds to."""
+    out, ran = [], sim["meta"]["as_of"]
+    side = {sim["meta"][s]["abbr"]: s for s in ("home", "away")}
+    usual = {(o["team"], o["name"]): o.get("minutes") or 0 for o in sim["meta"].get("out") or []}
+    for c in changes:
+        s = side.get(c["team"])
+        if c["id"] in looked or s is None or c["to"] not in AWAY or c["from"] in AWAY or not utc(c["seen"]) < utc(ran) < utc(prices["at"]) < utc(page["kickoff"]):
+            continue
+        if usual.get((s, c["name"]), 0) < NEWS_MINUTES:
+            continue
+        if (utc(prices["at"]) - utc(ran)).total_seconds() > LATE:
+            looked[c["id"]] = {"game": page["game"], "name": c["name"], "at": prices["at"], "late": True}
+            continue
+        found, sold = [], 0
+        for p in sim["players"]:
+            if p["team"] != s:
+                continue
+            for stat in NEWS_STATS:
+                for book, line, over, under in usable(prices["players"].get(p["id"], {}).get(stat, []), stat):
+                    got = chance_over(p["stats"][stat], line) if stat in p["stats"] else None
+                    if not got:
+                        continue
+                    sold += 1
+                    gain = expected_value(over, *got)
+                    if gain >= NEWS_GAIN:
+                        fair = no_vig(over, under)
+                        less = None if trust is None else corrected(fair, got[0], trust)
+                        b = [book, "over", line, over, round(got[0], 4), round(gain, 4), prices["at"], round(got[0] - implied(over), 4), None if less is None else round(less, 4), None if less is None else round(less - implied(over), 4)]
+                        row = {"player": p["id"], "name": p["name"], "team": c["team"], "stat": stat}
+                        found.append(entry("B", page, row, b, fair, sim["meta"]["versions"]["code"], code, news={k: c.get(k) for k in ("id", "player", "name", "to", "at", "seen")} | {"ran": ran}))
+        made = one_each(found, [*log, *out], lambda x: x["gain"])
+        looked[c["id"]] = {"game": page["game"], "name": c["name"], "at": prices["at"], "prices": sold, "bets": len(made)}      # no bet is an answer too
+        out += made
+    return out
+
+
+def worth(league, stat, rows, line, side, price, at, kickoff):
+    """What a bet is worth at the newest prices, or None when they are too early to be the last ones."""
+    if not 0 < utc(kickoff).timestamp() - utc(at).timestamp() <= FRESH:
+        return None
+    x = close(league, stat, rows, line, side, price, at, kickoff)
+    return x if x["chance"] is not None else None
+
+
+def follow(log, page, prices):
+    """Fills in the closing value of this game's bets. The last look before the start stays. Returns True when something changed."""
+    changed = False
+    for x in log:
+        if x["game"] == page["game"] and x["result"] is None:
+            x["kickoff"] = page["kickoff"]
+            now = worth(x["league"], x["stat"], prices["players"].get(x["player"], {}).get(x["stat"], []), x["line"], x["side"], x["price"], prices["at"], page["kickoff"])
+            if now and now != x["close"]:
+                x["close"], changed = now, True
+    return changed
+
+
+def settle(log, found):
+    changed = False
+    for x in log:
+        if x["result"] is None and (x["game"], "", "TOTAL") in found:
+            y = found.get((x["game"], x["player"], x["stat"]), "void")
+            x["result"], x["units"], changed = y, 0.0 if y == "void" else round(record.units([None, x["side"], x["line"], x["price"]], x["stat"], y), 3), True
+    return changed
+
+
+def build(log, looked):
+    """Totals by group for record.json. `value` is the answer: the average profit per unit if the closing prices were right, voids left out."""
+    out = {}
+    for g, need in NEED.items():
+        bets = [x for x in log if x["group"] == g]
+        done = [x for x in bets if isinstance(x["result"], (int, float))]
+        scored = [x for x in done if x["close"] and x["close"]["ok"]]
+        total, half = record.spread([x["close"]["gain"] for x in scored], [x["game"] for x in scored])
+        units, wide = record.spread([x["units"] for x in done], [x["game"] for x in done])
+        n, k = len(scored), len(done)
+        have = {"games": len({x["game"] for x in scored}), "bets": n, "news": len({x["news"]["id"] for x in scored if x.get("news")})}
+        out[g] = {"bets": len(bets), "graded": k, "scored": n, "games": have["games"], "need": need, "enough": all(have.get(q, 0) >= v for q, v in need.items() if q != "season") and "season" not in need,
+                  "value": round(total / n, 4) if n else None, "value_range": [round((total - half) / n, 4), round((total + half) / n, 4)] if half is not None else None,
+                  "units": round(units, 2), "units_range": [round(units - wide, 2), round(units + wide, 2)] if wide is not None else None, **({"news": have["news"], "news_seen": sum(not x.get("late") for x in looked.values())} if g == "B" else {})}
+    return out

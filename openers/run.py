@@ -14,10 +14,11 @@ Each league has a module here with
 
 and this file does the rest: it saves a line of ours once, lets only major news replace it and only until a book has the game up, writes down what each book opened and closed at (lines.py), and
 grades (record.py). Files, on a branch of their own: <league>/index.json, <league>/games/<game>.json, <league>/record.json,
-<league>/top.json,
+<league>/top.json, <league>/log.json (log.py),
 <league>/bets/<month>.json. The simulators read none of it.
 """
 import argparse
+import functools
 import importlib
 import json
 import os
@@ -28,12 +29,13 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from news import changes
 from oddsdb.probability import implied
 from oddsdb.publish import FOLDERS, ROOT, _git, fetch
 from pricerun.combine import SHAPES
 from sim.timeutil import iso, utc
 
-from . import first, record
+from . import first, log, record
 from .lines import TRUST, look, usable
 
 LEAGUES = tuple(x for x in ("nba", "nfl") if (Path(__file__).parent / f"{x}.py").exists())
@@ -46,9 +48,19 @@ TROUBLE = set()          # (league, part) that failed the last time it was calle
 APART = 2 * 3600           # further off this often, because each save is a commit. First lines are always kept
 OVER = 2.5 * 3600          # no game is over sooner
 ODDS = 7 * 86400           # how long after a game each book's own prices stay; their source doesn't allow a public archive
+NEWS = timedelta(days=2)   # how far back the forward log reads the news
 GIVE_UP = 5 * 86400        # results that haven't come by now won't
 LISTED = 8 * 86400         # how long a finished game stays on the list
 FIXED = ("line", "over", "avg", "ladder", "early")
+
+
+@functools.lru_cache
+def code(root):
+    """The version of the code that is running. A run keeps it, whatever is merged meanwhile."""
+    try:
+        return _git(root, "rev-parse", "--short=7", "HEAD").strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
 
 
 def stamp(text):
@@ -180,7 +192,27 @@ def _looks(page, trust, prices, shapes, last, never):
         changed |= look(row, stat, prices.get("game", {}).get(stat, []), prices["at"], never if ours.get("early") else ours["at"], None, last, trust.get("game"))
     for row in page["props"]:
         changed |= look(row, row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), prices["at"], never if ours.get("props_early") or row.get("early") else ours["props_at"], shapes.get(row["stat"]), last, trust.get("props"))
+    for row in page["props"]:
+        if row["bet"] and (now := log.worth(page["league"], row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), row["bet"][2], row["bet"][1], row["bet"][3], prices["at"], page["kickoff"])):
+            changed |= now != row.get("worth")
+            row["worth"] = now
     return changed
+
+
+def forward(page, prices, book, root, now):
+    """Everything the forward log takes from one look at one game. book: {"bets": [...], "news": {...}}. Returns True when it changed."""
+    at = stamp(prices["at"])
+    if not now < min(stamp(page["kickoff"]), stamp(prices["kickoff"])) or not now - FRESH <= at <= now:
+        return False
+    size, version = (len(book["bets"]), len(book["news"])), code(root)
+    book["bets"] += log.opened(page, prices["at"], book["bets"], version)
+    sim = Path(root) / "data" / FOLDERS[page["league"]] / "games" / f"{page['game']}.json"
+    if page["league"] == "nba" and sim.exists():
+        until = datetime.fromtimestamp(at, timezone.utc)
+        found = [c for c in changes.read("nba", until - NEWS, until, Path(root) / "data" / "news") if c.get("id") not in book["news"]]
+        if found:
+            book["bets"] += log.after_news(page, json.loads(sim.read_text(encoding="utf-8")), found, prices, book["bets"], book["news"], page["trust"].get("props"), version)
+    return log.follow(book["bets"], page, prices) or size != (len(book["bets"]), len(book["news"]))
 
 
 def settle(pages, found, now):
@@ -219,9 +251,9 @@ def push(root, out, branch, message):
     now = (_git(root, "ls-remote", "origin", f"refs/heads/{branch}").split() or [""])[0]
     if now:
         _git(root, "fetch", "--depth", "1", "origin", branch)
-        files = lambda x: {f for f in _git(root, "ls-tree", "-r", "--name-only", x).splitlines() if "/games/" in f}
+        files = lambda x: {f for f in _git(root, "ls-tree", "-r", "--name-only", x).splitlines() if "/games/" in f or f.endswith("/log.json")}
         if lost := files(now) - files(tree):
-            raise ValueError(f"not saved, because {len(lost)} games would be lost: {sorted(lost)[:3]}")
+            raise ValueError(f"not saved, because {len(lost)} files would be lost: {sorted(lost)[:3]}")
     commit = _git(root, "commit-tree", tree, "-m", message)
     _git(root, "push", f"--force-with-lease=refs/heads/{branch}:{now}", "origin", f"{commit}:refs/heads/{branch}")
 
@@ -247,9 +279,11 @@ def attempt(what, otherwise, league, *args):
         return otherwise
 
 
-def once(league, module, prices, out, now, results=True):
+def once(league, module, prices, out, now, results=True, root=ROOT):
     """One round for one league. Returns how many games changed."""
     pages, changed = load(out, league), set()
+    path = Path(out) / league / "log.json"
+    book = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"schema": SCHEMA, "bets": [], "news": {}}
     for page in attempt(module.make, [], league, datetime.fromtimestamp(now, timezone.utc), pages):
         if stamp(page["kickoff"]) > now:
             before = json.dumps(pages.get(page["game"]))
@@ -267,7 +301,10 @@ def once(league, module, prices, out, now, results=True):
         source = Path(prices) / league / f"{page['espn']}.json"
         if source.exists():
             try:
-                if watch(page, json.loads(source.read_text(encoding="utf-8")), now):
+                looked = json.loads(source.read_text(encoding="utf-8"))
+                if watch(page, looked, now):
+                    changed.add(page["game"])
+                if attempt(forward, False, league, page, looked, book, root, now):
                     changed.add(page["game"])
             except (KeyError, ValueError, TypeError) as e:      # one bad file must not cost the other games
                 print(f"{page['game']}: {type(e).__name__} {e}", flush=True)
@@ -284,7 +321,9 @@ def once(league, module, prices, out, now, results=True):
                 changed.add(fresh["game"])
     over = [p for p in open_ if OVER < now - stamp(p["kickoff"]) < GIVE_UP]
     if results and over:
-        changed |= {p["game"] for p in settle(over, attempt(module.results, {}, league, over), now)}
+        found = attempt(module.results, {}, league, over)
+        changed |= {p["game"] for p in settle(over, found, now)}
+        log.settle(book["bets"], found)
     changed |= {p["game"] for p in pages.values() if now - stamp(p["kickoff"]) > ODDS and forget(p)}
     for game in changed:
         dump(Path(out) / league / "games" / f"{game}.json", pages[game])
@@ -296,11 +335,13 @@ def once(league, module, prices, out, now, results=True):
     record.pick_top([p for p in pages.values() if record.day(p) in begun], days)
     if len(days) > known:
         dump(file, days)
+    if book["bets"] or book["news"]:
+        dump(path, book)
     if changed or len(days) > known or not (Path(out) / league / "record.json").exists():
         index(out, league, pages, now)
-        for month, bets in record.ledger(pages.values()).items():
+        for month, bets in record.ledger(pages.values(), book["bets"]).items():
             dump(Path(out) / league / "bets" / f"{month}.json", {"schema": SCHEMA, "columns": record.BET, "bets": bets})
-        dump(Path(out) / league / "record.json", {"league": league, "updated": iso(datetime.fromtimestamp(now, timezone.utc)), **record.build(pages.values(), days), "first_basket": first.build(pages.values())})
+        dump(Path(out) / league / "record.json", {"league": league, "updated": iso(datetime.fromtimestamp(now, timezone.utc)), **record.build(pages.values(), days), "first_basket": first.build(pages.values()), "log": log.build(book["bets"], book["news"])})
     return len(changed) + len(days) - known
 
 
@@ -343,7 +384,7 @@ def main(argv=None):
                     every = getattr(module, "GRADE_EVERY", GRADE_EVERY)
                     grade = time.time() - graded.get(league, 0) >= every
                     try:
-                        total += once(league, module, prices, out, time.time(), grade)
+                        total += once(league, module, prices, out, time.time(), grade, a.root)
                         TROUBLE.discard((league, "look"))
                         if grade:
                             graded[league] = time.time() - (every - GRADE_EVERY if (league, "results") in TROUBLE else 0)      # sooner after a failure
