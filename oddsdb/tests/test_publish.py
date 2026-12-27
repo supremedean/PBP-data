@@ -124,7 +124,11 @@ def test_the_loop_waits_by_kickoff_and_stops_for_the_collector(root, tmp_path, m
     priced = look(Q("player_pass_yds", "over", -110, 220.5), start_at=int(utc(ROW["kickoff"]).timestamp()))
     assert run(Source([priced]), 40) == 0 and naps == [900, 900]
     naps.clear()
+    clock[0] = utc(ROW["kickoff"]).timestamp() - 3600
+    assert run(Source([priced], left=publish.TIGHT), 40) == 0 and naps == [1800]       # few left, so less often
+    naps.clear()
     assert run(Source([], left=publish.SPARE), 300) == 0 and naps == []
+    assert json.loads((tmp_path / "out/usage.json").read_text())["left"] == publish.SPARE
 
 
 def test_a_run_that_reads_nothing_ends_red(root, tmp_path, capsys):
