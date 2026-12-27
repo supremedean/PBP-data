@@ -49,6 +49,7 @@ LONG = ("player-prices.yml", "price-run.yml", "openers.yml")
 WORKFLOWS = {
     "sim-run.yml": ("NFL simulator or its grading", None),
     "nba-run.yml": ("NBA simulator or its grading", None),
+    "nba-challenger.yml": ("NBA challenger shadow run", timedelta(hours=9)),
     "update-pbp.yml": ("Site update (scores, lines and injuries)", timedelta(hours=9)),
     "firsttd.yml": ("First touchdown model", timedelta(hours=30)),
     "news.yml": ("News and injury lists", timedelta(hours=3)),
