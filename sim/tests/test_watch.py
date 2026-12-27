@@ -194,6 +194,7 @@ def test_a_quiet_mac_collector_is_reported():
     assert not watch.mac_problems(at, seen("2026-12-27T13:00Z"))
     assert "since" in watch.mac_problems(at, seen("2026-12-27T11:00Z"))["mac collector"]
     assert not watch.mac_problems(at, seen("2026-12-27T11:00Z", left=100))                       # it may be holding back
+    assert watch.mac_problems(at, seen("2026-12-27T11:00Z", left=130))                           # an evening stop is still seen
     assert not watch.mac_problems(at, seen("2026-12-27T06:00Z", read="2026-12-27T09:00Z"))       # the updater hasn't read lately
     assert not watch.mac_problems(at, {"at": "2026-12-27T14:45Z", "left": 600})
     assert not watch.mac_problems(at, None)
