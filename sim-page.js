@@ -1084,7 +1084,7 @@ const SimPage = (() => {
     const today = dayKey(Date.now()), reports = ix.sample ? [] : (await get("reports/index.json").catch(() => null))?.games || [], before = daysBefore(ix, reports, today), last = Object.keys(before).sort().at(-1);
     const days = [...new Set(ix.games.map(g => dayKey(g.kickoff)))].filter(k => k >= today).sort(), open = ix.games.filter(g => Date.parse(g.kickoff) > Date.now()).map(g => dayKey(g.kickoff)).sort()[0];
     if (!days.length && !last) return `<p class="smNote">No simulated games to pick from right now.</p>`;
-    const pick = days.includes(st.day) || before[st.day] ? st.day : days.includes(today) ? today : open || last, past = [...new Set([before[pick] ? pick : null, last].filter(Boolean))].sort();
+    const pick = days.includes(st.day) || before[st.day] ? st.day : open || (days.includes(today) ? today : last), past = [...new Set([before[pick] ? pick : null, last].filter(Boolean))].sort();
     const name = k => k === dayKey(Date.now() - 864e5) ? "Yesterday" : k === last ? `Last games, ${dayName(k)}` : dayName(k), chips = `<div class="smChips" role="group" aria-label="Day">${[...past, ...days].map(k => `<button type="button" data-day="${k}" aria-pressed="${k === pick}">${esc(name(k))}</button>`).join("")}</div>`;
     const top = n => chips + titleHtml(`${st.league === "nba" ? "NBA" : "NFL"} Best Plays`, `${longDay(pick)}, ${n} simulated ${n === 1 ? "game" : "games"}`);
     const [tested, saved, log] = await Promise.all([get("plays.json").catch(() => null), get(picksFile(`days/${pick}.json`)).catch(() => null), gameLog ? gameLog().catch(() => null) : null]);
