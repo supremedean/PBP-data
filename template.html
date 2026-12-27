@@ -3556,10 +3556,15 @@ function propTrends(x){
  }
  return out.sort((a,b)=>b.hits-a.hits||a.name.localeCompare(b.name));
 }
+// Hides our edges on this game while our numbers are behind the betting line (hold.js).
+async function checkHold(x){
+ const held=x.sim?await simHold(x.lg,x.sim.meta).catch(()=>null):null;
+ if(held&&preview===x){x.held=held;drawPreview();}
+}
 // The simulator's numbers next to this game's odds. The section itself is in sim-page.js.
 function simOdds(x){
  const g=x.g,o=g.odds||{},home=fmtSpreadPair(g).home,num=v=>v==null?undefined:Number(v);
- return SimPage.oddsHtml(x.sim,{spread:home==="PK"?0:home==="—"?null:Number(home),total:o.ou>0?Number(o.ou):null,awaySpread:num(o.awaySpOdds),homeSpread:num(o.homeSpOdds),awayWin:num(o.awayML),homeWin:num(o.homeML),over:num(o.overOdds),under:num(o.underOdds)},{book:String(o.prov||"").replace("Draft Kings","DraftKings"),at:x.oddsAt},x.simTest);
+ return SimPage.oddsHtml(x.sim,{spread:home==="PK"?0:home==="—"?null:Number(home),total:o.ou>0?Number(o.ou):null,awaySpread:num(o.awaySpOdds),homeSpread:num(o.homeSpOdds),awayWin:num(o.awayML),homeWin:num(o.homeML),over:num(o.overOdds),under:num(o.underOdds)},{book:String(o.prov||"").replace("Draft Kings","DraftKings"),at:x.oddsAt},x.simTest,x.held);
 }
 // Every book's player prices for a game that hasn't started.
 function previewPrices(x){
@@ -3724,8 +3729,8 @@ async function previewGame(lg,g,restore=false){
  Promise.all([g.away,g.home].map(t=>currentRoster(lg,t.id))).then(r=>{if(preview===x){x.rosters=r;drawPreview();}});
  loadChance(lg,g).then(c=>{if(c&&preview===x){x.chance=c;drawPreview();}}).catch(()=>{});
  if(["nfl","nba"].includes(lg))pagesReady.then(()=>previewPrices(x));
- if(lg==="nfl")pagesReady.then(()=>Promise.all([firstTdFor(g.id,g.away.abbr,g.home.abbr).catch(()=>null),simGame(g.id).catch(()=>null),simFile("edges.json").catch(()=>null)])).then(([f,sim,test])=>{if((f||sim)&&preview===x){x.firstTd=f;x.sim=sim;x.simTest=test;drawPreview();}});
- if(lg==="nba")pagesReady.then(()=>Promise.all([simGame(g.id,lg),simFile("edges.json",lg).catch(()=>null)])).then(([sim,test])=>{if(sim&&preview===x){x.sim=sim;x.simTest=test;drawPreview();}}).catch(()=>{});
+ if(lg==="nfl")pagesReady.then(()=>Promise.all([firstTdFor(g.id,g.away.abbr,g.home.abbr).catch(()=>null),simGame(g.id).catch(()=>null),simFile("edges.json").catch(()=>null)])).then(([f,sim,test])=>{if((f||sim)&&preview===x){x.firstTd=f;x.sim=sim;x.simTest=test;drawPreview();checkHold(x);}});
+ if(lg==="nba")pagesReady.then(()=>Promise.all([simGame(g.id,lg),simFile("edges.json",lg).catch(()=>null)])).then(([sim,test])=>{if(sim&&preview===x){x.sim=sim;x.simTest=test;drawPreview();checkHold(x);}}).catch(()=>{});
  if(Date.parse(g.startUtc)>Date.now())loadProps(lg,g).then(list=>{if(preview===x){x.props=list;if(!x.loading)drawPreview();}}).catch(()=>{});
  const get=async id=>{const res=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[lg][1]+"/summary?event="+encodeURIComponent(id),{signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error("Unavailable");return res.json();};
  try{
@@ -4993,7 +4998,7 @@ function drawShell(){
  document.getElementById("tzBtnFixed").setAttribute("aria-pressed",String(state.tzMode==="fixed_est"));
 }
 // The larger page scripts load after the first screen is up. Anything that needs one waits here.
-const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","sim-page.js","live-page.js","tennis-page.js"];
+const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","sim-page.js","live-page.js","tennis-page.js"];
 let pagesLoaded=false;
 const pagesReady=Promise.all(PAGE_SCRIPTS.map(src=>new Promise(done=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=s.onerror=done;setTimeout(()=>document.head.append(s),0);}))).then(()=>{pagesLoaded=true;if(state.view==="explorer"||state.view==="preview")render();});
 function withPages(f){if(pagesLoaded){f();return;}pagesReady.then(f);}
