@@ -7,14 +7,15 @@ A row is one market or one player's stat:
     ladder        [[line, our chance of going over it], ...] at half points, to read our chance at a book's line
     books         {book: {"open": READ, "close": READ, "early": true}}. `early` means it was up before ours was saved
     open, close   READ over all books: the first look at which any had it, and the last before kickoff
-    bet           [book, side, line, price, our chance, expected profit per dollar, read at] or null
+    bet           [book, side, line, price, our chance, expected profit per dollar, read at, edge] or null. The edge is our
+                  chance minus the one the price implies, as on the rest of the site
 
 READ is [read at, line, the books' fair chance of the over, our chance of the over at that line]; over all books it ends with how many there were.
 The books' chances have their cut removed. Raw prices aren't kept, except the one a bet was made at.
 """
 import math
 
-from oddsdb.probability import expected_value, no_vig
+from oddsdb.probability import expected_value, implied, no_vig
 from pricerun.combine import Board, average, odds
 from sim.calibrate.distribution import logit, sigmoid
 
@@ -76,7 +77,7 @@ def bet(row, rows, at):
         for side, chance, price in (("over", p, over), ("under", 1 - p, under)):
             gain = expected_value(price, chance * (1 - push), push)
             if gain > 0 and (best is None or gain > best[5]):
-                best = [b, side, line, price, round(chance, 4), round(gain, 4), at]
+                best = [b, side, line, price, round(chance, 4), round(gain, 4), at, round(chance - implied(price), 4)]
     return best
 
 

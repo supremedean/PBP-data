@@ -10,7 +10,9 @@ Each league has a module here with
     GRADE_EVERY                         optional, seconds between calls of `results`
 
 and this file does the rest: it saves a line of ours once and never changes it, writes down what each book opened and closed at (lines.py), and
-grades (record.py). Files, on a branch of their own: <league>/index.json, <league>/games/<game>.json, <league>/record.json. The simulators read none of it.
+grades (record.py). Files, on a branch of their own: <league>/index.json, <league>/games/<game>.json, <league>/record.json,
+<league>/top.json,
+<league>/bets/<month>.json. The simulators read none of it.
 """
 import argparse
 import importlib
@@ -22,6 +24,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from oddsdb.probability import implied
 from oddsdb.publish import FOLDERS, ROOT, _git, fetch
 from pricerun.combine import SHAPES
 from pricerun.run import push
@@ -55,7 +58,11 @@ def dump(path, value):
 
 
 def load(out, league):
-    return {p["game"]: p for p in (json.loads(f.read_text(encoding="utf-8")) for f in sorted((Path(out) / league / "games").glob("*.json")))}
+    pages = {p["game"]: p for p in (json.loads(f.read_text(encoding="utf-8")) for f in sorted((Path(out) / league / "games").glob("*.json")))}
+    for _, _, row in (x for p in pages.values() for x in record.rows(p)):
+        if row["bet"] and len(row["bet"]) == 7:          # saved before bets had an edge
+            row["bet"].append(round(row["bet"][4] - implied(row["bet"][3]), 4))
+    return pages
 
 
 def merge(old, page):
@@ -65,7 +72,7 @@ def merge(old, page):
     new = old or {"schema": SCHEMA, **{k: page[k] for k in ("league", "game", "espn", "season", "week", "kickoff", "home", "away")}, "ours": {"at": None, "props_at": None}, "market": {}, "props": []}
     if ours.get("market") and not new["market"]:
         new["ours"] |= {"at": ours["at"], "model": ours.get("model"), "early": bool(ours.get("early"))}
-        new["market"] = {k: row(v) for k, v in ours["market"].items()}
+        new["market"] = {k: row(v) for k, v in ours["market"].items() if v}
     if ours.get("props") and not new["props"]:
         new["ours"] |= {"props_at": ours.get("props_at") or ours["at"], "props_model": ours.get("model"), "props_early": bool(ours.get("props_early", ours.get("early")))}
         new["props"] = [row(v) for v in ours["props"]]
@@ -116,18 +123,28 @@ def index(out, league, pages, now):
     dump(Path(out) / league / "index.json", {"schema": SCHEMA, "league": league, "games": rows})
 
 
+def attempt(what, otherwise, league, *args):
+    """Calls one part of a league's module. Its trouble must not cost the lines already made or the look at the books."""
+    try:
+        return what(*args)
+    except Exception as e:
+        print(f"::warning::{league} {what.__name__}: {type(e).__name__} {e}", flush=True)
+        return otherwise
+
+
 def once(league, module, prices, out, now, results=True):
     """One round for one league. Returns how many games changed."""
     pages, changed = load(out, league), set()
-    for page in module.make(datetime.fromtimestamp(now, timezone.utc), pages):
+    for page in attempt(module.make, [], league, datetime.fromtimestamp(now, timezone.utc), pages):
         if stamp(page["kickoff"]) > now:
             before = json.dumps(pages.get(page["game"]))
             pages[page["game"]] = merge(pages.get(page["game"]), page)
             if json.dumps(pages[page["game"]]) != before:
                 changed.add(page["game"])
+                dump(Path(out) / league / "games" / f"{page['game']}.json", pages[page["game"]])      # kept whatever happens next
     open_ = [p for p in pages.values() if not p.get("graded")]
     if hasattr(module, "kickoffs"):
-        for game, at in module.kickoffs(open_).items():
+        for game, at in attempt(module.kickoffs, {}, league, open_).items():
             if pages[game]["kickoff"] != at:
                 pages[game]["kickoff"] = at
                 changed.add(game)
@@ -141,13 +158,23 @@ def once(league, module, prices, out, now, results=True):
                 print(f"{page['game']}: {type(e).__name__} {e}", flush=True)
     over = [p for p in open_ if OVER < now - stamp(p["kickoff"]) < GIVE_UP]
     if results and over:
-        changed |= {p["game"] for p in settle(over, module.results(over), now)}
+        changed |= {p["game"] for p in settle(over, attempt(module.results, {}, league, over), now)}
     for game in changed:
         dump(Path(out) / league / "games" / f"{game}.json", pages[game])
-    if changed or not (Path(out) / league / "record.json").exists():
+    file = Path(out) / league / "top.json"
+    days = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+    known = len(days)
+    # Later games of the day may still open or change, but only bets from before its first game are in the running.
+    begun = {record.day(p) for p in pages.values() if stamp(p["kickoff"]) <= now}
+    record.pick_top([p for p in pages.values() if record.day(p) in begun], days)
+    if len(days) > known:
+        dump(file, days)
+    if changed or len(days) > known or not (Path(out) / league / "record.json").exists():
         index(out, league, pages, now)
-        dump(Path(out) / league / "record.json", {"league": league, "updated": iso(datetime.fromtimestamp(now, timezone.utc)), **record.build(pages.values())})
-    return len(changed)
+        for month, bets in record.ledger(pages.values()).items():
+            dump(Path(out) / league / "bets" / f"{month}.json", {"schema": SCHEMA, "columns": record.BET, "bets": bets})
+        dump(Path(out) / league / "record.json", {"league": league, "updated": iso(datetime.fromtimestamp(now, timezone.utc)), **record.build(pages.values(), days)})
+    return len(changed) + len(days) - known
 
 
 def refresh(root, prices):
@@ -177,7 +204,7 @@ def main(argv=None):
         fetch(a.root, out, a.branch)
         if not any(out.iterdir()):
             raise SystemExit(f"could not read the {a.branch} branch")
-    modules, failed, graded = {x: importlib.import_module(f"openers.{x}") for x in a.leagues}, 0, {}
+    modules, failed, graded, waiting = {x: importlib.import_module(f"openers.{x}") for x in a.leagues}, 0, {}, 0
     with tempfile.TemporaryDirectory() as prices:
         while True:
             total = 0
@@ -192,14 +219,16 @@ def main(argv=None):
                     except Exception as e:      # one league's trouble must not stop the other
                         failed += 1
                         print(f"::warning::{league}: {type(e).__name__} {e}", flush=True)
-                if a.branch and total:
-                    push(a.root, out, a.branch, f"Openers: {total} games")
+                waiting += total          # a push that fails is tried again at the next look
+                if a.branch and waiting:
+                    push(a.root, out, a.branch, f"Openers: {waiting} games")
+                waiting = 0
                 if total:
                     print(f"{iso(datetime.now(timezone.utc))} saved {total} games", flush=True)
             except (OSError, ValueError, subprocess.CalledProcessError) as e:
                 print(f"will try again: {type(e).__name__} {getattr(e, 'stderr', '') or e}", flush=True)
             if time.time() + LOOK > until:
-                return int(bool(failed) and not a.minutes)
+                return int(bool(waiting) or bool(failed) and not a.minutes)
             time.sleep(LOOK)
 
 

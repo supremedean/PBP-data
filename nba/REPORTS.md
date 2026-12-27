@@ -226,5 +226,16 @@ When DraftKings moved a line, it moved toward ours 64% of the time for spreads (
 Bets at the opening price with an expected profit of 3% or more: 15,749 bets, +0.8% per unit, 95% range −1.7% to +3.3%. That is no proof of a profit. If the players who
 would sit out are assumed known, it is +2.6% (±2.4%), so news is worth more than anything else here. Lines moved toward ours 64% of the time.
 
+Split by edge, our chance minus the one the price implies. These cuts were looked at after the fact, so they are leads, not marks:
+
+| Edge | Bets | Return per bet | We said | Won |
+|---|---|---|---|---|
+| 2% or more | 14,779 | +1.1% ± 2.6 | 60.5% | 53.6% |
+| 4% or more | 10,606 | +2.0% ± 3.0 | 62.2% | 54.2% |
+| 6% or more | 7,427 | +3.7% ± 3.5 | 64.0% | 55.0% |
+| 10% or more | 3,366 | +6.3% ± 5.2 | 67.8% | 56.3% |
+| The day's 10 biggest, one a player | 410 | +14.1% ± 17.5 | 67.5% | 53.7% |
+| The day's 25 biggest | 1,014 | +4.6% ± 8.8 | 64.5% | 51.4% |
+
 These results lean in our favor: ESPN's box score leaves out some players who missed the game, so the test knew a little more than we will. The openers' own daily
 tracking is the clean test, with the marks for a bet fixed before the first result.

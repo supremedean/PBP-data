@@ -48,8 +48,12 @@ def main(source, out):
         for i, page in enumerate(pages.values()):
             run.dump(Path(out) / league / "games" / f"{page['game']}.json", invent(page, rng, i < len(pages) / 2))
         if pages:
+            days = {k: v for k, v in record.pick_top(pages.values(), {}).items() if any(p.get("graded") and record.day(p) == k for p in pages.values())}
+            run.dump(Path(out) / league / "top.json", days)
+            for month, bets in record.ledger(pages.values()).items():
+                run.dump(Path(out) / league / "bets" / f"{month}.json", {"schema": run.SCHEMA, "sample": True, "columns": record.BET, "bets": bets})
             run.index(out, league, pages, now)
-            run.dump(Path(out) / league / "record.json", {"league": league, "sample": True, "updated": iso(datetime.now(timezone.utc)), **record.build(pages.values())})
+            run.dump(Path(out) / league / "record.json", {"league": league, "sample": True, "updated": iso(datetime.now(timezone.utc)), **record.build(pages.values(), days)})
 
 
 if __name__ == "__main__":

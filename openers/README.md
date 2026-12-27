@@ -24,7 +24,7 @@ those is a row:
 | `ladder` | [line, our chance of the over] at half points |
 | `books` | For each book, `open` and `close`: [read at, line, its fair chance of the over, **our** chance at that line or null]. `early: true` means it was up before ours |
 | `open`, `close` | The same over all books, then how many there were. `open` is the first time any book had it |
-| `bet` | The one bet at the open: [book, side, line, price, our chance, expected profit per dollar, read at]. Null when ours wasn't first or no side had an expected profit |
+| `bet` | The one bet at the open: [book, side, line, price, our chance, expected profit per dollar, read at, edge]. The edge is our chance minus the one the price implies (the book's cut left in), as on the rest of the site. Null when ours wasn't first or no side had an expected profit |
 | `result` | The player's number, the total, or the home margin. "void" when he didn't play |
 
 The difference to sort by is our chance at a book's line minus its fair chance: `open[3] - open[2]`.
@@ -33,6 +33,14 @@ The difference to sort by is our chance at a book's line minus its fair chance: 
 books' at the open), `open_to_close` and `ours_to_close` (average distance in points), `moved` and `toward_us` (how often the books' line then moved
 our way), `miss` (average distance from the result for ours, open and close), `brier` at the books' opening line, and `bets` at an expected profit of 0, 3
 and 6% or more, with units and a 95% range that counts a game as one piece of evidence. `bets` at the end lists the latest ones.
+
+`edges` splits the bets by edge: under 3 points, 3 to 6, 6 to 10, 10 to 15, and 15 or more, each with what we said they would win (`said`) and what they won (`hit`).
+
+`top` has the same totals for the day's `10` and `25` biggest player prop edges, and `days` with each list. A list is locked in `top.json` when the first game of
+the day (Eastern) starts, holds one line a player, and is ordered by expected profit at the opening price.
+
+`bets/<month>.json` has every graded bet, voids included, as rows under `columns`; `bet_files` in `record.json` lists the months. The marks of 0, 3 and 6% are expected
+profit (`gain`), not `edge`.
 
 ## What counts
 

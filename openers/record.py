@@ -5,12 +5,15 @@ before any result, so nobody can pick the best one afterwards. Every bet is 1 un
 """
 import math
 
-from sim.timeutil import EASTERN, utc
+from sim.timeutil import EASTERN, iso, utc
 
 from .lines import GAME, over_by, won
 
 MARKS = (0.0, 0.03, 0.06)
 RECENT = 200
+EDGES = (0.0, 0.03, 0.06, 0.10, 0.15)      # our chance minus the one the price implies, in steps fixed on the same day
+TOP = (10, 25)
+BET = ["day", "game", "player", "name", "stat", "side", "line", "book", "price", "chance", "gain", "edge", "result", "units"]
 
 
 def day(page):
@@ -51,6 +54,42 @@ def paid(bets):
     return out
 
 
+def said(bets):
+    """How often we said these bets would win against how often they did, pushes left out."""
+    some = [(b[4], w) for _, s, b, y in bets if (w := won(s, y, b[2] or 0, b[1])) is not None]
+    return {"said": average([a for a, _ in some]), "hit": average([w for _, w in some])}
+
+
+def by_edge(bets):
+    """The bets split by how far our chance was above the one the price implies."""
+    out = []
+    for low, high in zip(EDGES, (*EDGES[1:], None)):
+        some = [x for x in bets if x[2][7] >= low and (high is None or x[2][7] < high)]
+        out.append({"from": low, "to": high, **paid(some)["0%"], **said(some)})
+    return out
+
+
+def pick_top(pages, days):
+    """Locks the day's biggest player prop edges once its first game has started: {day: {locked, bets: [[game, player, stat], ...]}}.
+
+    One line a player, by expected profit at the opening price, from bets made before that first game. A day that is there stays as it is."""
+    slates = {}
+    for page in pages:
+        slates.setdefault(day(page), []).append(page)
+    for key, slate in slates.items():
+        first = min(utc(p["kickoff"]) for p in slate)
+        found = {}
+        for page in slate:
+            for r in page["props"]:
+                b = r.get("bet")
+                if b and utc(b[6]) < first and (r["player"] not in found or b[5] > found[r["player"]][0]):
+                    found[r["player"]] = (b[5], [page["game"], r["player"], r["stat"]])
+        if key not in days and found:
+            best = sorted(found.values(), key=lambda x: (-x[0], x[1]))[:max(TOP)]
+            days[key] = {"locked": iso(first), "bets": [x for _, x in best]}
+    return days
+
+
 def average(values):
     values = [v for v in values if v is not None]
     return round(sum(values) / len(values), 4) if values else None
@@ -83,12 +122,44 @@ def tally(found):
     toward = [x for _, x in closer if x is not None]
     return {**out, "graded": len(moved) if moved else len(brier), "chance_gap": average(gap), "open_to_close": average(theirs), "ours_to_close": average(near),
             "moved": len(toward), "toward_us": average(toward), "miss": dict(zip(("ours", "open", "close"), (average(x) for x in zip(*moved)))) if moved else None,
-            "brier": {"ours": average([a for a, _ in brier]), "books": average([b for _, b in brier]), "n": len(brier)} if brier else None, "bets": paid(bets)}
+            "brier": {"ours": average([a for a, _ in brier]), "books": average([b for _, b in brier]), "n": len(brier)} if brier else None, "bets": paid(bets), "edges": by_edge(bets)}
 
 
-def build(pages):
-    """record.json of a league."""
-    found, early, recent = [], 0, []
+def top(pages, days):
+    """Results of the locked lists: totals for the 10 and the 25 biggest, and every list."""
+    lines = {(p["game"], who, stat): r for p in pages for who, stat, r in rows(p)}
+    bets, lists = {n: [] for n in TOP}, []
+    for key in sorted(days, reverse=True):
+        shown = []
+        for rank, (game, who, stat) in enumerate(days[key]["bets"], 1):
+            r = lines.get((game, who, stat))
+            if not r:
+                continue
+            y = r.get("result")
+            shown.append({"rank": rank, "game": game, "player": who, "name": r.get("name"), "stat": stat, "bet": r["bet"], "close": r["close"][1:3], "result": y,
+                          "units": None if y is None else 0.0 if y == "void" else round(units(r["bet"], stat, y), 3)})
+            if isinstance(y, (int, float)):
+                for n in TOP:
+                    if rank <= n:
+                        bets[n].append((game, stat, r["bet"], y))
+        lists.append({"day": key, "locked": days[key]["locked"], "bets": shown})
+    return {**{str(n): {**paid(b)["0%"], **said(b)} for n, b in bets.items()}, "days": lists}
+
+
+def ledger(pages):
+    """{month: every graded bet of its games}, small enough for a page to filter."""
+    out = {}
+    for page in sorted(pages, key=lambda p: (p["kickoff"], p["game"])):
+        for who, stat, r in rows(page):
+            b, y = r.get("bet"), r.get("result")
+            if b and y is not None and not any(x.get("early") for x in r["books"].values()):
+                out.setdefault(day(page)[:7], []).append([day(page), page["game"], who, r.get("name"), stat, b[1], b[2], b[0], b[3], b[4], b[5], b[7], y, 0.0 if y == "void" else round(units(b, stat, y), 3)])
+    return out
+
+
+def build(pages, days=None):
+    """record.json of a league. `days` is what pick_top locked."""
+    pages, found, early, recent = list(pages), [], 0, []
     for page in pages:
         for who, stat, r in rows(page):
             if not r.get("open"):
@@ -102,8 +173,8 @@ def build(pages):
                 recent.append({"day": day(page), "game": page["game"], "player": who, "name": r.get("name"), "stat": stat, "bet": r["bet"], "close": r["close"][1:3], "result": y,
                                "units": 0.0 if y == "void" else round(units(r["bet"], stat, y), 3)})
     of = lambda keep: tally([(g, s, r) for d, g, s, r in found if keep(d, s)])
-    days, stats = sorted({d for d, *_ in found}, reverse=True), [s for s in dict.fromkeys(s for _, _, s, _ in found)]
+    dates, stats = sorted({d for d, *_ in found}, reverse=True), [s for s in dict.fromkeys(s for _, _, s, _ in found)]
     recent.sort(key=lambda x: (x["day"], x["bet"][5]), reverse=True)
-    return {"schema": 1, "marks": [f"{m:.0%}" for m in MARKS], "early": early, "games": len({g for _, g, _, _ in found}),
+    return {"schema": 1, "marks": [f"{m:.0%}" for m in MARKS], "early": early, "bet_files": [f"bets/{m}.json" for m in sorted(ledger(pages))], "games": len({g for _, g, _, _ in found}),
             "all": {"game": of(lambda d, s: s in GAME), "props": of(lambda d, s: s not in GAME)}, "stats": {s: of(lambda d, x: x == s) for s in stats},
-            "days": [{"day": k, "game": of(lambda d, s: d == k and s in GAME), "props": of(lambda d, s: d == k and s not in GAME)} for k in days], "bets": recent[:RECENT]}
+            "days": [{"day": k, "game": of(lambda d, s: d == k and s in GAME), "props": of(lambda d, s: d == k and s not in GAME)} for k in dates], "top": top(pages, days or {}), "bets": recent[:RECENT]}
