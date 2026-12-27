@@ -9,7 +9,7 @@ const meta = { game: "nba-1", league: "nba", espn: "1", kickoff: "2026-12-27T20:
 const now = Date.parse("2026-12-26T23:30:00Z"), dk = { name: "DraftKings" };
 const event = (id, spread, total, state = "pre") => ({ id, status: { type: { state } }, competitions: [{ odds: spread == null ? undefined : [{ provider: dk, spread, overUnder: total }] }] });
 const board = (...events) => ({ events }), file = (at, game) => ({ v: 1, at, game });
-const lines = (spread, total) => ({ SPREAD: [["fanduel", -14.5, -110, -110], ...(spread == null ? [] : [["draftkings", spread, -110, -110]])], TOTAL: total == null ? [] : [["draftkings", total, -110, -110]] });
+const lines = (spread, total, fanduel) => ({ SPREAD: [["pinnacle", -14.5, -110, -110], ...(fanduel ? [["fanduel", -14.5, -110, -110]] : []), ...(spread == null ? [] : [["draftkings", spread, -110, -110]])], TOTAL: total == null ? [] : [["draftkings", total, -110, -110]] });
 const check = more => H.check(meta, { now, ...more });
 
 test("a jump after the news hides the game, a normal drift does not", () => {
@@ -34,6 +34,7 @@ test("a game DraftKings took down is hidden, unless a team is playing or the who
 test("the price file counts only when it is newer than the run, and never over a live line", () => {
   assert.deepEqual(check({ file: file("2026-12-26T23:20:00Z", lines(null)) }), { why: "down" });
   assert.equal(check({ file: file("2026-12-26T23:20:00Z", lines(null)), busy: true }), null);
+  assert.equal(check({ file: file("2026-12-26T23:20:00Z", lines(null, null, true)) }), null);
   assert.equal(check({ file: file("2026-12-26T21:50:00Z", lines(null)) }), null);
   assert.equal(check({ file: file("2026-12-26T23:28:00Z", lines(-13.5, 216.5)) }).why, "moved");
   assert.equal(check({ file: file("2026-12-26T23:20:00Z", lines(null)), board: board(event("1", -8.5, 221.5)) }), null);

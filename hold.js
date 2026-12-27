@@ -14,11 +14,11 @@ const GameHold = (() => {
   }
   // Whether the board shows a line for some other game that hasn't started. When it shows none at all, the feed is at fault, not the book.
   const working = (board, espn) => (board?.events || []).some(e => String(e.id) !== String(espn) && e.status?.type?.state === "pre" && ![null, "none"].includes(fromBoard(board, e.id)));
-  // The same from the file of all books' prices (oddsdb/publish.py), if it was read after the run.
+  // The same from the file of all books' prices (oddsdb/publish.py), if it was read after the run. It can miss DraftKings alone for a while, so only FanDuel missing too means "none".
   function fromFile(file, as_of) {
     if (!file?.game || time(file.at) <= time(as_of)) return null;
     const row = k => (file.game[k] || []).find(r => r[0] === "draftkings"), s = row("SPREAD"), t = row("TOTAL");
-    return known(s?.[1]) || known(t?.[1]) ? { home_by: known(s?.[1]) ? 0 - s[1] : null, total: known(t?.[1]) ? t[1] : null } : "none";
+    return known(s?.[1]) || known(t?.[1]) ? { home_by: known(s?.[1]) ? 0 - s[1] : null, total: known(t?.[1]) ? t[1] : null } : Object.values(file.game).some(l => l.some(r => r[0] === "fanduel")) ? null : "none";
   }
 
   // meta: of the game's simulator file. board: ESPN's scoreboard for its day. file: its prices. busy: one of the teams is playing another game now, when books
