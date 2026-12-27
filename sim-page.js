@@ -1240,31 +1240,61 @@ const SimPage = (() => {
     const list = rows.slice(0, count).map(r => opRow(r, view, now)).join("").replace(/data-fold="([^"]*)"/g, (m, k) => open?.has(k) ? `${m} open` : m);
     return `<section class="smCard wide"><p class="smLead">${lead}</p>${chips}${rows.length ? `<div class="opHead" aria-hidden="true"><span>Line</span>${head.map(t => `<span>${t}</span>`).join("")}</div>${list}${rows.length > count ? `<button type="button" class="smBack" data-more="${count + 25}">Show more (${rows.length - count} left)</button>` : ""}` : `<p class="smNote">${view === "diff" ? "No book has opened a line on a coming game yet." : "No lines to compare yet."}</p>`}<p class="smNote">${view === "diff" ? "<b>Gap</b> is our chance for that side at the book's line minus the book's own chance." : ""} These aren't picks, and our openers haven't been shown to beat a sportsbook.</p></section>`;
   }
-  function openerRecord(x) {
-    const kinds = [["game", "Game lines"], ["props", "Player props"]].map(([k, t]) => [t, x.all?.[k]]).filter(([, v]) => v);
-    if (!kinds.some(([, v]) => v.graded)) return `<section class="smCard wide"><p class="smNote">Nothing is graded yet. The record starts when the first games with saved openers finish.</p></section>`;
-    const n1 = v => v == null ? "—" : v.toFixed(1), units = v => v == null ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1), range = r => r ? `${units(r[0])} to ${units(r[1])}` : "—";
-    const table = (head, rows) => `<div class="pvScroll"><table class="smPlays opRecord"><thead><tr>${head.map(t => `<th scope="col">${t}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`, row = (name, cells) => `<tr><th scope="row">${name}</th>${cells.map(c => `<td>${c}</td>`).join("")}</tr>`;
-    const close = table(["", ...kinds.map(([t]) => t)], [["Lines graded", v => v.graded], ["Our average miss", v => n1(v.miss?.ours)], ["Book opener's miss", v => n1(v.miss?.open)], ["Book close's miss", v => n1(v.miss?.close)], ["Lines the books moved", v => v.moved ?? "—"], ["Of those, moved our way", v => v.toward_us == null ? "—" : pct(v.toward_us)]].map(([name, f]) => row(name, kinds.map(([, v]) => f(v)))));
-    const bets = kinds.map(([t, v]) => `<h3>${t}</h3>${table(["Edge at least", "Bets", "Won–lost", "Units", "Likely range"], Object.entries(v.bets || {}).map(([mark, b]) => row(esc(mark), [b.n, `${b.won}–${b.lost}${b.push ? `–${b.push}` : ""}`, units(b.units), range(b.range)])))}`).join("");
-    const stats = Object.entries(x.stats || {}).filter(([, v]) => v.bets?.["0%"]?.n);
-    const latest = (x.bets || []).slice(0, 15).map(b => row(`${esc(b.name || b.game)}<small>${esc(opStat(b.stat))} · ${esc(dayName(b.day))}</small>`, [`${b.stat === "ML" || b.stat === "SPREAD" ? b.bet[1] === "over" ? "Home" : "Away" : SIDE[b.bet[1]]} ${b.bet[2] == null ? "" : b.stat === "SPREAD" ? signedLine(b.bet[1] === "over" ? b.bet[2] : -b.bet[2]) : b.bet[2]}<small>${odds(b.bet[3])} ${esc(bookTitle(b.bet[0]))}</small>`, units(b.units)]));
-    return `<section class="smCard wide"><h2>Us against the books</h2>${close}<p class="smNote">Miss is how far the line or average was from what happened, on average. Lower is better. Only lines the books opened after ours was saved count.</p></section>
-    <section class="smCard wide"><h2>If we had bet the openers</h2>${bets}<p class="smNote">One unit on each, at the book's opening price. The likely range allows for luck and counts each game as one piece of evidence. A range that includes zero doesn't show a profit.</p></section>
-    ${stats.length ? `<section class="smCard wide"><h2>By stat</h2>${table(["Stat", "Bets", "Units", "Likely range"], stats.map(([s, v]) => row(esc(opStat(s)), [v.bets["0%"].n, units(v.bets["0%"].units), range(v.bets["0%"].range)])))}</section>` : ""}
-    ${latest.length ? `<section class="smCard wide"><h2>Latest tracked bets</h2>${table(["Player or game", "Bet", "Units"], latest)}</section>` : ""}`;
+  // Flat one-unit bets: how many, won and lost, units, and a 95% range that counts a game as one piece of evidence, as openers/record.py does.
+  function tallyBets(rows) {
+    const by = new Map(), t = { n: rows.length, won: 0, lost: 0, push: 0, units: 0, range: null };
+    for (const b of rows) { const u = b.units || 0; t[u > 0 ? "won" : u < 0 ? "lost" : "push"]++; t.units += u; by.set(b.game, (by.get(b.game) || 0) + u); }
+    const k = by.size, mean = t.units / k;
+    if (k > 1) { const half = 1.96 * Math.sqrt(k / (k - 1) * [...by.values()].reduce((n, v) => n + (v - mean) ** 2, 0)); t.range = [t.units - half, t.units + half]; }
+    return t;
   }
+  const n1 = v => v == null ? "—" : v.toFixed(1), units = v => v == null ? "—" : (v > 0.05 ? "+" : v < -.05 ? "−" : "") + Math.abs(v).toFixed(1), rangeText = r => r ? `${units(r[0])} to ${units(r[1])}` : "—";
+  const opTable = (head, rows) => `<div class="pvScroll"><table class="smPlays opRecord"><thead><tr>${head.map(t => `<th scope="col">${t}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+  const opCells = (name, cells) => `<tr><th scope="row">${name}</th>${cells.map(c => `<td>${c}</td>`).join("")}</tr>`;
+  const tallyCells = t => [t.n, `${t.won}–${t.lost}${t.push ? `–${t.push}` : ""}`, units(t.units), rangeText(t.range)], TALLY = ["Bets", "Won–lost", "Units", "Likely range"];
+  // The graded bets with at least this much edge: our chance minus the chance the price implies. Voided bets don't count.
+  function edgeResults(bets, min) {
+    const some = bets.filter(b => b.result !== "void" && b.units != null && b.edge >= min / 100 - 1e-9), props = some.filter(b => b.player), games = some.filter(b => !b.player);
+    return `<p class="opEdgeNow"><b>${min ? `${min}% edge or more` : "Every tracked bet"}</b> · ${some.length} ${some.length === 1 ? "bet" : "bets"}</p>${opTable(["", ...TALLY], [["Player props", props], ["Game lines", games]].map(([name, l]) => opCells(name, tallyCells(tallyBets(l)))))}`;
+  }
+  const betText = (stat, bet) => { const [book, side, line, price] = bet, game = stat in OP_GAME && stat !== "TOTAL"; return `${game ? side === "over" ? "Home" : "Away" : SIDE[side]} ${line == null ? "" : stat === "SPREAD" ? signedLine(side === "over" ? line : -line) : line}<small>${odds(price)} ${esc(bookTitle(book))}</small>`; };
+  // bets is every graded bet from bets/<month>.json, or null for a record saved without them. names gives "AWY at HOM" for a game id.
+  function openerRecord(x, bets = null, edge = 0, names = new Map()) {
+    const kinds = [["game", "Game lines"], ["props", "Player props"]].map(([k, t]) => [t, x.all?.[k]]).filter(([, v]) => v);
+    if (!kinds.some(([, v]) => v.graded)) return `<section class="smCard wide"><p class="smNote">Nothing is graded yet. The record starts when games finish where our lines were saved before the books'.</p></section>`;
+    const close = opTable(["", ...kinds.map(([t]) => t)], [["Lines graded", v => v.graded], ["Our average miss", v => n1(v.miss?.ours)], ["Book opener's miss", v => n1(v.miss?.open)], ["Book close's miss", v => n1(v.miss?.close)], ["Lines the books moved", v => v.moved ?? "—"], ["Of those, moved our way", v => v.toward_us == null ? "—" : pct(v.toward_us)]].map(([name, f]) => opCells(name, kinds.map(([, v]) => f(v)))));
+    const note = "One unit on each, at the book's opening price. The likely range allows for luck and counts each game as one piece of evidence. A range that includes zero doesn't show a profit.";
+    const betting = bets ? `<label class="opEdge">Smallest edge<input type="range" min="0" max="15" step="1" value="${edge}" data-edge=""></label><div data-edge-out>${edgeResults(bets, edge)}</div><p class="smNote">Edge is our chance minus the chance the price implies. ${note} Trying many settings will turn up one that looks good by luck.</p>`
+      : `${kinds.map(([t, v]) => `<h3>${t}</h3>${opTable(["Expected profit at least", ...TALLY], Object.entries(v.bets || {}).map(([mark, b]) => opCells(esc(mark), tallyCells(b))))}`).join("")}<p class="smNote">${note}</p>`;
+    const top = x.top, day = top?.days?.filter(d => d.bets?.length).sort((a, b) => b.day.localeCompare(a.day))[0], who = b => `${esc(b.name || names.get(b.game) || "Game line")}<small>${esc(opStat(b.stat))}${b.day ? ` · ${esc(dayName(b.day))}` : ""}</small>`;
+    const tops = top ? `<section class="smCard wide"><h2>Each day's top player props</h2>${opTable(["", ...TALLY], ["10", "25"].filter(k => top[k]).map(k => opCells(`Top ${k}`, tallyCells(top[k]))))}${day ? `<details class="smBooksAll"><summary>${esc(dayName(day.day))} list</summary>${opTable(["Player", "Bet", "Units"], day.bets.map(b => opCells(`${b.rank}. ${who(b)}`, [betText(b.stat, b.bet), b.units == null ? "—" : units(b.units)])))}</details>` : ""}<p class="smNote">The biggest expected profits at the opening price, one a player, locked when the day's first game starts.</p></section>` : "";
+    const stats = Object.entries(x.stats || {}).filter(([, v]) => v.bets?.["0%"]?.n);
+    const latest = (x.bets || []).slice(0, 15).map(b => opCells(who(b), [betText(b.stat, b.bet), units(b.units)]));
+    return `<section class="smCard wide"><h2>Us against the books</h2>${close}<p class="smNote">Miss is how far the line or average was from what happened, on average. Lower is better. Only lines the books opened after ours was saved count.</p></section>
+    <section class="smCard wide"><h2>If we had bet the openers</h2>${betting}</section>${tops}
+    ${stats.length ? `<section class="smCard wide"><h2>By stat</h2>${opTable(["Stat", "Bets", "Units", "Likely range"], stats.map(([s, v]) => opCells(esc(opStat(s)), [v.bets["0%"].n, units(v.bets["0%"].units), rangeText(v.bets["0%"].range)])))}</section>` : ""}
+    ${latest.length ? `<section class="smCard wide"><h2>Latest tracked bets</h2>${opTable(["Player or game", "Bet", "Units"], latest)}</section>` : ""}`;
+  }
+  let graded = [];   // the bets behind the record's slider, so moving it needn't draw the page again
   async function openersHtml() {
     const league = st.league, view = st.opv || "diff", get = path => openers ? openers(league, path) : Promise.resolve(null);
     const chips = `<div class="smChips" role="group" aria-label="Openers view">${[["diff", "Differences"], ["moves", "Open to close"], ["record", "Record"]].map(([k, t]) => `<button type="button" data-opv="${k}" aria-pressed="${k === view}">${t}</button>`).join("")}</div>`;
     const top = note => titleHtml(`${league === "nba" ? "NBA" : "NFL"} Openers`, note) + chips, none = `<section class="smCard wide"><p class="smNote">No openers saved yet. Our ${league === "nba" ? "NBA" : "NFL"} lines show up here once the first ones are saved.</p></section>`;
-    if (view === "record") { const x = await get("record.json"); return top("How our openers compare, game by game") + (x ? openerRecord(x) : none); }
+    if (view === "record") {
+      const [x, ix] = await Promise.all([get("record.json"), get("index.json")]);
+      if (!x) return top("How our openers compare, game by game") + none;
+      const files = await Promise.all((x.bet_files || []).map(get)), whole = files.length && files.every(f => f?.columns && f.bets);
+      graded = whole ? files.flatMap(f => f.bets.map(row => Object.fromEntries(f.columns.map((c, i) => [c, row[i]])))) : [];
+      const names = new Map((ix?.games || []).map(g => [g.game, `${g.away.abbr} at ${g.home.abbr}`]));
+      return top("How our openers compare, game by game") + (files.length && !whole ? `<p class="smAlert">The list of bets couldn't be loaded, so the edge slider is missing. Reload to try again.</p>` : "") + openerRecord(x, whole ? graded : null, st.edge || 0, names);
+    }
     const ix = await get("index.json");
-    if (!ix?.games?.length) return top("Our lines, saved before the books post theirs") + none;
+    if (!ix?.games?.length) return top("Our own opening lines next to the books'") + none;
     const now = Date.now(), wanted = ix.games.filter(g => view === "diff" ? Date.parse(g.kickoff) > now : Date.parse(g.kickoff) > now - 3 * 864e5).slice(0, 24);
     const files = await Promise.all(wanted.map(g => get(g.file))), games = files.filter(g => g?.home && g.away);
-    const lost = wanted.length - games.length;
-    return top("Our lines, saved before the books post theirs") + (lost ? `<p class="smAlert">${lost} of ${wanted.length} games couldn't be loaded.</p>` : "") + openerList(games, view, st.opm || "all", st.opn || 25, st.open, now);
+    const lost = wanted.length - games.length, late = games.filter(g => g.ours?.early || g.ours?.props_early).length;
+    const behind = late ? `<p class="smAlert">The books had lines up before ours on ${late === games.length ? "these games" : `${late} of these ${games.length} games`}. Those don't count in the record.</p>` : "";
+    return top("Our own opening lines next to the books'") + (lost ? `<p class="smAlert">${lost} of ${wanted.length} games couldn't be loaded.</p>` : "") + behind + openerList(games, view, st.opm || "all", st.opn || 25, st.open, now);
   }
 
   // ---------- routing ----------
@@ -1360,6 +1390,7 @@ const SimPage = (() => {
   function onInput(e) {
     const t = e.target, d = t.dataset;
     if ("seek" in d) goTo(+t.value, false);
+    else if ("edge" in d) { st.edge = +t.value; root.querySelector("[data-edge-out]").innerHTML = edgeResults(graded, st.edge); }
     else if (e.type !== "change") return;
     else if ("target" in d) go({ target: t.value }, false);
     else if ("record" in d) go({ record: t.value }, false);
@@ -1397,7 +1428,7 @@ const SimPage = (() => {
   }
   const show = h => { st = { ...st, line: null, slot: null, ...readHash(h) }; return draw({ top: true }); };
   const KINDS = { RUN, PASS, SACK, PUNT, FIELD_GOAL, KICKOFF, PENALTY, COMPLETE, INCOMPLETE, INTERCEPTED, FUMBLE_LOST, GOOD, TOUCHDOWN, DEFENSIVE_TOUCHDOWN, THREE, SAFETY };
-  return { KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, profileCard, scoreTile, hoopPlays, hoopText, hoopBox, stretches, court, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
+  return { KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, profileCard, scoreTile, hoopPlays, hoopText, hoopBox, stretches, court, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, edgeResults, tallyBets, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 

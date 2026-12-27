@@ -431,3 +431,14 @@ test("openers: the biggest gap first, the side it favors, and which way the book
   assert.match(P.openerList([game], "diff", "all", 25, new Set(), Date.parse("2031-01-01T00:00:00Z")), /No book has opened a line on a coming game/);
   assert.match(P.openerRecord({ all: { game: { graded: 0 } } }), /Nothing is graded yet/);
 });
+
+test("openers: the edge slider counts bets at or over the edge, with a range by game", () => {
+  const bet = (game, edge, units, more = {}) => ({ game, player: "p", edge, units, result: 1, ...more });
+  const bets = [bet("a", .02, -1), bet("a", .05, .909), bet("b", .08, .909), bet("b", .2, 1, { result: "void" })];
+  assert.deepEqual([P.tallyBets(bets.slice(0, 3)).won, P.tallyBets(bets.slice(0, 3)).lost], [2, 1]);
+  const t = P.tallyBets(bets.slice(0, 3)); near(t.range[0] + t.range[1], 2 * t.units);
+  assert.equal(P.tallyBets([bets[0]]).range, null);
+  assert.match(P.edgeResults(bets, 0), /Every tracked bet<\/b> · 3 bets/);
+  assert.match(P.edgeResults(bets, 5), /5% edge or more<\/b> · 2 bets/);
+  assert.match(P.edgeResults(bets, 15), /· 0 bets/); assert.doesNotMatch(P.edgeResults(bets, 15), /NaN|undefined/);
+});
