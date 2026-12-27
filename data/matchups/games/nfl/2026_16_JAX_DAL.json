@@ -1,0 +1,18 @@
+{"schema":1,"league":"nfl","game":"2026_16_JAX_DAL","kickoff":"2026-12-28T01:20:00Z","as_of":"2026-12-27T00:30:48Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0036997","Javonte Williams","home","RB","RUSHY",9,-0.1788,98.06,80.52,"High",0.985],
+["00-0036358","CeeDee Lamb","home","WR","TGT",88,0.057,10.01,10.58,"Moderate",0.984],
+["00-0036997","Javonte Williams","home","RB","RUSH",13,-0.0759,20.86,19.27,"Low",0.985],
+["00-0033077","Dak Prescott","home","QB","ATT",87,0.0547,33.55,35.38,"Moderate",0.987],
+["00-0037247","George Pickens","home","WR","TGT",86,0.0529,7.78,8.19,"Moderate",0.98],
+["00-0033077","Dak Prescott","home","QB","CMP",85,0.0522,22.05,23.21,"Moderate",0.987],
+["00-0039410","Ryan Flournoy","home","WR","TGT",84,0.0494,4.68,4.92,"Moderate",0.982],
+["00-0036158","J.K. Dobbins","away","RB","RUSHY",80,0.1294,29.79,33.64,"High",0.918],
+["00-0040719","Bhayshul Tuten","away","RB","RUSHY",79,0.1216,57.15,64.1,"High",0.972],
+["00-0036971","Trevor Lawrence","away","QB","CMP",71,0.0271,19.87,20.41,"Moderate",0.995],
+["00-0040719","Bhayshul Tuten","away","RB","RUSH",65,0.0278,13.17,13.53,"Low",0.972],
+["00-0036158","J.K. Dobbins","away","RB","RUSH",63,0.0243,7.12,7.29,"Low",0.918],
+["00-0038935","Brenton Strange","away","TE","TGT",63,0.0155,3.82,3.88,"Moderate",0.985],
+["00-0034960","Jakobi Meyers","away","WR","TGT",42,-0.0093,6.87,6.81,"Moderate",0.982],
+["00-0038606","Parker Washington","away","WR","TGT",44,-0.0071,7.25,7.2,"Moderate",0.975],
+["00-0036971","Trevor Lawrence","away","QB","ATT",47,-0.0038,30.8,30.69,"Moderate",0.995]
+]}

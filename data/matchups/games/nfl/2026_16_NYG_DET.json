@@ -1,0 +1,19 @@
+{"schema":1,"league":"nfl","game":"2026_16_NYG_DET","kickoff":"2026-12-29T01:15:00Z","as_of":"2026-12-27T00:30:48Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0039384","Tyrone Tracy Jr.","away","RB","RUSHY",8,-0.1859,27.99,22.79,"High",0.908],
+["00-0040715","Cam Skattebo","away","RB","RUSHY",9,-0.1737,62.69,51.8,"High",0.978],
+["00-0040715","Cam Skattebo","away","RB","RUSH",10,-0.0858,14.96,13.68,"Low",0.978],
+["00-0039337","Malik Nabers","away","WR","TGT",90,0.0644,9.1,9.69,"Moderate",0.984],
+["00-0037838","Isaiah Likely","away","TE","TGT",86,0.054,6.88,7.25,"Moderate",0.982],
+["00-0039923","J.J. McCarthy","away","QB","ATT",85,0.0514,30.61,32.18,"Moderate",0.988],
+["00-0041042","Malachi Fields","away","WR","TGT",85,0.0505,5.35,5.62,"Moderate",0.985],
+["00-0039923","J.J. McCarthy","away","QB","CMP",81,0.0454,19.14,20.01,"Moderate",0.988],
+["00-0036963","Amon-Ra St. Brown","home","WR","TGT",23,-0.0346,8.62,8.32,"Low",0.731],
+["00-0039065","Sam LaPorta","home","TE","TGT",27,-0.0285,6.26,6.08,"Moderate",0.982],
+["00-0033106","Jared Goff","home","QB","CMP",28,-0.0286,22.52,21.87,"Moderate",0.989],
+["00-0033106","Jared Goff","home","QB","ATT",28,-0.0276,33.29,32.37,"Moderate",0.989],
+["00-0037240","Jameson Williams","home","WR","TGT",28,-0.0275,6.89,6.7,"Moderate",0.981],
+["00-0039139","Jahmyr Gibbs","home","RB","TGT",30,-0.0255,5.32,5.19,"Moderate",0.976],
+["00-0037197","Isiah Pacheco","home","RB","RUSHY",66,0.0623,28.7,30.49,"Moderate",0.654],
+["00-0039139","Jahmyr Gibbs","home","RB","RUSH",63,0.0227,17.48,17.87,"Low",0.976],
+["00-0039139","Jahmyr Gibbs","home","RB","RUSHY",62,0.0456,80.07,83.72,"High",0.976]
+]}

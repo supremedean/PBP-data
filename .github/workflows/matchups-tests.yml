@@ -2,7 +2,7 @@ name: Matchup profile tests
 
 on:
   pull_request:
-    paths: ['matchups/**', 'nba/features.py', 'nba/ingest.py', 'sim/features/scheme.py', 'sim/ingest/nflverse.py', 'sim/timeutil.py', 'sim/requirements.txt', '.github/workflows/matchups-tests.yml']
+    paths: ['matchups/**', 'picks/**', 'data/matchups/**', 'nba/features.py', 'nba/ingest.py', 'sim/features/scheme.py', 'sim/ingest/nflverse.py', 'sim/timeutil.py', 'sim/requirements.txt', '.github/workflows/matchups-tests.yml']
   workflow_dispatch:
 
 permissions:

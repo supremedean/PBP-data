@@ -1,0 +1,16 @@
+{"schema":1,"league":"nfl","game":"2026_16_LAC_MIA","kickoff":"2026-12-27T18:00:00Z","as_of":"2026-12-27T00:30:48Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0038544","Quentin Johnston","away","WR","TGT",12,-0.0555,5.42,5.11,"Moderate",0.977],
+["00-0040666","Omarion Hampton","away","RB","RUSHY",83,0.1475,67.82,77.83,"High",0.971],
+["00-0036355","Justin Herbert","away","QB","ATT",19,-0.0415,28.47,27.29,"Moderate",0.983],
+["00-0041523","Caleb Douglas","home","WR","TGT",21,-0.0376,6.01,5.79,"Moderate",0.98],
+["00-0039915","Ladd McConkey","away","WR","TGT",22,-0.0365,6.21,5.98,"Moderate",0.985],
+["00-0040666","Omarion Hampton","away","RB","RUSH",77,0.0525,17.3,18.2,"Low",0.971],
+["00-0033885","David Njoku","away","TE","TGT",29,-0.0264,3.84,3.73,"Moderate",0.83],
+["00-0041525","Chris Bell","home","WR","TGT",29,-0.026,5.0,4.87,"Moderate",0.979],
+["00-0040198","Ollie Gordon II","home","RB","RUSH",69,0.0354,12.13,12.56,"Low",0.995],
+["00-0040198","Ollie Gordon II","home","RB","RUSHY",67,0.0671,47.46,50.64,"High",0.995],
+["00-0037252","Greg Dulcich","home","TE","TGT",34,-0.019,4.59,4.5,"Moderate",0.98],
+["00-0038128","Malik Willis","home","QB","ATT",35,-0.0188,26.95,26.44,"Moderate",0.996],
+["00-0036355","Justin Herbert","away","QB","CMP",64,0.0176,17.67,17.98,"Moderate",0.983],
+["00-0038128","Malik Willis","home","QB","CMP",51,0.0016,16.27,16.3,"Moderate",0.996]
+]}
