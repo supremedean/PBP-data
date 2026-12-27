@@ -122,10 +122,13 @@ def test_a_game_from_opener_to_record(tmp_path):
     assert run.once("nba", League, tmp_path / "prices", out, NOW) == 1
     assert run.once("nba", League, tmp_path / "prices", out, NOW + 60) == 0
     League.final = {("G", "", "SPREAD"): 5, ("G", "", "ML"): 5, ("G", "", "TOTAL"): 12}
-    assert run.once("nba", League, tmp_path / "prices", out, NOW + 34 * 3600) == 1
+    assert run.once("nba", League, tmp_path / "prices", out, NOW + 34 * 3600) == 2          # the game, and its day's top list
     saved = json.loads((out / "nba/games/G.json").read_text())
     assert saved["props"][0]["result"] == "void" and saved["market"]["SPREAD"]["result"] == 5 and saved["graded"]
     rec = json.loads((out / "nba/record.json").read_text())
+    month = json.loads((out / "nba" / rec["bet_files"][0]).read_text())
+    assert len(month["bets"]) == 3 and all(len(b) == len(month["columns"]) for b in month["bets"])
+    assert json.loads((out / "nba/top.json").read_text())["2026-12-30"]["bets"] == [["G", "7", "PTS"]]
     assert rec["all"]["game"]["lines"] == 3 and rec["all"]["game"]["bets"]["0%"]["n"] >= 1 and rec["all"]["props"]["bets"]["0%"]["n"] == 0
     assert rec["days"][0]["day"] == "2026-12-30" and any(b["result"] == "void" and b["units"] == 0 for b in rec["bets"])
     [row] = json.loads((out / "nba/index.json").read_text())["games"]
@@ -136,3 +139,55 @@ def test_range_counts_a_game_once():
     total, half = record.spread([1, 1, -1, -1], ["a", "a", "b", "b"])
     assert total == 0 and half == pytest.approx(1.96 * (2 * 8) ** .5)
     assert record.spread([1.], ["a"]) == (1., None)
+
+
+def test_edge_is_kept_with_the_bet_and_splits_the_record():
+    p = run.merge(None, page())
+    run.watch(p, prices(NOW - 60, [["x", 7.5, -110, -110]]), NOW)
+    row = p["props"][0]
+    assert row["bet"][7] == pytest.approx(.6 - 110 / 210, abs=1e-4)
+    row["result"] = 12
+    edges = record.build([p])["all"]["props"]["edges"]
+    assert [e["n"] for e in edges] == [0, 0, 1, 0, 0] and edges[2]["said"] == .6 and edges[2]["hit"] == 1
+
+
+def slate(gain_by_player, kickoff=NOW, at=NOW - 3600, game="G"):
+    bet = lambda g, t: ["x", "over", 9.5, -110, .6, g, iso(t), .1]
+    rows = [{"player": who, "name": who, "stat": s, "books": {"x": {}}, "open": [iso(at), 9.5, .5, .6, 1], "close": [iso(at), 9.5, .5, .6, 1], "line": 9.5, "bet": bet(g, t)} for who, s, g, t in gain_by_player]
+    return {"game": game, "kickoff": iso(kickoff), "market": {}, "props": rows}
+
+
+def test_top_list_locks_one_line_a_player_and_never_changes():
+    early, late = NOW - 3600, NOW + 600
+    a = slate([(f"p{i}", "PTS", .01 * i, early) for i in range(1, 31)] + [("p30", "REB", .5, early), ("p1", "AST", .9, late)])
+    b = slate([("q", "PTS", .4, early)], kickoff=NOW + 7200, game="H")
+    days = record.pick_top([a, b], {})
+    [(day, got)] = days.items()
+    assert len(got["bets"]) == 25 and got["bets"][:2] == [["G", "p30", "REB"], ["H", "q", "PTS"]] and ["G", "p1", "AST"] not in got["bets"]
+    b["props"][0]["bet"][5] = 9
+    assert record.pick_top([a, b], json.loads(json.dumps(days))) == days
+    for r in a["props"]:
+        r["result"] = 12
+    b["props"][0]["result"] = "void"
+    out = record.build([a, b], days)["top"]
+    assert out["10"]["n"] == 9 and out["25"]["n"] == 24 and out["10"]["hit"] == 1
+    assert out["days"][0]["day"] == day and out["days"][0]["bets"][1]["units"] == 0
+
+
+def test_a_failed_push_is_tried_again(tmp_path, monkeypatch):
+    tries = []
+
+    def push(*args):
+        tries.append(1)
+        if len(tries) == 1:
+            raise OSError("no network")
+    looks = iter([1, 0, 0])
+    clock = iter(range(0, 10 ** 6, 200))
+    monkeypatch.setattr(run, "push", push)
+    monkeypatch.setattr(run, "refresh", lambda *a: None)
+    monkeypatch.setattr(run, "_git", lambda *a, **k: "")
+    monkeypatch.setattr(run, "once", lambda *a: next(looks, 0))
+    monkeypatch.setattr(run.time, "sleep", lambda s: None)
+    monkeypatch.setattr(run.time, "time", lambda: next(clock))
+    assert run.main(["--out", str(tmp_path / "o"), "--branch", "openers", "--leagues", "nba", "--minutes", "40"]) == 0
+    assert len(tries) == 2
