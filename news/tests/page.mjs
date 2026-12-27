@@ -92,7 +92,7 @@ const go = {
   game: (page, s) => page.evaluate(([lg, id]) => previewGame(lg, pfSchedule(lg).find(g => String(g.id) === id)), [s.lg, s.g.id]),
   team: (page, s) => page.evaluate(([lg, t]) => showClub(lg, t), [s.lg, s.g.away.abbr]),
   player: (page, s, w) => page.evaluate(([lg, name, team]) => pfStart({ lg, name, team }), [s.lg, w.names[0], s.g.away.abbr]),
-  sim: (page, s, w) => page.evaluate(id => openSim(false, "#sim/" + id), w.row.game)
+  sim: async (page, s, w) => { await page.evaluate(id => openSim(false, "#sim/" + id), w.row.game); const summary = page.locator("#simView [data-hub=summary]"); await page.waitForSelector("#simView h1"); if (await summary.count()) await summary.click(); }
 };
 const section = page => page.locator(".np:visible").first();
 const settle = async page => { await section(page).waitFor(); await page.waitForFunction(() => { const el = [...document.querySelectorAll(".np")].find(e => e.offsetParent); return el && !el.classList.contains("npWaiting") && el.querySelector(".npFoot"); }); await page.waitForTimeout(400); };
@@ -172,7 +172,7 @@ for (const lg of ["nfl", "nba", "nhl", "cfb", "cbb"]) for (const [width, dark] o
   await page.goBack(); await settle(page);
   assert.equal(await section(page).locator("[data-npfilter=roster]").getAttribute("aria-pressed"), "true", "Back keeps the filter");
   await go.game(page, spot, w); await settle(page);
-  assert.ok((await page.locator(".jumps button").allInnerTexts()).includes("News"));
+  assert.ok(await page.locator("#previewView .np").isVisible(), "News is on the Summary tab");
   await page.goBack(); await page.goForward(); await settle(page);
   assert.equal(await page.locator("#previewView .np").count(), 1);
   await context.close();
@@ -209,7 +209,7 @@ for (const [name, broken, says] of fails) for (const view of ["game", "team", "p
 // Soccer, under the day's matches, and the Info tab of a game just played.
 for (const width of [390, 1280]) {
   const spot = pick("nba"), { page, context } = await open(spot, { width });
-  await page.click(width < 761 ? "#phoneTabs [data-go=scores]" : "#phoneTabs [data-go=scores]");
+  await page.click(width < 761 ? "#phoneTabs [data-go=games]" : "#phoneTabs [data-go=games]");
   await page.click("#scoresBar [data-league-tab=soccer]");
   await settle(page); await fits(page, "soccer");
   assert.match(await text(page), /News & Updates/);

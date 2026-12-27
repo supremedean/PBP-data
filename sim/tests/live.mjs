@@ -24,7 +24,7 @@ for (const width of process.env.WIDTH ? [Number(process.env.WIDTH)] : [390, 320,
     assert.ok(await page.locator("#scoreboardContent").isVisible());
   }
   await page.goto("about:blank"); await page.goto(url + "#today");
-  assert.equal((await where())[0], "home"); assert.ok(await page.locator("#phoneTabs [data-go=today][aria-current=page]").isVisible());
+  assert.equal((await where())[0], "home"); assert.ok(await page.locator("#phoneTabs [data-go=games][aria-current=page]").isVisible());
   // A finished game that isn't stored in the page, opened the way a visitor does, then refreshed.
   const past = await page.evaluate(() => { const g = EMBEDDED_DATA.nflWeeks["2"][0]; teamOpenGame("nfl", g); return g.id; });
   await page.waitForFunction(() => state.view === "explorer");
