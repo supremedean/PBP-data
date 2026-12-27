@@ -2,6 +2,7 @@
 
 The first half of the games get made-up closing lines and results, the rest keep only opening lines. Everything carries "sample": true.
 """
+import copy
 import json
 import random
 import sys
@@ -49,12 +50,36 @@ def invent(page, rng, finished):
     return page
 
 
+def renew(page, rng):
+    """Pretends that our lines of this game were made again after news. The first ones are half a point to three off."""
+    old = copy.deepcopy({k: page[k] for k in ("ours", "market", "props")})
+    page["ours"] |= {k: iso(utc(page["ours"]["at"]) + timedelta(hours=5)) for k in ("at", "props_at")}
+    for _, stat, row in record.rows(old):
+        if stat != "ML":
+            by = rng.choice((-1, 1)) * (rng.randint(1, 3) if stat in GAME else 1)
+            row["line"], row["avg"], row["ladder"] = row["line"] + by, round(row["avg"] + by, 2), [[x + by, p] for x, p in row["ladder"]]
+            for b in row["books"].values():
+                for k in ("open", "close"):
+                    b[k][3] = round(mine[0], 4) if (mine := ours_at(row, b[k][1])) else None
+            for k in ("open", "close"):
+                if row.get(k):
+                    row[k][3] = round(mine[0], 4) if (mine := ours_at(row, row[k][1])) else None
+            if row.get("open"):
+                row["bet"] = bet(row, [(name, b["open"][1], *b["open"][4:]) for name, b in row["books"].items()], row["open"][0], page["trust"].get("game" if stat in GAME else "props"))
+    who = next(r for r in page["props"])
+    brief = lambda rows: {k: [v["line"], v["over"]] for k, v in rows.items()}
+    page["versions"] = [old]
+    page["reworked"] = [{"at": page["ours"]["at"], "why": [{"player": "0", "name": "Sample Player", "team": who["team"], "from": "questionable", "to": "out", "seen": iso(utc(page["ours"]["at"]) - timedelta(minutes=6)), "by": "ESPN's injury list", "url": None}],
+                         "before": brief(old["market"]), "after": brief(page["market"])}]
+    return page
+
+
 def main(source, out):
     rng, now = random.Random(1), datetime.now(timezone.utc).timestamp()
     for league in run.LEAGUES:
         pages = run.load(source, league)
         for i, page in enumerate(pages.values()):
-            run.dump(Path(out) / league / "games" / f"{page['game']}.json", invent(page, rng, i < len(pages) / 2))
+            run.dump(Path(out) / league / "games" / f"{page['game']}.json", (renew if i in (0, len(pages) - 1) else lambda x, _: x)(invent(page, rng, i < len(pages) / 2), rng))
         if pages:
             days = {k: v for k, v in record.pick_top(pages.values(), {}).items() if any(p.get("graded") and record.day(p) == k for p in pages.values())}
             run.dump(Path(out) / league / "top.json", days)
