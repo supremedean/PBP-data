@@ -122,6 +122,11 @@ def test_a_rerun_is_asked_for_twice_at_most_and_only_then_reported(tmp_path, mon
         assert lineups.requests("nfl", at, tmp_path, ask) == {"1": [{"seen": row["as_of"]}]}, attempt
         assert not lineups.problems(at, tmp_path, ask)
         lineups.tried("nfl", [row], at, tmp_path)
+        # A refused push resets the files and applies the change again, which must still count the try.
+        written = (tmp_path / "data/sim" / lineups.LEDGER).read_text()
+        (tmp_path / "data/sim" / lineups.LEDGER).write_text(json.dumps({"1": json.loads(written)["1"][:-1]}))
+        lineups.tried("nfl", [row], at, tmp_path)
+        assert (tmp_path / "data/sim" / lineups.LEDGER).read_text() == written
     at = utc("2026-12-27T18:10Z")
     assert not lineups.requests("nfl", at, tmp_path, ask)
     assert "after 2 reruns" in lineups.problems(at, tmp_path, ask)[key]

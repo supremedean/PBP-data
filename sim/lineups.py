@@ -273,6 +273,8 @@ ASKED = {}   # what requests() last asked for, so that tried() can note it once 
 def requests(league, at, root=ROOT, ask=None):
     """{ESPN id: [{"seen": time}]} for the games to simulate again, in the form of news.changes.pending. A fault only means no extra runs."""
     league, out = league.upper(), {}
+    for key in [k for k in ASKED if k[0] == league]:
+        del ASKED[key]
     try:
         kept = ledger(league, root)
         for row, notes in look(league, at, root, ask)[0]:
@@ -299,7 +301,7 @@ def with_reruns(league, news, at, root=ROOT):
 def tried(league, rows, at, root=ROOT):
     """Notes the reruns that requests() asked for among `rows`, about to be published."""
     league = league.upper()
-    mine = {str(r["espn"]): ASKED.pop((league, str(r["espn"]))) for r in rows if (league, str(r["espn"])) in ASKED}
+    mine = {str(r["espn"]): ASKED[league, str(r["espn"])] for r in rows if (league, str(r["espn"])) in ASKED}
     if not mine:
         return
     old = at - REMEMBER
