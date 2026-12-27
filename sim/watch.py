@@ -162,7 +162,7 @@ def mac_problems(at, usage):
     if utc(usage["at"]) - last < MAC_QUIET:
         return {}
     return {"mac collector": f"The Mac Mini's odds collector looks stopped: nothing but the site's updater has used PropLine since {when(last)}. "
-                             "Check that the Mac Mini is on, logged in, awake and online. Prices it misses can't be collected later."}
+                             "Check that the Mac Mini is on, logged in, awake and online with over 5 GB of disk free. Prices it misses can't be collected later."}
 
 
 def propline_usage(call):
