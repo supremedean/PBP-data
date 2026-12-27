@@ -13,6 +13,7 @@ import json
 import math
 from datetime import timedelta
 
+from matchups import track as matchups
 from sim.priced import numbers
 from sim.timeutil import iso, utc
 
@@ -332,8 +333,10 @@ def main():
     truth = (nfl_truth if a.league == "nfl" else nba_truth)(wanted) if wanted else {}
     print(f"picks: {len(wanted)} {a.league} games to look at, {len(truth)} with results")
     if truth:
-        change = lambda: update(a.league, truth, at)
-        publish(f"Grade saved picks for {len(truth)} {a.league.upper()} game{'s' if len(truth) != 1 else ''}", change, (f"data/picks/{a.league}",)) if a.publish else change()
+        def change():
+            update(a.league, truth, at)
+            matchups.publish(a.league, truth, at)
+        publish(f"Grade saved picks for {len(truth)} {a.league.upper()} game{'s' if len(truth) != 1 else ''}", change, (f"data/picks/{a.league}", "data/matchups")) if a.publish else change()
 
 
 if __name__ == "__main__":

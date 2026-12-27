@@ -1,0 +1,22 @@
+{"schema":1,"league":"nfl","game":"2026_16_ARI_NO","kickoff":"2026-12-27T18:00:00Z","as_of":"2026-12-27T00:30:48Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0036973","Travis Etienne","home","RB","RUSH",89,0.0904,12.69,13.84,"Low",0.917],
+["00-0039373","Audric Estime","home","RB","RUSH",88,0.0891,8.16,8.88,"Low",0.915],
+["00-0036973","Travis Etienne","home","RB","RUSHY",86,0.1678,48.93,57.14,"High",0.917],
+["00-0039373","Audric Estime","home","RB","RUSHY",85,0.1627,35.02,40.72,"High",0.915],
+["00-0037263","Tyler Allgeier","away","RB","RUSHY",85,0.1599,35.18,40.81,"High",0.974],
+["00-0041027","Jeremiyah Love","away","RB","RUSHY",83,0.1464,31.09,35.64,"High",0.956],
+["00-0037263","Tyler Allgeier","away","RB","RUSH",77,0.0526,9.23,9.71,"Low",0.974],
+["00-0041027","Jeremiyah Love","away","RB","RUSH",74,0.0463,8.16,8.53,"Low",0.956],
+["00-0039376","Spencer Rattler","home","QB","CMP",64,0.0183,21.43,21.82,"Moderate",0.986],
+["00-0041368","Harrison Wallace III","away","WR","TGT",36,-0.0173,7.32,7.19,"Moderate",0.966],
+["00-0041561","Carson Beck","away","QB","ATT",38,-0.0146,31.1,30.65,"Moderate",0.938],
+["00-0037744","Trey McBride","away","TE","TGT",39,-0.0136,9.17,9.05,"Moderate",0.983],
+["00-0036646","Simi Fehoko","away","WR","TGT",40,-0.0124,3.89,3.85,"Moderate",0.982],
+["00-0037239","Chris Olave","home","WR","TGT",40,-0.0121,8.87,8.76,"Moderate",0.989],
+["00-0039424","Devaughn Vele","home","WR","TGT",44,-0.0072,4.59,4.56,"Moderate",0.981],
+["00-0039376","Spencer Rattler","home","QB","ATT",45,-0.0055,32.73,32.55,"Moderate",0.986],
+["00-0036040","Juwan Johnson","home","TE","TGT",46,-0.0048,4.59,4.57,"Moderate",0.973],
+["00-0041029","Jordyn Tyson","home","WR","TGT",47,-0.0032,5.05,5.03,"Moderate",0.974],
+["00-0041561","Carson Beck","away","QB","CMP",51,0.0014,18.94,18.97,"Moderate",0.938],
+["00-0041070","Reggie Virgil","away","WR","TGT",49,-0.001,4.57,4.56,"Moderate",0.964]
+]}

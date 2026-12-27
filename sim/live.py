@@ -21,6 +21,7 @@ from datetime import datetime, timedelta
 from multiprocessing import get_context
 from pathlib import Path
 
+from matchups import track
 from news import changes, effects
 
 from . import lists, plan, prices
@@ -296,12 +297,14 @@ def refresh_matchups(league, seconds=600):
     try:
         file.unlink(missing_ok=True)
         sh(sys.executable, "-m", "matchups.lists", league, "--out", str(MATCHUPS), timeout=seconds)
-        if not json.loads(file.read_text(encoding="utf-8"))["rows"]:
+        found = json.loads(file.read_text(encoding="utf-8"))
+        if not found["rows"]:
             return False
 
         def change():
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(file, target)
+            track.save(league, found, now())
         return publish(f"Update {league.upper()} matchups", change, ("data/matchups",))
     except Exception as e:
         print(f"::warning::the {league.upper()} matchups were not updated: {e}", flush=True)
