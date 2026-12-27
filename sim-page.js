@@ -1529,6 +1529,8 @@ const SimPage = (() => {
     }
     if (mine !== turn) return;
     const focus = document.activeElement && root.contains(document.activeElement) ? Object.entries(document.activeElement.dataset)[0] : null;
+    // The Books row stays where the reader scrolled it.
+    const booksAt = root.querySelector(".smBooks")?.scrollLeft || 0;
     root.innerHTML = `${st.game && st.top === "games" ? "" : topBar()}${sampleBar(sample)}${head}${body}<p class="smNote smEnd">Every number is a chance or a range from simulated games, not a sure thing. Data: ${onBoard() ? "nflverse, SportsDataverse (CC BY 4.0), FTN Data, ESPN, DraftKings, Open-Meteo" : st.league === "nba" ? `<a href="https://sportsdataverse.org" rel="noopener">SportsDataverse</a> (CC BY 4.0), ESPN, DraftKings` : "nflverse, FTN Data, ESPN, Open-Meteo"}.</p>`;
     if (focus) root.querySelector(`[data-${focus[0]}="${CSS.escape(focus[1])}"]`)?.focus({ preventScroll: true });
     say(root.querySelector("[data-say]")?.dataset.say);
@@ -1536,7 +1538,9 @@ const SimPage = (() => {
     if (slot) news?.(slot, shown);
     if (st.game && st.top === "games" && !st.player) globalThis.jumpBar?.(root);
     try { paint(); drawReplay(); } catch (e) { if (!renew?.()) throw e; return; }
-    for (const b of root.querySelectorAll(":is(.smChips,.smSlots) [aria-pressed=true], .smTabs.main [aria-current=page]")) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 40;
+    for (const b of root.querySelectorAll(":is(.smChips:not(.smBooks),.smSlots) [aria-pressed=true], .smTabs.main [aria-current=page]")) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 40;
+    const bookRow = root.querySelector(".smBooks");
+    if (bookRow) bookRow.scrollLeft = booksAt;
     if (top) window.scrollTo(0, 0);
   }
   // A screen reader hears what a sort or filter did. The box stays outside the page, which is rebuilt on every change.
