@@ -239,3 +239,17 @@ Split by edge, our chance minus the one the price implies. These cuts were looke
 
 These results lean in our favor: ESPN's box score leaves out some players who missed the game, so the test knew a little more than we will. The openers' own daily
 tracking is the clean test, with the marks for a bet fixed before the first result.
+
+**Did DraftKings move our way by the close?** Same bets, added 2026-12-27. The last column takes the closing price, without the book's cut and moved to the opening line,
+as the true chance. It is far steadier than results.
+
+| Edge | Moved toward us, of the bets that moved | Edge over the fair opening chance | Moved by | Return if the close is right |
+|---|---|---|---|---|
+| 2% or more | 70% | 10.7 points | +2.3 | −1.9% ± 0.5 |
+| 5% or more | 74% | 13.4 | +3.0 | −0.6% ± 0.6 |
+| 10% or more | 80% | 18.1 | +4.3 | +1.9% ± 1.1 |
+| The day's 10 biggest | 83% | 21.3 | +5.8 | +5.5% ± 1.8 |
+| The day's 25 biggest | 82% | 17.4 | +4.5 | +2.7% ± 1.1 |
+
+So the edges point the right way but are about four times too big. Part of the gain is hindsight: in the 56 games where no recent player was missing from the box score,
+the share that moved our way holds (86% for the top 10), but the return falls to +1.8% ± 1.9 for the top 10 and +0.1% ± 1.1 for the top 25.

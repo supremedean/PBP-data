@@ -39,6 +39,7 @@ LOOK = 5 * 60
 FRESH = 60 * 60            # older prices are not used
 CLOSE = 3 * 3600           # this near kickoff every look at the books is kept
 GRADE_EVERY = 30 * 60
+TROUBLE = set()          # (league, part) that failed the last time it was called
 APART = 2 * 3600           # further off this often, because each save is a commit. First lines are always kept
 OVER = 2.5 * 3600          # no game is over sooner
 GIVE_UP = 5 * 86400        # results that haven't come by now won't
@@ -126,8 +127,11 @@ def index(out, league, pages, now):
 def attempt(what, otherwise, league, *args):
     """Calls one part of a league's module. Its trouble must not cost the lines already made or the look at the books."""
     try:
-        return what(*args)
+        found = what(*args)
+        TROUBLE.discard((league, what.__name__))
+        return found
     except Exception as e:
+        TROUBLE.add((league, what.__name__))
         print(f"::warning::{league} {what.__name__}: {type(e).__name__} {e}", flush=True)
         return otherwise
 
@@ -211,11 +215,12 @@ def main(argv=None):
             try:
                 refresh(a.root, prices)
                 for league, module in modules.items():
-                    grade = time.time() - graded.get(league, 0) >= getattr(module, "GRADE_EVERY", GRADE_EVERY)
+                    every = getattr(module, "GRADE_EVERY", GRADE_EVERY)
+                    grade = time.time() - graded.get(league, 0) >= every
                     try:
                         total += once(league, module, prices, out, time.time(), grade)
                         if grade:
-                            graded[league] = time.time()
+                            graded[league] = time.time() - (every - GRADE_EVERY if (league, "results") in TROUBLE else 0)      # sooner after a failure
                     except Exception as e:      # one league's trouble must not stop the other
                         failed += 1
                         print(f"::warning::{league}: {type(e).__name__} {e}", flush=True)
@@ -228,7 +233,7 @@ def main(argv=None):
             except (OSError, ValueError, subprocess.CalledProcessError) as e:
                 print(f"will try again: {type(e).__name__} {getattr(e, 'stderr', '') or e}", flush=True)
             if time.time() + LOOK > until:
-                return int(bool(waiting) or bool(failed) and not a.minutes)
+                return int(bool(waiting or TROUBLE) or bool(failed) and not a.minutes)      # red, so that someone looks
             time.sleep(LOOK)
 
 
