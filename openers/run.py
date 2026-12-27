@@ -11,6 +11,7 @@ Each league has a module here with
     rework(now, pages) -> [page]        optional: games to make again because of major news, as `make` gives them, each with `why`, a list of
                                         {player, name, team, from, to, seen, by, url}. `pages` are saved games no book has posted yet
     GRADE_EVERY                         optional, seconds between calls of `results`
+    RECHECK                             optional, seconds after the start in which a graded game is looked at once a day for stat corrections
 
 and this file does the rest: it saves a line of ours once, lets only major news replace it and only until a book has the game up, writes down what each book opened and closed at (lines.py), and
 grades (record.py). Files, on a branch of their own: <league>/index.json, <league>/games/<game>.json, <league>/record.json,
@@ -48,6 +49,7 @@ APART = 2 * 3600           # further off this often, because each save is a comm
 OVER = 2.5 * 3600          # no game is over sooner
 ODDS = 7 * 86400           # how long after a game each book's own prices stay; their source doesn't allow a public archive
 GIVE_UP = 5 * 86400        # results that haven't come by now won't
+AGAIN = 86400              # how long between looks at a graded game, where a league has RECHECK
 LISTED = 8 * 86400         # how long a finished game stays on the list
 FIXED = ("line", "over", "avg", "ladder", "early")
 
@@ -217,7 +219,7 @@ def forward(page, prices, book, root, now):
 
 
 def settle(pages, found, now):
-    """Writes results. A player missing from a finished game never played, so his bets are void."""
+    """Writes results, or corrects them. A player missing from a finished game never played, so his bets are void."""
     done = []
     for page in pages:
         if (page["game"], "", "TOTAL") not in found:
@@ -321,6 +323,7 @@ def once(league, module, prices, out, now, results=True, root=ROOT):
             if rework(pages[fresh["game"]], fresh):
                 changed.add(fresh["game"])
     over = [p for p in open_ if OVER < now - stamp(p["kickoff"]) < GIVE_UP]
+    over += [p for p in pages.values() if p.get("graded") and now - stamp(p["kickoff"]) < getattr(module, "RECHECK", 0) and now - stamp(p["graded"]) >= AGAIN]
     if results and over:
         found = attempt(module.results, {}, league, over)
         changed |= {p["game"] for p in settle(over, found, now)}
