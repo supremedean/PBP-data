@@ -85,6 +85,12 @@ The page also asks ESPN for headlines when it opens, so those are newer than the
 `unlined` names teams whose player lines were left out because they were read before the news: both simulators pull a player most of the way to his line, so an old one would undo the change. It ends with the next run that has newer lines. If a game's last run before the start is such a run, that team's props have no line and are not graded. That should be rare, because every run reads the lines again first. The first line of each prop is kept through it. `baseline` is the last projection published before the first change and never changes after that. The game's index row names the file as `updates`. `why` can hold a change without a `url` that the simulator saw at ESPN before the collector did.
 A before and after can also include a move of the betting line or weather, so `line` is there to show it.
 
+## Where the site shows it (`news-page.js`)
+Today reads both `index.json` files and the `updates.json` of games that haven't started or began in the last five hours. Nothing extra is saved for it.
+- **Under a game in the list:** the regulars (24 minutes a game, or about 30 yards) who were ruled out or came back over all its updates, and the line from before the first one when today's differs by a point, or the total by two. Out and back in shows nothing. A line that moved with no news in our files shows nothing either.
+- **What changed:** one entry per update, two days back, newest first, each with its source.
+- **Injuries on a game page** are ordered by usual playing time times how sure the absence is (the simulator file's `snap_share`, `minutes`, `absent[].usual`, `meta.out[].per_game`), quarterbacks first. Three to five show and the rest fold. Without a simulator file they stay ordered by status.
+
 ## `scenarios` in a game file
 For a regular on an injury list whose chance to play is between 5% and 95%: `[{id, name, team, p, players: [[id, name, stat, if he plays, if he sits], ..]}]`, counted from the same simulated games. Nothing is assumed: the simulations already draw him in or out.
 

@@ -201,7 +201,7 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
     meta = {"league": "nba", "game": key, "espn": str(game["game_id"]), "season": game["season"], "kickoff": game["tip"].strftime("%Y-%m-%dT%H:%M:%SZ"), "as_of": at, "sims": sims, "seed": seed,
             "versions": versions or {}, "neutral": game["neutral"], "venue": game["venue"], "home": club(game["home"]), "away": club(game["away"]),
             "market": {"home_by": home_by, "total": game["total"], "at": at, "book": game["book"]}, "trust": {"trust": pull}, "lineups": named,
-            "out": [{"team": w, "name": o["name"], "status": o["status"], "injury": o["injury"], "minutes": r(o.get("usual", 0), 0)} for w in ("away", "home") for o in outs[w]]}
+            "out": [{"team": w, "name": o["name"], "status": o["status"], "injury": o["injury"], "minutes": r(o.get("usual", 0), 0), "per_game": r(o["per_game"], 0) if o.get("per_game") else None} for w in ("away", "home") for o in outs[w]]}
     main = {
         "schema": SCHEMA, "sample": False, "meta": meta,
         "win": {"home": r((margin > 0).mean(), 4), "away": r((margin < 0).mean(), 4), "tie": 0, "overtime": r((quarters[:, 4].sum(1) > 0).mean(), 4)},

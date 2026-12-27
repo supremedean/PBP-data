@@ -129,6 +129,107 @@ var NewsPage = (() => {
   return { row, file, doc: updates?.data?.updates?.length ? updates.data : null, waiting: updates?.state === "loading" };
  }
 
+ // How much one hurt player usually plays, from 0 to 1, by the simulator's file. Quarterbacks and the players who catch and run come before
+ // linemen and defenders who play as much. null when the file doesn't know him.
+ const MATTER = { QB: 1.5, RB: 1.15, WR: 1.15, TE: 1.15 }, REGULAR = .5;
+ function part(file, side, name, pos) {
+  if (!file) return null;
+  const nba = file.meta?.league === "nba", p = (file.players || []).find(x => x.team === side && samePlayer(x.name, name)), o = (nba ? file.meta?.out : file.absent?.[side]?.players || [])?.find(x => (!nba || x.team === side) && samePlayer(x.name, name));
+  const known = [p?.minutes?.projected / 36, p?.minutes?.recent / 36, p?.snap_share?.projected, p?.snap_share?.recent, nba ? Math.max(o?.minutes || 0, o?.per_game || 0) / 36 : o?.usual].filter(Number.isFinite);
+  return known.length ? Math.min(1, Math.max(...known)) * (MATTER[pos || p?.pos || o?.pos] || 1) : null;
+ }
+ // The players who will be missed most come first: usual playing time, and how sure it is that he sits. Then the same order as without a file.
+ function byPart(list, file, side) {
+  const sits = status => [1, .9, .5, 0, 1][severity(status)] ?? .5;
+  const rows = list.map(p => ({ p, part: part(file, side, p.name, p.pos) }));
+  rows.sort((a, b) => (b.part || 0) * sits(b.p.status) - (a.part || 0) * sits(a.p.status) || severity(a.p.status) - severity(b.p.status));
+  const regulars = rows.filter(r => r.part >= REGULAR).length;
+  return { list: rows.map(r => r.p), show: rows.some(r => r.part) ? Math.min(5, Math.max(3, regulars)) : 0 };
+ }
+
+ // ---------- what changed ----------
+ // The coming and just started games whose projection changed on news: [{ lg, row, doc }].
+ function changedGames(wake, now = Date.now()) {
+  return ["nfl", "nba"].flatMap(lg => {
+   const ix = read(simDir(lg) + "index.json", { cache: "no-cache" }, null, wake).data;
+   return ix?.sample ? [] : (ix?.games || []).filter(g => g.updates && Date.parse(g.kickoff) > now - 5 * 36e5).map(row => ({ lg, row, doc: read(simDir(lg) + row.updates, { cache: "no-cache" }, null, wake).data })).filter(x => x.doc?.updates?.length);
+  });
+ }
+ const last = name => String(name || "").replace(/\s+(jr|sr|ii|iii|iv|v)\.?$/i, "").split(/\s+/).slice(1).join(" ") || String(name || "");
+ // One update's players, the one with the biggest numbers first.
+ const sized = u => { const size = w => Math.max(0, ...(u.players || []).filter(p => samePlayer(p[1], w.name)).map(p => weigh(p[3], 0, Math.max(p[4] || 0, p[5] || 0)))); return [...(u.why || [])].sort((a, b) => size(b) - size(a)); };
+ // Each player's change over all updates: out and back in is no change. size: 3 or more is a regular (24 minutes, or 30 receiving yards).
+ function netChanges(doc) {
+  const by = new Map();
+  for (const u of doc?.updates || []) for (const w of u.why || []) {
+   const mine = (u.players || []).filter(p => samePlayer(p[1], w.name)).map(p => weigh(p[3], 0, Math.max(p[4] || 0, p[5] || 0))), base = doc.baseline?.players?.[w.player]?.stats?.MIN;
+   const old = by.get(w.player), size = Math.max(old?.size || 0, Number.isFinite(base) ? base / 8 : 0, Number.isFinite(base) ? 0 : Math.max(0, ...mine));
+   by.set(w.player, { ...w, from: old ? old.from : w.from, size });
+  }
+  return [...by.values()].filter(c => DOWN.includes(c.from) !== DOWN.includes(c.to)).sort((a, b) => b.size - a.size);
+ }
+ // The line before the news, since the list shows today's beside it: "was HOU −8.5", or the total when only that moved, or "" for a small move.
+ function wasText(from, to, home, away) {
+  if (Number.isFinite(from?.[0]) && Number.isFinite(to?.[0]) && Math.abs(from[0] - to[0]) >= 1) return `was ${from[0] === 0 ? "even" : `${from[0] > 0 ? home : away} −${Math.abs(from[0])}`}`;
+  return Number.isFinite(from?.[1]) && Number.isFinite(to?.[1]) && Math.abs(from[1] - to[1]) >= 2 ? `total was ${from[1]}` : "";
+ }
+ // The line under a game in the list: { who, line }, or null when nobody who matters changed. now: [home by, total] on the list, if it has a line.
+ function reasonFor({ row, doc }, now = null) {
+  const line = wasText(doc.updates[0].line?.[0], Number.isFinite(now?.[0]) ? now : doc.updates.at(-1).line?.[1], row.home.abbr, row.away.abbr), all = netChanges(doc), big = all.filter(c => c.size >= 3), list = big.length ? big : line ? all.slice(0, 1) : [];
+  if (!list.length) return null;
+  const out = list.filter(c => DOWN.includes(c.to)), back = list.filter(c => !DOWN.includes(c.to));
+  // A second name only where a phone has room for it.
+  const names = (l, word) => {
+   if (!l.length) return "";
+   const two = l.slice(0, 2).map(c => last(c.name)).join(", "), n = l.length > 1 && two.length <= 20 ? 2 : 1;
+   return `${word}: ${n === 2 ? two : last(l[0].name)}${l.length > n ? ` +${l.length - n}` : ""}`;
+  };
+  return { who: [names(out.filter(c => c.to !== "doubtful"), "Out"), names(out.filter(c => c.to === "doubtful"), "Doubtful"), names(back, "Back")].filter(Boolean).join(" · "), line };
+ }
+ function reason(lg, espn, odds, wake) {
+  const x = changedGames(wake).find(g => g.lg === lg && String(g.row.espn) === String(espn));
+  if (!x) return "";
+  // The list's own line is newer than the one the simulator last saw.
+  const m = /^(\S+)\s+[-−]([\d.]+)$/.exec(odds?.details || ""), by = m ? (m[1] === x.row.home.abbr ? 1 : m[1] === x.row.away.abbr ? -1 : NaN) * Number(m[2]) : /^(even|pk|pick)/i.test(odds?.details || "") ? 0 : NaN;
+  const why = reasonFor(x, [by, Number(odds?.ou) || NaN]);
+  return why ? `<span class="slWhy"><span>${esc(why.who)}</span>${why.line ? `<b>${esc(why.line)}</b>` : ""}</span>` : "";
+ }
+ // One entry for each time news changed a projection, newest first.
+ const feedRows = (games, now = Date.now()) => games.flatMap(({ lg, row, doc }) => doc.updates.map(u => ({ lg, row, u }))).filter(x => now - Date.parse(x.u.at) < 2 * 864e5).sort((a, b) => b.u.at.localeCompare(a.u.at));
+ const today = { el: null, more: false, open: null, html: "", list: [] };
+ function feedHtml(rows, more, now) {
+  const entry = ({ lg, row, u }, i) => {
+   const H = row.home.abbr, A = row.away.abbr, line = u.line, moved = lineMoved(line), [b, a] = u.score || [], pair = v => `${A} ${v[1].toFixed(1)}, ${H} ${v[0].toFixed(1)}`;
+   return `<li class="wcRow"><p class="wcTop"><time datetime="${esc(u.at)}">${esc(when(u.at, now))}</time><button type="button" class="wcGame" data-wcgame="${i}">${esc(A)} at ${esc(H)}<small>${lg.toUpperCase()}</small></button></p>
+ <ul class="npWhy">${sized(u).map(w => changeLine(w, now)).join("")}</ul>
+ <dl class="wcNums">${moved ? `<div><dt>Line</dt><dd>${esc(lineText(line[0], H, A))} → <b>${esc(lineText(line[1], H, A))}</b></dd></div>` : ""}${b && a ? `<div><dt>Our score</dt><dd>${esc(pair(b))} → <b>${esc(pair(a))}</b></dd></div>` : ""}</dl></li>`;
+  };
+  return `<div class="bpHead"><h2>What changed</h2><span>News that moved our numbers, newest first</span></div><ul class="wcList">${(more ? rows : rows.slice(0, ROWS)).map(entry).join("")}</ul>${rows.length > ROWS ? `<button type="button" class="bpMore" data-wcmore aria-expanded="${more}">${more ? "Show fewer" : `Show ${rows.length - ROWS} more`}</button>` : ""}<p class="npFoot">The time is when our new numbers were ready. A line can also move for other reasons.</p>`;
+ }
+ // The section on Today. open(lg, espn id) opens a game; lgs: the leagues to show.
+ function whatChanged(el, lgs, open) {
+  Object.assign(today, { lgs, open });
+  if (today.el !== el) {
+   Object.assign(today, { el, html: "" });
+   el.classList.add("np", "wc");
+   el.addEventListener("click", ev => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if ("wcmore" in b.dataset) { today.more = !today.more; drawChanged(); el.querySelector("[data-wcmore]")?.focus({ preventScroll: true }); }
+    else if (b.dataset.wcgame) { const x = today.list[b.dataset.wcgame]; if (x) today.open(x.lg, String(x.row.espn)); }
+   });
+  }
+  drawChanged();
+ }
+ function drawChanged() {
+  const { el, lgs } = today, now = Date.now();
+  if (!el) return;
+  const list = feedRows(changedGames(drawChanged, now).filter(x => lgs.includes(x.lg)), now), html = list.length ? feedHtml(list, today.more, now) : "";
+  today.list = list;
+  el.hidden = !html;
+  if (html !== today.html) el.innerHTML = today.html = html;
+ }
+
  // ---------- pieces ----------
  const sourceLink = (url, text) => safeUrl(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
  function row(i, changed, now) {
@@ -155,9 +256,10 @@ var NewsPage = (() => {
    const back = calendar(p.back), mine = p.state, club = clash(mine) ? `Club report: ${mine.club.status}` : "";
    return `<li><span><b>${esc(p.name)}</b>${p.pos ? ` <small>${esc(p.pos)}</small>` : ""}</span><span>${esc([p.status, tidy(p.injury)].filter(Boolean).join(" · "))}${back ? `<small>Expected back ${esc(back)}</small>` : ""}${club ? `<small class="npClash">${esc(club)}</small>` : ""}</span></li>`;
   };
-  list.sort((a, b) => severity(a.status) - severity(b.status));
-  const cap = o.view === "game" || o.view === "sim" ? 14 : list.length;
-  return `<ul class="npHurt">${list.slice(0, cap).map(item).join("")}</ul>${list.length > cap ? `<details data-npfold="hurt-${esc(club.abbr)}"><summary>${list.length - cap} more</summary><ul class="npHurt">${list.slice(cap).map(item).join("")}</ul></details>` : ""}${note ? `<p class="npNote">${note}</p>` : ""}`;
+  const onGame = o.view === "game" || o.view === "sim", ranked = byPart(list, onGame ? c.sim?.file : null, o.teams?.[0]?.abbr === club.abbr ? "away" : "home");
+  list = ranked.list;
+  const cap = ranked.show || (onGame ? 14 : list.length);
+  return `<ul class="npHurt">${list.slice(0, cap).map(item).join("")}</ul>${list.length > cap ? `<details data-npfold="hurt-${esc(club.abbr)}"><summary>${list.length - cap} more${ranked.show ? ", by playing time" : ""}</summary><ul class="npHurt">${list.slice(cap).map(item).join("")}</ul></details>` : ""}${note ? `<p class="npNote">${note}</p>` : ""}`;
  }
  // The player's own line: what we know about whether he plays.
  function status(c) {
@@ -335,8 +437,8 @@ var NewsPage = (() => {
   return s.el;
  }
  // Times move on and the files are read again after five minutes, on whatever section is in front.
- if (typeof document !== "undefined") setInterval(() => { if (!document.hidden) for (const s of sections.values()) if (s.el.isConnected && s.el.offsetParent) draw(s); }, 6e4);
+ if (typeof document !== "undefined") setInterval(() => { if (document.hidden) return; if (today.el?.isConnected && today.el.offsetParent) drawChanged(); for (const s of sections.values()) if (s.el.isConnected && s.el.offsetParent) draw(s); }, 6e4);
 
- return { section, safeUrl, ago, when, calendar, confidenceWord, matches, hot, freshness, sourceNote, topMoves, lineText, lineMoved, originalVsCurrent, whyIds, statName };
+ return { section, reason, whatChanged, reasonFor, wasText, netChanges, feedRows, feedHtml, byPart, safeUrl, ago, when, calendar, confidenceWord, matches, hot, freshness, sourceNote, topMoves, lineText, lineMoved, originalVsCurrent, whyIds, statName };
 })();
 if (typeof module !== "undefined") module.exports = NewsPage;
