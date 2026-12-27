@@ -8,12 +8,14 @@ import re
 import unicodedata
 from datetime import timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from phone.news import role
 from sim.timeutil import utc
 
 ROOT = Path(__file__).resolve().parents[1]
 HOME = ROOT / "data" / "news"
+EASTERN = ZoneInfo("America/New_York")
 LIVE = True                     # False stops news from starting simulations. Planned runs go on as before
 RANK = {"active": 0, "questionable": 1, "doubtful": 2, "out": 3, "reserve": 3}
 SPACING = timedelta(minutes=10)  # least time between two runs of one game for news, so that a burst of reports makes one run
@@ -40,6 +42,20 @@ def read(league, after, until, home=HOME):
             except (ValueError, KeyError, TypeError):
                 continue   # a broken line must not stop the simulator
     return sorted(out, key=lambda c: c["seen"])
+
+
+def noted(league, kickoff, after, until, home=HOME):
+    """What ESPN's notes said about one game, as changes. An NBA player's status can stay at "Out" while his note calls him questionable for tonight."""
+    file, day = home / f"{league}.json", f"{utc(kickoff).astimezone(EASTERN):%Y-%m-%d}"
+    if league != "nba" or not file.exists():
+        return []
+    out = []
+    for i, p in json.loads(file.read_text(encoding="utf-8"))["players"].items():
+        n = p.get("note") or {}
+        if n.get("day") == day and n.get("from") in RANK and n.get("to") in RANK and n["from"] != n["to"] and after < utc(n["seen"]) <= until:
+            out.append({"id": f"{i}-note-{n['to']}-{n['seen']}", "seen": n["seen"], "at": p.get("at") or n["seen"], "player": i, "name": p["name"], "team": p["team"], "pos": p.get("pos"), "from": n["from"], "to": n["to"],
+                        "status": n["to"].capitalize(), "injury": p.get("injury"), "by": "ESPN's note on this game", "url": p.get("url"), "confirmed": False})
+    return out
 
 
 def side_of(main, team):
@@ -90,7 +106,7 @@ def reflected(main, change):
 def net(changes):
     """Each player's change over the whole time, one row each: out and back in is no change."""
     newest, first = {}, {}
-    for c in changes:
+    for c in sorted(changes, key=lambda c: c["seen"]):
         newest[c["player"]] = c
         first.setdefault(c["player"], c["from"])
     return [{**c, "from": first[p]} for p, c in newest.items()]
@@ -111,7 +127,7 @@ def pending(league, rows, folder, at, home=HOME):
             ahead.setdefault(t, r["espn"])
     for r in coming:
         teams = {t for t in (r["home"]["abbr"], r["away"]["abbr"]) if league != "nfl" or ahead[t] == r["espn"]}
-        mine = [c for c in changes if c["team"] in teams and utc(c["seen"]) > utc(r["as_of"])]
+        mine = [c for c in changes + noted(league, r["kickoff"], utc(r["as_of"]), at, home) if c["team"] in teams and utc(c["seen"]) > utc(r["as_of"])]
         if not mine or not (folder / r["file"]).exists():
             continue
         main = json.loads((folder / r["file"]).read_text(encoding="utf-8"))
@@ -147,7 +163,7 @@ def outdated(league, espn, folder, at, priced=None, home=HOME):
         if not LIVE or not priced or not row or not (folder / row["file"]).exists():
             return set()
         main = json.loads((folder / row["file"]).read_text(encoding="utf-8"))
-        found = [c for c in net(read(league, priced, at, home)) if max(RANK[c["from"]], RANK[c["to"]]) >= 2 and matters(league, main, c)]
+        found = [c for c in net(read(league, priced, at, home) + noted(league, row["kickoff"], priced, at, home)) if max(RANK[c["from"]], RANK[c["to"]]) >= 2 and matters(league, main, c)]
         return {side_of(main, c["team"]) for c in found}
     except Exception as err:
         print(f"::warning::age of the player lines not checked for {espn}: {type(err).__name__}: {err}", flush=True)

@@ -32,14 +32,18 @@ def seen_in_files(old, new):
             p = a.get(i) or b[i]
             now, before = is_out(b.get(i), news.plain(p["name"]), gone_now), is_out(a.get(i), news.plain(p["name"]), gone_before)
             if now != before and role(p):
+                # A healthy quarterback who loses or gets the job is neither out nor back.
+                bench = p["pos"] == "QB" and not {news.plain(p["name"])} & (gone_now | gone_before)
+                was, to = ("starting", "backup") if bench else ("active", "out")
                 out.append({"id": f"{i}-{'out' if now else 'active'}-{new['meta']['as_of']}", "seen": new["meta"]["as_of"], "at": new["meta"]["as_of"], "player": i, "name": p["name"], "team": new["meta"][side]["abbr"], "pos": p["pos"],
-                            "from": "active" if now else "out", "to": "out" if now else "active", "status": "Out" if now else "Active", "injury": "", "by": "the simulator's own read of ESPN", "url": None, "confirmed": False})
+                            "from": was if now else to, "to": to if now else was, "status": {"active": "Active", "out": "Out", "starting": "Starting", "backup": "Backup"}[to if now else was], "injury": "", "by": "the simulator's own read of ESPN", "url": None, "confirmed": False})
     return out
 
 
 def why(league, old, new, home=news.HOME):
     """The changes that matter and that the new projection knew about but the old one did not."""
-    known = news.net(news.read(league, utc(old["meta"]["as_of"]), utc(new["meta"]["as_of"]), home))
+    span = utc(old["meta"]["as_of"]), utc(new["meta"]["as_of"])
+    known = news.net(news.read(league, *span, home) + (news.noted(league, new["meta"]["kickoff"], *span, home) if new["meta"].get("kickoff") else []))
     out = [c for c in known if news.matters(league, old, c) and not (news.RANK[c["to"]] == 3 and news.reflected(old, c))]
     # A change the new file contradicts did not move it, for example an absence the club's list overruled.
     out = [c for c in out if news.RANK[c["to"]] < 3 or news.reflected(new, c)]

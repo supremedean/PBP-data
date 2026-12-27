@@ -10,7 +10,7 @@ var NewsPage = (() => {
  // ESPN keeps no injury list for these, also when the saved file can't be read to say so.
  const NO_LIST = ["cfb", "cbb", "soccer"];
  const KINDS = [["injury", "Injuries", "Injury"], ["lineup", "Lineups", "Lineup"], ["roster", "Roster", "Roster"], ["news", "News", "News"]];
- const LEVELS = { active: "Available", questionable: "Questionable", doubtful: "Doubtful", out: "Out", reserve: "Injured reserve" };
+ const LEVELS = { active: "Available", questionable: "Questionable", doubtful: "Doubtful", out: "Out", reserve: "Injured reserve", starting: "Starting", backup: "Not starting" };
  // ESPN's injury words can repeat, as in "Concussion Concussion".
  const tidy = s => String(s || "").replace(/\b(\w+)( \1\b)+/gi, "$1");
  // Injured reserve here and "Out" on the club's report say the same thing.
