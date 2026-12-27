@@ -31,8 +31,9 @@ those is a row:
 The difference to sort by is our chance at a book's line minus its fair chance: `open[3] - open[2]`.
 
 **Corrected chances.** Past edges were about three times too big, so `trust` in the game's file says how far from a book's fair chance toward ours to go, in log
-odds: corrected = sigmoid(logit(fair) + trust x (logit(ours) - logit(fair))), with both kept between 0.005 and 0.995. It has `props` and `game`; a missing one has no
-tested correction, so show none. Only NBA props have one now (`trust.json`; the test is in nba/REPORTS.md). It never changes our lines, the marks or the daily top lists.
+odds: corrected = sigmoid(logit(fair) + trust x (logit(ours) - logit(fair))), with both kept between 0.005 and 0.995. It has `props`, `game` or single stats, which go before `props`; a missing one has no
+tested correction, so show none. NBA props have one (the test is in nba/REPORTS.md), and so do nine NFL stats whose books keep both sides near even (sim/REPORTS.md). NFL catches,
+touchdowns, interceptions, carries and kicking have none, because there the books move the price and we have no past prices to test against. It never changes our lines, the marks or the daily top lists.
 
 **Major news.** Our lines are made again when major news lands before any book has anything up on the game. The new ones are the opener: `ours`, `market` and `props`
 are always the ones that count. `versions` holds the first ones, whole (`ours`, `market`, `props`), and `reworked` lists each change: `at`, `why` [{player, name, team, from, to,

@@ -15,7 +15,7 @@ from feeds import saved as feed
 from news import changes
 
 from ..backtest.players import averages, finished
-from ..calibrate import quarterback, trust as belief
+from ..calibrate import misses, trust as belief
 from ..engine.cast import CODES
 from ..features import context
 from ..ingest.ids import normalize
@@ -125,7 +125,7 @@ def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "si
     usual = season_averages(view, g["season"])
     for x in players:
         x["season"] = usual.get(x["id"])
-    quarterback.mark(players, averages(finished(None, view), g["season"]))
+    misses.mark(players, averages(finished(None, view), g["season"]))
     log = stats.attach(p.log, slots, kickers)
     snaps = np.zeros((len(players), sims), int)
     for s, j in zip(*np.nonzero(slots >= 0)):
@@ -148,7 +148,7 @@ def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "si
     if old := changes.outdated("nfl", espn, ROOT / "data" / "sim", p.at):
         who = {x["id"] for x in players if x["team"] in old}
         lines = {k: v for k, v in lines.items() if k[0] not in who}
-    steps = [(*STEPS.get(s["name"], (s["name"][0].upper() + s["name"][1:], "")), *s["score"], s["players"] and quarterback.correct(by_player(s["players"], slots, len(players)), players)) for s in p.steps]
+    steps = [(*STEPS.get(s["name"], (s["name"][0].upper() + s["name"][1:], "")), *s["score"], s["players"] and misses.correct(by_player(s["players"], slots, len(players)), players)) for s in p.steps]
     settings = belief.load()
     # The correction was fitted on finished games, so a run dated before the last of them must not use it.
     main = game.build(log, sims, players, meta, lines, snaps, steps=steps, trust=settings if utc(settings["last_kickoff"]) < p.at else None)

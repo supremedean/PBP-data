@@ -160,7 +160,7 @@ def _looks(page, trust, prices, shapes, last, never):
     for stat, row in page["market"].items():
         changed |= look(row, stat, prices.get("game", {}).get(stat, []), prices["at"], never if ours.get("early") else ours["at"], None, last, trust.get("game"))
     for row in page["props"]:
-        changed |= look(row, row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), prices["at"], never if ours.get("props_early") or row.get("early") else ours["props_at"], shapes.get(row["stat"]), last, trust.get("props"))
+        changed |= look(row, row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), prices["at"], never if ours.get("props_early") or row.get("early") else ours["props_at"], shapes.get(row["stat"]), last, trust.get(row["stat"], trust.get("props")))
     return changed
 
 

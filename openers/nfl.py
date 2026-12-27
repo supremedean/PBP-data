@@ -124,7 +124,7 @@ def start_worker(at, season):
 def one(task):
     """(ESPN id, page) for one game, or (ESPN id, None) when it can't be simulated."""
     from sim.backtest.players import averages, finished
-    from sim.calibrate import quarterback
+    from sim.calibrate import misses
     from sim.export import stats
     from sim.export.__main__ import book_lines, people, site_game
     from sim.live import seed_of
@@ -153,8 +153,8 @@ def one(task):
                 snaps[slots[s, j]] = p.box["snaps"][s, j]
             abbr = {w: site[w]["abbr"] if site else g[f"{w}_team"] for w in ("home", "away")}
             up, _ = book_lines(espn, players, {"home": g["home_team"], "away": g["away_team"]}, p.at)
-            quarterback.mark(players, averages(finished(None, SHARED["store"].view(p.at)), g["season"]))
-            made = quarterback.correct(stats.player_stats(log, sims, len(players)), players)
+            misses.mark(players, averages(finished(None, SHARED["store"].view(p.at)), g["season"]))
+            made = misses.correct(stats.player_stats(log, sims, len(players)), players)
             rows = props([{**x, "team": abbr[x["team"]]} for x in players], made, snaps)
             ours |= {"props_at": iso(p.at), "props_early": False, "props": [{**r, **({"early": True} if (r["player"], r["stat"]) in up else {})} for r in rows]}
         side = lambda w: {k: site[w][k] for k in ("abbr", "name")} if site else {"abbr": g[f"{w}_team"], "name": g[f"{w}_team"]}

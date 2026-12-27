@@ -348,9 +348,16 @@ def test_a_prop_bet_has_a_corrected_edge_and_a_game_line_has_none():
     assert row["corrected"] == b[8] and row["corrected_edge"] == b[9] and row["edge"] == b[7]
 
 
-def test_the_nfl_has_no_correction_until_it_has_its_own():
+def test_nfl_stats_have_their_own_correction_or_none():
     p = run.merge(None, {**page(), "league": "nfl"})
-    assert p["trust"] == {}
+    assert p["trust"]["RUSHY"] == .25 and "REC" not in p["trust"] and "props" not in p["trust"]
+    p["trust"] = {**p["trust"], "PTS": .25}         # the page's one prop, as if it were tested
+    run.watch(p, prices(NOW - 60, [["x", 7.5, -110, -110]]), NOW)
+    assert .5 < p["props"][0]["bet"][8] < p["props"][0]["bet"][4]
+
+
+def test_a_stat_without_a_tested_correction_shows_none():
+    p = run.merge(None, {**page(), "league": "nfl"})
     run.watch(p, prices(NOW - 60, [["x", 7.5, -110, -110]]), NOW)
     assert p["props"][0]["bet"][7] > 0 and p["props"][0]["bet"][8:] == [None, None]
 
