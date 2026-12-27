@@ -1,0 +1,31 @@
+{"schema":1,"league":"nba","game":"nba-401910199","espn":"401910199","season":2027,"week":10,"kickoff":"2026-12-27T23:00:00Z","columns":["player","name","stat","line","over","mean","books","same","apart","flags"],
+"paired":{"sim_at":"2026-12-27T06:02:45Z","at":"2026-12-27T06:33:12Z","saved":"2026-12-27T06:33:14Z","shapes":"2026-12-26","yes":[],"rows":[
+["4432165","Jalen Suggs","AST",6.5,0.4653,6.498,1,1,null,[]],
+["4432165","Jalen Suggs","PTS",19.5,0.4797,20.002,1,1,null,[]],
+["5105623","Kel'el Ware","PTS",15.5,0.4797,16.044,1,1,null,[]],
+["5105623","Kel'el Ware","REB",10.5,0.4797,10.598,1,1,null,[]],
+["6478","Nikola Vucevic","PTS",12.5,0.5,13.402,1,1,null,[]],
+["6478","Nikola Vucevic","REB",8.5,0.5347,9.087,1,1,null,[]],
+["4591725","Ryan Rollins","PTS",16.5,0.5101,17.589,1,1,null,[]],
+["4702382","Tristan da Silva","PTS",14.5,0.5203,15.753,1,1,null,[]],
+["4702382","Tristan da Silva","3PM",2.5,0.5862,3.133,1,1,null,[]],
+["4395725","Tyler Herro","PTS",22.5,0.5203,23.842,1,1,null,[]],
+["4395725","Tyler Herro","3PM",2.5,0.5203,2.82,1,1,null,[]],
+["4277847","Wendell Carter Jr.","PTS",13.5,0.4653,13.833,1,1,null,[]],
+["4277847","Wendell Carter Jr.","REB",9.5,0.4425,9.273,1,1,null,[]]
+]},
+"last":{"sim_at":"2026-12-27T06:02:45Z","at":"2026-12-27T06:33:12Z","saved":"2026-12-27T06:33:14Z","shapes":"2026-12-26","yes":[],"rows":[
+["4432165","Jalen Suggs","AST",6.5,0.4653,6.498,1,1,null,[]],
+["4432165","Jalen Suggs","PTS",19.5,0.4797,20.002,1,1,null,[]],
+["5105623","Kel'el Ware","PTS",15.5,0.4797,16.044,1,1,null,[]],
+["5105623","Kel'el Ware","REB",10.5,0.4797,10.598,1,1,null,[]],
+["6478","Nikola Vucevic","PTS",12.5,0.5,13.402,1,1,null,[]],
+["6478","Nikola Vucevic","REB",8.5,0.5347,9.087,1,1,null,[]],
+["4591725","Ryan Rollins","PTS",16.5,0.5101,17.589,1,1,null,[]],
+["4702382","Tristan da Silva","PTS",14.5,0.5203,15.753,1,1,null,[]],
+["4702382","Tristan da Silva","3PM",2.5,0.5862,3.133,1,1,null,[]],
+["4395725","Tyler Herro","PTS",22.5,0.5203,23.842,1,1,null,[]],
+["4395725","Tyler Herro","3PM",2.5,0.5203,2.82,1,1,null,[]],
+["4277847","Wendell Carter Jr.","PTS",13.5,0.4653,13.833,1,1,null,[]],
+["4277847","Wendell Carter Jr.","REB",9.5,0.4425,9.273,1,1,null,[]]
+]}}
