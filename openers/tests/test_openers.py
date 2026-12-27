@@ -226,3 +226,32 @@ def test_a_bet_saved_without_an_edge_gets_one(tmp_path):
     edge = p["props"][0]["bet"].pop()
     run.dump(tmp_path / "nba/games/G.json", p)
     assert run.load(tmp_path, "nba")["G"]["props"][0]["bet"][7] == edge
+
+
+def test_lines_that_can_not_be_made_turn_the_run_red_until_they_can(tmp_path, monkeypatch):
+    def broken(*args):
+        raise OSError("no data")
+    broken.__name__ = "make"
+    monkeypatch.setattr(run, "TROUBLE", set())
+    assert run.attempt(broken, [], "nba") == [] and run.TROUBLE == {("nba", "make")}
+    monkeypatch.setattr(run, "refresh", lambda *a: None)
+    monkeypatch.setattr(run, "once", lambda *a: 0)
+    assert run.main(["--out", str(tmp_path), "--leagues", "nba"]) == 1
+
+    def make():
+        return [1]
+    assert run.attempt(make, [], "nba") == [1] and not run.TROUBLE
+    assert run.main(["--out", str(tmp_path), "--leagues", "nba"]) == 0
+
+
+def test_results_are_asked_for_again_sooner_after_a_failure(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(run, "TROUBLE", {("nba", "results")})
+    monkeypatch.setattr(run, "refresh", lambda *a: None)
+    monkeypatch.setattr(run.importlib, "import_module", lambda name: type("M", (), {"GRADE_EVERY": 12 * 3600}))
+    now = [10.0 ** 9]
+    monkeypatch.setattr(run.time, "time", lambda: now[0])
+    monkeypatch.setattr(run.time, "sleep", lambda s: now.__setitem__(0, now[0] + s))
+    monkeypatch.setattr(run, "once", lambda *a: asked.append(a[-1]) or 0)
+    run.main(["--out", str(tmp_path), "--leagues", "nba", "--minutes", "62"])
+    assert 2 <= sum(asked) <= 3
