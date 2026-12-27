@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from oddsdb import db as odds
+from oddsdb import extract
 from sim.timeutil import EASTERN, iso, utc
 
 from . import files, rows, sync
@@ -133,7 +134,13 @@ def main(argv=None):
         except Exception as e:                    # the next round may well work
             made, failed = [], True
             errors.append(f"sheets: {type(e).__name__} {e}")
-        print(json.dumps({"at": iso(datetime.now(timezone.utc)), "changed": changed, "files": len(made), "errors": errors[:10]}), flush=True)
+        days = {}
+        try:
+            days = extract.daily(a.home)          # the finished days' prices as plain files, for research
+        except Exception as e:
+            failed = True
+            errors.append(f"extract: {type(e).__name__} {e}")
+        print(json.dumps({"at": iso(datetime.now(timezone.utc)), "changed": changed, "files": len(made), "days": days, "errors": errors[:10]}), flush=True)
         if a.once:
             return int(failed or bool(errors))
         time.sleep(EVERY)

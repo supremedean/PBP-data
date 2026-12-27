@@ -2,7 +2,7 @@ name: Odds database tests
 
 on:
   pull_request:
-    paths: ['oddsdb/**', 'feeds/contract.py', 'firsttd/market.py', 'sim/calibrate/distribution.py', 'sim/ingest/ids.py', '.github/workflows/oddsdb-tests.yml']
+    paths: ['oddsdb/**', 'feeds/contract.py', 'firsttd/market.py', 'sim/calibrate/distribution.py', 'sim/ingest/ids.py', 'sim/timeutil.py', 'pricerun/combine.py', 'pricerun/shapes.json', '.github/workflows/oddsdb-tests.yml']
   workflow_dispatch:
 
 permissions:
