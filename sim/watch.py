@@ -42,6 +42,8 @@ CREDITS_MONTH, CREDITS_LOW = 500, 150                                       # 50
 REPO_LARGE = 700 * 1024            # KB. GitHub recommends a Pages repository stay under 1 GB, and every data commit adds to it
 QUEUED_LONG = timedelta(minutes=15)   # the free plan runs 20 jobs at once; a longer wait for a machine means they are full or GitHub is behind
 BAD = ("failure", "timed_out", "startup_failure")
+# These stay up for hours and GitHub often drops the start that should follow, so one that has ended is started again. None publishes the site.
+LONG = ("player-prices.yml", "price-run.yml", "openers.yml")
 # What each workflow does, and how old its last good run may get. The simulators have no limit here: their games are checked one by one.
 WORKFLOWS = {
     "sim-run.yml": ("NFL simulator or its grading", None),
@@ -226,6 +228,11 @@ def news_quiet(runs, at):
     return bool(runs) and should_start(runs, at, False) and at - utc(runs[0].get("updated_at") or runs[0]["created_at"]) > NEWS_QUIET
 
 
+def stopped(runs, at):
+    """Whether to start a long job again: none running or waiting. A skipped run means it is switched off."""
+    return bool(runs) and runs[0]["conclusion"] != "skipped" and should_start(runs, at, False)
+
+
 def starts(nfl_games, nba_games, nba_index, runs, at):
     """The simulator workflows to start now."""
     out = []
@@ -307,6 +314,10 @@ def main():
         if news_quiet(runs["news.yml"], at):
             print("starting news.yml")
             subprocess.run(["gh", "workflow", "run", "news.yml", "--ref", "main", "-f", "publish=true"], check=True, timeout=60)
+        for file in LONG:
+            if stopped(runs[file], at):
+                print("starting", file)   # a failure here, such as a job switched off under Actions, must not stop the checks
+                subprocess.run(["gh", "workflow", "run", file, "--ref", "main"], timeout=60)
         # A look at a game that is still being played finds nothing and ends, so this may start one every time.
         if any(reports.due(league, at) for league in reports.SITES) and not any(r["status"] != "completed" for r in runs["game-reports.yml"]):
             print("starting game-reports.yml")

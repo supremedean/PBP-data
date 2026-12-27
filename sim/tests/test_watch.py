@@ -197,3 +197,15 @@ def test_a_quiet_mac_collector_is_reported():
     assert not watch.mac_problems(at, seen("2026-12-27T06:00Z", read="2026-12-27T09:00Z"))       # the updater hasn't read lately
     assert not watch.mac_problems(at, {"at": "2026-12-27T14:45Z", "left": 600})
     assert not watch.mac_problems(at, None)
+
+
+def test_an_ended_long_job_is_started_again():
+    at = utc("2026-12-27T15:00Z")
+    run = lambda status, conclusion=None, created="2026-12-27T09:21:00Z", event="schedule": {"status": status, "conclusion": conclusion, "created_at": created, "event": event}
+    assert watch.stopped([run("completed", "success")], at)
+    assert watch.stopped([run("completed", "failure")], at)
+    assert not watch.stopped([run("in_progress")], at)
+    assert not watch.stopped([run("completed", "cancelled"), run("in_progress")], at)
+    assert not watch.stopped([run("completed", "skipped")], at)                                             # switched off
+    assert not watch.stopped([run("completed", "failure", "2026-12-27T14:40:00Z", "workflow_dispatch")], at)   # just tried
+    assert not watch.stopped([], at)
