@@ -134,12 +134,15 @@ def liked(game, score):
     return [{k: b[k] if k in ("market", "side", "line", "price") else r(float(b[k]), 4) for k in ("market", "side", "line", "price", "sim", "book", "said")} for b in rows if b["said"] > 0]
 
 
-def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=None, starts=None, prices=None, health=None):
+def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=None, starts=None, prices=None, health=None, who=None):
     """(game file, index entry, replay file, record of every prop for grading). x is (game, sides, context), as nba.features.walk yields it.
 
     starts is a first.History and prices what feed.specials gives. Without starts there are no first basket chances.
-    health is the injury reports this run saw, from nba.health.seen, kept in the record."""
+    health is the injury reports this run saw, from nba.health.seen, kept in the record.
+    who is {"home": [[player id, name, position, chance to play, first or None]], "away": [...]}, the players this run took as available.
+    With it the record also keeps `inputs`, what the run knew, for nba.challenger.shadow."""
     game, sides, _ = x
+    available, means, minutes = who, {}, {}
     sim, who = simulate([x], p, seed, sims, trials=(250, 250, 500, 5000), log=True)
     score = sim.score.astype(int)
     margin, total = score[:, 0] - score[:, 1], score.sum(1)
@@ -161,6 +164,7 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
             continue
         f, name = feats[pid], str(pid)
         shift = [b[2][pid]["MIN"] for b in before[:2]] if all(pid in b[2] for b in before[:2]) else None
+        minutes[name] = r(box[on, B["SEC"]].mean() / 60, 2)
         entry = {"id": name, "name": row["name"], "team": ("home", "away")[j], "pos": "GFC"[f["group"]], "status": facts[pid].get("status"), "p_play": r(on.mean()),
                  "minutes": {"projected": r(box[on, B["SEC"]].mean() / 60, 1), "recent": r(f["slow"], 1)}, "season": season(f), "reasons": reasons(f, None if shift is None else shift[1] - shift[0], usual[sides[j][0]]), "stats": {}}
         for s in PLAYER:
@@ -180,6 +184,7 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
             if line:
                 d["line"]["book_over"] = r(book, 4)
                 record[f"{pid}|{s}"] = [line["value"], *line["price"], r(raw, 4), r(d["line"]["over"] / max(1e-9, 1 - d["line"]["push"]), 4)]
+                means[f"{pid}|{s}"] = r(plain, 2)  # before the pull to the line
             path = [b[2].get(pid, {}).get(s) for b in before]
             if None not in path and s != "MIN":
                 moves.setdefault(name, {})[s] = [r(path[0], 2)] + [r(b - a, 2) for a, b in zip(path, path[1:])] + ([r(v[on].mean() - plain, 2)] if line else [])
@@ -215,7 +220,11 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
         main["scenarios"] = doubt
     row = {"game": key, "league": "nba", "espn": meta["espn"], "season": game["season"], "kickoff": meta["kickoff"], "as_of": at, "sims": sims, "home": meta["home"], "away": meta["away"], "sample": False,
            "file": f"games/{key}.json", "replay": f"games/{key}.replay.json", "win": main["win"], "home_by": r(margin.mean(), 1), "total": r(total.mean(), 1), "score": [r(v, 1) for v in score.mean(0)], "lineups": named}
-    return main, row, replay.build(sim, who, meta), {"as_of": at, "lineups": named, "home_by": home_by, "total": game["total"], "win": main["win"]["home"], "bets": liked(game, score), "props": record, "health": health or {}}
+    past = {"as_of": at, "lineups": named, "home_by": home_by, "total": game["total"], "win": main["win"]["home"], "bets": liked(game, score), "props": record, "health": health or {}}
+    if available is not None:
+        past["inputs"] = [{"at": at, "lineups": named, "home_by": home_by, "total": game["total"], "season": game["season"], "season_type": game.get("season_type"),
+                           "teams": [t for t, _, _ in sides], "who": available, "means": means, "minutes": minutes, "props": record}]
+    return main, row, replay.build(sim, who, meta), past
 
 
 def load_trust():

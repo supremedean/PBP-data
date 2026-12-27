@@ -131,6 +131,11 @@ def lines_fresh(read, at):
     return bool(seen) and at - seen <= LINES_OLD
 
 
+def saw(rows, facts):
+    """One team's rows of `inputs.who`: everyone this run took as available, in the order feed.available gave them."""
+    return [[r["player"], r["name"], r["pos"], facts[r["player"]]["chance"], facts[r["player"]].get("first")] for r in rows]
+
+
 def prepare(games, at):
     """Everything known about each game right now: [(game, sides, context), extra facts, who is out, prop lines, what `export.build` takes as extras]."""
     from . import feed, features, first, health, ingest
@@ -149,7 +154,7 @@ def prepare(games, at):
         starts = None
     out = []
     for g in games:
-        lines, sides, facts, missing, reports = board.get(g["game_id"], {}), [], {}, {}, {}
+        lines, sides, facts, missing, reports, who = board.get(g["game_id"], {}), [], {}, {}, {}, {}
         read = reads.get(g["game_id"], props_at)
         # A book drops a player's props when he is ruled out, so only a fresh board can tell who it still expects to play.
         offered = lines if lines_fresh(read, at) else {}
@@ -162,12 +167,13 @@ def prepare(games, at):
             usual = state.regulars(team)
             missing[w] = sorted(({**o, "usual": usual.get(o["player"], 0.), "per_game": state.per_game(o["player"], ingest.CURRENT)} for o in gone), key=lambda o: -o["usual"])
             sides.append((team, rows, feats)); facts |= more
+            who[w] = saw(rows, more)
             reports |= health.seen({r["player"] for r in rows} | {o["player"] for o in gone}, hurt, more, lines, iso(at), g["tip"].astimezone(feed.EASTERN).date().isoformat())
         context = [(t, state.team(state.made, t), state.team(state.allowed, t)) for t, _, _ in sides]
         # Lines from before a regular was ruled out would hold his teammates where they were.
         old = {f["player"] for w, (_, _, feats) in zip(("home", "away"), sides) if w in changes.outdated("nba", g["game_id"], DATA, at) for f in feats}
         lines = {k: v for k, v in lines.items() if k[0] not in old}
-        out.append(((g, sides, context), facts, missing, lines, {"starts": starts, "prices": feed.specials(g["game_id"]), "health": reports, "props_at": read}))
+        out.append(((g, sides, context), facts, missing, lines, {"starts": starts, "prices": feed.specials(g["game_id"]), "health": reports, "props_at": read, "who": who}))
     print(f"{len(known)} games in the release files, {len(extra)} newer ones from ESPN", flush=True)
     return out, props_at
 
@@ -201,6 +207,18 @@ def save(folder, main, row, replay, record):
 
 # ---- the published folder
 
+def kept(old, new):
+    """What earlier runs knew and what this one did, cut to the first run that had props and the newest.
+    Only nba.challenger.shadow reads it, so a fault here leaves it as it was and the run goes on."""
+    try:
+        every = (old or []) + (new or [])
+        first = next((e for e in every if e.get("props")), None)
+        return [e for e in (first,) if e is not None and e is not every[-1]] + every[-1:]
+    except Exception:
+        print(f"::warning::inputs not merged: {traceback.format_exc(limit=2)}", flush=True)
+        return new or old
+
+
 def take(rows, source, target, at):
     """Brings simulated games into the site's folder. Nothing is published after the tip, and finished games move to the list of their day."""
     from . import health
@@ -215,6 +233,8 @@ def take(rows, source, target, at):
                 before = json.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
                 new["first"] = {k: [new["as_of"], v[0], v[4]] for k, v in new["props"].items()} | before.get("first", {})
                 new["health"] = health.merge(before.get("health", {}), new.get("health", {}), new["as_of"])
+                if inputs := kept(before.get("inputs"), new.get("inputs")):
+                    new["inputs"] = inputs
             old.parent.mkdir(parents=True, exist_ok=True)
             old.write_text(json.dumps(new, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
         index["games"] = [g for g in index["games"] if g["game"] != row["game"]] + [row]

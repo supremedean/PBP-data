@@ -3,7 +3,12 @@
     python -m nba.challenger.fit dev ROWS OUTDIR      # fit 2022-2025, tune on 2026, save settings
     python -m nba.challenger.fit final ROWS OUTDIR    # refit 2022-2026 with those settings, predict 2027
 Each writes pred_<season>.parquet and pred_<season>_lineups.parquet. Research only.
+
+    python -m nba.challenger.fit freeze ROWS OUTDIR   # the two final models for nba.challenger.shadow, without predicting
+freeze takes the settings saved beside this file and writes LightGBM text, so the models load without pickle.
 """
+import gzip
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -18,6 +23,8 @@ from scipy.stats import nbinom
 
 from .build import OUT
 
+HERE = Path(__file__).resolve().parent
+FILES = {False: "model.json.gz", True: "model_lineups.json.gz"}  # without and with lineups
 PROPS = {"PTS": ("PTS",), "REB": ("REB",), "AST": ("AST",), "3PM": ("3PM",), "STL": ("STL",), "BLK": ("BLK",),
          "PRA": ("PTS", "REB", "AST"), "P+R": ("PTS", "REB"), "P+A": ("PTS", "AST"), "R+A": ("REB", "AST")}
 TOP = 80
@@ -52,6 +59,26 @@ def scale(d, m, play, target):
 def theta(mu, ab):
     """How tightly counts sit around their mean; it may change with the size of the mean."""
     return np.exp(ab[0]) * np.maximum(mu.mean(1, keepdims=True) / 10, .005) ** ab[1]
+
+
+def load_models(folder):
+    """({lineups: Model}, a short hash of both) from a folder `freeze` wrote."""
+    h = hashlib.sha256()
+    for name in FILES.values():
+        h.update(gzip.decompress((Path(folder) / name).read_bytes()))
+    return {k: Model.load(Path(folder) / name) for k, name in FILES.items()}, h.hexdigest()[:10]
+
+
+def freeze(d, out, settings=HERE):
+    """Fits both final models on every season up to 2025-26 and saves them."""
+    used = d.filter(pl.col("season") <= 2026)
+    if used["season"].n_unique() < 5 or used["team_spread"].is_nan().mean() > .05:  # a short download would give another model
+        raise SystemExit("seasons or closing lines are missing from the rows, so nothing is saved")
+    out.mkdir(parents=True, exist_ok=True)
+    for lineups, name in FILES.items():
+        s = json.loads((Path(settings) / f"settings{'_lineups' if lineups else ''}.json").read_text())
+        Model().fit(used, None, lineups, s).dump(out / name)
+        print("saved", name, f"{(out / name).stat().st_size / 1e6:.1f} MB", flush=True)
 
 
 def pmf(mu, ab):
@@ -102,6 +129,20 @@ class Model:
         if va is not None:
             self.tune(va)
         return self
+
+    def dump(self, path):
+        text = lambda b: b.model_to_string()
+        saved = {"f": self.f, "lineups": self.lineups, "s": self.s, "play": text(self.play), "min": text(self.min), "q": [text(b) for b in self.q], "rate": {k: text(b) for k, b in self.rate.items()}}
+        with open(path, "wb") as f, gzip.GzipFile(fileobj=f, mode="wb", mtime=0) as z:  # mtime 0: the same model gives the same bytes
+            z.write(json.dumps(saved).encode())
+
+    @classmethod
+    def load(cls, path):
+        d, m = json.loads(gzip.decompress(Path(path).read_bytes())), cls()
+        book = lambda text: lgb.Booster(model_str=text)
+        m.f, m.lineups, m.s = d["f"], d["lineups"], d["s"]
+        m.play, m.min, m.q, m.rate = book(d["play"]), book(d["min"]), [book(t) for t in d["q"]], {k: book(t) for k, t in d["rate"].items()}
+        return m
 
     def raw(self, d):
         X = d.select(self.f).to_numpy()
@@ -168,6 +209,9 @@ if __name__ == "__main__":
     mode, rows, out = sys.argv[1], sys.argv[2], Path(sys.argv[3])
     out.mkdir(parents=True, exist_ok=True)
     d = prepare(pl.read_parquet(rows))
+    if mode == "freeze":
+        freeze(d, out)
+        sys.exit()
     for lineups in (False, True):
         tag = "_lineups" if lineups else ""
         file = out / f"settings{tag}.json"

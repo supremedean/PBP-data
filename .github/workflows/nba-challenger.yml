@@ -1,0 +1,50 @@
+name: NBA challenger shadow run
+
+# The challenger model's chances beside the live model's for the same games, and their grades (nba/challenger/SHADOW.md). It reads main and keeps
+# its files on the `nba-challenger` branch, so main and the site aren't touched. It needs no secret.
+# To stop it at once, set the repository variable NBA_CHALLENGER to "false".
+
+on:
+  schedule:
+    - cron: '47 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    if: vars.NBA_CHALLENGER != 'false'
+    runs-on: ubuntu-latest
+    # A usual run takes a few minutes. The one that freezes the model takes about 15, most of it fitting.
+    timeout-minutes: 60
+    concurrency:
+      group: nba-challenger
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: sim/requirements.txt
+      - run: pip install -r sim/requirements.txt scipy
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+      # Once only: the model is fitted on 2021-22 to 2025-26 and kept. A failed look at the remote ends the step, so it can't fit a second one.
+      - name: Freeze the model if there is none yet
+        run: |
+          found=$(git ls-remote origin refs/heads/nba-challenger-model)
+          if [ -z "$found" ]; then
+            python -m nba.ingest --seasons 2021 2026
+            python -m nba.challenger.oldlines
+            python -m nba.challenger.build 2021 2026 "$RUNNER_TEMP/rows.parquet"
+            python -m nba.challenger.fit freeze "$RUNNER_TEMP/rows.parquet" "$RUNNER_TEMP/model"
+            python -c 'import os; from pricerun.run import push; push(".", os.environ["RUNNER_TEMP"] + "/model", "nba-challenger-model", "Frozen challenger model")'
+          fi
+      - name: Forecast and grade
+        run: python -m nba.challenger.shadow --out "$RUNNER_TEMP/shadow" --branch nba-challenger

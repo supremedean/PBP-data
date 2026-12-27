@@ -5,7 +5,6 @@ before the tip, who was available, the closing spread and total.
 
     python -m nba.challenger.build 2021 2027 OUT.parquet
 """
-import heapq
 import sys
 from collections import defaultdict, deque
 
@@ -105,32 +104,58 @@ class More:
         return out, gone
 
 
-def rows(seasons, first):
+def box(seasons):
+    """[(game, [(team, everyone's box score rows)] home then away)] from the release files."""
     g, b = load(seasons)
     by = defaultdict(list)
     for r in b.iter_rows(named=True):
         by[r["game_id"], r["team_id"]].append(r)
-    state, more, queue, season, out = State(), More(), [], None, []
-    for i, game in enumerate(g.iter_rows(named=True)):
-        while queue and queue[0][0] <= game["tip"]:
-            _, _, old, sides = heapq.heappop(queue)
+    return [(game, [(t, by[game["game_id"], t]) for t in (game["home_id"], game["away_id"])]) for game in g.iter_rows(named=True)]
+
+
+class History:
+    """The state after the games that were over at some moment, advanced once in time order and asked at given moments."""
+
+    def __init__(self, games):
+        self.state, self.more, self.season = State(), More(), None
+        self.todo = deque(sorted(games, key=lambda x: (x[0]["tip"], x[0]["game_id"])))
+
+    def turn(self, season):
+        if self.season and self.season != season:
+            self.state.new_season()
+        self.season = season
+
+    def until(self, at):
+        """Takes in every game that was over by `at`. Moments must be asked in order, because nothing is ever taken out."""
+        state, more = self.state, self.more
+        while self.todo and self.todo[0][0]["tip"] + OVER <= at:
+            game, sides = self.todo.popleft()
+            self.turn(game["season"])
             for team, rs in sides:  # what was missing in that game, for "newly out" next time
                 more.absent[team].append(more.volume(state, team, {r["player"] for r in rs if r["minutes"] > 0}))
-            more.add(old, sides, state)
-            state.add(old, sides)
-        if season and season != game["season"]:
-            state.new_season()
-        season = game["season"]
-        sides = [(t, by[game["game_id"], t]) for t in (game["home_id"], game["away_id"])]
+            more.add(game, sides, state)
+            state.add(game, sides)
+
+    def ask(self, game, sides):
+        """One dict per player for a game to come or just replayed. `sides` is [(team, rows of those available)], home then away."""
+        self.turn(game["season"])
+        state, more, out = self.state, self.more, []
+        made = [state.team(state.made, t)[-1] for t, _ in sides]
+        for j, (team, av) in enumerate(sides):
+            feats = state.before(game, team, av)
+            for f in feats:
+                f["pace_us"], f["pace_them"] = made[j], made[1 - j]
+            out += more.before(game, team, sides[1 - j][0], av, feats, state, j == 0)[0]
+        return out
+
+
+def rows(seasons, first):
+    games, out = box(seasons), []
+    history = History(games)
+    for game, sides in games:
+        history.until(game["tip"])
         if game["season"] >= first:
-            made = [state.team(state.made, t)[-1] for t, _ in sides]
-            for j, (team, rs) in enumerate(sides):
-                av = available(rs)
-                feats = state.before(game, team, av)
-                for f in feats:
-                    f["pace_us"], f["pace_them"] = made[j], made[1 - j]
-                out += more.before(game, team, sides[1 - j][0], av, feats, state, j == 0)[0]
-        heapq.heappush(queue, (game["tip"] + OVER, i, game, sides))
+            out += history.ask(game, [(t, available(rs)) for t, rs in sides])
     return pl.DataFrame(out, infer_schema_length=None)
 
 

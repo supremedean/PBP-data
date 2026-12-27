@@ -198,7 +198,7 @@ def finished(espn):
     final, box = {c["homeAway"]: int(c["score"]) for c in head["competitors"]}, feed.box_rows(s)
     if len(box) != 2 or any(sum(r["minutes"] for r in rs) < 230 for rs in box.values()):  # a game has 240 a team, before rounding
         return None
-    return (final["home"], final["away"]), {r["player"]: {s: actual(r, s) for s in STATS} for rs in box.values() for r in rs if r["minutes"] > 0}
+    return (final["home"], final["away"]), {r["player"]: {s: actual(r, s) for s in STATS} | {"MIN": r["minutes"]} for rs in box.values() for r in rs if r["minutes"] > 0}
 
 
 def opening(espn):
