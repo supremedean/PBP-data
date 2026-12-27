@@ -1,5 +1,7 @@
 """Our NBA lines 36 hours before the tip: spread, total, moneyline and every player prop. No book's number goes in (openers/run.py says how it is used).
 
+Major news makes a game again until a book has it up: a player who usually plays REGULAR minutes turns out to be out, or back.
+
 The spread and total come from nba/rating.py. The simulator is then aimed at those two instead of at a book's, and its own chances are kept: the
 pull toward DraftKings' price that the site's NBA pages have is left out, and so is the guess at who plays that uses DraftKings' list of props.
 """
@@ -15,12 +17,15 @@ from nba.engine import B
 from nba.export import LEAST_MINUTES
 from nba.project import PROPS, simulate
 from nba.record import finished, week_of
+from news import changes
 from sim.timeutil import iso, utc
 
 AHEAD, LATEST = timedelta(hours=36), timedelta(hours=1)
 SIMS, TRIALS, ROUGH = 10_000, (250, 250, 500, 5000), 3000
 TAIL = .02          # rungs of the ladder with a smaller chance than this on either side are left out
 MODEL = "2026-12-27"
+REGULAR, SHIFT = 20, .5         # news is major when someone with this many usual minutes is this much more, or less, likely to play
+PART = 12                       # who is written down with a game, in usual minutes
 
 
 def ladder(values, home_line=False):
@@ -43,7 +48,7 @@ def line(values, home_line=False):
     return {"line": at, "over": p, "avg": round(float(np.mean(values)) * (-1 if home_line else 1), 2), "ladder": steps}
 
 
-def page(x, own, p, at, early):
+def page(x, own, p, at, early, who_plays=None):
     """One game's page. x is (game, sides, context) and own our (home spread, total)."""
     game, sides, context = x
     aimed = {**game, "spread": own[0], "total": own[1]}
@@ -62,16 +67,16 @@ def page(x, own, p, at, early):
     market = {"SPREAD": line(home - away, True), "TOTAL": line(home + away), "ML": {"line": None, "over": round(float((home > away).mean()), 4)}}
     side = lambda t: {"abbr": t["abbr"], "name": t["name"]}
     return {"league": "nba", "game": f"nba-{game['game_id']}", "espn": str(game["game_id"]), "season": game["season"], "week": week_of(game["tip"]), "kickoff": iso(game["tip"]), "home": side(game["home"]), "away": side(game["away"]),
-            "ours": {"at": iso(at), "model": MODEL, "early": early, "market": market, "props": props}}
+            "ours": {"at": iso(at), "model": MODEL, "early": early, "market": market, "props": props, "who": who_plays or {}}}
 
 
 def price(job):
     """Our spread and total from the ratings and a rough simulation, then the full simulation aimed at them."""
-    x, p, expected, rest, at, early = job
+    x, p, expected, rest, at, early, who = job
     g = x[0]
     sim, _ = simulate([x], p, g["game_id"] % 2 ** 31, ROUGH, anchored=False)
     own = rating.lines(rating.params(), expected, sim.score.mean(0, dtype=float), rest, g["neutral"], g["season_type"] == features.PLAYOFFS)
-    out = page(x, own, p, at, early)
+    out = page(x, own, p, at, early, who)
     print(f"{g['away']['abbr']} at {g['home']['abbr']}: ours {own[0]:+.1f} and {own[1]:.1f}, {len(out['ours']['props'])} props{', a book was first' if early else ''}", flush=True)
     return out
 
@@ -83,8 +88,46 @@ def due(games, have, at):
 def make(now, have):
     coming = feed.upcoming(now, 2)
     games = due(coming, have, now)
-    if not games:
+    return build(games, coming, now) if games else []
+
+
+def chances(game, team, hurt):
+    """{player id: chance to play} of a team, from today's roster and injury list."""
+    _, facts, out = feed.available(game, team, hurt, {})
+    return {str(p): f["chance"] for p, f in facts.items()} | {str(o["player"]): 0. for o in out}
+
+
+def major(page, found, today):
+    """The changes in `found` that are major. `today` is {player id: chance to play now}."""
+    who = page["ours"].get("who") or {}
+    return [c for c in found if who.get(c["player"], [0])[0] >= REGULAR and c["player"] in today and abs(today[c["player"]] - who[c["player"]][1]) >= SHIFT]
+
+
+def rework(now, pages):
+    """Games where a regular was ruled out or came back since our lines were made. `pages` have no book's line on PropLine; ESPN is asked for DraftKings' too."""
+    since = lambda p: utc(p["ours"]["at"])
+    known = changes.read("nba", min(map(since, pages)), now)
+    told = {}
+    for p in pages:
+        teams = {p["home"]["abbr"], p["away"]["abbr"]}
+        # First by the saved minutes alone, so that most looks ask ESPN nothing.
+        if found := [c for c in changes.net([c for c in known if c["team"] in teams and utc(c["seen"]) > since(p)]) if (p["ours"].get("who") or {}).get(c["player"], [0])[0] >= REGULAR]:
+            told[p["espn"]] = (p, found)
+    if not told:
         return []
+    coming, why = feed.upcoming(now, 2), {}
+    games = [g for g in coming if str(g["game_id"]) in told and g["spread"] is None and g["tip"] - now > LATEST]
+    hurt = feed.injuries() if games else {}
+    for g in games:
+        p, found = told[str(g["game_id"])]
+        if big := major(p, found, chances(g, g["home_id"], hurt) | chances(g, g["away_id"], hurt)):
+            why[p["game"]] = [{k: c.get(k) for k in ("player", "name", "team", "from", "to", "seen", "by", "url")} for c in big]
+    games = [g for g in games if f"nba-{g['game_id']}" in why]
+    return [{**x, "why": why[x["game"]]} for x in build(games, coming, now)] if games else []
+
+
+def build(games, coming, now):
+    """A page for each of these games, from what is known at `now`."""
     seasons = range(ingest.CURRENT - 2, ingest.CURRENT + 1)
     ingest.download(seasons, names=("players", "schedule"))
     known, box = features.load(seasons)
@@ -99,15 +142,20 @@ def make(now, have):
         rating.follow(ratings, g, sides)
     p, hurt, jobs = players.params(), feed.injuries(), []
     for g in games:
-        sides, rest = [], []
+        sides, rest, who = [], [], {}
         for t in (g["home_id"], g["away_id"]):
             last = max([state.last[t]] * (t in state.last) + [x["tip"] for x in coming if t in (x["home_id"], x["away_id"]) and x["tip"] < g["tip"]], default=None)
             rest.append(min(9., (g["tip"] - last).total_seconds() / 86400) if last else 9.)
-            ready, facts, _ = feed.available(g, t, hurt, {})
+            ready, facts, out = feed.available(g, t, hurt, {})
+            for o in [*ready, *out]:
+                before = state.players.get(o["player"])
+                usual = before.slow / before.sw if before and before.sw else 0.
+                if usual >= PART:
+                    who[str(o["player"])] = [round(usual, 1), facts[o["player"]]["chance"] if o["player"] in facts else 0.]
             # A game may still be on, or to come, before this one.
             sides.append((t, ready, [f | {k: v for k, v in facts[f["player"]].items() if k != "status"} | {"back_to_back": rest[-1] < 1.6} for f in state.before(g, t, ready)]))
         x = ({**g, "spread": None, "total": None}, sides, [(t, state.team(state.made, t), state.team(state.allowed, t)) for t, _, _ in sides])
-        jobs.append((x, p, ratings.expect(g["home_id"], g["away_id"], g["neutral"]), rest, now, g["spread"] is not None))
+        jobs.append((x, p, ratings.expect(g["home_id"], g["away_id"], g["neutral"]), rest, now, g["spread"] is not None, who))
     with ProcessPoolExecutor(min(os.cpu_count(), len(jobs)), mp_context=get_context("spawn")) as pool:
         return list(pool.map(price, jobs))
 

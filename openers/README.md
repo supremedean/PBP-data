@@ -4,7 +4,7 @@ Our spread, total, moneyline and player props, saved before the books open their
 Nothing here goes into the simulators, and no book's number goes into our openers. Files are on the `openers` branch, not on main.
 The branch is one commit that is replaced each time, because its past would keep the books' prices, and their source doesn't allow a public archive.
 
-- `run.py`: the job. Saves a line of ours once, watches the books on the `prices` branch, and grades.
+- `run.py`: the job. Saves a line of ours once (major news can replace it, below), watches the books on the `prices` branch, and grades.
 - `lines.py`: one line of ours and what the books did with it.
 - `record.py`: the daily tracking.
 - `nba.py` (36 hours before the tip) and `nfl.py` (Tuesdays at 10 am Eastern: props for the week about to start, game lines for the week after, because
@@ -34,6 +34,13 @@ The difference to sort by is our chance at a book's line minus its fair chance: 
 odds: corrected = sigmoid(logit(fair) + trust x (logit(ours) - logit(fair))), with both kept between 0.005 and 0.995. It has `props` and `game`; a missing one has no
 tested correction, so show none. Only NBA props have one now (`trust.json`; the test is in nba/REPORTS.md). It never changes our lines, the marks or the daily top lists.
 
+**Major news.** Our lines are made again when major news lands before any book has anything up on the game. The new ones are the opener: `ours`, `market` and `props`
+are always the ones that count. `versions` holds the first ones, whole (`ours`, `market`, `props`), and `reworked` lists each change: `at`, `why` [{player, name, team, from, to,
+seen, by, url}], and the game lines `before` and `after` as [our line, our chance]. `index.json` has the time of the last change as `reworked`, or null.
+Once any book has one line up, nothing changes. If a book turns out to have been up before a change, that change is taken back and marked `undone: true`, and the older lines count.
+In the NBA news is major when a player who usually plays 20 minutes is ruled out or comes back (his chance to play moves by half or more; "questionable" alone isn't enough).
+`ours.who` has each player's usual minutes and chance to play when our lines were made. The NFL has no such rule until `nfl.py` gets a `rework`.
+
 `record.json` has `all` {game, props}, `stats` and `days`, each with the same totals: `lines`, `graded`, `chance_gap` (how far our chance was from the
 books' at the open), `open_to_close` and `ours_to_close` (average distance in points), `moved` and `toward_us` (how often the books' line then moved
 our way), `miss` (average distance from the result for ours, open and close), `brier` at the books' opening line, and `bets` at an expected profit of 0, 3
@@ -42,6 +49,8 @@ and 6% or more, with units and a 95% range that counts a game as one piece of ev
 `edges` splits the bets by edge: under 3 points, 3 to 6, 6 to 10, 10 to 15, and 15 or more, each with what we said they would win (`said`) and what they won (`hit`).
 
 `corrected` has the same bets with a corrected edge of 0, 1, 2, 3 and 4 points or more, where `said` is the corrected chance. Null without a correction.
+
+`reworked` says whether the news helped: `games`, and the same totals for our lines `after` it and `before` it, each split into `game` and `props`, on lines both had. Null until there is one.
 
 `top` has the same totals for the day's `10` and `25` biggest player prop edges, and `days` with each list. A list is locked in `top.json` when the first game of
 the day (Eastern) starts, holds one line a player, and is ordered by expected profit at the opening price.
