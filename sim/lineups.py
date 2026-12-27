@@ -1,6 +1,6 @@
 """Coming games whose published projection disagrees with ESPN's injury page and notes, the NBA's own report, the official inactives, or DraftKings' passer.
 
-The run watcher calls problems() and puts what it finds in the alert. This only reads: the published files, ESPN and data/props.json. It
+The simulator runs call requests() and redo the games it names; the run watcher calls problems() and reports what that did not fix. The check reads: the published files, ESPN and data/props.json. It
 deliberately does not reuse how the simulators read their inputs, so a fault there shows here. Standard library only.
 """
 import json
@@ -11,7 +11,7 @@ from pathlib import Path
 from nba import feed
 from news.changes import plain
 
-from .timeutil import EASTERN, utc
+from .timeutil import EASTERN, iso, utc
 
 ROOT = Path(__file__).resolve().parents[1]
 NFL = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/"
@@ -26,6 +26,11 @@ READ = timedelta(minutes=10)         # a run reads the injury page this long bef
 REGULAR_MINUTES = 20
 REPORT_OLD, REPORT_DUE = timedelta(hours=3), timedelta(hours=12)   # the NBA publishes every quarter hour; it matters on a game day
 SAME_TEAM = {"WSH": "WAS", "LAR": "LA"}
+FOLDERS = {"NFL": "data/sim", "NBA": "data/sim-nba"}
+LEDGER = "rechecks.json"
+TRIES, SETTLE, AGAIN = 2, timedelta(minutes=10), timedelta(minutes=15)   # reruns for one finding, and the wait after a run and between tries
+TOO_LATE, WARN = timedelta(minutes=8), timedelta(minutes=45)   # no rerun is asked for this close; unfixed by this close, say so anyway
+REMEMBER = timedelta(hours=48)
 
 
 def coming(folder, at):
@@ -201,47 +206,125 @@ def sentence(league, row, found):
     return f"{league} {game}: {'; '.join(sorted(found))}."
 
 
-def problems(at, root=ROOT, ask=None):
-    """{key: sentence} for every coming game that disagrees. A key holds the findings, so a new one is told again."""
+def look(league, at, root=ROOT, ask=None):
+    """([(index row, findings)] for the coming games that disagree, {key: sentence} for what went wrong with the checking itself)."""
     ask = ask or feed.ask
-    out = {}
-    for league, folder, url in (("NFL", "data/sim", NFL), ("NBA", "data/sim-nba", feed.SITE)):
+    found_games, out = [], {}
+    url = NFL if league == "NFL" else feed.SITE
+    try:
+        games = coming(Path(root) / FOLDERS[league], at)
+        if not games:
+            return found_games, out
+        hurt = injury_page(ask(url + "injuries"))
+        report = feed.official(at, Path(root) / "data/news/nba-report.json") if league == "NBA" else {}
+        props = json.loads((Path(root) / "data/props.json").read_text(encoding="utf-8")).get("games", {}) if league == "NFL" else {}
+    except Exception as e:
+        out[f"lineups {league}"] = f"{league} lineups could not be checked: {type(e).__name__}."
+        return found_games, out
+    if league == "NBA" and any(utc(r["kickoff"]) - at <= REPORT_DUE for r, _ in games):
+        if stopped := report_stopped(Path(root) / "data/news/nba-report.json", at):
+            out["lineups nba report"] = stopped
+    for row, game in games:
         try:
-            games = coming(Path(root) / folder, at)
-            if not games:
-                continue
-            hurt = injury_page(ask(url + "injuries"))
-            report = feed.official(at, Path(root) / "data/news/nba-report.json") if league == "NBA" else {}
-            props = json.loads((Path(root) / "data/props.json").read_text(encoding="utf-8")).get("games", {}) if league == "NFL" else {}
-        except Exception as e:
-            out[f"lineups {league}"] = f"{league} lineups could not be checked: {type(e).__name__}."
-            continue
-        if league == "NBA" and any(utc(r["kickoff"]) - at <= REPORT_DUE for r, _ in games):
-            if stopped := report_stopped(Path(root) / "data/news/nba-report.json", at):
-                out["lineups nba report"] = stopped
-        for row, game in games:
+            day = utc(row["kickoff"]).astimezone(EASTERN).date().isoformat()
+            near = utc(row["kickoff"]) - at <= SHEET[league.lower()]
+            if league == "NFL":
+                by = {(e["team"], plain(e["name"])): e for e in hurt.values()}
+                found = [(p, by[k]) for p in game["players"] if (k := (row[p["team"]]["name"], plain(p["name"]))) in by]
+                notes = injured(game, found, day, at, notes=False) + nfl_passers(game, row, props.get(str(row["espn"]), {}).get("lines", []), hurt)
+                official = nfl_inactives
+            else:
+                found = [(p, hurt[int(p["id"])]) for p in game["players"] if int(p["id"]) in hurt]
+                notes = nba_report(game, injured(game, found, day, at) + cleared(game, hurt, day, at), hurt, report, day, at)
+                official = lambda game, row, ask: nba_official(game, row)
             try:
-                day = utc(row["kickoff"]).astimezone(EASTERN).date().isoformat()
-                near = utc(row["kickoff"]) - at <= SHEET[league.lower()]
-                if league == "NFL":
-                    by = {(e["team"], plain(e["name"])): e for e in hurt.values()}
-                    found = [(p, by[k]) for p in game["players"] if (k := (row[p["team"]]["name"], plain(p["name"]))) in by]
-                    notes = injured(game, found, day, at, notes=False) + nfl_passers(game, row, props.get(str(row["espn"]), {}).get("lines", []), hurt)
-                    official = nfl_inactives
-                else:
-                    found = [(p, hurt[int(p["id"])]) for p in game["players"] if int(p["id"]) in hurt]
-                    notes = nba_report(game, injured(game, found, day, at) + cleared(game, hurt, day, at), hurt, report, day, at)
-                    official = lambda game, row, ask: nba_official(game, row)
-                try:
-                    notes += official(game, row, ask) if near else []
-                except Exception as e:   # ESPN drops a request now and then, and the next look tries again
-                    print(f"official list for {row['away']['abbr']} at {row['home']['abbr']} not read: {type(e).__name__}")
-                if notes:
-                    notes = sorted(set(notes))
-                    who = ",".join(re.sub(r" \(.*?\)", "", n) for n in notes)   # without the chances, which move between runs
-                    out[f"lineup {row['espn']} {who}"] = "Lineup check, " + sentence(league, row, notes)
-            except Exception as e:   # one game's trouble must not hide the others
-                out[f"lineups {row['espn']}"] = f"{league} lineup check failed for {row['away']['abbr']} at {row['home']['abbr']}: {type(e).__name__}."
+                notes += official(game, row, ask) if near else []
+            except Exception as e:   # ESPN drops a request now and then, and the next look tries again
+                print(f"official list for {row['away']['abbr']} at {row['home']['abbr']} not read: {type(e).__name__}")
+            if notes:
+                found_games.append((row, sorted(set(notes))))
+        except Exception as e:   # one game's trouble must not hide the others
+            out[f"lineups {row['espn']}"] = f"{league} lineup check failed for {row['away']['abbr']} at {row['home']['abbr']}: {type(e).__name__}."
+    return found_games, out
+
+
+def who(notes):
+    """The findings without the chances, which move between runs."""
+    return ",".join(re.sub(r" \(.*?\)", "", n) for n in notes)
+
+
+# ---- reruns. The simulator runs ask which games to redo, and note each try beside their files, so a finding can't loop.
+
+def ledger(league, root):
+    """{ESPN id: [{"who", "at"}]}: the reruns made for findings, newest last."""
+    try:
+        return json.loads((Path(root) / FOLDERS[league] / LEDGER).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def tries(kept, row, notes):
+    return [t for t in kept.get(str(row["espn"]), []) if t["who"] == who(notes)]
+
+
+ASKED = {}   # what requests() last asked for, so that tried() can note it once the rerun is published
+
+
+def requests(league, at, root=ROOT, ask=None):
+    """{ESPN id: [{"seen": time}]} for the games to simulate again, in the form of news.changes.pending. A fault only means no extra runs."""
+    league, out = league.upper(), {}
+    for key in [k for k in ASKED if k[0] == league]:
+        del ASKED[key]
+    try:
+        kept = ledger(league, root)
+        for row, notes in look(league, at, root, ask)[0]:
+            done, made = utc(row["as_of"]), tries(kept, row, notes)
+            if at - done < SETTLE or utc(row["kickoff"]) - at <= TOO_LATE or len(made) >= TRIES or made and at - utc(made[-1]["at"]) < AGAIN:
+                continue
+            ASKED[league, str(row["espn"])] = who(notes)
+            # Stamped with the projection it replaces, so a rerun that fails isn't counted as fresh news each time.
+            out[str(row["espn"])] = [{"seen": row["as_of"]}]
+            print(f"lineup check asks for a rerun: {sentence(league, row, notes)}", flush=True)
+    except Exception as err:
+        print(f"::warning::the lineup check could not ask for reruns: {type(err).__name__}: {err}", flush=True)
+    return out
+
+
+def with_reruns(league, news, at, root=ROOT):
+    """The news' games to run again, with the lineup check's added."""
+    out = dict(news)
+    for game, asked in requests(league, at, root).items():
+        out[game] = [*out.get(game, []), *asked]
+    return out
+
+
+def tried(league, rows, at, root=ROOT):
+    """Notes the reruns that requests() asked for among `rows`, about to be published."""
+    league = league.upper()
+    mine = {str(r["espn"]): ASKED[league, str(r["espn"])] for r in rows if (league, str(r["espn"])) in ASKED}
+    if not mine:
+        return
+    old = at - REMEMBER
+    kept = {g: fresh for g, made in ledger(league, root).items() if (fresh := [t for t in made if utc(t["at"]) > old])}
+    for game, names in mine.items():
+        kept.setdefault(game, []).append({"who": names, "at": iso(at)})
+    (Path(root) / FOLDERS[league] / LEDGER).write_text(json.dumps(kept, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def problems(at, root=ROOT, ask=None):
+    """{key: sentence} for what a rerun hasn't fixed or can no longer fix. A key holds the findings, so a new one is told again."""
+    out = {}
+    for league in FOLDERS:
+        games, faults = look(league, at, root, ask)
+        out |= faults
+        kept = ledger(league, root)
+        for row, notes in games:
+            rerun = len(tries(kept, row, notes))
+            if rerun < TRIES and utc(row["kickoff"]) - at > WARN:
+                print(f"waiting for a rerun: {sentence(league, row, notes)}")
+                continue
+            after = f" Still so after {rerun} rerun{'s' if rerun != 1 else ''}." if rerun else " No rerun has fixed it and the start is close."
+            out[f"lineup {row['espn']} {who(notes)}"] = "Lineup check, " + sentence(league, row, notes) + after
     return out
 
 

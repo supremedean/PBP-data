@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from news import changes, effects
-from sim import lists
+from sim import lineups, lists
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA, OUT = ROOT / "data" / "sim-nba", ROOT / "nba" / "cache" / "out"
@@ -275,7 +275,7 @@ def main():
     a = ap.parse_args()
     if a.anything_due:
         index = read_index(DATA)
-        return print(f"work={'true' if LIVE and anything_due(feed.upcoming(now()), index, now(), changes.safe('nba', index['games'], DATA, now())) else 'false'}")
+        return print(f"work={'true' if LIVE and anything_due(feed.upcoming(now()), index, now(), lineups.with_reruns('nba', changes.safe('nba', index['games'], DATA, now()), now())) else 'false'}")
     if a.publish:
         if os.environ.get("GITHUB_ACTIONS") != "true" or not LIVE:
             raise SystemExit("--publish throws away uncommitted changes, so it only runs inside GitHub Actions while LIVE is True")
@@ -295,6 +295,7 @@ def main():
                 news.note("nba", rows, OUT, DATA)
                 effects.record("nba", rows, OUT, DATA)
                 take(rows, OUT, DATA, now())
+                lineups.tried("nba", rows, now())
                 picks.publish("nba", rows, odds)
             publish(f"Update NBA simulations for {len(rows)} game{'s' if len(rows) != 1 else ''}", change, ("data/sim-nba", "data/picks/nba", "data/alerts/nba.json"))
             refresh_matchups("nba", 180)
@@ -311,7 +312,7 @@ def main():
         jobs = [Job(g, "by hand") for g in state(now())[0] if g["spread"] is not None]
         sys.exit(0 if not jobs or len(work(jobs)) == len(jobs) else 1)
     failed = {}
-    again = loop(a.minutes, work, state, feed.lineups_out, **(dict(version=code_version, idle=start_watch, news=lambda at: changes.safe("nba", read_index(DATA)["games"], DATA, at)) if a.publish else {}), failed=failed)
+    again = loop(a.minutes, work, state, feed.lineups_out, **(dict(version=code_version, idle=start_watch, news=lambda at: lineups.with_reruns("nba", changes.safe("nba", read_index(DATA)["games"], DATA, at), at)) if a.publish else {}), failed=failed)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"again={'true' if again else 'false'}\n")
