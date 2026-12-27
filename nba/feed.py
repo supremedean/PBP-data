@@ -109,7 +109,7 @@ def box_rows(summary):
         rows = []
         for a in s["athletes"]:
             v = dict(zip(s["names"], a.get("stats") or []))
-            # ESPN sometimes writes dashes where it has no number yet. That is nothing, not a fault: finished() still checks the minutes add up.
+            # ESPN sometimes writes dashes where it has no number yet. That is nothing, not a fault: both finished() here and in record.py check the minutes add up.
             known = lambda k: (v.get(k) or "").strip("-")
             n = lambda k: int(v[k]) if known(k) else 0
             made = {k: [int(x) for x in v[k].split("-")] if known(k) else [0, 0] for k in ("FG", "3PT", "FT")}

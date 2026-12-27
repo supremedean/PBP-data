@@ -253,9 +253,36 @@ def test_a_finished_game_is_graded_once(tmp_path, files):
     n = sum(1 for p in main["players"][:3] for s, d in p["stats"].items() if s in record.STATS and d.get("line") and d["line"]["price"][1] is not None)
     assert got["props"]["all"]["n"] == n > 0 and got["props"]["all"]["old"] == pytest.approx(n / 4)
     assert record.grade_live(tmp_path, {"900": got}, {900: ((110, 100), real)}, old) == {}
+    # A stat correction grades it again, unless the older model has no lines for the game any more.
+    fixed = {**real, int(main["players"][0]["id"]): {s: 60 for s in record.STATS}}
+    again = record.grade_live(tmp_path, {"900": got}, {900: ((110, 100), fixed)}, old)["900"]
+    assert again["props"]["all"]["n"] == n and again["props"] != got["props"] and again["games"] == got["games"]
+    assert record.grade_live(tmp_path, {"900": got}, {900: ((110, 100), fixed)}, {}) == {}
     page = record.record(json.loads(record.BACKTEST.read_text()) + [got], "2027-01-10T00:00:00Z")
     assert page["bets"]["games"] == (past["bets"] is not None) and page["bets"]["past"] is None
     assert page["weeks"][-1]["live"] and not page["weeks"][0]["live"] and page["games"]["n"] == 300
+
+
+def test_graded_games_are_looked_at_again_for_three_days(tmp_path, monkeypatch, capsys):
+    rows = [{"game": f"nba-{i}", "espn": str(i), "kickoff": live.iso(AT - timedelta(hours=h))} for i, h in ((1, 20), (2, 71), (3, 73), (4, 73), (5, 2), (6, 10))]
+    (tmp_path / "index.json").write_text(json.dumps({"games": rows}))
+    monkeypatch.setattr(record, "now", lambda: AT)
+    monkeypatch.setattr(record, "finished", lambda e: {}["down"] if e == "2" else "box")
+    assert record.results(tmp_path, {"1": 0, "2": 0, "3": 0}) == {1: "box", 4: "box", 6: "box"} and "nba-2 not looked at again" in capsys.readouterr().out
+    with pytest.raises(KeyError):
+        record.results(tmp_path, {})
+
+
+def test_a_box_score_with_missing_minutes_is_not_graded(monkeypatch):
+    row = lambda i, m: {"player": i, "minutes": m, "two_m": 1, "three_m": 0, "ftm": 0, "orb": 1, "drb": 1, "ast": 0, "stl": 0, "blk": 0}
+    box = {1: [row(i, 48.) for i in range(5)], 2: [row(i, 48.) for i in range(5, 10)]}
+    head = {"status": {"type": {"completed": True}}, "competitors": [{"homeAway": "home", "score": "110"}, {"homeAway": "away", "score": "100"}]}
+    monkeypatch.setattr(feed, "ask", lambda url: {"header": {"competitions": [head]}})
+    monkeypatch.setattr(feed, "box_rows", lambda s: box)
+    final, real = record.finished("1")
+    assert final == (110, 100) and len(real) == 10 and real[0]["REB"] == 2
+    box[2][0]["minutes"] = 0.
+    assert record.finished("1") is None
 
 
 def test_odds_from_the_scoreboard():

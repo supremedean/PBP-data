@@ -27,6 +27,7 @@ TAIL = .02          # rungs of the ladder with a smaller chance than this on eit
 MODEL = "2026-12-27"
 REGULAR, SHIFT = 20, .5         # news is major when someone with this many usual minutes is this much more, or less, likely to play
 WAIT = timedelta(hours=12)      # how long a finished game waits for its plays, which say who made the first basket
+RECHECK = 3 * 86400             # the league corrects box scores in the days after a game
 PART = 12                       # who is written down with a game, in usual minutes
 
 

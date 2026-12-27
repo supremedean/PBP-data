@@ -4,7 +4,8 @@
     python -m nba.record                                          # grade finished games in data/sim-nba and rebuild record.json
     python -m nba.record --publish                                # the same, pushed by the scheduled workflow
 
-Each game is graded once, from its last file before the tip. Only sums are kept, so old game files can go.
+Each game is graded from its last file before the tip, and again when ESPN corrects its box score in the days after. Only sums are kept, so old
+game files can go.
 """
 import argparse
 import json
@@ -17,6 +18,7 @@ import numpy as np
 from .live import DATA, iso, now, read_index, utc
 
 BACKTEST = Path(__file__).resolve().parent / "params" / "backtest.json"
+RECHECK = timedelta(days=3)  # after the tip, how long to look for stat corrections. live.KEEP holds the game files as long
 OPENING = date(2026, 10, 20)  # the Tuesday that week 1 starts on
 STATS = ("PTS", "REB", "AST", "3PM", "PRA", "P+R", "P+A", "R+A", "STL", "BLK")
 
@@ -151,11 +153,12 @@ def older_model():
 
 
 def grade_live(folder, done, boxes, old):
-    """Blocks for finished games that are not in `done` yet. `boxes` is {game id: ((home score, away score), {player id: stats})}."""
-    out = {}
+    """Blocks for finished games that are not in `done` yet, or that come out differently now. `boxes` is {game id: ((home score, away score), {player id: stats})}."""
+    out, known = {}, {k[0] for k in old}
     for row in read_index(folder)["games"]:
         espn = int(row["espn"])
-        if row["espn"] in done or espn not in boxes:
+        # Without the older model's side of this game a second look would lose its props.
+        if espn not in boxes or row["espn"] in done and espn not in known:
             continue
         main, (final, real) = json.loads((folder / row["file"]).read_text(encoding="utf-8")), boxes[espn]
         past = json.loads((folder / "past" / f"{espn}.json").read_text(encoding="utf-8"))
@@ -177,20 +180,25 @@ def grade_live(folder, done, boxes, old):
         m = main["meta"]["market"]
         game = {"margin": main["margin"]["mean"], "total": main["total"]["mean"], "home_by": m["home_by"], "line_total": m["total"], "m": final[0] - final[1], "t": sum(final), "win": main["win"]["home"]}
         day = utc(row["kickoff"])
-        out[row["espn"]] = tidy({"week": week_of(day), "live": True, "from": day.date().isoformat(), "to": day.date().isoformat(), "props": sums(rows), "games": scores([game]), "bets": None if past.get("bets") is None else settle(past["bets"], final)})
+        block = tidy({"week": week_of(day), "live": True, "from": day.date().isoformat(), "to": day.date().isoformat(), "props": sums(rows), "games": scores([game]), "bets": None if past.get("bets") is None else settle(past["bets"], final)})
+        if block != done.get(row["espn"]):
+            out[row["espn"]] = block
     return out
 
 
 def finished(espn):
-    """((home score, away score), {player id: stats} for everyone who played), or None while the game is not over."""
+    """((home score, away score), {player id: stats} for everyone who played), or None while the game is not over
+    or its box score is not complete."""
     from . import feed
     from .backtest import actual
     s = feed.ask(f"{feed.SITE}summary?event={espn}")
     head = s["header"]["competitions"][0]
     if not head["status"]["type"]["completed"]:
         return None
-    final = {c["homeAway"]: int(c["score"]) for c in head["competitors"]}
-    return (final["home"], final["away"]), {r["player"]: {s: actual(r, s) for s in STATS} for rs in feed.box_rows(s).values() for r in rs if r["minutes"] > 0}
+    final, box = {c["homeAway"]: int(c["score"]) for c in head["competitors"]}, feed.box_rows(s)
+    if len(box) != 2 or any(sum(r["minutes"] for r in rs) < 230 for rs in box.values()):  # a game has 240 a team, before rounding
+        return None
+    return (final["home"], final["away"]), {r["player"]: {s: actual(r, s) for s in STATS} for rs in box.values() for r in rs if r["minutes"] > 0}
 
 
 def opening(espn):
@@ -202,12 +210,20 @@ def opening(espn):
 
 
 def results(folder, done):
-    """Final box scores of the listed games that have not been graded."""
-    out = {}
+    """Final box scores of the listed games that have not been graded, and of the graded ones that may still be corrected."""
+    out, at = {}, now()
     for row in read_index(folder)["games"]:
-        if row["espn"] in done or utc(row["kickoff"]) > now() - timedelta(hours=3):
+        again, tip = row["espn"] in done, utc(row["kickoff"])
+        if tip > at - timedelta(hours=3) or again and tip < at - RECHECK:
             continue
-        if box := finished(row["espn"]):
+        try:
+            box = finished(row["espn"])
+        except Exception as e:
+            if not again:
+                raise
+            print(f"::warning::{row['game']} not looked at again: {type(e).__name__} {e}", flush=True)
+            continue
+        if box:
             out[int(row["espn"])] = box
     return out
 
@@ -216,16 +232,19 @@ def update(folder=DATA):
     """Grades what has finished, then rewrites record.json."""
     file = folder / "graded.json"
     done = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
-    boxes = results(folder, done)
-    if boxes:
-        done |= grade_live(folder, done, boxes, older_model())
+    boxes, new = results(folder, done), {}
+    if boxes and (new := grade_live(folder, done, boxes, older_model())):
+        fixed = sorted(new.keys() & done.keys())
+        if fixed:
+            print(f"graded again after a correction: {', '.join(fixed)}")
+        done |= new
         file.write_text("{\n" + ",\n".join(f"{json.dumps(k)}:{json.dumps(v, separators=(',', ':'))}" for k, v in sorted(done.items())) + "\n}\n", encoding="utf-8")
     blocks = json.loads(BACKTEST.read_text()) + list(done.values())
     edges = folder / "edges.json"
     tested = json.loads(edges.read_text(encoding="utf-8")) if edges.exists() else None
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "record.json").write_text(json.dumps(record(blocks, iso(now()), tested), separators=(",", ":")), encoding="utf-8")
-    print(f"{len(boxes)} games graded now, {len(done)} live games in all")
+    print(f"{len(new)} games graded now, {len(done)} live games in all")
 
 
 def main():
