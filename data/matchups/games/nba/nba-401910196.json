@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910196","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T07:35:11Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910196","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T10:30:32Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3908809","Donovan Mitchell","home","G","AST",77,0.0607,4.68,4.96,"High",1],
 ["3992","James Harden","home","G","AST",77,0.0607,6.31,6.69,"High",1],
 ["4066757","Sam Merrill","home","G","AST",77,0.0607,2.53,2.68,"High",1],

@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910199","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T07:35:11Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910199","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T10:30:32Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4395725","Tyler Herro","away","G","PTS",14,-0.0488,20.75,19.74,"High",1],
 ["4397233","Pete Nance","away","F","PTS",14,-0.0488,8.99,8.55,"High",1],
 ["4397475","AJ Green","away","G","PTS",14,-0.0488,10.58,10.06,"High",1],
