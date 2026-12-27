@@ -398,3 +398,13 @@
 #gamesToday{border-right:1px solid var(--board-line)}#gamesSim{border-left:1px solid var(--board-line)}
 #gamesToday[aria-pressed=true],#gamesSim[aria-pressed=true]{color:#fff;box-shadow:inset 0 -3px 0 #fff}
 #scoresBar[hidden]{display:none}
+
+/* A mouse and a wide screen: tighter filters and rows, so more plays fit. Times keep their seconds. (design contest, 2026-12-27) */
+@media(min-width:1000px) and (pointer:fine){
+ #explorerView #gameFilters,#explorerView #filterBody{gap:6px}
+ #explorerView #gameFilters :is(.chips button,.seg button,input[type=search],input[type=time],select,button.plain),#explorerView #gameFilters .check{min-height:34px}
+ #explorerView #gameFilters .field{gap:2px}
+ #explorerView .logPlay{padding-top:5px;padding-bottom:5px}
+ #explorerView .logPlay .pFoot{margin-top:0;gap:4px 10px}
+ #explorerView .logPlay .pFoot .textBtn{min-height:22px;padding-block:0}
+}
