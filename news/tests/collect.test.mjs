@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { addNotes, due, listed, nap, pause, pressing, watched, write } from "../collect.mjs";
 import { boards, compare } from "../clock.mjs";
+import { pdf } from "./report-pdf.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), COLLECT = path.join(here, "../collect.mjs");
 const file = name => fs.readFileSync(path.join(here, "fixtures", name), "utf8");
@@ -18,13 +19,14 @@ async function site() {
   const answer = {}, server = http.createServer((req, res) => {
     const url = req.url.split("?")[0], nfl = url.startsWith("/football/nfl/"), kind = url.split("/").at(-1);
     let body = answer[url];
+    if (body === undefined && url.startsWith("/report/")) body = 403;
     if (body === undefined) body = url === "/club" ? file("club.csv") : kind === "news" ? nfl ? file("news.json") : '{"articles":[]}' : kind === "injuries" ? nfl ? file("injuries.json") : '{"injuries":[]}' : nfl ? file("transactions.json") : '{"transactions":[]}';
     if (typeof body === "number") { res.statusCode = body; return res.end("no"); }
     res.end(body);
   });
   await new Promise(r => server.listen(0, r));
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "news-")), base = `http://127.0.0.1:${server.address().port}/`;
-  const run = (now, args = ["--out", out], env = {}) => new Promise(done => execFile(process.execPath, [COLLECT, ...args], { env: { ...process.env, GITHUB_ACTIONS: "", ESPN_API: base, CLUB_URL: base + "club", PBP_DATA: path.join(here, "fixtures/data"), NOW: String(now), ...env } }, (err, stdout, stderr) => done({ code: err?.code || 0, stdout, stderr })));
+  const run = (now, args = ["--out", out], env = {}) => new Promise(done => execFile(process.execPath, [COLLECT, ...args], { env: { ...process.env, GITHUB_ACTIONS: "", ESPN_API: base, CLUB_URL: base + "club", REPORT_URL: base + "report/", PBP_DATA: path.join(here, "fixtures/data"), NOW: String(now), ...env } }, (err, stdout, stderr) => done({ code: err?.code || 0, stdout, stderr })));
   const doc = lg => JSON.parse(fs.readFileSync(path.join(out, lg + ".json"), "utf8"));
   const close = () => { server.close(); fs.rmSync(out, { recursive: true, force: true }); };
   return { answer, out, run, doc, close };
@@ -125,6 +127,27 @@ test("a file is rewritten for new content or after 30 minutes, not for a new tim
   } finally { s.close(); }
 });
 
+test("the NBA's report makes a change before ESPN has it, and a bad one changes nothing", async () => {
+  const s = await site(), row = (name, status) => [[136, { day: "12/26/2026", time: "07:00 (ET)", matchup: "OKC@HOU", team: "Oklahoma City Thunder", name, status, reason: "Injury/Illness - Right Ankle Sprain" }]];
+  const at = m => `/report/Injury-Report_2026-12-26_11_${m}AM.pdf`, title = m => `Injury Report: 12/26/26 11:${m} AM`;
+  try {
+    s.answer["/basketball/nba/injuries"] = JSON.stringify({ injuries: [{ injuries: [{ status: "Out", date: "2026-12-20T16:00Z", athlete: { id: "9", displayName: "Al Able", team: { abbreviation: "OKC" } } }] }] });
+    s.answer["/basketball/nba/teams/undefined/roster"] = JSON.stringify({ athletes: [{ id: "8", displayName: "Bo Best", position: { abbreviation: "G" } }] });
+    await s.run(NOW);
+    assert.equal(s.doc("nba").changes.length, 0);
+    s.answer[at("15")] = pdf(title("15"), [row("Best, Bo", "Out")]);
+    await s.run(NOW + 15 * MIN);
+    const d = s.doc("nba");
+    assert.deepEqual(d.changes.map(c => [c.player, c.team, c.from, c.to, c.by, c.confirmed]), [["8", "OKC", "active", "out", "the NBA's injury report", true]]);
+    assert.equal(d.items[0].title, "Bo Best out (right ankle sprain)");
+    s.answer[at("30")] = "not a report";
+    const r = await s.run(NOW + 30 * MIN);
+    assert.match(r.stdout, /injury report was not read/);
+    assert.deepEqual(s.doc("nba").players, d.players);
+    assert.equal(s.doc("nba-report").at, "2026-12-26T16:15:00.000Z");
+  } finally { s.close(); }
+});
+
 test("publishing is refused outside Actions", async () => {
   const s = await site();
   try {
@@ -206,7 +229,7 @@ test("a changed injury list ends the wait, an unchanged or broken one doesn't", 
   assert.deepEqual(watched(sched, Date.now()), ["nba"]);
   const list = (status, comment = "") => JSON.stringify({ injuries: [{ injuries: [{ status, date: "2026-12-26T16:00Z", shortComment: comment, athlete: { id: "7", displayName: "Al Able" } }] }] });
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "list-")), was = globalThis.fetch, last = {};
-  const wait = async body => { globalThis.fetch = async () => ({ ok: true, text: async () => body }); const t = Date.now(); await pause(1300, sched, last, out); return Date.now() - t; };
+  const wait = async body => { delete last.early; globalThis.fetch = async url => String(url).endsWith(".pdf") ? { ok: false, status: 403 } : { ok: true, text: async () => body }; const t = Date.now(); await pause(1300, sched, last, out); return Date.now() - t; };
   try {
     assert.ok(await wait(list("Out")) > 250, "the first look has nothing to compare with");
     assert.ok(await wait(list("Out")) > 250);
@@ -214,6 +237,15 @@ test("a changed injury list ends the wait, an unchanged or broken one doesn't", 
     assert.ok(await wait(list("Questionable", "Able (knee) is doubtful for Sunday's game.")) < 250, "a new note counts");
     assert.ok(await wait('{"message":"no"}') > 250);
     assert.ok(await wait(list("Active")) < 250);
+    // Two changed answers in a row: the second one waits.
+    globalThis.fetch = async url => String(url).endsWith(".pdf") ? { ok: false, status: 403 } : { ok: true, text: async () => list("Out") };
+    const t = Date.now();
+    await pause(1300, sched, last, out);
+    assert.ok(Date.now() - t > 250);
+    // A new official report ends the wait once.
+    const report = async () => { delete last.early; globalThis.fetch = async url => String(url).endsWith(".pdf") ? { ok: true, arrayBuffer: async () => new ArrayBuffer(8) } : { ok: true, text: async () => list("Out") }; const t = Date.now(); await pause(1300, sched, last, out); return Date.now() - t; };
+    assert.ok(await report() < 250);
+    assert.ok(await report() > 250);
     assert.equal(listed({ 7: { level: "active", status: "Active" } }), "[]");
   } finally { globalThis.fetch = was; fs.rmSync(out, { recursive: true, force: true }); }
 });

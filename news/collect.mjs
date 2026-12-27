@@ -1,7 +1,7 @@
 // Collects news and player availability for every league on the site. news/CONTRACT.md describes the files.
 //   node news/collect.mjs                         one read into data/news
 //   node news/collect.mjs --minutes 290 --publish stays while NFL or NBA games are close and pushes, in Actions only
-//   --out DIR writes somewhere else. ESPN_API, CLUB_URL, PBP_DATA and NOW are for tests.
+//   --out DIR writes somewhere else. ESPN_API, CLUB_URL, REPORT_URL, PBP_DATA and NOW are for tests.
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import "./model.js";
 import "./providers/espn.js";
 import * as Clock from "./clock.mjs";
+import * as Report from "./providers/nba-report.mjs";
 const M = globalThis.NewsModel, E = globalThis.NewsEspn;
 
 export const LIVE = true;   // false stops publishing. The repository variable NEWS_LIVE "false" does the same without a code change.
@@ -16,6 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = process.env.ESPN_API || "https://site.api.espn.com/apis/site/v2/sports/";
 const CLUB = process.env.CLUB_URL || "https://github.com/nflverse/nflverse-data/releases/download/injuries/injuries_{}.csv";
 const DATA = process.env.PBP_DATA || path.join(ROOT, "data");
+const REPORT = process.env.REPORT_URL || Report.HOME;
 const HOUR = 36e5, DAY = 864e5, MIN = 6e4, TOO_BIG = 290_000;
 const SOCCER = ["eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "uefa.champions", "usa.1", "uefa.europa", "eng.2", "ned.1", "por.1", "sco.1", "tur.1"];
 export const LEAGUES = {
@@ -40,8 +42,10 @@ async function get(url, count, as = "json") {
     count.requests++;
     try {
       const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+      // A report that isn't out yet is no failure.
+      if (as === "bytes" && [403, 404].includes(r.status)) return null;
       if (!r.ok) throw Error("HTTP " + r.status);
-      const body = await r.text();
+      const body = as === "bytes" ? Buffer.from(await r.arrayBuffer()) : await r.text();
       count.bytes += Buffer.byteLength(body);
       return as === "json" ? JSON.parse(body) : body;
     } catch (err) {
@@ -132,7 +136,32 @@ function addClub(players, old, report, now) {
   }
 }
 
-export async function league(lg, old, sched, now, count) {
+// The newest official report, or the one we have when nothing newer is out. One not out yet answers 403.
+export async function official(old, espn, teams, now, count) {
+  for (const t of Report.slots(now)) {
+    if (old && t <= Date.parse(old.at)) break;
+    const url = Report.address(t, REPORT);
+    const pdf = await get(url, count, "bytes");
+    if (!pdf) continue;
+    const read = Report.parse(pdf), byName = {}, fetched = new Set();
+    const add = (team, id, name, pos) => { byName[team + "|" + plain(name)] ||= { id: String(id), name, pos: pos || "" }; };
+    for (const [id, p] of Object.entries(espn)) add(p.team, id, p.name, p.pos);
+    for (const day of Object.values(old?.days || {})) for (const [team, list] of Object.entries(day)) for (const [id, p] of Object.entries(list)) add(team, id, p.name, p.pos);
+    // Healthy until now, so he is on no list yet: his team's roster has his id.
+    for (const r of read.rows) {
+      if (byName[r.team + "|" + plain(r.name)] || fetched.has(r.team)) continue;
+      fetched.add(r.team);
+      const team = Object.entries(teams).find(([, abbr]) => abbr === r.team)?.[0];
+      try { for (const a of (await get(`${SITE}basketball/nba/teams/${team}/roster`, count)).athletes) add(r.team, a.id, a.displayName, a.position?.abbreviation); } catch (err) { console.log(`nba: no roster for ${r.team}: ${err.message}`); }
+    }
+    const { report, unknown } = Report.keep(old, read, (team, name) => byName[team + "|" + name] || null, url);
+    console.log(`nba: official report of ${report.at}, ${read.rows.length} rows${unknown.length ? `, not found at ESPN: ${unknown.join(", ")}` : ""}`);
+    return report;
+  }
+  return old;
+}
+
+export async function league(lg, old, sched, now, count, report = null) {
   const spec = LEAGUES[lg], teams = sched[lg].teams;
   const sources = { news: source(old?.sources?.news), injuries: source(old?.sources?.injuries, spec.injuries ? "full" : "none"), moves: source(old?.sources?.moves, spec.moves ? "full" : "none") };
   let fresh = [], players = old?.players || {}, changes = [], notes = [];
@@ -154,6 +183,13 @@ export async function league(lg, old, sched, now, count) {
   if (spec.injuries) {
     try {
       read = E.players(lg, await get(`${SITE}${spec.paths[0]}/injuries`, count));
+      if (lg === "nba") {
+        // The report is an extra: without one everything goes on with ESPN's list alone.
+        try { report = await official(report, read, teams, now, count); }
+        catch (err) { console.log(`::warning::the NBA's injury report was not read: ${err.message}`); }
+        // Also with the last good one: a bad report must not make anyone healthy.
+        read = Report.over(read, report, sched[lg].games, now);
+      }
       const was = { players: old?.players || {}, at: old?.sources?.injuries?.at || null }, r = M.refresh(was, read, now);
       const listed = Object.values(read).filter(p => p.level !== "active").length;
       if (r.suspect) bad(sources.injuries, now, `suspect: only ${listed} players, ${Object.keys(was.players).length} before`);
@@ -190,7 +226,7 @@ export async function league(lg, old, sched, now, count) {
   const items = M.mergeItems(old?.items, fresh, now);
   for (const i of items) i.breaking = M.breaking(i, now);
   const all = [...changes.slice().sort((a, b) => a.name.localeCompare(b.name)), ...(old?.changes || [])].filter(c => now - Date.parse(c.seen) <= 14 * DAY);
-  return { doc: { schema: 1, lg, updated: stamp(now), sources, items, players, changes: all }, changes, notes };
+  return { doc: { schema: 1, lg, updated: stamp(now), sources, items, players, changes: all }, changes, notes, report };
 }
 
 // ---- files
@@ -207,15 +243,17 @@ export function write(doc) {
     if (changes.length > items.length) changes.splice(Math.floor(changes.length * .9)); else items.splice(Math.floor(items.length * .9));
   }
 }
+const writeReport = r => `{"schema":1,"at":${row(r.at)},"url":${row(r.url)},"waiting":${row(r.waiting)},"days":{${Object.entries(r.days).map(([d, teams]) => `\n${row(d)}:{${Object.entries(teams).map(([t, list]) => `\n${row(t)}:${row(list)}`).join(",")}}`).join(",")}\n}}\n`;
 // What a file says, apart from when it was read.
 const substance = doc => doc && row({ ...doc, updated: 0, sources: Object.fromEntries(Object.entries(doc.sources).map(([k, s]) => [k, { ...s, at: !!s.at, tried: 0 }])), items: doc.items, players: doc.players });
 
 export async function read(out, now = clock()) {
   const began = Date.now(), count = { requests: 0, failed: 0, bytes: 0, slowest_ms: 0 }, sched = schedule(), changed = [], urgent = [];
   await Promise.all(Object.keys(LEAGUES).map(async lg => {
-    const file = path.join(out, lg + ".json"), old = readJson(file, null);
+    const file = path.join(out, lg + ".json"), old = readJson(file, null), saved = path.join(out, "nba-report.json");
     try {
-      const { doc, changes, notes } = await league(lg, old, sched, now, count), text = write(doc);
+      const { doc, changes, notes, report } = await league(lg, old, sched, now, count, lg === "nba" ? readJson(saved, null) : null), text = write(doc);
+      if (report) save(saved, writeReport(report));
       if (!old || substance(old) !== substance(JSON.parse(text)) || now - Date.parse(old.updated) >= 30 * MIN) save(file, text);
       if (changes.length) {
         const log = path.join(out, "log", `${lg}-${stamp(now).slice(0, 7)}.jsonl`);
@@ -315,7 +353,7 @@ export const watched = (sched, now) => Object.keys(SOON).filter(lg => coming(sch
 // Looks at the scoreboards and the injury lists once a minute until the next read. It ends early when a list changed, so that the read comes at once.
 // `last` lives as long as the job, so a change between two waits is seen too. A fault here never stops the news.
 export async function pause(ms, sched, last, out, end = Date.now() + ms) {
-  let found = 0;
+  let found = 0, early = false;
   for (;;) {
     const began = Date.now(), count = { requests: 0, failed: 0, bytes: 0, slowest_ms: 0 };
     if (Clock.LIVE) {
@@ -334,13 +372,23 @@ export async function pause(ms, sched, last, out, end = Date.now() + ms) {
           if (was && was !== now) { changed = true; console.log(`${lg}: the injury list changed`); }
         } catch (err) { console.log(`${lg} injury list not looked at: ${err.message}`); }
       }));
+      // A new official report is read at once too. It comes out seconds after the quarter hour.
+      if (watched(sched, clock()).includes("nba")) {
+        const [slot] = Report.slots(clock(), 1), have = Date.parse(readJson(path.join(out, "nba-report.json"), null)?.at || 0);
+        if (slot > have && last.report !== slot) {
+          try { if (await get(Report.address(slot, REPORT), count, "bytes")) { last.report = slot; changed = true; console.log("nba: a new official report"); } }
+          catch (err) { console.log(`nba: official report not looked at: ${err.message}`); }
+        }
+      }
       if (count.requests) usage(out, clock(), { clock_requests: count.requests, clock_failed: count.failed });
-      if (changed) return found;
+      // At once, but not twice within a minute: ESPN's servers can give the old and the new list in turns.
+      if (changed && !(Date.now() - last.early < MIN)) { last.early = Date.now(); return found; }
+      if (changed) early = true;
     }
     const left = end - Date.now();
     if (left <= 0) return found;
     await new Promise(res => setTimeout(res, Math.min(left, Math.max(0, MIN - (Date.now() - began)))));
-    if (end - Date.now() < 1000) return found;
+    if (early || end - Date.now() < 1000) return found;
   }
 }
 

@@ -347,3 +347,58 @@ def test_every_box_score_failing_stops_the_run(monkeypatch):
     monkeypatch.setattr(feed, "ask", lambda url: {}["down"])
     with pytest.raises(RuntimeError, match="none of 2"):
         feed.finished(AT, set())
+
+
+# ---- the NBA's own injury report
+
+def report_file(tmp_path, rows, at="2026-12-27T17:45:00.000Z"):
+    path = tmp_path / "nba-report.json"
+    path.write_text(json.dumps({"schema": 1, "at": at, "days": {"2026-12-27": {"OKC": rows}}}))
+    return path
+
+
+def test_an_old_missing_or_broken_report_says_nothing(tmp_path):
+    now, row = datetime(2026, 12, 27, 18, tzinfo=timezone.utc), {"7": {"name": "A", "status": "Out", "to": "out", "reason": "Knee", "since": "2026-12-27T17:00:00.000Z"}}
+    assert feed.official(now, report_file(tmp_path, row)) == {7: {"2026-12-27": ("Out", "Knee", now - timedelta(hours=1), False)}}
+    assert feed.official(now + timedelta(hours=3), report_file(tmp_path, row)) == {}
+    assert feed.official(now, report_file(tmp_path, {"7": {**row["7"], "reason": "G League - Two-Way"}})) == {}
+    assert feed.official(now, tmp_path / "none.json") == {}
+    for text in ("", "[]", "{}", '{"at": null}', '{"at": "2026-12-27T17:45:00Z", "days": {"x": 3}}'):
+        (tmp_path / "bad.json").write_text(text)
+        assert feed.official(now, tmp_path / "bad.json") == {}
+
+
+def test_without_a_report_the_injury_list_reads_as_before(monkeypatch):
+    list_ = {"injuries": [{"injuries": [{"status": "Out", "date": "2026-12-27T17:00Z", "shortComment": "He is questionable for Sunday's game.", "details": {"type": "Knee", "returnDate": "2027-01-05"},
+                                         "athlete": {"links": [{"href": "https://x/id/7/a"}]}}]}]}
+    monkeypatch.setattr(feed, "ask", lambda url: list_)
+    monkeypatch.setattr(feed, "official", lambda at=None: {})
+    hurt = feed.injuries()
+    assert hurt[7][:4] == ("Out", "Knee", "2027-01-05", ("questionable", "2026-12-27")) and hurt.keys() == {7}
+    assert feed.word(hurt[7], "2026-12-27") == ("Questionable", "Knee", None, False)
+    assert feed.word(hurt[7], "2026-12-29") == ("Out", "Knee", "2027-01-05", False)
+
+
+def test_the_newer_of_the_report_and_espn_decides(monkeypatch):
+    day, t = AT.astimezone(feed.EASTERN).date().isoformat(), AT - timedelta(hours=5)
+    names = {i: (f"P{i}", "G") for i in range(1, 12)}
+    monkeypatch.setattr(feed, "squad", lambda team: names)
+    monkeypatch.setattr(feed, "sheet", lambda g, team: (set(), set()))
+    says = lambda status, listed=False: {day: (status, "Foot", t, listed)}
+    m = timedelta(minutes=1)
+    hurt = {1: (None, "", None, None, None, says("Out")), 2: ("Out", "Knee", day, None, t - m, says("Out")), 3: ("Out", "Knee", None, None, t - m, says("Available")),
+            4: ("Day-To-Day", "Knee", None, ("questionable", day), t + 10 * m, says("Out")), 5: ("Day-To-Day", "Knee", None, ("questionable", day), t + 40 * m, says("Out")),
+            6: ("Out", "Knee", None, ("out", day), t + m, says("Questionable")), 7: (None, "", None, None, None, says("Questionable", True)), 8: ("Day-To-Day", "Knee", None, None, t - m, says("Doubtful")),
+            9: ("Out", "Knee", None, None, t, {"2020-01-01": ("Available", "Foot", t, False)}), 10: (None, "", None, None, None, says("Questionable"))}
+    game = {"game_id": 1, "tip": AT}
+    rows, facts, out = feed.available(game, 9, hurt, {})
+    assert {o["player"]: o["injury"] for o in out} == {1: "Foot", 2: "Knee", 4: "Knee", 6: "Knee", 9: "Knee"}
+    assert {p: facts[p]["chance"] for p in (3, 5, 7, 8, 10)} == {3: 1., 5: .55, 7: 1., 8: .2, 10: .55} and facts[3]["status"] is None and facts[10]["status"] == "Questionable (foot)"
+    # Posted props still move a questionable player, and marked starters still win over both.
+    lines = {(p, "PTS"): {} for p in (3, 7, 8, 10, 11)}
+    assert feed.available(game, 9, hurt, lines)[1][10]["chance"] == feed.LISTED
+    monkeypatch.setattr(feed, "sheet", lambda g, team: (set(range(1, 12)), {1, 3, 7, 10, 11}))
+    assert feed.available(game, 9, hurt, lines)[1][1]["chance"] == 1.
+    # The record says when the word was the report's.
+    seen = health.seen(set(names), hurt, facts, {}, "t", day)
+    assert seen["1"] == ["t", "Out", "Foot", None, None, 0., "report"] and seen["3"][1] == "Available" and seen["5"][1:3] == ["Day-To-Day", "Knee"] and len(seen["5"]) == 6 and "7" not in seen
