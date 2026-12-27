@@ -115,3 +115,12 @@ def test_playoff_rotations_are_shorter():
     assert by(usual) == by(regular) == by(play_in)
     assert all(by(late)[k] > by(usual)[k] for k in range(5)) and all(by(late)[k] < by(usual)[k] for k in range(5, 10))
     assert (late[1] * late[2]).sum() == pytest.approx(240, abs=1)
+
+
+def test_minutes_a_game_stay_while_a_player_is_hurt():
+    state = F.State()
+    for i in range(8):
+        here = [man(k) for k in range(1, 9)] + ([man(9, minutes=36.)] if i < 2 else [man(9, minutes=0.)])
+        state.add(game(i, TIP + timedelta(days=i)), [(1, here), (2, [man(k) for k in range(11, 21)])])
+    assert state.regulars(1).get(9, 0) == 0 and state.per_game(9, 2026) == pytest.approx(36, rel=.1)
+    assert state.per_game(9, 2027) is None and state.per_game(99, 2026) is None

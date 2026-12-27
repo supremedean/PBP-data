@@ -170,7 +170,7 @@ Written by hand with `python -m sim.backtest.edges <score files> --out data/sim/
 
 `data/sim-nba/` has the same layout, written by `nba/export.py`, and the page tells the two apart by `meta.league` (`"nba"`) and by game ids that start with `nba-`. What differs:
 
-- `kickoff` is the tip. `meta.lineups` (and `lineups` in the list) is true when the run used both announced starting fives. `meta.out[]` adds `injury` and `minutes`, his average over the team's last five games.
+- `kickoff` is the tip. `meta.lineups` (and `lineups` in the list) is true when the run used both announced starting fives. `meta.out[]` adds `injury` and `minutes`, his average over the team's last five games, and `per_game`, his average in the games he played this season (null if none), which a long absence doesn't shrink.
 - No weather, snaps, first touchdowns or `setup`.
 - Replay files hold 24 sims. `kinds` names the events and `codes[]` is `[side, kind, n]`: n is the points of a basket or a missed shot, and made + 10 x shots for free throws. Per sim, `k` is the code, `c` the seconds since the event before (or the start of the period), `a` the player's place in `names` and `w` the home team's chance of winning after it, in 90ths. The simulator has no shot locations, so the page makes them up and says so.
 - Player stats are MIN, PTS, REB, AST, 3PM, PRA, P+R, P+A, R+A, STL, BLK and TOV. `players[].minutes` is `{projected, recent}`.

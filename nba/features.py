@@ -72,6 +72,11 @@ class State:
                 out[p] += m / len(last)
         return out
 
+    def per_game(self, player, season):
+        """Average minutes in the games he played this season, or None. It stays the same while he is hurt, unlike `regulars`."""
+        p = self.players.get(player)
+        return p.total / p.games if p and p.season == season and p.games else None
+
     def gone(self, team, here):
         """Usual minutes missing today, by position group."""
         out = np.zeros(3)

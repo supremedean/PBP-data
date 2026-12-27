@@ -37,3 +37,10 @@
 body:not([data-game-tab=info]) #explorerView #gameNews{display:none}
 @media(min-width:620px){.npTeams.two,.npFacts{grid-template-columns:repeat(2,minmax(0,1fr))}.npFacts>:only-child{grid-column:1/-1}}
 @media(min-width:1180px){body[data-game-tab] #explorerView #gameNews:not(:empty){display:block}.gameSide #gameNews{order:5}}
+/* What changed, on Today. */
+.wcList{border-top:2px solid var(--ink)}
+.wcRow{padding:10px 0;border-bottom:1px solid var(--line)}
+.wcTop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;font-size:var(--t2);color:var(--muted)}.wcTop time{font-weight:650;color:var(--ink)}
+.np .wcGame{display:flex;align-items:center;gap:7px;min-height:var(--tap);color:var(--accent);font-size:14px;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.wcNums{margin:4px 0 0;font-size:14px}.wcNums div{display:flex;flex-wrap:wrap;gap:0 8px}.wcNums dt{color:var(--muted)}.wcNums dd{margin:0}
+@media(min-width:900px){.wcList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 26px}}

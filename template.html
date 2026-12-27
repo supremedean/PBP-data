@@ -126,6 +126,7 @@
       <select id="homeLeagueSelect" hidden aria-hidden="true"><option value="all">All</option><option value="nfl">NFL</option><option value="nba">NBA</option><option value="nhl">NHL</option><option value="cfb">CFB</option><option value="cbb">CBB</option><option value="soccer">Soccer</option></select>
       <div id="nightClock"></div>
     </section>
+    <section id="homeChanged" aria-label="What changed" hidden></section>
     <section id="homeBigPlays" aria-label="Today's big plays"></section>
     <section id="homeProps" aria-label="Your tracked props" hidden></section>
     <button type="button" id="homeResearch" class="linkRow"><span><strong>Player props</strong><small>DraftKings lines, hit rates and matchups for upcoming games</small></span></button>
@@ -6488,6 +6489,7 @@ function homeColor(g){
  const a=clubColor(g.away.color),h=clubColor(g.home.color),rgb=c=>c.length>6?[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)):null,x=rgb(a),y=rgb(h);
  return x&&y&&Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])<80?"var(--ink)":h;
 }
+const redrawNight=()=>{if(state.view==="home")drawNight();};
 function drawNight(){
  const root=document.getElementById("nightClock"),now=Date.now();
  if(!root||!nightDate)return;
@@ -6501,12 +6503,14 @@ function drawNight(){
  const LIMIT=10,off=g=>/POSTPONED|CANCEL|ABANDONED/.test(g.statusName||""),at=g=>Date.parse(g.startUtc)||0;
  const all=nightItems.map(({lg,g})=>({lg,g,stage:off(g)?2:gameStage(g,lg)})).sort((a,b)=>a.stage-b.stage||at(a.g)-at(b.g)),rows=nightOpen?all:all.slice(0,LIMIT),mixed=new Set(all.map(r=>r.stage)).size>1,soon=all.find(r=>r.stage===1&&!r.g.timeTbd&&at(r.g)>now);
  const until=ms=>{const m=Math.round((ms-now)/60000);return m<1?"Starting now":m<60?`In ${m}m`:m<720?`In ${Math.floor(m/60)}h${m%60?` ${m%60}m`:""}`:"";};
+ // Who was ruled out or came back, and how far the line moved since. It fills in once its script and files are here.
+ const why=({lg,g,stage})=>stage===1&&(lg==="nfl"||lg==="nba")&&globalThis.NewsPage?NewsPage.reason(lg,g.id,g.odds,redrawNight):"";
  const line=g=>{const o=g.odds||{};return [o.details,o.ou>0&&"Total "+o.ou].filter(Boolean);};
  root.innerHTML=rows.map((r,i)=>{
   const {g,lg,stage}=r,fc=formatWallClock(g.startUtc,"auto"),time=g.timeTbd||!at(g)?"TBD":fc.short,[hour,half]=time.split(" "),played=stage!==1&&!off(g),status=off(g)?g.statusText||"Postponed":stage===0?dayStatus({...g,daySport:lg}).replace(/^Live\W*/,"")||"Live":stage===2?(/OT|SO/.test(g.statusText||"")?g.statusText.replace(/^Final\W*/i,"Final, ").replace("(","").replace(")",""):"Final"):r===soon?until(at(g)):"";
   const side=k=>{const t=g[k],o=g[k==="away"?"home":"away"],lost=stage===2&&played&&Number(t.score)<Number(o.score);return `<span class="slTeam${lost?" lost":""}"><i style="background:${clubColor(t.color)}"></i><span class="slName">${escapeHtml(t.name||t.abbr)}</span>${played?`<strong>${escapeHtml(String(t.score??""))}</strong>`:t.record?`<small>${escapeHtml(t.record)}</small>`:""}</span>`;};
   const head=mixed&&(!i||rows[i-1].stage!==stage)?`<h2>${["Live now","Coming up","Finished"][stage]}</h2>`:"";
-  return `${head}<button type="button" class="slGame s${stage}" data-night="${i}" aria-label="${escapeHtml(`${g.away.name} at ${g.home.name}, ${stage===1?(time==="TBD"?"time not set":"starts "+fc.short+" "+fc.tz):played?g.away.score+" to "+g.home.score+", "+status:status}`)}"><span class="slTime"><b>${hour}</b>${half?`<small>${half}</small>`:""}</span><span class="slLeague">${escapeHtml(HOME_LEAGUE_LABEL[lg]||lg.toUpperCase())}</span><span class="slTeams">${side("away")}${side("home")}</span><span class="slInfo">${status?`<b class="${stage===0?"live":""}">${escapeHtml(status)}</b>`:""}${stage===1&&line(g).length?`<span class="slLine">${line(g).map(v=>`<span>${escapeHtml(v)}</span>`).join("")}</span>`:""}</span></button>`;}).join("")+(all.length>LIMIT?`<button type="button" class="nightMore">${nightOpen?"Show fewer games":`Show all ${all.length} games`}</button>`:"");
+  return `${head}<button type="button" class="slGame s${stage}" data-night="${i}" aria-label="${escapeHtml(`${g.away.name} at ${g.home.name}, ${stage===1?(time==="TBD"?"time not set":"starts "+fc.short+" "+fc.tz):played?g.away.score+" to "+g.home.score+", "+status:status}`)}"><span class="slTime"><b>${hour}</b>${half?`<small>${half}</small>`:""}</span><span class="slLeague">${escapeHtml(HOME_LEAGUE_LABEL[lg]||lg.toUpperCase())}</span><span class="slTeams">${side("away")}${side("home")}</span><span class="slInfo">${status?`<b class="${stage===0?"live":""}">${escapeHtml(status)}</b>`:""}${stage===1&&line(g).length?`<span class="slLine">${line(g).map(v=>`<span>${escapeHtml(v)}</span>`).join("")}</span>`:""}</span>${why(r)}</button>`;}).join("")+(all.length>LIMIT?`<button type="button" class="nightMore">${nightOpen?"Show fewer games":`Show all ${all.length} games`}</button>`:"");
  root.onclick=e=>{
   if(e.target.closest(".nightMore")){nightOpen=!nightOpen;drawNight();return;}
   const r=rows[e.target.closest("[data-night]")?.dataset.night];if(!r)return;
@@ -6636,6 +6640,8 @@ function renderHome() {
 
   nightItems=todayItems;nightCounts=todays;nightDate=nowIso;
   drawNight();
+  if(!pagesLoaded)pagesReady.then(redrawNight);
+  withPages(()=>globalThis.NewsPage&&NewsPage.whatChanged(document.getElementById("homeChanged"),state.homeLeague==="all"?["nfl","nba"]:[state.homeLeague],(lg,id)=>{const hit=nightCounts.find(x=>x.lg===lg&&String(x.g.id)===id)?.g||pfSchedule(lg).find(g=>String(g.id)===id);if(hit)teamOpenGame(lg,hit);}));
   drawBigPlays();
   refreshBigPlays();
   document.getElementById("homeTodayFold").hidden = !todayItems.length;
