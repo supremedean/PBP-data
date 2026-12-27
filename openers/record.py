@@ -12,8 +12,9 @@ from .lines import GAME, over_by, won
 MARKS = (0.0, 0.03, 0.06)
 RECENT = 200
 EDGES = (0.0, 0.03, 0.06, 0.10, 0.15)      # our chance minus the one the price implies, in steps fixed on the same day
+CORRECTED = (0.0, 0.01, 0.02, 0.03, 0.04)  # corrected edges, "or more", fixed on the same day too
 TOP = (10, 25)
-BET = ["day", "game", "player", "name", "stat", "side", "line", "book", "price", "chance", "gain", "edge", "result", "units"]
+BET = ["day", "game", "player", "name", "stat", "side", "line", "book", "price", "chance", "gain", "edge", "result", "units", "corrected", "corrected_edge"]
 
 
 def day(page):
@@ -54,9 +55,9 @@ def paid(bets):
     return out
 
 
-def said(bets):
+def said(bets, chance=4):
     """How often we said these bets would win against how often they did, pushes left out."""
-    some = [(b[4], w) for _, s, b, y in bets if (w := won(s, y, b[2] or 0, b[1])) is not None]
+    some = [(b[chance], w) for _, s, b, y in bets if (w := won(s, y, b[2] or 0, b[1])) is not None]
     return {"said": average([a for a, _ in some]), "hit": average([w for _, w in some])}
 
 
@@ -67,6 +68,12 @@ def by_edge(bets):
         some = [x for x in bets if x[2][7] >= low and (high is None or x[2][7] < high)]
         out.append({"from": low, "to": high, **paid(some)["0%"], **said(some)})
     return out
+
+
+def by_corrected(bets):
+    """The same bets by their corrected edge, or None where none has one."""
+    bets = [x for x in bets if x[2][9] is not None]
+    return [{"from": low, **paid(some)["0%"], **said(some, 8)} for low in CORRECTED for some in [[x for x in bets if x[2][9] >= low]]] if bets else None
 
 
 def pick_top(pages, days):
@@ -122,7 +129,7 @@ def tally(found):
     toward = [x for _, x in closer if x is not None]
     return {**out, "graded": len(moved) if moved else len(brier), "chance_gap": average(gap), "open_to_close": average(theirs), "ours_to_close": average(near),
             "moved": len(toward), "toward_us": average(toward), "miss": dict(zip(("ours", "open", "close"), (average(x) for x in zip(*moved)))) if moved else None,
-            "brier": {"ours": average([a for a, _ in brier]), "books": average([b for _, b in brier]), "n": len(brier)} if brier else None, "bets": paid(bets), "edges": by_edge(bets)}
+            "brier": {"ours": average([a for a, _ in brier]), "books": average([b for _, b in brier]), "n": len(brier)} if brier else None, "bets": paid(bets), "edges": by_edge(bets), "corrected": by_corrected(bets)}
 
 
 def top(pages, days):
@@ -153,7 +160,7 @@ def ledger(pages):
         for who, stat, r in rows(page):
             b, y = r.get("bet"), r.get("result")
             if b and y is not None and not any(x.get("early") for x in r["books"].values()):
-                out.setdefault(day(page)[:7], []).append([day(page), page["game"], who, r.get("name"), stat, b[1], b[2], b[0], b[3], b[4], b[5], b[7], y, 0.0 if y == "void" else round(units(b, stat, y), 3)])
+                out.setdefault(day(page)[:7], []).append([day(page), page["game"], who, r.get("name"), stat, b[1], b[2], b[0], b[3], b[4], b[5], b[7], y, 0.0 if y == "void" else round(units(b, stat, y), 3), b[8], b[9]])
     return out
 
 
