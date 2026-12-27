@@ -7,6 +7,7 @@ The branch is one commit that is replaced each time, because its past would keep
 - `run.py`: the job. Saves a line of ours once (major news can replace it, below), watches the books on the `prices` branch, and grades.
 - `lines.py`: one line of ours and what the books did with it.
 - `record.py`: the daily tracking.
+- `first.py`: the NBA's first basket, tracked apart from the other props.
 - `nba.py` (36 hours before the tip) and `nfl.py` (Tuesdays at 10 am Eastern: props for the week about to start, game lines for the week after, because
   books have the coming week's up by then): where our numbers come from. A league runs once it has a module here.
 - `sample.py`: invented files in the same shape, for building the page.
@@ -33,6 +34,15 @@ The difference to sort by is our chance at a book's line minus its fair chance: 
 **Corrected chances.** Past edges were about three times too big, so `trust` in the game's file says how far from a book's fair chance toward ours to go, in log
 odds: corrected = sigmoid(logit(fair) + trust x (logit(ours) - logit(fair))), with both kept between 0.005 and 0.995. It has `props` and `game`; a missing one has no
 tested correction, so show none. Only NBA props have one now (`trust.json`; the test is in nba/REPORTS.md). It never changes our lines, the marks or the daily top lists.
+
+**First basket (NBA).** `first` in a game's file lists likely starters: `player`, `name`, `team`, `over` (our chance that he makes the first basket if he starts), `starts` (his chance to start),
+and `books`, `open`, `close`, `bet` and `result` as above, with null for the line and the under price. Books sell only the yes side, so their fair chance comes from their whole list,
+or from a usual cut of 17% when the list has fewer than ten players. `result` is 1, 0, or "void" when he didn't start (books refund that), and it is missing if the plays never came. FanDuel
+and Hard Rock come from the `prices` branch and DraftKings from ESPN. Games saved before 27 December 2026, 05:30 UTC have no `first`.
+
+`record.json` has them as `first_basket`, never inside the prop totals or the top lists; null before the first result. `bets` has totals at an expected profit of 0, 10 and 20% or more: `n`, `void`,
+`won`, `said`, `hit`, `units`, `range`, `moved` and `toward_us` (how often the price of that book then moved our way) and `at_close` (what the bets would earn on average if the closing price, cut
+removed, were right). `books` has the same by book, and `recent` the latest bets. On past prices the bets were about level and only the 20% ones looked promising, so there is no proven edge.
 
 **Major news.** Our lines are made again when major news lands before any book has anything up on the game. The new ones are the opener: `ours`, `market` and `props`
 are always the ones that count. `versions` holds the first ones, whole (`ours`, `market`, `props`), and `reworked` lists each change: `at`, `why` [{player, name, team, from, to,
