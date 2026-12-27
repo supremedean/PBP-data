@@ -113,6 +113,14 @@ This doesn't change the finding above: the closing line already holds points and
 - **Confidence:** High from a proof of 4, Moderate from 3, Low from 2. It drops a level when he is less than 80% to play.
 - **NFL:** 4,000 sims of each version is about right, and a full week takes about two minutes on GitHub.
 
+## Tracking the lists
+
+Started 2026-12-27 at Dean's ask, with every game since the lists went live on 2026-12-26. `track.py` keeps each game's rows as they stood in the last list before it started and grades them with the saved picks, daily for the NBA and as NFL snap counts come out. Totals: `data/matchups/results/<league>/record.json`.
+
+- **Against the line:** a Nightmare counts as the over and a Trap as the under, at the last line saved before the game. The totals compare how often that came in with the book's own chance, its cut removed, and with the same bets on everyone who isn't on a list. Money is counted only where a price was saved, so mostly the NBA.
+- **Against his average:** how much the players' numbers changed, next to how much the lists said they would.
+- **The rules were written before any result was read.** Nothing here is evidence of an edge until the range is clear of zero. With about 50 lined matchups a day that takes weeks, and an edge of a few points takes months.
+
 ## What the package does
 
 | File | Does |
@@ -121,6 +129,7 @@ This doesn't change the finding above: the closing line already holds points and
 | `nfl.py` | Defense tendencies (man, two high safeties, blitz, pressure, light and heavy boxes) and how often receivers are looked for in each, as known at a given time |
 | `nba.py` | What opponents did against each team compared with their usual, and each player's shot diet |
 | `neutral.py` | Plays an NFL game against the real and an average opponent |
+| `track.py` | Saves what the lists said before each game and grades it afterwards |
 | `lists.py`, `tested.json` | The Nightmares and Traps files, and the test result each market is listed on |
 
 ```

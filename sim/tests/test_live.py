@@ -517,12 +517,13 @@ def test_matchups_go_out_after_the_games_and_never_stop_a_run(tmp_path, monkeypa
     monkeypatch.setattr(live, "ROOT", tmp_path)
     monkeypatch.setattr(live, "MATCHUPS", tmp_path / "made")
     (tmp_path / "made").mkdir()
-    sent, rows = [], [{"game": "a"}]
+    sent, kept, rows = [], [], [{"game": "a"}]
+    monkeypatch.setattr(live.track, "save", lambda league, found, at: kept.append(league))
 
     def run(*command, **k):
         if rows is None:
             raise live.subprocess.CalledProcessError(1, command)
-        (tmp_path / "made" / "nfl.json").write_text(json.dumps({"rows": rows}))
+        (tmp_path / "made" / "nfl.json").write_text(json.dumps({"rows": rows, "games": []}))
 
     def publish(message, change, paths):
         change()
@@ -530,9 +531,9 @@ def test_matchups_go_out_after_the_games_and_never_stop_a_run(tmp_path, monkeypa
         return True
     monkeypatch.setattr(live, "sh", run)
     monkeypatch.setattr(live, "publish", publish)
-    assert live.refresh_matchups("nfl") and sent == [("data/matchups",)]
+    assert live.refresh_matchups("nfl") and sent == [("data/matchups",)] and kept == ["nfl"]
     site = tmp_path / "data" / "matchups" / "nfl.json"
-    assert json.loads(site.read_text()) == {"rows": [{"game": "a"}]}
+    assert json.loads(site.read_text()) ["rows"] == [{"game": "a"}]
     # Nothing found, or a crash: the last list stays.
     rows = []
     assert not live.refresh_matchups("nfl")
