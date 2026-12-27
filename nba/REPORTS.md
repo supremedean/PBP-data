@@ -253,3 +253,17 @@ as the true chance. It is far steadier than results.
 
 So the edges point the right way but are about four times too big. Part of the gain is hindsight: in the 56 games where no recent player was missing from the box score,
 the share that moved our way holds (86% for the top 10), but the return falls to +1.8% ± 1.9 for the top 10 and +0.1% ± 1.1 for the top 25.
+
+**A correction for edges that are too big.** Added 2026-12-27; plan and marks were written first. The corrected chance is the book's fair chance moved 0.331 of the way to
+ours, in log odds. Fitted on the 288 games above; a weight per stat, a stronger cut for big gaps and a recalibration without the book's price did no better. Tested once on
+170 games it had never seen (20 October to 11 November, 17,006 props):
+
+| Raw edge | We said | Corrected | Won |
+|---|---|---|---|
+| 2 to 6% | 57.2% | 52.3% | 52.7% ± 2.2 |
+| 6% or more | 65.9% | 55.4% | 55.3% ± 2.1 |
+| 15% or more | 74.3% | 58.8% | 55.1% ± 3.9 |
+
+Brier: ours 0.2509, corrected 0.2453, opener 0.2465. The biggest edges stay too high. Bets with a corrected edge of 2% or more returned +5.1% ± 5.9, but −0.8% ± 1.4 if the
+closing price is right, and a weight fitted to the close would be 0.12 to 0.21. So the size of the edge is fixed better than before, and a profit still isn't shown.
+The openers track both edges. The marks for a bet and the daily top lists still use the raw one.

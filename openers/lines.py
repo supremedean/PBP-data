@@ -7,19 +7,25 @@ A row is one market or one player's stat:
     ladder        [[line, our chance of going over it], ...] at half points, to read our chance at a book's line
     books         {book: {"open": READ, "close": READ, "early": true}}. `early` means it was up before ours was saved
     open, close   READ over all books: the first look at which any had it, and the last before kickoff
-    bet           [book, side, line, price, our chance, expected profit per dollar, read at, edge] or null. The edge is our
-                  chance minus the one the price implies, as on the rest of the site
+    bet           [book, side, line, price, our chance, expected profit per dollar, read at, edge, corrected chance,
+                  corrected edge] or null. The edge is our chance minus the one the price implies, as on the rest of the site
 
 READ is [read at, line, the books' fair chance of the over, our chance of the over at that line]. A book's ends with its American prices for the over and
 the under, except those saved in the job's first hour (2026-12-27); the one over all books ends with how many there were. Chances have the book's cut removed.
+
+Past edges were about three times too big. The corrected chance sits between the book's fair chance and ours, at `trust` of the way in log odds.
+trust.json has the share for each league and kind of line that passed a test on unseen games (nba/REPORTS.md); others have no corrected chance.
 """
+import json
 import math
+from pathlib import Path
 
 from oddsdb.probability import expected_value, implied, no_vig
 from pricerun.combine import Board, average, odds
 from sim.calibrate.distribution import logit, sigmoid
 
 GAME = ("SPREAD", "TOTAL", "ML")
+TRUST = json.loads((Path(__file__).parent / "trust.json").read_text(encoding="utf-8"))
 
 
 def rung(ladder, line):
@@ -66,7 +72,12 @@ def together(rows, stat, shape):
     return line, average(found), len(found)
 
 
-def bet(row, rows, at):
+def corrected(fair, ours, trust):
+    a, b = (float(logit(min(max(p, .005), .995))) for p in (fair, ours))
+    return float(sigmoid(a + trust * (b - a)))
+
+
+def bet(row, rows, at, trust=None):
     """The best bet by our numbers among the books that opened first, or None when none has an expected gain."""
     best = None
     for b, line, over, under in rows:
@@ -77,11 +88,15 @@ def bet(row, rows, at):
         for side, chance, price in (("over", p, over), ("under", 1 - p, under)):
             gain = expected_value(price, chance * (1 - push), push)
             if gain > 0 and (best is None or gain > best[5]):
-                best = [b, side, line, price, round(chance, 4), round(gain, 4), at, round(chance - implied(price), 4)]
+                best = [b, side, line, price, round(chance, 4), round(gain, 4), at, round(chance - implied(price), 4), None, None]
+                if trust is not None:
+                    fair = no_vig(over, under)
+                    less = corrected(fair if side == "over" else 1 - fair, chance, trust)
+                    best[8:] = [round(less, 4), round(less - implied(price), 4)]
     return best
 
 
-def look(row, stat, rows, at, ours_at_time, shape=None, last=True):
+def look(row, stat, rows, at, ours_at_time, shape=None, last=True, trust=None):
     """Adds one look at the books to a row. `last` False leaves the closing numbers as they are, so quiet hours don't fill the branch.
 
     Returns True when something was written."""
@@ -101,7 +116,7 @@ def look(row, stat, rows, at, ours_at_time, shape=None, last=True):
             changed = True
     line, fair, n = together(rows, stat, shape)
     if first:
-        row["open"], row["bet"] = [*read(line, fair), n], None if early else bet(row, rows, at)
+        row["open"], row["bet"] = [*read(line, fair), n], None if early else bet(row, rows, at, trust)
     if first or last:
         row["close"] = [*read(line, fair), n]
     return changed

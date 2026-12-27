@@ -162,7 +162,7 @@ def test_edge_is_kept_with_the_bet_and_splits_the_record():
 
 
 def slate(gain_by_player, kickoff=NOW, at=NOW - 3600, game="G"):
-    bet = lambda g, t: ["x", "over", 9.5, -110, .6, g, iso(t), .1]
+    bet = lambda g, t: ["x", "over", 9.5, -110, .6, g, iso(t), .1, None, None]
     rows = [{"player": who, "name": who, "stat": s, "books": {"x": {}}, "open": [iso(at), 9.5, .5, .6, 1], "close": [iso(at), 9.5, .5, .6, 1], "line": 9.5, "bet": bet(g, t)} for who, s, g, t in gain_by_player]
     return {"game": game, "kickoff": iso(kickoff), "market": {}, "props": rows}
 
@@ -224,9 +224,10 @@ def test_trouble_with_results_costs_neither_new_lines_nor_the_look_at_the_books(
 def test_a_bet_saved_without_an_edge_gets_one(tmp_path):
     p = run.merge(None, page())
     run.watch(p, prices(NOW - 60, [["x", 7.5, -110, -110]]), NOW)
-    edge = p["props"][0]["bet"].pop()
+    bet = p["props"][0]["bet"]
+    edge, p["props"][0]["bet"] = bet[7], bet[:7]
     run.dump(tmp_path / "nba/games/G.json", p)
-    assert run.load(tmp_path, "nba")["G"]["props"][0]["bet"][7] == edge
+    assert run.load(tmp_path, "nba")["G"]["props"][0]["bet"][7:] == [edge, None, None]
 
 
 def test_lines_that_can_not_be_made_turn_the_run_red_until_they_can(tmp_path, monkeypatch):
@@ -320,3 +321,35 @@ def test_the_branch_has_no_past_and_never_loses_a_game(tmp_path):
     with pytest.raises(ValueError, match="1 games would be lost"):
         run.push(here, out, "openers", "three")
     assert git(far, "show", "openers:nba/games/b.json") == '"two"'
+
+
+def test_the_corrected_chance_sits_a_third_of_the_way_from_the_book_to_ours():
+    third = lines.corrected(.5, .6, .331)
+    assert third == pytest.approx(.5335, abs=1e-4) and lines.corrected(.5, .6, 1) == pytest.approx(.6) and lines.corrected(.5, .6, 0) == pytest.approx(.5)
+    assert lines.corrected(.5, .4, .331) == pytest.approx(1 - third)
+    assert .5 < lines.corrected(.5, 1.0, .331) < .9
+
+
+def test_a_prop_bet_has_a_corrected_edge_and_a_game_line_has_none():
+    p = run.merge(None, page())
+    assert p["trust"] == {"props": .331}
+    run.watch(p, prices(NOW - 60, [["x", 7.5, -110, -110]], game={"TOTAL": [["x", 7.5, -110, -110]]}), NOW)
+    b = p["props"][0]["bet"]
+    assert b[4] == .6 and b[7] == pytest.approx(.6 - 110 / 210, abs=1e-4) and b[8] == pytest.approx(.5335, abs=1e-4) and b[9] == pytest.approx(.5335 - 110 / 210, abs=1e-4)
+    assert p["market"]["TOTAL"]["bet"][8:] == [None, None]
+    q = run.merge(None, page())
+    run.watch(q, prices(NOW - 60, [["x", 11.5, -110, -110]]), NOW)          # an under, where the book's own side is one minus its over
+    assert q["props"][0]["bet"][1] == "under" and q["props"][0]["bet"][8] == pytest.approx(.5335, abs=1e-4)
+    p["props"][0]["result"], p["market"]["TOTAL"]["result"] = 12, 12
+    out = record.build([p])["all"]
+    assert out["game"]["corrected"] is None and [x["n"] for x in out["props"]["corrected"]] == [1, 0, 0, 0, 0]
+    assert out["props"]["corrected"][0]["said"] == b[8] and out["props"]["corrected"][0]["hit"] == 1 and out["props"]["edges"][2]["said"] == .6
+    row = dict(zip(record.BET, next(x for v in record.ledger([p]).values() for x in v if x[4] == "PTS"), strict=True))
+    assert row["corrected"] == b[8] and row["corrected_edge"] == b[9] and row["edge"] == b[7]
+
+
+def test_the_nfl_has_no_correction_until_it_has_its_own():
+    p = run.merge(None, {**page(), "league": "nfl"})
+    assert p["trust"] == {}
+    run.watch(p, prices(NOW - 60, [["x", 7.5, -110, -110]]), NOW)
+    assert p["props"][0]["bet"][7] > 0 and p["props"][0]["bet"][8:] == [None, None]

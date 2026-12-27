@@ -30,6 +30,7 @@ def invent(page, rng, finished):
         for b in row["books"].values():
             b.pop("early", None)
             b["open"][0] = opened
+            b["open"] = [*b["open"][:4], *(b["open"][4:] or (american(b["open"][2]), american(1 - b["open"][2])))]
             at, line, fair, *_ = b["open"]
             move = rng.choice((-step, 0, 0, step))
             now = None if line is None else line + move
@@ -37,7 +38,7 @@ def invent(page, rng, finished):
             b["close"] += [american(b["close"][2]), american(1 - b["close"][2])]
         first = next(iter(row["books"].values()))
         row["open"], row["close"] = [*first["open"][:4], len(row["books"])], [*first["close"][:4], len(row["books"])]
-        row["bet"] = bet(row, [(name, b["open"][1], *b["open"][4:]) for name, b in row["books"].items()], opened)
+        row["bet"] = bet(row, [(name, b["open"][1], *b["open"][4:]) for name, b in row["books"].items()], opened, page["trust"].get("game" if stat in GAME else "props"))
     if finished:
         for who, stat, row in record.rows(page):
             row["result"] = round(row.get("avg", 0) * (-1 if stat == "SPREAD" else 1) + rng.gauss(0, 12 if stat in GAME else 3 + row["avg"] / 5)) if rng.random() > .03 or stat in GAME else "void"

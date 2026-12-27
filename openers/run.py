@@ -31,7 +31,7 @@ from pricerun.combine import SHAPES
 from sim.timeutil import iso, utc
 
 from . import record
-from .lines import look
+from .lines import TRUST, look
 
 LEAGUES = tuple(x for x in ("nba", "nfl") if (Path(__file__).parent / f"{x}.py").exists())
 SCHEMA = 1
@@ -64,6 +64,10 @@ def load(out, league):
     for _, _, row in (x for p in pages.values() for x in record.rows(p)):
         if row["bet"] and len(row["bet"]) == 7:          # saved before bets had an edge
             row["bet"].append(round(row["bet"][4] - implied(row["bet"][3]), 4))
+        if row["bet"] and len(row["bet"]) == 8:          # saved before edges were corrected
+            row["bet"] += [None, None]
+    for p in pages.values():
+        p.setdefault("trust", TRUST.get(league, {}))
     return pages
 
 
@@ -71,7 +75,7 @@ def merge(old, page):
     """Adds what `make` returned to the saved page. A part that is already saved stays as it is."""
     ours = page["ours"]
     row = lambda x: {k: x[k] for k in ("player", "name", "team", "stat", *FIXED) if k in x} | {"books": {}, "open": None, "close": None, "bet": None}
-    new = old or {"schema": SCHEMA, **{k: page[k] for k in ("league", "game", "espn", "season", "week", "kickoff", "home", "away")}, "ours": {"at": None, "props_at": None}, "market": {}, "props": []}
+    new = old or {"schema": SCHEMA, **{k: page[k] for k in ("league", "game", "espn", "season", "week", "kickoff", "home", "away")}, "trust": TRUST.get(page["league"], {}), "ours": {"at": None, "props_at": None}, "market": {}, "props": []}
     if ours.get("market") and not new["market"]:
         new["ours"] |= {"at": ours["at"], "model": ours.get("model"), "early": bool(ours.get("early"))}
         new["market"] = {k: row(v) for k, v in ours["market"].items() if v}
@@ -93,9 +97,9 @@ def watch(page, prices, now):
     changed, shapes, ours = False, SHAPES.get(page["league"], {}), page["ours"]
     never = "9999"        # every line counts as up before ours when `make` saw one already
     for stat, row in page["market"].items():
-        changed |= look(row, stat, prices.get("game", {}).get(stat, []), prices["at"], never if ours.get("early") else ours["at"], None, last)
+        changed |= look(row, stat, prices.get("game", {}).get(stat, []), prices["at"], never if ours.get("early") else ours["at"], None, last, page["trust"].get("game"))
     for row in page["props"]:
-        changed |= look(row, row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), prices["at"], never if ours.get("props_early") or row.get("early") else ours["props_at"], shapes.get(row["stat"]), last)
+        changed |= look(row, row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), prices["at"], never if ours.get("props_early") or row.get("early") else ours["props_at"], shapes.get(row["stat"]), last, page["trust"].get("props"))
     if changed:
         page["looked"] = prices["at"]
         if last:
