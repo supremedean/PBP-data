@@ -6,7 +6,8 @@ Nothing here goes into the simulators, and no book's number goes into our opener
 - `run.py`: the job. Saves a line of ours once, watches the books on the `prices` branch, and grades.
 - `lines.py`: one line of ours and what the books did with it.
 - `record.py`: the daily tracking.
-- `nba.py` (36 hours before the tip) and `nfl.py`: where our numbers come from. A league runs once it has a module here.
+- `nba.py` (36 hours before the tip) and `nfl.py` (Tuesdays at 10 am Eastern: props for the week about to start, game lines for the week after, because
+  books have the coming week's up by then): where our numbers come from. A league runs once it has a module here.
 - `sample.py`: invented files in the same shape, for building the page.
 
 ## Files, by league
@@ -14,7 +15,7 @@ Nothing here goes into the simulators, and no book's number goes into our opener
 `index.json` lists the games: kickoff, teams, file, when ours was saved, and for each game market [our line, our chance, their open line, their fair
 chance, their close line, their fair chance].
 
-`games/<game>.json` has `ours` (`at`, `props_at`, and `early` when a book was up first), `market` {SPREAD, TOTAL, ML} and `props`, a list. Each of
+`games/<game>.json` has `ours` (`at`, `props_at`, and `early` when a book was up first; a prop can also carry its own `early`), `market` {SPREAD, TOTAL, ML} and `props`, a list. Each of
 those is a row:
 
 | Field | |

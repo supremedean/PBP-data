@@ -79,6 +79,15 @@ def test_first_and_last_lines_and_the_bet():
     assert row["open"][0] == iso(NOW - 60) and row["close"][1] == 9.5 and row["bet"][0] == "y"
 
 
+def test_a_prop_that_was_up_before_ours_says_so_itself():
+    x = page()
+    x["ours"]["props"][0]["early"] = True
+    p = run.merge(None, x)
+    run.watch(p, prices(NOW - 60, [["x", 7.5, 150, -190]], game={"TOTAL": [["x", 9.5, -110, -110]]}), NOW)
+    assert p["props"][0]["books"]["x"]["early"] and p["props"][0]["bet"] is None
+    assert "early" not in p["market"]["TOTAL"]["books"]["x"]
+
+
 def test_quiet_hours_keep_new_books_only():
     p = run.merge(None, page())
     run.watch(p, prices(NOW - 60, [["x", 7.5, -110, -110]]), NOW)
