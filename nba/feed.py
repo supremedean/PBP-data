@@ -125,6 +125,8 @@ def finished(at, known, back=4):
             return {}
     with ThreadPoolExecutor(6) as ex:
         boxes = list(ex.map(box, games))
+    if len(games) > 1 and not any(boxes):   # every one failing is the source or our reading of it, so the run has to fail and be seen
+        raise RuntimeError(f"none of {len(games)} box scores could be read")
     return [(g, [(t, b[t]) for t in (g["home_id"], g["away_id"])]) for g, b in zip(games, boxes)
             if all(230 <= sum(r["minutes"] for r in b.get(t, [])) <= 330 for t in (g["home_id"], g["away_id"]))]
 

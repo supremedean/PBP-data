@@ -111,7 +111,7 @@ def ungraded(league, at, home=picks.HOME):
         kickoff, want = utc(saved["kickoff"]), {x["id"] for x in saved_picks.rows_of(saved)}
         missing = want - done.get(game, set())
         if missing and at - STILL_WAITING < kickoff <= at - UNGRADED[league]:
-            out[f"ungraded {game}"] = f"{league.upper()} grading, {title(saved)} on {when(kickoff)}: {len(missing)} of {len(want)} saved picks have no result."
+            out[f"ungraded {game}"] = f"{league.upper()} grading, {saved['away']} at {saved['home']} on {when(kickoff)}: {len(missing)} of {len(want)} saved picks have no result."
     return out
 
 

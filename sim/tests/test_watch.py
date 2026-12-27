@@ -134,7 +134,7 @@ def saved_game(home, league, ids, graded, kickoff=SUNDAY):
     folder = home / league / "2026-wk16"
     folder.mkdir(parents=True)
     (folder / "g1.json").write_text(json.dumps({"game": "g1", "kickoff": iso(kickoff), "as_of": iso(kickoff - hours(1)), "saved": iso(kickoff - hours(1)), "how": "live",
-                                                "away": {"abbr": "GB"}, "home": {"abbr": "CHI"}}), encoding="utf-8")
+                                                "away": "GB", "home": "CHI"}), encoding="utf-8")
     (home / league / "results").mkdir()
     (home / league / "results" / "r.csv").write_text("game,id\n" + "".join(f"g1,{i}\n" for i in graded), encoding="utf-8")
 
@@ -143,7 +143,8 @@ def test_a_game_graded_only_in_part_is_named(tmp_path, monkeypatch):
     monkeypatch.setattr(watch.saved_picks, "rows_of", lambda g: [{"id": "a"}, {"id": "b"}])
     saved_game(tmp_path, "nfl", ["a", "b"], graded=["a"])
     assert not watch.ungraded("nfl", SUNDAY + hours(20), tmp_path)   # the morning run may not have happened yet
-    assert "1 of 2 saved picks" in watch.ungraded("nfl", SUNDAY + hours(45), tmp_path)["ungraded g1"]
+    said = watch.ungraded("nfl", SUNDAY + hours(45), tmp_path)["ungraded g1"]
+    assert "GB at CHI" in said and "1 of 2 saved picks" in said
     (tmp_path / "nfl" / "results" / "r.csv").write_text("game,id\ng1,a\ng1,b\n", encoding="utf-8")
     assert not watch.ungraded("nfl", SUNDAY + hours(45), tmp_path)
 

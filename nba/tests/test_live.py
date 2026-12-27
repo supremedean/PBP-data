@@ -296,3 +296,11 @@ def test_one_unreadable_box_score_does_not_stop_the_others(monkeypatch):
     monkeypatch.setattr(feed, "ask", lambda url: url[-1])
     monkeypatch.setattr(feed, "box_rows", lambda s: full if s == "2" else {}[s])
     assert [g["game_id"] for g, _ in feed.finished(AT, set())] == ["2"]
+
+
+def test_every_box_score_failing_stops_the_run(monkeypatch):
+    games = [{"game_id": str(i), "state": "STATUS_FINAL", "home_id": 1, "away_id": 2} for i in (1, 2)]
+    monkeypatch.setattr(feed, "events", lambda *d: games)
+    monkeypatch.setattr(feed, "ask", lambda url: {}["down"])
+    with pytest.raises(RuntimeError, match="none of 2"):
+        feed.finished(AT, set())
