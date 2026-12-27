@@ -101,7 +101,8 @@ jobs:
         run: gh workflow run watch-runs.yml --ref main || true
 
   grade:
-    if: vars.SIM_LIVE != 'false' && github.event_name == 'schedule' && github.event.schedule == '23 13,16,19 * * *'
+    # Also after each site update, because GitHub can start the scheduled gradings many hours late. A second grading adds nothing.
+    if: vars.SIM_LIVE != 'false' && (github.event_name == 'workflow_run' || (github.event_name == 'schedule' && github.event.schedule == '23 13,16,19 * * *'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
