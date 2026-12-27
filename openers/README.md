@@ -1,0 +1,40 @@
+# Our own opening lines
+
+Our spread, total, moneyline and player props, saved before the books open theirs, and then compared with what each book opened and closed at.
+Nothing here goes into the simulators, and no book's number goes into our openers. Files are on the `openers` branch, not on main.
+
+- `run.py`: the job. Saves a line of ours once, watches the books on the `prices` branch, and grades.
+- `lines.py`: one line of ours and what the books did with it.
+- `record.py`: the daily tracking.
+- `nba.py` (36 hours before the tip) and `nfl.py` (Tuesdays at 10 am Eastern: props for the week about to start, game lines for the week after, because
+  books have the coming week's up by then): where our numbers come from. A league runs once it has a module here.
+- `sample.py`: invented files in the same shape, for building the page.
+
+## Files, by league
+
+`index.json` lists the games: kickoff, teams, file, when ours was saved, and for each game market [our line, our chance, their open line, their fair
+chance, their close line, their fair chance].
+
+`games/<game>.json` has `ours` (`at`, `props_at`, and `early` when a book was up first; a prop can also carry its own `early`), `market` {SPREAD, TOTAL, ML} and `props`, a list. Each of
+those is a row:
+
+| Field | |
+|---|---|
+| `line`, `over`, `avg` | Our line, our chance of the over there, and our average. SPREAD is the home team's line, "over" means the home team covers, and `avg` is written as a line too, so a home team we have winning by 4.5 on average is -4.5. ML has no line and "over" is a home win |
+| `ladder` | [line, our chance of the over] at half points |
+| `books` | For each book, `open` and `close`: [read at, line, its fair chance of the over, **our** chance at that line or null]. `early: true` means it was up before ours |
+| `open`, `close` | The same over all books, then how many there were. `open` is the first time any book had it |
+| `bet` | The one bet at the open: [book, side, line, price, our chance, expected profit per dollar, read at]. Null when ours wasn't first or no side had an expected profit |
+| `result` | The player's number, the total, or the home margin. "void" when he didn't play |
+
+The difference to sort by is our chance at a book's line minus its fair chance: `open[3] - open[2]`.
+
+`record.json` has `all` {game, props}, `stats` and `days`, each with the same totals: `lines`, `graded`, `chance_gap` (how far our chance was from the
+books' at the open), `open_to_close` and `ours_to_close` (average distance in points), `moved` and `toward_us` (how often the books' line then moved
+our way), `miss` (average distance from the result for ours, open and close), `brier` at the books' opening line, and `bets` at an expected profit of 0, 3
+and 6% or more, with units and a 95% range that counts a game as one piece of evidence. `bets` at the end lists the latest ones.
+
+## What counts
+
+Only lines the books opened after ours was saved count; `early` counts the others. A book's opener is the first line this job saw, which can be up to
+an hour or two after the book posted it, so a bet "at the open" uses a price that was really there, but maybe not the very first.

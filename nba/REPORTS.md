@@ -203,3 +203,28 @@ Built 2026-12-26 at Dean's ask. Tuned on 2023-24 to 2025-26, then scored on 453 
 
 1. Fit the day-to-day chances once `python -m nba.health` shows about 150 cases for a status.
 2. Quarter props.
+
+## Our own opening lines (`nba/rating.py`, `openers/nba.py`)
+
+Added 2026-12-27. A spread, total, moneyline and every player prop, made 36 hours before the tip without any book's number, and compared with the books' lines
+afterwards. The spread and total mix a team rating, built from results alone, with a simulation that isn't aimed at a line. The simulator is then aimed at those
+two. The mix was fitted on 3,957 games from 2023-24 to 2025-26 and tested on 2026-27, with only what was known 36 hours ahead and without saying who would sit out.
+
+| 2026-27, 458 games | Ours | DraftKings' opener | DraftKings' close |
+|---|---|---|---|
+| Spread, typical miss (root mean square) | 14.53 | 14.29 | 14.11 |
+| Total, typical miss | 18.40 | 18.40 | 17.79 |
+
+When DraftKings moved a line, it moved toward ours 64% of the time for spreads (346 moves) and 58% for totals (398).
+
+**Props** against DraftKings' opening lines and prices as ESPN keeps them, 288 games from 12 November, 29,259 props:
+
+| | Ours | Opener |
+|---|---|---|
+| Brier at the opening line | 0.2496 | 0.2472 |
+
+Bets at the opening price with an expected profit of 3% or more: 15,749 bets, +0.8% per unit, 95% range −1.7% to +3.3%. That is no proof of a profit. If the players who
+would sit out are assumed known, it is +2.6% (±2.4%), so news is worth more than anything else here. Lines moved toward ours 64% of the time.
+
+These results lean in our favor: ESPN's box score leaves out some players who missed the game, so the test knew a little more than we will. The openers' own daily
+tracking is the clean test, with the marks for a bet fixed before the first result.

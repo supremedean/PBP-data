@@ -1,0 +1,207 @@
+"""Our own opening lines, saved before the books' own: python -m openers.run --out DIR [--minutes 320] [--branch openers]
+
+Each league has a module here with
+
+    make(now, have) -> [page]           pages due for a line of ours. `have` is {game: page} saved so far. No book's number may be used.
+                                        ours: {at, props_at, model, market, props, early, props_early}; early is true when a book already had a line.
+                                        A prop can say so for itself with early: true
+    results(pages) -> {(game, player id or "", stat): actual or "void"}   finished games; margin (home minus away) and total under "" and SPREAD, TOTAL, ML
+    kickoffs(pages) -> {game: time}     optional, when start times can change
+    GRADE_EVERY                         optional, seconds between calls of `results`
+
+and this file does the rest: it saves a line of ours once and never changes it, writes down what each book opened and closed at (lines.py), and
+grades (record.py). Files, on a branch of their own: <league>/index.json, <league>/games/<game>.json, <league>/record.json. The simulators read none of it.
+"""
+import argparse
+import importlib
+import json
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from oddsdb.publish import FOLDERS, ROOT, _git, fetch
+from pricerun.combine import SHAPES
+from pricerun.run import push
+from sim.timeutil import iso, utc
+
+from . import record
+from .lines import look
+
+LEAGUES = tuple(x for x in ("nba", "nfl") if (Path(__file__).parent / f"{x}.py").exists())
+SCHEMA = 1
+LOOK = 5 * 60
+FRESH = 60 * 60            # older prices are not used
+CLOSE = 3 * 3600           # this near kickoff every look at the books is kept
+GRADE_EVERY = 30 * 60
+APART = 2 * 3600           # further off this often, because each save is a commit. First lines are always kept
+OVER = 2.5 * 3600          # no game is over sooner
+GIVE_UP = 5 * 86400        # results that haven't come by now won't
+LISTED = 8 * 86400         # how long a finished game stays on the list
+FIXED = ("line", "over", "avg", "ladder", "early")
+
+
+def stamp(text):
+    return utc(text).timestamp()
+
+
+def dump(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(value, separators=(",", ":"), ensure_ascii=False) + "\n"
+    if not path.exists() or path.read_text(encoding="utf-8") != text:
+        path.write_text(text, encoding="utf-8")
+
+
+def load(out, league):
+    return {p["game"]: p for p in (json.loads(f.read_text(encoding="utf-8")) for f in sorted((Path(out) / league / "games").glob("*.json")))}
+
+
+def merge(old, page):
+    """Adds what `make` returned to the saved page. A part that is already saved stays as it is."""
+    ours = page["ours"]
+    row = lambda x: {k: x[k] for k in ("player", "name", "team", "stat", *FIXED) if k in x} | {"books": {}, "open": None, "close": None, "bet": None}
+    new = old or {"schema": SCHEMA, **{k: page[k] for k in ("league", "game", "espn", "season", "week", "kickoff", "home", "away")}, "ours": {"at": None, "props_at": None}, "market": {}, "props": []}
+    if ours.get("market") and not new["market"]:
+        new["ours"] |= {"at": ours["at"], "model": ours.get("model"), "early": bool(ours.get("early"))}
+        new["market"] = {k: row(v) for k, v in ours["market"].items()}
+    if ours.get("props") and not new["props"]:
+        new["ours"] |= {"props_at": ours.get("props_at") or ours["at"], "props_model": ours.get("model"), "props_early": bool(ours.get("props_early", ours.get("early")))}
+        new["props"] = [row(v) for v in ours["props"]]
+    return new
+
+
+def watch(page, prices, now):
+    """One look at the books for one game. Returns True when the page changed."""
+    at = stamp(prices["at"])
+    if not now < min(stamp(page["kickoff"]), stamp(prices["kickoff"])) or not now - FRESH <= at <= now:
+        return False
+    seen = page.get("looked")
+    if seen and at <= stamp(seen):
+        return False
+    last = not page.get("closed_at") or stamp(page["kickoff"]) - now <= CLOSE or at - stamp(page["closed_at"]) >= APART
+    changed, shapes, ours = False, SHAPES.get(page["league"], {}), page["ours"]
+    never = "9999"        # every line counts as up before ours when `make` saw one already
+    for stat, row in page["market"].items():
+        changed |= look(row, stat, prices.get("game", {}).get(stat, []), prices["at"], never if ours.get("early") else ours["at"], None, last)
+    for row in page["props"]:
+        changed |= look(row, row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), prices["at"], never if ours.get("props_early") or row.get("early") else ours["props_at"], shapes.get(row["stat"]), last)
+    if changed:
+        page["looked"] = prices["at"]
+        if last:
+            page["closed_at"] = prices["at"]
+    return changed
+
+
+def settle(pages, found, now):
+    """Writes results. A player missing from a finished game never played, so his bets are void."""
+    done = []
+    for page in pages:
+        if (page["game"], "", "TOTAL") not in found:
+            continue
+        for who, stat, row in record.rows(page):
+            row["result"] = found.get((page["game"], who or "", stat), "void")
+        page["graded"] = iso(datetime.fromtimestamp(now, timezone.utc))
+        done.append(page)
+    return done
+
+
+def index(out, league, pages, now):
+    keep = [p for p in pages.values() if stamp(p["kickoff"]) > now - LISTED]
+    rows = [{"game": p["game"], "espn": p["espn"], "season": p["season"], "week": p["week"], "kickoff": p["kickoff"], "home": p["home"], "away": p["away"], "file": f"games/{p['game']}.json",
+             "ours_at": p["ours"]["at"], "props_at": p["ours"]["props_at"], "props": len(p["props"]), "open": sum(bool(r["open"]) for _, _, r in record.rows(p)), "graded": p.get("graded"),
+             "lines": {k: [v["line"], v["over"], *(v["open"][1:3] if v["open"] else [None, None]), *(v["close"][1:3] if v["close"] else [None, None])] for k, v in p["market"].items()}}
+            for p in sorted(keep, key=lambda p: (p["kickoff"], p["game"]))]
+    dump(Path(out) / league / "index.json", {"schema": SCHEMA, "league": league, "games": rows})
+
+
+def once(league, module, prices, out, now, results=True):
+    """One round for one league. Returns how many games changed."""
+    pages, changed = load(out, league), set()
+    for page in module.make(datetime.fromtimestamp(now, timezone.utc), pages):
+        if stamp(page["kickoff"]) > now:
+            before = json.dumps(pages.get(page["game"]))
+            pages[page["game"]] = merge(pages.get(page["game"]), page)
+            if json.dumps(pages[page["game"]]) != before:
+                changed.add(page["game"])
+    open_ = [p for p in pages.values() if not p.get("graded")]
+    if hasattr(module, "kickoffs"):
+        for game, at in module.kickoffs(open_).items():
+            if pages[game]["kickoff"] != at:
+                pages[game]["kickoff"] = at
+                changed.add(game)
+    for page in open_:
+        source = Path(prices) / league / f"{page['espn']}.json"
+        if source.exists():
+            try:
+                if watch(page, json.loads(source.read_text(encoding="utf-8")), now):
+                    changed.add(page["game"])
+            except (KeyError, ValueError, TypeError) as e:      # one bad file must not cost the other games
+                print(f"{page['game']}: {type(e).__name__} {e}", flush=True)
+    over = [p for p in open_ if OVER < now - stamp(p["kickoff"]) < GIVE_UP]
+    if results and over:
+        changed |= {p["game"] for p in settle(over, module.results(over), now)}
+    for game in changed:
+        dump(Path(out) / league / "games" / f"{game}.json", pages[game])
+    if changed or not (Path(out) / league / "record.json").exists():
+        index(out, league, pages, now)
+        dump(Path(out) / league / "record.json", {"league": league, "updated": iso(datetime.fromtimestamp(now, timezone.utc)), **record.build(pages.values())})
+    return len(changed)
+
+
+def refresh(root, prices):
+    """The newest prices and the newest simulator files."""
+    fetch(root, prices, "prices")
+    kept = set(_git(root, "ls-tree", "-r", "--name-only", "FETCH_HEAD").splitlines())
+    for path in Path(prices).glob("*/*.json"):
+        if str(path.relative_to(prices)) not in kept:
+            path.unlink()
+    _git(root, "fetch", "--depth", "1", "origin", "main")
+    _git(root, "checkout", "FETCH_HEAD", "--", *(f"data/{FOLDERS[x]}" for x in LEAGUES), "data/schedule.js", "data/props.json")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="python -m openers.run", description=__doc__.split("\n")[0])
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--root", default=str(ROOT))
+    ap.add_argument("--branch", help="keep the files on this branch; without it nothing is pushed")
+    ap.add_argument("--leagues", nargs="+", default=LEAGUES, choices=LEAGUES)
+    ap.add_argument("--minutes", type=int, default=0, help="keep looking this long")
+    a = ap.parse_args(argv)
+    out, until = Path(a.out).resolve(), time.time() + a.minutes * 60
+    out.mkdir(parents=True, exist_ok=True)
+    if a.branch and _git(a.root, "ls-remote", "origin", f"refs/heads/{a.branch}"):
+        # Starting empty after a failed read would delete every line saved before, so this must work.
+        _git(a.root, "fetch", "--depth", "1", "origin", a.branch)
+        fetch(a.root, out, a.branch)
+        if not any(out.iterdir()):
+            raise SystemExit(f"could not read the {a.branch} branch")
+    modules, failed, graded = {x: importlib.import_module(f"openers.{x}") for x in a.leagues}, 0, {}
+    with tempfile.TemporaryDirectory() as prices:
+        while True:
+            total = 0
+            try:
+                refresh(a.root, prices)
+                for league, module in modules.items():
+                    grade = time.time() - graded.get(league, 0) >= getattr(module, "GRADE_EVERY", GRADE_EVERY)
+                    try:
+                        total += once(league, module, prices, out, time.time(), grade)
+                        if grade:
+                            graded[league] = time.time()
+                    except Exception as e:      # one league's trouble must not stop the other
+                        failed += 1
+                        print(f"::warning::{league}: {type(e).__name__} {e}", flush=True)
+                if a.branch and total:
+                    push(a.root, out, a.branch, f"Openers: {total} games")
+                if total:
+                    print(f"{iso(datetime.now(timezone.utc))} saved {total} games", flush=True)
+            except (OSError, ValueError, subprocess.CalledProcessError) as e:
+                print(f"will try again: {type(e).__name__} {getattr(e, 'stderr', '') or e}", flush=True)
+            if time.time() + LOOK > until:
+                return int(bool(failed) and not a.minutes)
+            time.sleep(LOOK)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
