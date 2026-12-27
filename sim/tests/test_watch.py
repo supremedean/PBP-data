@@ -168,3 +168,20 @@ def test_a_price_service_running_low_is_named():
     assert not watch.quota_problems(at, seen(60, "2026-12-26T23:50Z"), None)        # yesterday's count, since reset
     assert not watch.quota_problems(utc("2026-12-27T23:00Z"), seen(60), None)      # the reset is an hour away
     assert "120 of 500" in watch.quota_problems(at, None, 120)["quota credits 2026-12"]
+
+
+# ---- GitHub's own limits
+
+def test_github_limits_are_named():
+    old, pages = run(SUNDAY - hours(1)), [run(SUNDAY, "cancelled"), run(SUNDAY - minutes(5))]
+    assert not watch.github_problems(SUNDAY, 30_000, pages, [run(SUNDAY - minutes(5), None)])
+    found = watch.github_problems(SUNDAY, 800_000, [run(SUNDAY, "cancelled"), run(SUNDAY - minutes(5), "failure")], [old])
+    assert set(found) == {"github size", "github pages", "github queue"}
+
+
+def test_a_long_job_counts_from_when_it_ended():
+    long = run(SUNDAY - hours(4)) | {"updated_at": iso(SUNDAY - minutes(30))}
+    assert "old news.yml" not in watch.workflow_problems({"news.yml": [long]}, SUNDAY)
+    assert not watch.news_quiet([long], SUNDAY)
+    assert watch.news_quiet([long], SUNDAY + hours(1))
+    assert not watch.news_quiet([run(SUNDAY, None, status="in_progress"), long], SUNDAY + hours(1))

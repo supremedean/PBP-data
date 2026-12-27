@@ -29,6 +29,7 @@ LATE = {"daily": timedelta(minutes=90), "injuries": timedelta(minutes=60), "preg
 NBA_LATE = timedelta(minutes=45)   # the same for the NBA run three hours before the tip
 LOOK_BACK = timedelta(hours=36)    # how long a lost pregame run stays on the list
 FAILED_FOR = timedelta(hours=24)   # and a failed run
+NEWS_QUIET = timedelta(hours=1)   # the news job is due every quarter hour, so this long after one ended GitHub has dropped its starts
 SPACING, HURRY = timedelta(minutes=45), timedelta(minutes=10)   # least time between two starts of the same workflow; the short one close to a game
 UNGRADED = {"nfl": timedelta(hours=44), "nba": timedelta(hours=30)}   # how long after the start every saved pick should have a result
 STILL_WAITING = timedelta(days=14)   # a game that old is left to whoever looks into it, not listed for ever
@@ -37,6 +38,8 @@ LABEL = "run-alert"
 # The two free price services. Warn with room to spare: PropLine's day resets at 00:00 UTC, The Odds API's month on the 1st.
 PROPLINE_DAY, PROPLINE_LOW, PROPLINE_LATE = 1000, 150, timedelta(hours=2)   # running low this close to the reset is no worry
 CREDITS_MONTH, CREDITS_LOW = 500, 150                                       # 50 of these are never spent
+REPO_LARGE = 700 * 1024            # KB. GitHub recommends a Pages repository stay under 1 GB, and every data commit adds to it
+QUEUED_LONG = timedelta(minutes=15)   # the free plan runs 20 jobs at once; a longer wait for a machine means they are full or GitHub is behind
 BAD = ("failure", "timed_out", "startup_failure")
 # What each workflow does, and how old its last good run may get. The simulators have no limit here: their games are checked one by one.
 WORKFLOWS = {
@@ -167,6 +170,19 @@ def odds_credits(key):
     return service.left
 
 
+def github_problems(at, size, pages, queued):
+    """size: the repository in KB. pages: runs that publish the site, newest first. queued: runs still waiting for a machine."""
+    out = {}
+    if size >= REPO_LARGE:
+        out["github size"] = f"The repository is {size / 1024:.0f} MB. GitHub recommends staying under 1 GB for a Pages site."
+    last = next((r for r in pages if r["conclusion"] in ("success", *BAD)), None)   # a cancelled build was replaced by a newer one
+    if last and last["conclusion"] in BAD:
+        out["github pages"] = f"The newest publish of the website failed, on {when(utc(last['created_at']))}. [What it said]({last['html_url']})"
+    if waiting := [r for r in queued if at - utc(r["created_at"]) > QUEUED_LONG]:
+        out["github queue"] = f"{len(waiting)} job{'s have' if len(waiting) > 1 else ' has'} waited over {QUEUED_LONG.seconds // 60} minutes for a GitHub machine."
+    return out
+
+
 def workflow_problems(runs, at):
     """runs: {workflow file: its newest runs on main, newest first, as GitHub lists them}."""
     out = {}
@@ -175,7 +191,8 @@ def workflow_problems(runs, at):
         failed = [r for r in mine if r["conclusion"] in BAD and at - utc(r["created_at"]) < FAILED_FOR]
         if failed:   # one entry however often it fails, or a game that can't be simulated would send an email every hour
             out[f"failed {file}"] = f"{name}: {len(failed)} failed run{'s' if len(failed) > 1 else ''} in the last day, the newest on {when(utc(failed[0]['created_at']))}. [What it said]({failed[0]['html_url']})"
-        good = next((utc(r["created_at"]) for r in mine if r["conclusion"] in ("success", "skipped")), None)   # skipped: switched off on purpose
+        # When it ended, not when it started: some of these stay for hours. "skipped" is switched off on purpose.
+        good = next((utc(r.get("updated_at") or r["created_at"]) for r in mine if r["conclusion"] in ("success", "skipped")), None)
         if limit and mine and (good is None or at - good > limit) and not any(r["status"] != "completed" for r in mine):
             out[f"old {file}"] = f"{name}: no good run {f'since {when(good)}' if good else 'among its newest runs'}."
     return out
@@ -191,6 +208,11 @@ def should_start(runs, at, close):
     return asked is None or at - asked >= (HURRY if close else SPACING)
 
 
+def news_quiet(runs, at):
+    """Whether to start the news job: nothing running or waiting, and the newest run ended a while ago."""
+    return bool(runs) and should_start(runs, at, False) and at - utc(runs[0].get("updated_at") or runs[0]["created_at"]) > NEWS_QUIET
+
+
 def starts(nfl_games, nba_games, nba_index, runs, at):
     """The simulator workflows to start now."""
     out = []
@@ -204,7 +226,7 @@ def starts(nfl_games, nba_games, nba_index, runs, at):
 # ---- GitHub
 
 def api(path, method="GET", **body):
-    r = subprocess.run(["gh", "api", "-X", method, f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}", *(["--input", "-"] if body else [])],
+    r = subprocess.run(["gh", "api", "-X", method, "/".join(filter(None, ["repos", os.environ["GITHUB_REPOSITORY"], path])), *(["--input", "-"] if body else [])],
                        input=json.dumps(body) if body else None, capture_output=True, text=True, timeout=60)
     if r.returncode:
         raise RuntimeError(f"{method} {path}: {r.stderr.strip()}")
@@ -269,6 +291,9 @@ def main():
         for file in starts(games, nba_games, nba_index, runs, at):
             print("starting", file)
             subprocess.run(["gh", "workflow", "run", file, "--ref", "main", "-f", "publish=true"], check=True, timeout=60)
+        if news_quiet(runs["news.yml"], at):
+            print("starting news.yml")
+            subprocess.run(["gh", "workflow", "run", "news.yml", "--ref", "main", "-f", "publish=true"], check=True, timeout=60)
         # A look at a game that is still being played finds nothing and ends, so this may start one every time.
         if any(reports.due(league, at) for league in reports.SITES) and not any(r["status"] != "completed" for r in runs["game-reports.yml"]):
             print("starting game-reports.yml")
@@ -284,6 +309,10 @@ def main():
         problems |= quota_problems(at, usage, credits)
     except Exception as e:   # the other checks matter more than this one
         print(f"request limits not checked: {type(e).__name__}")
+    try:
+        problems |= github_problems(at, api("")["size"], api("actions/runs?event=dynamic&per_page=20")["workflow_runs"], api("actions/runs?status=queued&per_page=50")["workflow_runs"])
+    except Exception as e:
+        print(f"GitHub's own limits not checked: {e}")
     for league in UNGRADED:
         try:
             problems |= ungraded(league, at)
