@@ -182,9 +182,14 @@ def results(pages):
     for x in pages:
         try:
             final = finished(x["espn"])
-            made, started = opening(x["espn"]) if final and x.get("first") else (None, ())
         except OSError:
             continue
+        made, started = None, ()
+        if final and x.get("first"):
+            try:
+                made, started = opening(x["espn"])
+            except Exception as e:          # an odd list of plays waits like a missing one, and holds up no other game
+                print(f"::warning::{x['game']}: no first basket, {type(e).__name__} {e}", flush=True)
         if not final or x.get("first") and not made and datetime.now(timezone.utc) - utc(x["kickoff"]) < WAIT:
             continue
         if made:

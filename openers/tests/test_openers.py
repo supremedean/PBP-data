@@ -573,5 +573,8 @@ def test_the_nba_says_who_made_the_first_basket_and_waits_for_the_plays(monkeypa
     assert got["G", "7", "FIRST_BASKET"] == 1 and got["G", "8", "FIRST_BASKET"] == 0 and got["G", "", "FIRST_BASKET"] == 1 and got["G", "7", "PTS"] == 12
     monkeypatch.setattr(nba, "opening", lambda e: (None, set()))
     assert nba.results([p]) == {}
+    monkeypatch.setattr(nba, "opening", lambda e: {}["plays"])          # an odd feed waits too, and other games go on
+    other = {**p, "game": "H", "first": []}
+    assert nba.results([p, other])["H", "", "TOTAL"] == 190 and not any(k[0] == "G" for k in nba.results([p, other]))
     p["kickoff"] = iso(datetime.now(timezone.utc).timestamp() - 20 * 3600)
     assert nba.results([p])["G", "", "TOTAL"] == 190 and ("G", "", "FIRST_BASKET") not in nba.results([p])

@@ -204,6 +204,20 @@ Built 2026-12-26 at Dean's ask. Tuned on 2023-24 to 2025-26, then scored on 453 
 1. Fit the day-to-day chances once `python -m nba.health` shows about 150 cases for a status.
 2. Quarter props.
 
+## Four known faults, tested on 2026-12-27 and left alone
+
+Our numbers miss part of what a defense allows, and starters' minutes in some games. Each fix was fitted on two seasons and judged on seasons it hadn't seen, on real closing lines, with the marks written first.
+Changes are in CRPS, lower is better.
+
+| Fix | Result on unseen seasons |
+|---|---|
+| Blocks: weight 0.7 on what the opponent allows beside players' usual | Block forecasts 0.14% worse (z 1.5) in 2025-26 and 2026-27, though the average miss went away |
+| Rebounds, the same way | Not built: the simulator already has all but about half a percent of a man's rebounds |
+| Starters after three days off or more, +0.5 minutes | Not built: only +0.08 in 2023-24 |
+| Starters in games with a spread past 7, a minute less per 5 points | Their minutes 0.45% better (z -2.5), but their points 0.21% worse (z 2.2) and the margin 0.65% worse (z 2.0) in 2023-24 and 2026-27 |
+
+A few percent on a man's average is lost in the luck of one game, so these need something that also changes how well he plays, not another shift. Don't try them again without new data.
+
 ## Our own opening lines (`nba/rating.py`, `openers/nba.py`)
 
 Added 2026-12-27. A spread, total, moneyline and every player prop, made 36 hours before the tip without any book's number, and compared with the books' lines
