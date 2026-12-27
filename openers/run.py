@@ -208,21 +208,24 @@ def main(argv=None):
         fetch(a.root, out, a.branch)
         if not any(out.iterdir()):
             raise SystemExit(f"could not read the {a.branch} branch")
-    modules, failed, graded, waiting = {x: importlib.import_module(f"openers.{x}") for x in a.leagues}, 0, {}, 0
+    modules, graded, waiting = {x: importlib.import_module(f"openers.{x}") for x in a.leagues}, {}, 0
     with tempfile.TemporaryDirectory() as prices:
         while True:
             total = 0
             try:
+                TROUBLE.add(("both leagues", "refresh"))          # until it has worked
                 refresh(a.root, prices)
+                TROUBLE.discard(("both leagues", "refresh"))
                 for league, module in modules.items():
                     every = getattr(module, "GRADE_EVERY", GRADE_EVERY)
                     grade = time.time() - graded.get(league, 0) >= every
                     try:
                         total += once(league, module, prices, out, time.time(), grade)
+                        TROUBLE.discard((league, "look"))
                         if grade:
                             graded[league] = time.time() - (every - GRADE_EVERY if (league, "results") in TROUBLE else 0)      # sooner after a failure
                     except Exception as e:      # one league's trouble must not stop the other
-                        failed += 1
+                        TROUBLE.add((league, "look"))
                         print(f"::warning::{league}: {type(e).__name__} {e}", flush=True)
                 waiting += total          # a push that fails is tried again at the next look
                 if a.branch and waiting:
@@ -233,7 +236,7 @@ def main(argv=None):
             except (OSError, ValueError, subprocess.CalledProcessError) as e:
                 print(f"will try again: {type(e).__name__} {getattr(e, 'stderr', '') or e}", flush=True)
             if time.time() + LOOK > until:
-                return int(bool(waiting or TROUBLE) or bool(failed) and not a.minutes)      # red, so that someone looks
+                return int(bool(waiting or TROUBLE))      # red, so that someone looks
             time.sleep(LOOK)
 
 

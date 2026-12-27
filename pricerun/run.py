@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -134,6 +135,17 @@ def refresh(root, prices):
     _git(root, "checkout", "FETCH_HEAD", "--", *(f"data/{FOLDERS[x]}" for x in LEAGUES), "data/picks")
 
 
+@contextmanager
+def part(trouble, name):
+    """Runs one part of a look. Its trouble must not stop the other parts, and is kept until the part works again."""
+    try:
+        yield
+        trouble.pop(name, None)
+    except Exception as e:
+        trouble[name] = e
+        print(f"::warning::{name}: {type(e).__name__} {getattr(e, 'stderr', '') or e}", flush=True)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m pricerun.run", description=__doc__.split("\n")[0])
     ap.add_argument("--out", required=True)
@@ -150,21 +162,22 @@ def main(argv=None):
         if not any(out.iterdir()):
             raise SystemExit(f"could not read the {a.branch} branch")
     with tempfile.TemporaryDirectory() as prices:
-        first = True
+        ungraded, trouble = list(LEAGUES), {}
         while True:
-            try:
+            with part(trouble, "look"):
                 refresh(a.root, prices)
-                wrote = once(a.root, prices, out, time.time())
-                graded = [x for x in LEAGUES if grade.update(x, Path(a.root) / "data" / "picks", out)] if first else []
-                if wrote or graded:
-                    print(f"{iso(datetime.now(timezone.utc))} saved {len(wrote)} games{', graded ' + ' '.join(graded) if graded else ''}", flush=True)
+                if wrote := once(a.root, prices, out, time.time()):
+                    print(f"{iso(datetime.now(timezone.utc))} saved {len(wrote)} games", flush=True)
+            for league in list(ungraded):          # once a start, and again at the next look if it fails
+                with part(trouble, f"grade {league}"):
+                    if grade.update(league, Path(a.root) / "data" / "picks", out):
+                        print(f"graded {league}", flush=True)
+                    ungraded.remove(league)
+            with part(trouble, "push"):
                 if a.branch and any(out.iterdir()):
-                    push(a.root, out, a.branch, f"Price-only run: {len(wrote)} games")
-                first = False
-            except (OSError, ValueError, subprocess.CalledProcessError) as e:
-                print(f"will try again: {type(e).__name__} {getattr(e, 'stderr', '') or e}", flush=True)
-            if time.time() + LOOK > until or not any(coming(a.root, x, time.time()) for x in LEAGUES):
-                return 0
+                    push(a.root, out, a.branch, "Price-only run")
+            if time.time() + LOOK > until or "push" not in trouble and not any(coming(a.root, x, time.time()) for x in LEAGUES):
+                return int(bool(trouble))          # red, so that someone looks
             time.sleep(LOOK)
 
 
