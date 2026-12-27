@@ -353,25 +353,24 @@ const { openFirstTd, drawFirstTd, firstTdState, firstTdHash, readFirstTdHash, fi
     const index = await simFile("index.json", league), row = index.sample ? null : index.games?.find(g => String(g.espn) === String(espn));
     return row ? simFile(row.file, league) : null;
   }
-  // What the simulator counted for each player. Its files count only sims where he plays, so the chance here adds in the ones where he sits.
-  function simChances(d) {
-    const cell = (v, on) => ({ chance: v * on, at: betAt(v) });
-    return new Map((d?.players || []).map(p => { const t = p.stats.TD, any = t ? t.n.reduce((n, x, i) => n + (t.from + i > 0 ? x : 0), 0) / t.n.reduce((n, x) => n + x, 0) : 0; return [p.id, { first: cell(p.first_td || 0, p.p_play), any: cell(any, p.p_play) }]; }));
-  }
-  // sim is the simulator's file for the same game, or null.
-  function firstTdSection(f, sim) {
-    const counted = simChances(sim), rank = p => counted.get(p.id)?.first.chance || 0, both = counted.size > 0, sold = f.players.some(p => Object.keys(p.books || {}).length);
+  // The one touchdown section on a game page: first and any time scorers, with the best price at any book where we have one
+  // and our fair price under it. sim is the simulator's file for the same game, or null. costs is the game's price file, or null.
+  function firstTdSection(f, sim, costs = null) {
+    const counted = new Set((sim?.players || []).map(p => p.id));
+    const posted = (p, k) => Object.entries(p.books || {}).filter(([, m]) => m?.[k]).map(([book, m]) => ({ book, over: m[k].price })).sort((a, b) => payout(b.over) - payout(a.over))[0] || null;
+    const top = (p, k) => { const t = k === "anytime" ? SimPage.topPrice(costs, p.id, "TD", .5) : SimPage.topPrice(costs, p.id, "FIRST_TD", null); return t || posted(p, k); };
+    const sold = f.players.some(p => top(p, "game_first") || top(p, "anytime"));
     const list = side => {
-      const all = f.players.filter(p => p.team === side && p.p_active !== 0 && finite(p.game_first)).sort((a, b) => b.game_first - a.game_first), simTop = [...all].sort((a, b) => rank(b) - rank(a)).slice(0, both ? 6 : 0);
-      return all.filter((p, i) => i < 6 || simTop.includes(p));
+      const all = f.players.filter(p => p.team === side && p.p_active !== 0 && finite(p.game_first)).sort((a, b) => b.game_first - a.game_first);
+      const short = all.map(p => [p, top(p, "anytime")]).filter(([, t]) => t).sort((a, b) => payout(a[1].over) - payout(b[1].over)).slice(0, 6).map(([p]) => p);
+      return all.filter((p, i) => i < 6 || short.includes(p));
     };
-    const cell = (v, book, cls = "") => `<td${cls && ` class="${cls}"`}><b>${price(v)}</b>${book ? `<small>${esc(book)}</small>` : ""}</td>`, posted = (p, k) => { const [b, m] = Object.entries(p.books || {}).find(([, m]) => m?.[k]) || []; return b ? `${b} ${price(m[k].price)}` : sold ? "No price" : ""; };
-    const row = p => { const s = counted.get(p.id); return `<tr><th scope="row">${s ? `<button type="button" class="ftOpen" data-first-td="${esc(simLink(f.meta.game_id, p.id))}">${esc(p.name)}</button>` : `<span class="ftOpen">${esc(p.name)}</span>`}${unsure(p) ? `<small>${whole(p.p_active)} to play</small>` : ""}</th>${cell(fairly(p, "game_first"), posted(p, "game_first"))}${both ? cell(s?.first.at) : ""}${cell(fairly(p, "anytime"), posted(p, "anytime"), "ftGap")}${both ? cell(s?.any.at) : ""}</tr>`; };
-    const heads = both ? `<tr><th></th><th scope="colgroup" colspan="2">First TD</th><th scope="colgroup" colspan="2" class="ftGap">Anytime TDs</th></tr><tr><th scope="col">Player</th><th scope="col">Model</th><th scope="col">Sim</th><th scope="col" class="ftGap">Model</th><th scope="col">Sim</th></tr>` : `<tr><th scope="col">Player</th><th scope="col">First TD</th><th scope="col" class="ftGap">Anytime TDs</th></tr>`;
-    return `<h2>First touchdown</h2><p class="ftSub">Who scores first${both ? ", by the First TD model" : ""}</p>${stack(f)}
-    <div class="ftTwo${both ? " both" : ""}">${["away", "home"].map(s => `<div><h3>${esc(f.meta[s].name || f.meta[s].abbr)}</h3><table><thead>${heads}</thead><tbody>${list(s).map(row).join("")}</tbody></table></div>`).join("")}</div>
-    ${alerts(f)}<p class="ftSub">Each price is the worst American odds that still break even if our chance is right and the player plays. Take that or better. ${both ? `<b>Model</b> is our first touchdown model. <b>Sim</b> counts who scored in ${sim.meta.sims.toLocaleString()} simulated games. ${sim.meta.trust && sim.players.some(p => p.stats.TD?.line) ? "Its anytime prices are corrected toward the book where there is a line, and its first touchdown prices are its own chance." : "Its prices come from its own chance, with no correction."} Over the 2021 to 2025 regular seasons the two were about equally accurate. Neither has been shown to beat a sportsbook. ` : ""}${sold ? "The small one is the book's price." : "We have no book prices for these, so compare them with your own book."} Even the likeliest first scorer usually isn't it.</p>
-    ${both ? `<p class="ftAsOf">Model as of ${esc(time(f.meta.as_of))} · Sim as of ${esc(time(sim.meta.as_of))}</p>` : asOf(f, true)}`;
+    const cell = (p, k) => { const t = top(p, k), fair = price(fairly(p, k)); return sold ? `<td><b>${t ? price(t.over) : "—"}</b>${t ? `<small>${esc(t.book)}</small>` : ""}<small>fair ${fair}</small></td>` : `<td><b>${fair}</b></td>`; };
+    const row = p => `<tr><th scope="row">${counted.has(p.id) ? `<button type="button" class="ftOpen" data-first-td="${esc(simLink(f.meta.game_id, p.id))}">${esc(p.name)}</button>` : `<span class="ftOpen">${esc(p.name)}</span>`}${unsure(p) ? `<small>${whole(p.p_active)} to play</small>` : ""}</th>${cell(p, "game_first")}${cell(p, "anytime")}</tr>`;
+    return `<h2>Touchdown scorers</h2>${stack(f)}
+    <div class="ftTwo">${["away", "home"].map(s => `<div><h3>${esc(f.meta[s].name || f.meta[s].abbr)}</h3><table><thead><tr><th scope="col">Player</th><th scope="col">First TD</th><th scope="col">Anytime TD</th></tr></thead><tbody>${list(s).map(row).join("")}</tbody></table></div>`).join("")}</div>
+    ${alerts(f)}<p class="ftSub">${sold ? "The big number is the best price at any book. <b>Fair</b> is the worst price that still breaks even by our first touchdown model, so a bigger payout than that is better than we make it." : "These are fair prices by our first touchdown model, the worst that still break even. We have no book prices for this game, so compare them with your own book."} The model hasn't been shown to beat a sportsbook.</p>
+    ${asOf(f, true)}`;
   }
   document.addEventListener("click", e => {
     const b = e.target.closest?.("[data-first-td]"); if (!b) return;
