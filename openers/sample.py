@@ -12,6 +12,7 @@ from pathlib import Path
 from oddsdb.probability import from_decimal
 from sim.timeutil import iso, utc
 
+from . import first as basket
 from . import record, run
 from .lines import GAME, bet, ours_at
 
@@ -40,7 +41,16 @@ def invent(page, rng, finished):
         first = next(iter(row["books"].values()))
         row["open"], row["close"] = [*first["open"][:4], len(row["books"])], [*first["close"][:4], len(row["books"])]
         row["bet"] = bet(row, [(name, b["open"][1], *b["open"][4:]) for name, b in row["books"].items()], opened, page["trust"].get("game" if stat in GAME else "props"))
+    rows = page.get("first", [])
+    for book in ("draftkings", "fanduel") if rows else ():
+        ten = sorted(rows, key=lambda r: -r["starts"])[:10]
+        full = sum(r["over"] for r in ten)
+        for k, at in ((1, opened), (1.04, page["kickoff"])):
+            basket.look(rows, {book: {r["player"]: american(min(max(r["over"] / full * k * rng.uniform(.75, 1.3), .03), .5) * 1.1) for r in ten}}, at, page["ours"]["at"], True)
     if finished:
+        made = rng.choices(rows, [r["over"] * r["starts"] for r in rows])[0] if rows else None
+        for r in rows:
+            r["result"] = 1 if r is made else "void" if rng.random() > r["starts"] else 0
         for who, stat, row in record.rows(page):
             row["result"] = round(row.get("avg", 0) * (-1 if stat == "SPREAD" else 1) + rng.gauss(0, 12 if stat in GAME else 3 + row["avg"] / 5)) if rng.random() > .03 or stat in GAME else "void"
             if stat not in GAME and row["result"] != "void":
@@ -86,7 +96,7 @@ def main(source, out):
             for month, bets in record.ledger(pages.values()).items():
                 run.dump(Path(out) / league / "bets" / f"{month}.json", {"schema": run.SCHEMA, "sample": True, "columns": record.BET, "bets": bets})
             run.index(out, league, pages, now)
-            run.dump(Path(out) / league / "record.json", {"league": league, "sample": True, "updated": iso(datetime.now(timezone.utc)), **record.build(pages.values(), days)})
+            run.dump(Path(out) / league / "record.json", {"league": league, "sample": True, "updated": iso(datetime.now(timezone.utc)), **record.build(pages.values(), days), "first_basket": basket.build(pages.values())})
 
 
 if __name__ == "__main__":

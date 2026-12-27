@@ -474,3 +474,94 @@ def test_what_counts_as_major_in_the_nba(monkeypatch, minutes, then, today, spre
     assert [x["why"][0]["name"] for x in got] == (["A Star"] if want else [])
     monkeypatch.setattr(nba.changes, "read", lambda *a: [{**change, "seen": iso(NOW - 7200)}])          # known when our lines were made
     assert nba.rework(now, [p]) == []
+
+
+def basket(who, over=.12, starts=.95):
+    return {"player": who, "name": who, "team": "AA", "over": over, "starts": starts}
+
+
+def with_baskets(*rows, **more):
+    x = page(**more)
+    x["ours"]["first"] = list(rows)
+    return x
+
+
+def yes(at, prices_by_player, book="fd", **more):
+    return {"v": 1, "at": iso(at), "kickoff": iso(NOW + 30 * 3600), "game": {}, "players": {who: {"FIRST_BASKET": [[book, None, price, None]]} for who, price in prices_by_player.items()}, **more}
+
+
+def test_first_basket_prices_are_followed_apart_from_the_other_props():
+    p = run.merge(None, with_baskets(basket("7"), basket("8", .10), basket("9", .20)))
+    assert run.watch(p, yes(NOW - 60, {"7": 900, "8": 500}), NOW)
+    a, b, c = p["first"]
+    assert a["bet"] == ["fd", "over", None, 900, .12, pytest.approx(.2), iso(NOW - 60), pytest.approx(.02), None, None] and b["bet"] is None and c["books"] == {}
+    assert a["open"] == [iso(NOW - 60), None, round(.1 / 1.17, 4), .12, 1]
+    assert not run.watch(p, yes(NOW + 3 * 3600, {"7": 700}), NOW + 3 * 3600)          # quiet hours keep the first price
+    t = NOW + 28 * 3600
+    assert run.watch(p, yes(t, {"7": 700}), t + 60) and a["books"]["fd"]["close"][4] == 700 and a["bet"][3] == 900
+    assert record.build([p])["all"]["props"]["lines"] == 0
+    whole = {str(k): 800 for k in range(10)}
+    q = run.merge(None, with_baskets(basket("7")))
+    run.watch(q, yes(NOW - 60, whole), NOW)
+    assert q["first"][0]["open"][2] == .1          # a whole list adds up to 1
+
+
+def test_first_basket_bets_are_graded_and_a_player_who_does_not_start_is_void():
+    p = run.merge(None, with_baskets(basket("7", .12), basket("8", .12), basket("9", .11)))
+    run.watch(p, yes(NOW - 60, {"7": 900, "8": 900, "9": 900}), NOW)
+    t = NOW + 28 * 3600
+    run.watch(p, yes(t, {"7": 700, "8": 900, "9": 900}), t + 60)
+    final = {("G", "", "TOTAL"): 200, ("G", "", "FIRST_BASKET"): 1, ("G", "7", "FIRST_BASKET"): 1, ("G", "9", "FIRST_BASKET"): 0}
+    from openers import first
+    assert first.build([p]) is None
+    run.settle([p], final, t)
+    assert [r["result"] for r in p["first"]] == [1, "void", 0]
+    out = first.build([p])
+    assert out["bets"]["0%"]["n"] == 2 and out["bets"]["0%"]["void"] == 1 and out["bets"]["0%"]["units"] == 8
+    assert out["bets"]["20%"]["n"] == 1 and out["bets"]["20%"]["toward_us"] == 1 and out["bets"]["20%"]["at_close"] == pytest.approx(10 * .125 / 1.17 - 1, abs=1e-3)
+    assert list(out["books"]) == ["fd"] and [x["units"] for x in out["recent"]] == [9, 0, -1]
+    q = run.merge(None, with_baskets(basket("7")))
+    run.watch(q, yes(NOW - 60, {"7": 900}), NOW)
+    run.settle([q], {("G", "", "TOTAL"): 200}, t)          # the plays never came
+    assert "result" not in q["first"][0] and first.build([q]) is None
+    run.forget(p)
+    assert len(p["first"][0]["books"]["fd"]["open"]) == 4 and first.build([p])["bets"] == out["bets"]
+
+
+def test_a_first_basket_price_counts_as_a_book_being_up_and_early_ones_are_not_bet():
+    p = run.merge(None, with_baskets(basket("7")))
+    assert run.posted(p, yes(NOW, {"5": 900})) and not run.posted(p, yes(NOW, {}))
+    early = run.merge(None, with_baskets(basket("7"), at=NOW))
+    run.watch(early, yes(NOW - 60, {"7": 900}), NOW + 60)
+    assert early["first"][0]["bet"] is None and early["first"][0]["books"]["fd"]["early"]
+    assert run.posted(early, None)
+
+
+def test_a_rework_replaces_the_first_basket_too_and_undo_brings_it_back():
+    p = run.merge(None, with_baskets(basket("7", .12)))
+    fresh = {**with_baskets(basket("7", .15), basket("8", .1), at=NOW), "why": WHY}
+    assert run.rework(p, fresh) and [r["over"] for r in p["first"]] == [.15, .1] and p["versions"][0]["first"][0]["over"] == .12
+    assert run.watch(p, yes(NOW - 60, {"5": 900}), NOW + 60) and [r["over"] for r in p["first"]] == [.12] and p["reworked"][0]["undone"]
+
+
+def test_prices_from_another_source_join_the_same_rows(tmp_path):
+    League.pages, League.final = [with_baskets(basket("7"))], {}
+    module = type("More", (), {"make": League.make, "results": League.results, "first_prices": staticmethod(lambda pages: {p["game"]: {"draftkings": {"7": 850}} for p in pages})})
+    assert run.once("nba", module, tmp_path / "prices", tmp_path / "out", NOW) == 1
+    saved = json.loads((tmp_path / "out/nba/games/G.json").read_text())
+    assert saved["first"][0]["books"]["draftkings"]["open"][4] == 850 and saved["first"][0]["bet"][0] == "draftkings"
+    assert run.once("nba", module, tmp_path / "prices", tmp_path / "out", NOW + 600) == 0
+    assert json.loads((tmp_path / "out/nba/record.json").read_text())["first_basket"] is None
+
+
+def test_the_nba_says_who_made_the_first_basket_and_waits_for_the_plays(monkeypatch):
+    from openers import nba
+    p = {**run.merge(None, with_baskets(basket("7"), kickoff=datetime.now(timezone.utc).timestamp() - 3 * 3600)), "espn": "1"}
+    monkeypatch.setattr(nba, "finished", lambda e: ((100, 90), {7: {"PTS": 12}}))
+    monkeypatch.setattr(nba, "opening", lambda e: (7, {7, 8}))
+    got = nba.results([p])
+    assert got["G", "7", "FIRST_BASKET"] == 1 and got["G", "8", "FIRST_BASKET"] == 0 and got["G", "", "FIRST_BASKET"] == 1 and got["G", "7", "PTS"] == 12
+    monkeypatch.setattr(nba, "opening", lambda e: (None, set()))
+    assert nba.results([p]) == {}
+    p["kickoff"] = iso(datetime.now(timezone.utc).timestamp() - 20 * 3600)
+    assert nba.results([p])["G", "", "TOTAL"] == 190 and ("G", "", "FIRST_BASKET") not in nba.results([p])
