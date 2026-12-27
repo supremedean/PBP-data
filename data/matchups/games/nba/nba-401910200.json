@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910200","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T06:03:11Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910200","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T07:35:11Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4431679","Precious Achiuwa","home","F","BLK",32,-0.066,0.86,0.8,"High",1],
 ["4433174","Dylan Cardwell","home","C","BLK",32,-0.066,0.58,0.54,"Moderate",0.53],
 ["4066336","Lauri Markkanen","away","F","BLK",66,0.0641,0.64,0.68,"High",1],
