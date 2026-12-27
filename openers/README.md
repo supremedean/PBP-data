@@ -39,7 +39,8 @@ are always the ones that count. `versions` holds the first ones, whole (`ours`, 
 seen, by, url}], and the game lines `before` and `after` as [our line, our chance]. `index.json` has the time of the last change as `reworked`, or null.
 Once any book has one line up, nothing changes. If a book turns out to have been up before a change, that change is taken back and marked `undone: true`, and the older lines count.
 In the NBA news is major when a player who usually plays 20 minutes is ruled out or comes back (his chance to play moves by half or more; "questionable" alone isn't enough).
-`ours.who` has each player's usual minutes and chance to play when our lines were made. The NFL has no such rule until `nfl.py` gets a `rework`.
+`ours.who` has each player's usual minutes and chance to play when our lines were made. In the NFL it is major when the quarterback we had starting
+goes on injured reserve; "out" is about his team's next game only. There `who` holds just the two starters, as [share of snaps, chance to play].
 
 `record.json` has `all` {game, props}, `stats` and `days`, each with the same totals: `lines`, `graded`, `chance_gap` (how far our chance was from the
 books' at the open), `open_to_close` and `ours_to_close` (average distance in points), `moved` and `toward_us` (how often the books' line then moved
