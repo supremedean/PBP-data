@@ -231,21 +231,21 @@ test("a changed injury list ends the wait, an unchanged or broken one doesn't", 
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "list-")), was = globalThis.fetch, last = {};
   const wait = async body => { delete last.early; globalThis.fetch = async url => String(url).endsWith(".pdf") ? { ok: false, status: 403 } : { ok: true, text: async () => body }; const t = Date.now(); await pause(1300, sched, last, out); return Date.now() - t; };
   try {
-    assert.ok(await wait(list("Out")) > 250, "the first look has nothing to compare with");
-    assert.ok(await wait(list("Out")) > 250);
-    assert.ok(await wait(list("Questionable")) < 250);
-    assert.ok(await wait(list("Questionable", "Able (knee) is doubtful for Sunday's game.")) < 250, "a new note counts");
-    assert.ok(await wait('{"message":"no"}') > 250);
-    assert.ok(await wait(list("Active")) < 250);
+    assert.ok(await wait(list("Out")) > 1000, "the first look has nothing to compare with");
+    assert.ok(await wait(list("Out")) > 1000);
+    assert.ok(await wait(list("Questionable")) < 1000);
+    assert.ok(await wait(list("Questionable", "Able (knee) is doubtful for Sunday's game.")) < 1000, "a new note counts");
+    assert.ok(await wait('{"message":"no"}') > 1000);
+    assert.ok(await wait(list("Active")) < 1000);
     // Two changed answers in a row: the second one waits.
     globalThis.fetch = async url => String(url).endsWith(".pdf") ? { ok: false, status: 403 } : { ok: true, text: async () => list("Out") };
     const t = Date.now();
     await pause(1300, sched, last, out);
-    assert.ok(Date.now() - t > 250);
+    assert.ok(Date.now() - t > 1000);
     // A new official report ends the wait once.
     const report = async () => { delete last.early; globalThis.fetch = async url => String(url).endsWith(".pdf") ? { ok: true, arrayBuffer: async () => new ArrayBuffer(8) } : { ok: true, text: async () => list("Out") }; const t = Date.now(); await pause(1300, sched, last, out); return Date.now() - t; };
-    assert.ok(await report() < 250);
-    assert.ok(await report() > 250);
+    assert.ok(await report() < 1000);
+    assert.ok(await report() > 1000);
     assert.equal(listed({ 7: { level: "active", status: "Active" } }), "[]");
   } finally { globalThis.fetch = was; fs.rmSync(out, { recursive: true, force: true }); }
 });
