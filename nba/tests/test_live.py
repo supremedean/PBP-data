@@ -321,6 +321,19 @@ def test_the_saved_board_is_read_as_lines_and_prices(tmp_path):
     assert feed.board(tmp_path / "none.json") == (None, {})
 
 
+def test_old_lines_are_not_a_sign_of_who_plays(tmp_path):
+    """When the line update fails, the saved board can be hours old, and a player ruled out since is still on it."""
+    file = tmp_path / "props.json"
+    file.write_text(json.dumps({"updated": "2026-12-27T20:00:00.000Z", "read": {"5": "2026-12-27T15:29:20.006Z", "6": "2026-12-27T20:00:00.000Z"}, "games": {}}))
+    assert feed.read_times(file) == {5: "2026-12-27T15:29:20.006Z", 6: "2026-12-27T20:00:00.000Z"}
+    assert feed.read_times(tmp_path / "none.json") == {}
+    file.write_text(json.dumps({"updated": "2026-12-27T20:00:00.000Z", "games": {}}))   # saved before read times
+    assert feed.read_times(file) == {}
+    at = datetime(2026, 12, 27, 20, 5, tzinfo=timezone.utc)
+    assert live.lines_fresh("2026-12-27T20:00:00.000Z", at) and live.lines_fresh(live.iso(at - live.LINES_OLD), at)
+    assert not live.lines_fresh("2026-12-27T15:29:20.006Z", at) and not live.lines_fresh(None, at) and not live.lines_fresh("soon", at)
+
+
 def test_dashes_in_a_box_score_are_nothing_not_a_crash():
     """ESPN wrote "-" for a stat on 2026-12-26, and both the NBA run and the game reports failed."""
     names = ["MIN", "FG", "3PT", "FT", "OREB", "DREB", "AST", "STL", "BLK", "TO", "PF"]
