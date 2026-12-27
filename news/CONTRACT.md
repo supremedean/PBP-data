@@ -102,3 +102,9 @@ Books take a game down or move its line within minutes of news, often before ESP
 
 The line comes from ESPN's scoreboard when the page opens. The simulator's pages look again once a minute; the preview and player pages only when opened. If ESPN has none, the `prices` branch file counts when it was read after the run, and there a game is down only when FanDuel is missing too. Otherwise only DraftKings is watched, because the runs aim at its line. Nothing is saved: picks, projections and grading don't change. A list that is hidden comes back with the next simulation, or when the line returns to where it was.
 On the minute-level prices of 2026-12-26 (29 games) this hid one game, Thunder at Rockets, from 23:19 UTC, when DraftKings took it down, to the rerun at 23:39. That replay takes ESPN to drop a line when DraftKings does, which hasn't been seen yet.
+
+## How soon we hear
+
+While a job waits between reads it looks at the injury list of each league with an NFL or NBA game in the next day, once a minute. When a status or a note about a game changed, the full read comes at once instead of up to 10 minutes later. When this folder's code changes on main, the job hands over to a fresh one after its next push.
+
+A projection's `why` names the level each simulator file used (`out`, `doubtful`, `questionable`, `active`), so a doubtful player is never called out.

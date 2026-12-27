@@ -306,7 +306,14 @@ export async function publish(changes, now) {
   throw Error("could not push after several tries");
 }
 
-// Looks at the scoreboards once a minute until the next read. A fault here never stops the news.
+// Who is listed, and as what. Two answers that differ here differ in something a simulation could use.
+export const listed = players => JSON.stringify(Object.entries(players).filter(([, p]) => p.level !== "active" || p.note).map(([id, p]) => [id, p.status, p.note?.to, p.note?.day]).sort());
+
+// The leagues with a game in the next day, whose injury lists are looked at every minute.
+export const watched = (sched, now) => Object.keys(SOON).filter(lg => coming(sched[lg]?.games || [], now).some(g => Date.parse(g.startUtc) - now <= DAY));
+
+// Looks at the scoreboards and the injury lists once a minute until the next read. It ends early when a list changed, so that the read comes at once.
+// `last` lives as long as the job, so a change between two waits is seen too. A fault here never stops the news.
 export async function pause(ms, sched, last, out, end = Date.now() + ms) {
   let found = 0;
   for (;;) {
@@ -319,7 +326,16 @@ export async function pause(ms, sched, last, out, end = Date.now() + ms) {
           found += rows.length;
         } catch (err) { console.log(`${lg} lines not read: ${err.message}`); }
       }));
+      let changed = false;
+      await Promise.all(watched(sched, clock()).map(async lg => {
+        try {
+          const now = listed(E.players(lg, await get(`${SITE}${LEAGUES[lg].paths[0]}/injuries`, count))), was = last["list " + lg];
+          last["list " + lg] = now;
+          if (was && was !== now) { changed = true; console.log(`${lg}: the injury list changed`); }
+        } catch (err) { console.log(`${lg} injury list not looked at: ${err.message}`); }
+      }));
       if (count.requests) usage(out, clock(), { clock_requests: count.requests, clock_failed: count.failed });
+      if (changed) return found;
     }
     const left = end - Date.now();
     if (left <= 0) return found;
@@ -338,7 +354,7 @@ async function main(argv) {
   }
   const end = Date.now() + minutes * MIN;
   let pending = [], urgent = [], lines = 0;
-  const last = {};
+  const last = {}, code = () => { try { return git("rev-parse", "HEAD:news"); } catch { return ""; } }, began = publishing ? code() : "";
   for (;;) {
     const now = clock(), r = await read(out, now);
     pending.push(...r.changes);
@@ -348,6 +364,11 @@ async function main(argv) {
         await publish(pending, now);
         pending = []; urgent = []; lines = 0;
       } catch (err) { console.log(err.message); if (!minutes) throw err; }
+    }
+    // Publishing brings in the newest main. When this code changed there, a fresh job takes over with everything saved.
+    if (publishing && minutes && !pending.length && !lines && code() !== began) {
+      try { run("gh", ["workflow", "run", "news.yml", "--ref", "main", "-f", "publish=true"], { timeout: 60000 }); console.log("the code changed, so a fresh job takes over"); return; }
+      catch (err) { console.log(`could not start a fresh job: ${err.message.split("\n")[0]}`); }
     }
     const wait = minutes ? nap(r.sched, clock()) : 0;
     if (!wait || Date.now() + wait > end) {
