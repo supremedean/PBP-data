@@ -185,3 +185,15 @@ def test_a_long_job_counts_from_when_it_ended():
     assert not watch.news_quiet([long], SUNDAY)
     assert watch.news_quiet([long], SUNDAY + hours(1))
     assert not watch.news_quiet([run(SUNDAY, None, status="in_progress"), long], SUNDAY + hours(1))
+
+
+def test_a_quiet_mac_collector_is_reported():
+    at = utc("2026-12-27T15:00Z")
+    seen = lambda others, left=600, read="2026-12-27T14:45Z": {"at": read, "left": left, "others_at": others}
+    assert not watch.mac_problems(at, seen("2026-12-27T14:45Z"))
+    assert not watch.mac_problems(at, seen("2026-12-27T13:00Z"))
+    assert "since" in watch.mac_problems(at, seen("2026-12-27T11:00Z"))["mac collector"]
+    assert not watch.mac_problems(at, seen("2026-12-27T11:00Z", left=100))                       # it may be holding back
+    assert not watch.mac_problems(at, seen("2026-12-27T06:00Z", read="2026-12-27T09:00Z"))       # the updater hasn't read lately
+    assert not watch.mac_problems(at, {"at": "2026-12-27T14:45Z", "left": 600})
+    assert not watch.mac_problems(at, None)
