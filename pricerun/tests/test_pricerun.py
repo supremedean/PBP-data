@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import pytest
 
 from oddsdb.probability import no_vig
+from oddsdb.probability import expected_value
 from pricerun import combine as c, grade, run
 
 RECY = c.SHAPES["nfl"]["RECY"]
@@ -236,3 +237,33 @@ def test_a_failed_push_is_tried_again_even_with_no_games_coming(tmp_path, monkey
     assert looks(tmp_path, monkeypatch, coming=False, push=lambda n: n == 1)[:2] == (0, 2)
     assert looks(tmp_path, monkeypatch, coming=False, push=lambda n: True)[:2] == (1, 3)
     assert looks(tmp_path, monkeypatch, coming=False)[:2] == (0, 1)
+
+
+def test_the_log_keeps_each_prop_side_once_at_its_first_and_best():
+    row = lambda flags: ["00-1", "Made Up", "RECY", 50.5, 0.5, 50.0, 6, 6, 0.1, flags]
+    first = run.log([], [row([["fanduel", "over", 50.5, 0.55, 0.08, False], ["betmgm", "over", 50.5, 0.55, 0.04, False]])], "2026-12-27T12:00:00Z")
+    assert first == [["00-1", "Made Up", "RECY", "fanduel", "over", 50.5, 0.55, 0.08, False, "2026-12-27T12:00:00Z"]]
+    later = run.log(first, [row([["betmgm", "over", 50.5, 0.6, 0.2, False], ["pinnacle", "under", 50.5, 0.5, 0.05, False]])], "2026-12-27T13:00:00Z")
+    assert later[0] == first[0] and [f[3:5] for f in later[1:]] == [["pinnacle", "under"]]
+
+
+def test_logged_flags_are_graded_at_the_close_without_keeping_a_price():
+    paid = 100 / 110                                    # -110
+    gain = round(expected_value(-110, 0.56, 0), 4)
+    assert abs(grade.odds_paid(0.56, gain, 0) - paid) < 2e-4
+    flag = ["00-1", "Made Up", "RECY", "fanduel", "over", 50.5, 0.56, gain, False, "2026-12-27T12:00:00Z"]
+    close = ["00-1", "Made Up", "RECY", 50.5, 0.6, 55.0, 6, 6, 0.1, []]
+    page = {"league": "nfl", "game": "g", "season": 2026, "week": 16, "kickoff": "2026-12-27T18:00:00Z", "flagged": [flag],
+            "last": {"at": "2026-12-27T17:30:00Z", "rows": [close]}}
+    found = {("g", "prop|00-1|RECY"): {"result": "won", "actual": "61"}}
+    got = dict(zip(grade.BETS, grade.bets(page, found)[0]))
+    assert got["close"] == 0.6 and abs(got["value"] - expected_value(-110, 0.6, 0)) < 1e-3 and got["won"] == 1 and abs(got["profit"] - paid) < 1e-3
+    early = dict(zip(grade.BETS, grade.bets(page | {"last": {"at": "2026-12-27T12:05:00Z", "rows": [close]}}, found)[0]))
+    assert early["close"] is None and early["value"] is None
+    total = grade.flagged(grade.bets(page, found))
+    assert total["main"]["bets"] == 1 and total["main"]["verdict"] == "too early" and total["moved"]["bets"] == 0
+
+
+def test_a_group_passes_only_clear_of_zero_after_enough_bets():
+    rows = lambda value: [[2026, 16, f"g{i % 60}", "p", "n", "RECY", "fanduel", "over", 50.5, 0.55, 0.05, 0, "t", 0.55, value + (i % 3 - 1) / 100, 60.0, 1, 0.9] for i in range(360)]
+    assert grade.judged(rows(0.03))["verdict"] == "passes" and grade.judged(rows(-0.03))["verdict"] == "fails" and grade.judged(rows(0.03)[:200])["verdict"] == "too early"

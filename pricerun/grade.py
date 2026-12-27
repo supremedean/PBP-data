@@ -8,12 +8,15 @@ over at the simulator's own line, with pushes left out:
     price   the price-only run's, from prices read around that same simulator run (`after` minutes later, below zero when earlier)
 
 Lower Brier scores are better, and 0.25 is a coin flip. Every range treats a game as one piece of evidence.
+
+It also grades each game's log of flagged prices, by the rules in FLAGS.md, into <league>/flagged.csv and record.json's "flagged".
 """
 import csv
 import json
 import math
 from pathlib import Path
 
+from oddsdb.probability import expected_value
 from sim.timeutil import utc
 
 from . import combine
@@ -23,6 +26,14 @@ EARLIER = 1800    # the NBA's last run is minutes before the tip, often with no 
 
 FIELDS = ["season", "week", "game", "player", "name", "stat", "line", "actual", "over", "sim", "pulled", "price", "price_line", "price_over", "books", "apart", "after"]
 FLAGS = ["season", "week", "game", "player", "name", "stat", "book", "side", "line", "chance", "gain", "moved", "actual", "won"]
+
+
+# FLAGS.md: fixed on 2026-12-27, before any logged flag had a result. Change none of these after seeing results.
+BETS = ["season", "week", "game", "player", "name", "stat", "book", "side", "line", "chance", "gain", "moved", "at", "close", "value", "actual", "won", "profit"]
+US_BOOKS = ("draftkings", "fanduel", "betmgm", "caesars", "fanatics", "betrivers", "hardrock")
+CLOSING = 3600     # the closing run's prices were read no more than this before kickoff
+AFTER = 900        # and at least this long after the flag
+ENOUGH = {"bets": 300, "games": 50}
 
 
 def results(folder):
@@ -79,6 +90,75 @@ def match(page, found):
     return rows, flags
 
 
+def push_chance(line, over, shape):
+    """The chance of exactly the line, or None when a whole-number line can't be told without a shape."""
+    if line != math.floor(line):
+        return 0.0
+    return combine.split(combine.solve(line, over, shape), shape, line)[1] if shape else None
+
+
+def odds_paid(chance, gain, push):
+    """What a winning dollar paid, worked back from the flag, so that no price is ever kept."""
+    return (gain + (1 - chance) * (1 - push)) / (chance * (1 - push))
+
+
+def bets(page, found):
+    """Rows for BETS: one finished game's logged flags. `value` is the expected profit at the closing fair chance, `profit` what happened."""
+    out, last, kickoff = [], page.get("last"), utc(page["kickoff"])
+    closing = {(x[0], x[2]): x for x in last["rows"]} if last and (kickoff - utc(last["at"])).total_seconds() <= CLOSING else {}
+    for player, name, stat, book, side, line, chance, gain, moved, at in page.get("flagged", []):
+        t = found.get((page["game"], f"prop|{player}|{stat}"))
+        if not t or t["result"] not in ("won", "lost", "push") or not t["actual"]:
+            continue
+        shape = combine.SHAPES[page["league"]].get(stat)
+        push = push_chance(line, chance if side == "over" else 1 - chance, shape)
+        if push is None:
+            continue
+        paid = odds_paid(chance, gain, push)
+        price = round(100 * paid) if paid >= 1 else -round(100 / paid)
+        close = value = None
+        x = closing.get((player, stat))
+        if x and (utc(last["at"]) - utc(at)).total_seconds() >= AFTER:
+            over = combine.chance(x, line, page["league"])
+            there = over is not None and push_chance(line, over, shape)
+            if over is not None and there is not None:
+                close = over if side == "over" else 1 - over
+                value = expected_value(price, close * (1 - there), there)
+        actual = float(t["actual"])
+        won = settle(actual, line, side == "over")
+        profit = 0.0 if won is None else paid if won else -1.0
+        out.append([page["season"], page["week"], page["game"], player, name, stat, book, side, line, chance, gain, int(moved), at,
+                    None if close is None else round(close, 4), None if value is None else round(value, 4), actual, won, round(profit, 4)])
+    return out
+
+
+def judged(rows):
+    """The totals of one group of flagged bets, and whether it has passed."""
+    d = [dict(zip(BETS, r)) for r in rows]
+    closed, settled = [r for r in d if r["value"] is not None], [r for r in d if r["won"] is not None]
+
+    def mean(key, of):
+        if not of:
+            return None
+        m, se = spread([r[key] for r in of], [r["game"] for r in of])
+        return [round(m, 4), None if se is None else round(se, 4)]
+    value = mean("value", closed)
+    games = len({r["game"] for r in closed})
+    enough = len(closed) >= ENOUGH["bets"] and games >= ENOUGH["games"]
+    return {"bets": len(d), "games": len({r["game"] for r in d}), "closed": len(closed), "value": value, "profit": mean("profit", d),
+            "won": round(sum(r["won"] for r in settled) / len(settled), 4) if settled else None,
+            "expected": round(sum(r["chance"] for r in settled) / len(settled), 4) if settled else None,
+            "verdict": "too early" if not enough else "passes" if value[1] is not None and value[0] - 2 * value[1] > 0 else "fails"}
+
+
+def flagged(rows):
+    """The fixed groups of FLAGS.md. `main` is the one that counts."""
+    d = [(r, dict(zip(BETS, r))) for r in rows]
+    groups = {"main": lambda x: not x["moved"] and x["book"] in US_BOOKS, "all": lambda x: True,
+              "same_line": lambda x: not x["moved"], "moved": lambda x: bool(x["moved"])}
+    return {name: judged([r for r, x in d if keep(x)]) for name, keep in groups.items()}
+
+
 def spread(values, games):
     """Average, and its standard error with a game as one piece of evidence."""
     n, mean, total = len(values), sum(values) / len(values), {}
@@ -118,17 +198,18 @@ def table(path, fields, rows):
 
 def update(league, picks, out):
     """Grades every saved game with results and rewrites the tables. Returns how many props have a grade."""
-    found, rows, flags = {}, [], []
+    found, rows, flags, logged = {}, [], [], []
     for key, row in results(Path(picks) / league / "results").items():
         found.setdefault(key[0], {})[key] = row
     for path in sorted((Path(out) / league).glob("*-wk*/*.json")):
         page = json.loads(path.read_text(encoding="utf-8"))
         a, b = match(page, found.get(page["game"], {}))
-        rows, flags = rows + a, flags + b
-    if not rows and not flags:
+        rows, flags, logged = rows + a, flags + b, logged + bets(page, found.get(page["game"], {}))
+    if not rows and not flags and not logged:
         return 0
     folder = Path(out) / league
     table(folder / "graded.csv", FIELDS, rows)
     table(folder / "graded_flags.csv", FLAGS, flags)
-    (folder / "record.json").write_text(json.dumps(record(rows, flags), indent=1) + "\n", encoding="utf-8")
+    table(folder / "flagged.csv", BETS, logged)
+    (folder / "record.json").write_text(json.dumps(record(rows, flags) | {"flagged": flagged(logged)}, indent=1) + "\n", encoding="utf-8")
     return len(rows)
