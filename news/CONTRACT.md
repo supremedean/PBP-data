@@ -11,6 +11,7 @@ a missing player does to his teammates stays in each simulator's own tested mode
 | `news/collect.mjs` | Fetches every league, saves `data/news/`, and starts a simulator when a change matters |
 | `news/changes.py` | What the simulators read: changes as of a moment |
 | `news/effects.py` | The projection before and after a change |
+| `news/clock.mjs`, `news/clock.py` | When the books' lines moved, set beside when we read the news |
 | `news-page.js`, `news-page.css` | The News & Updates section |
 
 No AI is used. ESPN's lists are structured, and rules sort the headlines. `ai` in `usage` is there so that a cost would be seen if that changes.
@@ -53,8 +54,14 @@ Rules that keep bad reads out:
 ## `data/news/log/<lg>-<YYYY-MM>.jsonl`
 Every change, one per line, kept for good and only added to. The NBA openers read it too (`openers/`), so `player`, `name`, `team`, `from`, `to`, `seen`, `by` and `url` keep their names and meaning. A backtest may use a change only from its `seen` time on.
 
+## `data/news/clock/<lg>-<YYYY-MM>.jsonl`, for `nfl` and `nba`
+The news clock. In the three hours before a game the collector looks once a minute at the DraftKings line on ESPN's scoreboard and adds a row when it moved, left or came back:
+`{lg, game: espn id, away, home, start, book, via: "espn", after, seen, from, to, first}`. `from` and `to` are `[home favored by, total]`, or null when no line was shown. The move happened between `after` (the look before) and `seen`. `first` marks the first look of a job, which isn't a move. When no other coming game shows a line either, the feed is at fault and nothing is written. Kept for good and only added to. `LIVE = false` in `clock.mjs` stops it.
+
+`python -m news.clock FOLDER` sets every book's minute prices (the odds database's daily extract, private) beside our log: for each regular who will miss a game, or won't after all, when each book took the game down, moved the line, dropped his props and moved his teammates' props, in minutes before or after our read. `--save` keeps what each book still offered on his teammates at our read, at the rerun and at the last look. That file holds prices and never goes in this repo.
+
 ## `data/news/usage.json`
-`{"days": {"2026-12-26": {"reads", "requests", "failed", "bytes", "ms", "slowest_ms", "commits", "runs_started", "ai": {"calls": 0, "tokens": 0, "usd": 0}}}}`, 30 days.
+`{"days": {"2026-12-26": {"reads", "requests", "failed", "bytes", "ms", "slowest_ms", "commits", "runs_started", "clock_requests", "clock_failed", "ai": {"calls": 0, "tokens": 0, "usd": 0}}}}`, 30 days.
 
 ## When a simulator runs again (`changes.py`)
 A coming game is simulated again, by itself, when all of these hold:

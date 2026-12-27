@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import "./model.js";
 import "./providers/espn.js";
+import * as Clock from "./clock.mjs";
 const M = globalThis.NewsModel, E = globalThis.NewsEspn;
 
 export const LIVE = true;   // false stops publishing. The repository variable NEWS_LIVE "false" does the same without a code change.
@@ -288,6 +289,28 @@ export async function publish(changes, now) {
   throw Error("could not push after several tries");
 }
 
+// Looks at the scoreboards once a minute until the next read. A fault here never stops the news.
+export async function pause(ms, sched, last, out, end = Date.now() + ms) {
+  let found = 0;
+  for (;;) {
+    const began = Date.now(), count = { requests: 0, failed: 0, bytes: 0, slowest_ms: 0 };
+    if (Clock.LIVE) {
+      await Promise.all(Clock.boards(sched, clock()).map(async ([lg, day]) => {
+        try {
+          const rows = Clock.compare(lg, await get(SITE + Clock.address(lg, day), count), last, clock());
+          Clock.append(out, rows);
+          found += rows.length;
+        } catch (err) { console.log(`${lg} lines not read: ${err.message}`); }
+      }));
+      if (count.requests) usage(out, clock(), { clock_requests: count.requests, clock_failed: count.failed });
+    }
+    const left = end - Date.now();
+    if (left <= 0) return found;
+    await new Promise(res => setTimeout(res, Math.min(left, Math.max(0, MIN - (Date.now() - began)))));
+    if (end - Date.now() < 1000) return found;
+  }
+}
+
 async function main(argv) {
   const value = name => argv.includes(name) ? argv[argv.indexOf(name) + 1] : null;
   const publishing = argv.includes("--publish"), minutes = Number(value("--minutes") || 0), out = value("--out") ? path.resolve(value("--out")) : path.join(ROOT, "data/news");
@@ -297,7 +320,8 @@ async function main(argv) {
     if (!LIVE) return console.log("LIVE is false, nothing to do");
   }
   const end = Date.now() + minutes * MIN;
-  let pending = [], urgent = [];
+  let pending = [], urgent = [], lines = 0;
+  const last = {};
   for (;;) {
     const now = clock(), r = await read(out, now);
     pending.push(...r.changes);
@@ -305,12 +329,16 @@ async function main(argv) {
     if (publishing && due(urgent, readJson(path.join(out, "usage.json"), {}).committed, now)) {
       try {
         await publish(pending, now);
-        pending = []; urgent = [];
+        pending = []; urgent = []; lines = 0;
       } catch (err) { console.log(err.message); if (!minutes) throw err; }
     }
     const wait = minutes ? nap(r.sched, clock()) : 0;
-    if (!wait || Date.now() + wait > end) return;
-    await new Promise(res => setTimeout(res, wait));
+    if (!wait || Date.now() + wait > end) {
+      // Line moves can't be read again later, so they are saved before the job ends.
+      if (publishing && lines) try { await publish(pending, now); } catch (err) { console.log(err.message); }
+      return;
+    }
+    lines += await pause(wait, r.sched, last, out);
   }
 }
 
