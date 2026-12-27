@@ -213,7 +213,7 @@
  .pScore{grid-column:1;align-self:center;font-size:14px;font-weight:560;color:var(--muted);white-space:nowrap}.pScore.changed{font-weight:750;color:var(--ink)}
  .pFoot{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:2px 9px;font-size:var(--t2);color:var(--muted)}
  .stat{color:var(--ink);font-size:var(--t2);font-weight:700;font-stretch:86%;white-space:nowrap}.stat small{font-weight:500;color:var(--muted)}
- .pTools,.playActions{display:inline-flex;align-items:center;gap:4px}.playShare{display:none;min-height:32px;padding:0 6px;color:var(--accent);font-weight:680}.play-open .playShare{display:inline-block}
+ .pTools,.playActions{display:inline-flex;align-items:center;gap:4px}.playShare{display:none;min-height:32px;padding:0 6px;color:var(--accent);font-weight:680}.play-open .playShare{display:inline-block}.playCopy{display:none}.play-open .playCopy{display:inline-block}
  .pMore{display:none;grid-column:1/-1;grid-template-columns:1fr 1fr;gap:8px 14px;margin-top:6px;padding-top:9px;border-top:1px solid var(--line)}.play-open .pMore{display:grid}.pMore dt{font-size:var(--t1);color:var(--muted)}.pMore dd{font-size:14px}
  .playPerson,.pf-profile{color:var(--accent);font-weight:620;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px}
  #tableBody mark,#pfLog mark{padding:0 2px;border-radius:2px;background:var(--soft);color:inherit;font-weight:700}
@@ -409,4 +409,8 @@
  #explorerView .logPlay{padding-top:5px;padding-bottom:5px}
  #explorerView .logPlay .pFoot{margin-top:0;gap:4px 10px}
  #explorerView .logPlay .pFoot .textBtn{min-height:24px;padding-block:0}
+ #explorerView .logPlay .playCopy{display:inline-block}
 }
+
+/* Team names on a score card: a finger needs 24px. (accessibility critique, 2026-12-27) */
+.tile .clubAnchor{display:inline-block;padding-block:4px;margin-block:-4px}

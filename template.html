@@ -3997,6 +3997,16 @@ document.getElementById("tableBody").addEventListener("click",async e=>{
  }
  try{await navigator.clipboard.writeText(url);showToast("Link to this play copied");}catch{showToast("Couldn't copy the link in this browser.");}
 });
+// The full time with seconds and the play, as plain text to paste.
+document.getElementById("tableBody").addEventListener("click",async e=>{
+ const b=e.target.closest("[data-copy]");
+ if(!b)return;
+ const g=getCurrentGame(),p=computeEnrichedPlays(g).find(p=>p.id===b.dataset.copy);
+ if(!p)return;
+ const when=Number.isFinite(p.fc.ms)?[p.fc.dateStr,p.fc.display,p.fc.tz].filter(Boolean).join(" "):"No time from ESPN";
+ const text=[when,quarterLabel(p.q)+" "+p.clk,(p.tm?p.tm+" ":"")+p.tx,g.away.abbr+" "+p.as+" – "+p.hs+" "+g.home.abbr].join(" · ");
+ try{await navigator.clipboard.writeText(text);showToast(p.reversedClock?"Copied. This play's time isn't reliable.":"Time and play copied");}catch{showToast("Couldn't copy in this browser.");}
+});
 // ---------- PROP TRACKER (in the vault) ----------
 // Turned off for now. Set to true to bring back the game page tracker and "Your props" on Home.
 // Set to true to bring back the Player Props tab, or the First TD tab. First touchdown odds stay on each game's page either way.
@@ -4780,7 +4790,7 @@ function buildRowHtml(p, game, plays) {
     <div class="pClock"><b>${quarterLabel(p.q)}</b> ${e(p.clk)}</div>
     <div class="pBody"><p>${p.tm ? `<b class="club" style="background:${clubColor(team?.color)}">${e(p.tm)}</b> ` : ""}${catBadgeHtml(p.cat, p.sc)} ${names(p.tx)}</p>${note ? `<p class="flag">${e(note)}</p>` : ""}</div>
     <div class="pScore${p.scoreChanged ? " changed" : ""}">${e(game.away.abbr)} ${p.as} – ${p.hs} ${e(game.home.abbr)}</div>
-    <div class="pFoot">${down ? `<span>${down}</span>` : ""}${total}${isBasketball() && state.comboStat !== p.pStatLabel ? combo(p.pCombos, p.player) : ""}<span class="pTools">${playActions(p)}<button class="playExpand textBtn" type="button" aria-expanded="${open}">${open ? "Less" : "Details"}</button></span></div>
+    <div class="pFoot">${down ? `<span>${down}</span>` : ""}${total}${isBasketball() && state.comboStat !== p.pStatLabel ? combo(p.pCombos, p.player) : ""}<span class="pTools">${playActions(p)}<button class="playCopy textBtn" type="button" data-copy="${e(p.id)}" aria-label="Copy time and play">Copy</button><button class="playExpand textBtn" type="button" aria-expanded="${open}">${open ? "Less" : "Details"}</button></span></div>
     ${more.length ? `<dl class="pMore">${more.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
   </li>`;
 }
