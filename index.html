@@ -3030,10 +3030,11 @@ async function openNbaDayGame(meta, opts = {}) {
     const minByQ = computeNbaMinClient(plays, starters, playerTeams, isLive);
     const _safeIsoDate = meta.date || (meta.startUtc ? getEtIsoDate(meta.startUtc) : "") || (opts.league === "cbb" ? state.cbbDate : state.scoreboardDate) || "";
     const sd = formatShortDay(_safeIsoDate);
+    const seasonTz = meta.seasonTz || (meta.startUtc && formatWallClock(meta.startUtc, "auto").tz) || "EST";
     const loaded = {
       id: meta.id,
-      label: `${away.abbr} @ ${home.abbr} — ${sd.md} (${meta.seasonTz})`,
-      seasonTz: meta.seasonTz,
+      label: `${away.abbr} @ ${home.abbr} — ${sd.md} (${seasonTz})`,
+      seasonTz,
       dateGroup: meta.date,
       startUtc: meta.startUtc,
       feedStatus: comp.status?.type || data.header?.status?.type || null,
@@ -6512,12 +6513,13 @@ document.getElementById("nightLeagues").onclick=e=>{const b=e.target.closest("[d
 // ---------- HOME: TODAY'S BIG PLAYS ----------
 const bigPlayGames=new Map();
 let bigPlaysBusy=false,bigPlaysOpen=false;
+// A game from the day before that has started and not finished.
+function lateGame({g}){return startedGame(g)&&!/FINAL|FULL_TIME|POSTPONED|CANCEL/.test(g.statusName||"")&&Date.now()-Date.parse(g.startUtc)<6*3600000;}
 function bigPlayTargets(){
  const today=getTodayEtIso(),[y,m,d]=today.split("-").map(Number);
  const yesterday=new Date(Date.UTC(y,m-1,d-1,12)).toISOString().slice(0,10);
- const live=g=>!/FINAL|FULL_TIME|POSTPONED|CANCEL/.test(g.statusName||"");
  // Late games keep their place after midnight until they finish.
- return [...collectAllGamesForDate(today),...collectAllGamesForDate(yesterday).filter(({g})=>startedGame(g)&&live(g)&&Date.now()-Date.parse(g.startUtc)<6*3600000)]
+ return [...collectAllGamesForDate(today),...collectAllGamesForDate(yesterday).filter(lateGame)]
   .filter(({lg,g})=>startedGame(g)&&(lg!=="cbb"||g.top25)&&(state.homeLeague==="all"||state.homeLeague===lg));
 }
 // The rules for what counts as big are in alerts.js, which the phone alerts share.
@@ -6622,10 +6624,12 @@ function renderHome() {
   if (sel) sel.value = state.homeLeague;
 
   const filterFn = (it) => state.homeLeague === "all" || it.lg === state.homeLeague;
-  const todayItems = collectAllGamesForDate(nowIso).filter(filterFn);
-  const yestItems = collectAllGamesForDate(yestIso).filter(filterFn);
+  // A game still being played after midnight stays with today's until it ends.
+  const yesterdays = collectAllGamesForDate(yestIso), late = yesterdays.filter(lateGame), todays = [...late, ...collectAllGamesForDate(nowIso)];
+  const todayItems = todays.filter(filterFn);
+  const yestItems = yesterdays.filter(it => !late.includes(it)).filter(filterFn);
 
-  nightItems=todayItems;nightCounts=collectAllGamesForDate(nowIso);nightDate=nowIso;
+  nightItems=todayItems;nightCounts=todays;nightDate=nowIso;
   drawNight();
   drawBigPlays();
   refreshBigPlays();
