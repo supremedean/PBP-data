@@ -218,3 +218,11 @@ def test_trouble_with_results_costs_neither_new_lines_nor_the_look_at_the_books(
     trouble.make = staticmethod(broken)
     (source / "1.json").write_text(json.dumps(prices(NOW + 840, [["x", 7.5, -110, -110], ["y", 8.5, -110, -110]])))
     assert run.once("nba", trouble, tmp_path / "prices", tmp_path / "out", NOW + 900) == 1
+
+
+def test_a_bet_saved_without_an_edge_gets_one(tmp_path):
+    p = run.merge(None, page())
+    run.watch(p, prices(NOW - 60, [["x", 7.5, -110, -110]]), NOW)
+    edge = p["props"][0]["bet"].pop()
+    run.dump(tmp_path / "nba/games/G.json", p)
+    assert run.load(tmp_path, "nba")["G"]["props"][0]["bet"][7] == edge

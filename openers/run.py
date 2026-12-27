@@ -24,6 +24,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from oddsdb.probability import implied
 from oddsdb.publish import FOLDERS, ROOT, _git, fetch
 from pricerun.combine import SHAPES
 from pricerun.run import push
@@ -57,7 +58,11 @@ def dump(path, value):
 
 
 def load(out, league):
-    return {p["game"]: p for p in (json.loads(f.read_text(encoding="utf-8")) for f in sorted((Path(out) / league / "games").glob("*.json")))}
+    pages = {p["game"]: p for p in (json.loads(f.read_text(encoding="utf-8")) for f in sorted((Path(out) / league / "games").glob("*.json")))}
+    for _, _, row in (x for p in pages.values() for x in record.rows(p)):
+        if row["bet"] and len(row["bet"]) == 7:          # saved before bets had an edge
+            row["bet"].append(round(row["bet"][4] - implied(row["bet"][3]), 4))
+    return pages
 
 
 def merge(old, page):
