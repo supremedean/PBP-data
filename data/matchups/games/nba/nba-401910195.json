@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910195","kickoff":"2026-12-27T20:30:00Z","as_of":"2026-12-27T15:30:26Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910195","kickoff":"2026-12-27T20:30:00Z","as_of":"2026-12-27T15:40:58Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["5241364","Bennett Stirtz","away","G","REB",9,-0.052,3.39,3.21,"High",1],
 ["4683778","Jared McCain","away","G","REB",10,-0.0481,4.33,4.12,"High",1],
 ["5159925","Nikola Topic","away","G","REB",11,-0.0467,3.59,3.42,"High",0.999],

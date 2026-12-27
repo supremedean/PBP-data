@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910198","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T15:30:26Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910198","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T15:40:58Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3064514","Julius Randle","away","F","PTS",4,-0.0763,21.89,20.22,"High",1],
 ["4397688","Trey Murphy III","away","F","PTS",4,-0.0763,18.0,16.63,"High",1],
 ["4432194","Day'Ron Sharpe","away","C","PTS",4,-0.0763,10.24,9.46,"High",1],
