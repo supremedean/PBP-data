@@ -73,7 +73,7 @@ class More:
             h = list(self.games[r["player"]])
             m = np.array([x[0] for x in h]); st = np.array([x[1] for x in h], bool); v = np.array([x[2] for x in h]).reshape(-1, len(USE))
             d = {"game_id": game["game_id"], "tip": game["tip"], "season": game["season"], "team_id": team, "side": 1 - home, "player": r["player"], "name": r["name"],
-                 "minutes": r["minutes"], "first": float(bool(r["starter"])), "home": float(home), "playoffs": float(game["season_type"] == features.PLAYOFFS),
+                 "minutes": r.get("minutes", 0.), "first": float(f["first"] if "first" in f else bool(r.get("starter"))), "home": float(home), "playoffs": float(game["season_type"] == features.PLAYOFFS),
                  "team_spread": spread if home else -spread, "total": total, "team_total": total / 2 - (spread if home else -spread) / 2,
                  "group": f["group"], "games": f["games"], "fast": f["fast"], "slow": f["slow"], "mean": f["mean"], "started": f["started"], "moved": float(f["moved"]),
                  "away_days": f["away_days"], "gone_same": f["gone_same"], "gone_other": f["gone_other"], "b2b": float(f["back_to_back"]), "played": f["played"],
@@ -99,8 +99,9 @@ class More:
             for j, s in enumerate(USE):
                 d["gone_" + s], d["new_" + s], d["opp_" + s] = gone[j], gone[j] - usual[j], gives[f["group"], j]
                 d["oppall_" + s] = float((gives[:, j] * mean[:, j]).sum() / max(mean[:, j].sum(), 1e-9))
-            for j, s in enumerate(OUT):
-                d["y_" + s] = line(r)[j]
+            if "two_m" in r:  # a finished game; a coming one has no result yet
+                for j, s in enumerate(OUT):
+                    d["y_" + s] = line(r)[j]
             out.append(d)
         return out, gone
 
@@ -131,6 +132,35 @@ def rows(seasons, first):
                     f["pace_us"], f["pace_them"] = made[j], made[1 - j]
                 out += more.before(game, team, sides[1 - j][0], av, feats, state, j == 0)[0]
         heapq.heappush(queue, (game["tip"] + OVER, i, game, sides))
+    return pl.DataFrame(out, infer_schema_length=None)
+
+
+def latest(seasons, extra=()):
+    """(the live model's state, this model's extra history) after every finished game. `extra` is as in features.latest."""
+    g, b = load(seasons)
+    by = defaultdict(list)
+    for r in b.iter_rows(named=True):
+        by[r["game_id"], r["team_id"]].append(r)
+    done = [(x, [(t, by[x["game_id"], t]) for t in (x["home_id"], x["away_id"])]) for x in g.iter_rows(named=True)]
+    known, state, more, season = set(g["game_id"]), State(), More(), None
+    for game, sides in sorted(done + [x for x in extra if x[0]["game_id"] not in known], key=lambda x: (x[0]["tip"], x[0]["game_id"])):
+        if season and season != game["season"]:
+            state.new_season()
+        season = game["season"]
+        for team, rs in sides:
+            more.absent[team].append(more.volume(state, team, {r["player"] for r in rs if r["minutes"] > 0}))
+        more.add(game, sides, state)
+        state.add(game, sides)
+    return state, more
+
+
+def coming(x, state, more):
+    """Rows for one game as the live run prepared it: x is (game, sides, context) with the live model's features."""
+    game, sides, context = x
+    out = []
+    for j, (team, rows, feats) in enumerate(sides):
+        feats = [f | {"pace_us": context[j][1][-1], "pace_them": context[1 - j][1][-1]} for f in feats]
+        out += more.before(game, team, sides[1 - j][0], rows, feats, state, j == 0)[0]
     return pl.DataFrame(out, infer_schema_length=None)
 
 

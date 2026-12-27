@@ -2,6 +2,7 @@
 
     python -m nba.challenger.fit dev ROWS OUTDIR      # fit 2022-2025, tune on 2026, save settings
     python -m nba.challenger.fit final ROWS OUTDIR    # refit 2022-2026 with those settings, predict 2027
+    python -m nba.challenger.fit pack ROWS OUTDIR     # refit on every finished game and save model.json.gz, model_lineups.json.gz
 Each writes pred_<season>.parquet and pred_<season>_lineups.parquet. Research only.
 """
 import json
@@ -11,10 +12,8 @@ from pathlib import Path
 import lightgbm as lgb
 import numpy as np
 import polars as pl
+import gzip
 import pickle
-
-from scipy.optimize import minimize, minimize_scalar
-from scipy.stats import nbinom
 
 from .build import OUT
 
@@ -55,11 +54,14 @@ def theta(mu, ab):
 
 
 def pmf(mu, ab):
-    """Chance of 0..TOP for mean `mu` [rows, slices], averaged over the minutes slices."""
-    k = np.arange(TOP + 1)[None, None, :]
+    """Chance of 0..TOP for mean `mu` [rows, slices], averaged over the minutes slices. Negative binomial, built up value by value."""
     mu = np.maximum(mu, 1e-6)
-    th = theta(mu, ab)[..., None]
-    return nbinom.pmf(k, th, th / (th + mu[..., None])).mean(1)
+    th = theta(mu, ab)
+    out, p, step = np.empty((len(mu), TOP + 1)), (th / (th + mu)) ** th, mu / (th + mu)
+    for k in range(TOP + 1):
+        out[:, k] = p.mean(1)
+        p = p * (k + th) / (k + 1) * step
+    return out
 
 
 class Model:
@@ -122,6 +124,8 @@ class Model:
         return rate[st][:, None] * m[:, None] * (M / m[:, None]) ** self.s["grow_" + st]
 
     def tune(self, va):
+        from scipy.optimize import minimize, minimize_scalar  # only tuning needs scipy; the live run does not
+        from scipy.stats import nbinom
         s = self.s
         play, m, qs, rate = self.raw(va)
         real, on = va["minutes"].to_numpy(), va["minutes"].to_numpy() > 0
@@ -152,6 +156,21 @@ class Model:
                 return -np.log(np.maximum(nbinom.pmf(y[:, None], th, th / (th + mu)).mean(1), 1e-12)).sum()
             s["theta_" + prop] = [float(v) for v in minimize(loss, [2.5, 1.], method="Nelder-Mead", options={"xatol": .01, "fatol": .5, "initial_simplex": [[2.5, 1.], [3., 1.], [2.5, 1.5]]}).x]
 
+    def dump(self, path):
+        """Everything a forecast needs, as text, so a run needs no pickle and no refit."""
+        b = {"play": self.play, "min": self.min} | {f"q{i}": x for i, x in enumerate(self.q)} | {"r_" + k: v for k, v in self.rate.items()}
+        with gzip.open(path, "wt", compresslevel=9) as f:
+            json.dump({"lineups": self.lineups, "features": self.f, "settings": self.s, "trees": {k: v.model_to_string(num_iteration=-1) for k, v in b.items()}}, f)
+
+    @classmethod
+    def load(cls, path):
+        with gzip.open(path, "rt") as f:
+            d = json.load(f)
+        m, t = cls(), {k: lgb.Booster(model_str=v) for k, v in d["trees"].items()}
+        m.lineups, m.f, m.s = d["lineups"], d["features"], d["settings"]
+        m.play, m.min, m.q, m.rate = t["play"], t["min"], [t[f"q{i}"] for i in range(len(Q))], {st: t["r_" + st] for st in OUT}
+        return m
+
     def predict(self, d):
         play, m, qs, rate = self.raw(d)
         m, M = self.slices(d, play, m, qs)
@@ -160,7 +179,7 @@ class Model:
         for prop, parts in PROPS.items():
             p = pmf(sum(self.means(m, M, rate, st) for st in parts), self.s["theta_" + prop])
             p /= p.sum(1, keepdims=True)
-            frames.append(out.with_columns(stat=pl.lit(prop), actual=sum(d["y_" + st] for st in parts).cast(pl.Int64), c_mean=pl.Series(p @ np.arange(TOP + 1)), c_probs=pl.Series(p.astype(np.float32).tolist())))
+            frames.append(out.with_columns(stat=pl.lit(prop), actual=sum(d["y_" + st] for st in parts).cast(pl.Int64) if "y_PTS" in d.columns else pl.lit(None, pl.Int64), c_mean=pl.Series(p @ np.arange(TOP + 1)), c_probs=pl.Series(p.astype(np.float32).tolist())))
         return pl.concat(frames)
 
 
@@ -171,6 +190,9 @@ if __name__ == "__main__":
     for lineups in (False, True):
         tag = "_lineups" if lineups else ""
         file = out / f"settings{tag}.json"
+        if mode == "pack":  # every finished game, settings from dev, saved for the quiet run beside the live model
+            Model().fit(d, None, lineups, json.loads(file.read_text())).dump(out / f"model{tag}.json.gz")
+            continue
         if mode == "retune":  # the tuning step again, on models already fitted
             model, va = pickle.load(open(out / f"model{tag}.pkl", "rb")), d.filter(pl.col("season") == 2026)
             model.tune(va)

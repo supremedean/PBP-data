@@ -181,14 +181,20 @@ def simulate(jobs, folder, sims=SIMS, workers=None):
     ready, props_at = prepare([j.game for j in jobs], at)
     p, trust = players.params(), export.load_trust()
     tasks = [(x, dict(p=p, facts=facts, outs=outs, lines=lines, at=iso(at), sims=sims, seed=x[0]["game_id"] % 2 ** 31, trust=trust, versions={"code": os.environ.get("GITHUB_SHA", "")[:7]}, **extras)) for x, facts, outs, lines, extras in ready]
-    done = []
+    done, quiet = [], []
     with ProcessPoolExecutor(min(workers or os.cpu_count(), len(tasks)), mp_context=get_context("spawn")) as pool:
-        for (game, result, note), job in zip(pool.map(one, tasks), jobs):
+        for (game, result, note), job, prepared in zip(pool.map(one, tasks), jobs, ready):
             print(f"{job.game['away']['abbr']} at {job.game['home']['abbr']} ({job.kind}): {note}", flush=True)
             if result and now() < job.game["tip"]:
                 save(folder, *result)
                 row = result[1]
                 done.append(row)
+                quiet.append((prepared[0], result))
+    if quiet:  # the challenger model beside the live one: saved for grading, shown nowhere, and never able to stop a run
+        from .challenger import shadow
+        began = shadow.start(at)
+        for x, result in quiet:
+            shadow.save(began, folder, x, result)
     return done
 
 
@@ -218,6 +224,8 @@ def take(rows, source, target, at):
             old.parent.mkdir(parents=True, exist_ok=True)
             old.write_text(json.dumps(new, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
         index["games"] = [g for g in index["games"] if g["game"] != row["game"]] + [row]
+        from .challenger import shadow
+        shadow.take(row, source, target)
     lists.shelve(target, index, [g for g in index["games"] if utc(g["kickoff"]) < at - KEEP])
     index["games"].sort(key=lambda g: (g["kickoff"], g["game"]))
     target.mkdir(parents=True, exist_ok=True)
