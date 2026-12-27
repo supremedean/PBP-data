@@ -1,0 +1,21 @@
+{"schema":1,"league":"nfl","game":"2026_17_MIN_NYJ","kickoff":"2027-01-03T18:00:00Z","as_of":"2026-12-27T20:05:07Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0030565","Geno Smith","home","QB","CMP",1,-0.1047,19.34,17.32,"Moderate",0.932],
+["00-0040736","Mason Taylor","home","TE","TGT",3,-0.0868,4.15,3.79,"Moderate",0.917],
+["00-0039890","Adonai Mitchell","home","WR","TGT",4,-0.0792,4.63,4.26,"Moderate",0.906],
+["00-0030565","Geno Smith","home","QB","ATT",5,-0.074,30.79,28.51,"Moderate",0.932],
+["00-0037740","Garrett Wilson","home","WR","TGT",8,-0.0646,7.99,7.47,"Moderate",0.913],
+["00-0037525","Jordan Mason","away","RB","RUSHY",81,0.1367,43.44,49.37,"High",0.886],
+["00-0033293","Aaron Jones","away","RB","RUSHY",72,0.087,48.21,52.41,"High",0.907],
+["00-0038120","Breece Hall","home","RB","RUSH",71,0.0388,11.78,12.23,"Low",0.922],
+["00-0039794","Braelon Allen","home","RB","RUSH",70,0.038,12.78,13.27,"Low",0.91],
+["00-0037525","Jordan Mason","away","RB","RUSH",67,0.0324,10.65,11.0,"Low",0.886],
+["00-0038120","Breece Hall","home","RB","RUSHY",63,0.0472,47.48,49.72,"High",0.922],
+["00-0039794","Braelon Allen","home","RB","RUSHY",61,0.0424,57.54,59.98,"High",0.91],
+["00-0033293","Aaron Jones","away","RB","RUSH",60,0.0185,11.44,11.65,"Low",0.907],
+["00-0035229","T.J. Hockenson","away","TE","TGT",42,-0.0095,6.43,6.37,"Moderate",0.918],
+["00-0036322","Justin Jefferson","away","WR","TGT",42,-0.0094,9.61,9.52,"Moderate",0.919],
+["00-0029604","Kirk Cousins","away","QB","CMP",43,-0.0084,20.62,20.45,"Moderate",0.922],
+["00-0033293","Aaron Jones","away","RB","TGT",44,-0.0077,3.56,3.53,"Moderate",0.907],
+["00-0029604","Kirk Cousins","away","QB","ATT",44,-0.0071,32.55,32.32,"Moderate",0.922],
+["00-0038994","Jordan Addison","away","WR","TGT",52,0.0019,6.19,6.21,"Moderate",0.916]
+]}
