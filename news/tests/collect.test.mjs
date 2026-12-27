@@ -148,6 +148,20 @@ test("the NBA's report makes a change before ESPN has it, and a bad one changes 
   } finally { s.close(); }
 });
 
+test("a change starts from what a note said of today's game", async () => {
+  const s = await site(), list = (status, comment) => JSON.stringify({ injuries: [{ injuries: [{ status, date: "2026-12-26T15:00Z", shortComment: comment, athlete: { id: "9", displayName: "Al Able", team: { abbreviation: "OKC" } } }] }] });
+  try {
+    s.answer["/basketball/nba/injuries"] = list("Out", "Able (ankle) is questionable for Saturday's game.");
+    await s.run(NOW);
+    s.answer["/basketball/nba/injuries"] = list("Doubtful", "Able (ankle) is doubtful for Saturday's game.");
+    await s.run(NOW + 10 * MIN);
+    assert.deepEqual(s.doc("nba").changes.map(c => [c.from, c.to]), [["questionable", "doubtful"]]);
+    s.answer["/basketball/nba/injuries"] = list("Out", "Able (ankle) is doubtful for Saturday's game.");
+    await s.run(NOW + 20 * MIN);
+    assert.deepEqual(s.doc("nba").changes[0].to, "out");
+  } finally { s.close(); }
+});
+
 test("publishing is refused outside Actions", async () => {
   const s = await site();
   try {
