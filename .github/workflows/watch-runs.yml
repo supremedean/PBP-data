@@ -1,6 +1,6 @@
 name: Watch for missed runs
 
-# Starts simulator runs that are due, and keeps one issue labeled run-alert open while something was missed or failed.
+# Starts simulator runs that are due, starts the hours-long price and opener jobs again when they end, and keeps one issue labeled run-alert open while something was missed or failed.
 # What counts as late is in sim/watch.py. To stop it, disable this workflow under Actions, or set the repository variable SIM_LIVE to "false".
 
 on:
@@ -9,7 +9,7 @@ on:
     - cron: '2,17,32,47 * * * *'
   # Also whenever another job ends, because those starts are not dropped. Waiting simulator runs start it every half hour as well.
   workflow_run:
-    workflows: [Update PBP Data, First touchdown model, Update tennis, Simulate NFL games, Simulate NBA games, Update news and availability]
+    workflows: [Update PBP Data, First touchdown model, Update tennis, Simulate NFL games, Simulate NBA games, Update news and availability, Update player prices, Price-only run, Our opening lines]
     types: [completed]
     branches: [main]
   workflow_dispatch:
