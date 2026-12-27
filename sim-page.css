@@ -197,7 +197,7 @@
 .sim .smBoard th button{min-height:var(--tap);font:inherit;color:inherit;font-weight:700}
 .sim .smAll{display:block;width:100%;min-height:var(--tap);text-align:inherit;color:inherit;padding:0}.sim .smAll small{text-decoration:underline dotted}
 .sim .smMore td{width:auto;background:var(--surface-2);text-align:left}.smMore span{display:inline-block;margin:2px 14px 2px 0}
-.sim .smPick{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:700}.sim .smPick select{min-height:var(--tap)}
+.sim label.smPick{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:700}.sim label.smPick select{min-height:var(--tap)}
 @media(max-width:420px){.sim .smBoard{font-size:var(--t1)}.sim .smBoard :is(th,td){padding-left:2px;padding-right:2px}}
 .smSr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sim .smFilters select{flex:none;min-height:var(--tap);width:auto;max-width:46vw}
