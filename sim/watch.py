@@ -57,6 +57,7 @@ WORKFLOWS = {
     "price-run.yml": ("Price-only run", timedelta(hours=9)),
     "openers.yml": ("Our opening lines", timedelta(hours=9)),
     "game-reports.yml": ("Reports on finished games", None),
+    "feed-check.yml": ("Play feed check", None),
     "watch-runs.yml": ("This check", None),
 }
 
