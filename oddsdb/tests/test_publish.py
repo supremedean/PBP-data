@@ -1,4 +1,5 @@
 """The website's price files: what goes in, who is matched, and how they are pushed."""
+import dataclasses
 import json
 import subprocess
 from pathlib import Path
@@ -84,6 +85,20 @@ def test_read_writes_only_leagues_with_games(root, tmp_path):
     assert [a[0] for a in source.asked] == ["nfl"]
     assert not [m for m in source.asked[0][1] if "alternate" in m or m.startswith("team_totals")] and {"h2h", "spreads", "totals"} <= set(source.asked[0][1])
     assert json.loads((tmp_path / "out/nfl/1.json").read_text())["players"]["00-1"]
+
+
+def test_nfl_games_further_ahead_get_their_game_lines(root, tmp_path):
+    team = lambda q, home, away: q._replace(home=home, away=away) if hasattr(q, "_replace") else dataclasses.replace(q, home=home, away=away)
+    side = lambda name: {"abbr": name[:3], "name": name}
+    game = lambda i, home, away, **k: {"id": i, "startUtc": "2027-01-09T05:00Z", "statusName": "STATUS_SCHEDULED", "home": side(home), "away": side(away), **k}
+    weeks = {"nflWeeks": {"18": [game("8", "Buffalo Bills", "New York Jets", statusText="TBD"), game("9", "Denver Broncos", "Las Vegas Raiders", statusText="1/9")]}}
+    (root / "data/schedule.js").write_text(f"x.push({json.dumps(weeks)})")
+    total = look(Q("totals", "over", -110, 44.5, player=None), Q("totals", "under", -110, 44.5, player=None))
+    source = Source([team(total, "Buffalo Bills", "New York Jets"), team(total, "Denver Broncos", "Las Vegas Raiders")])
+    assert publish.read(root, tmp_path / "out", source, NOW)[0] == 1 and len(source.asked) == 1
+    page = json.loads((tmp_path / "out/nfl/8.json").read_text())             # without a time the teams are enough
+    assert page["game"]["TOTAL"] == [["fanduel", 44.5, -110, -110]] and page["players"] == {}
+    assert not (tmp_path / "out/nfl/9.json").exists()                         # with one, a game days away is another game
 
 
 def test_a_failed_or_live_read_leaves_the_old_file(root, tmp_path):

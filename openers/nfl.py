@@ -32,8 +32,9 @@ FLOOR = {"PASSY": 80, "CMP": 8, "ATT": 12, "PASSTD": .5, "INT": .3, "PASSRUSHY":
          "RUSHRECY": 15, "TD": .04, "FGM": .5, "KPTS": 3}
 ADDED = {"PASSRUSHY": ("PASSY", "RUSHY"), "RUSHRECY": ("RUSHY", "RECY")}
 PASSER = {"PASSY", "CMP", "ATT", "PASSTD", "INT", "PASSRUSHY"}
-RUNGS = 13
+RUNGS = 30
 AGAIN = timedelta(hours=1)          # before trying a failed game again
+GRADE_EVERY = 12 * 3600            # `results` downloads the season and rebuilds the store
 MAYBE = .5                          # nobody gets a line who is less likely than this to play
 
 
@@ -72,11 +73,11 @@ def half(values):
     return best, float((values > best).mean())
 
 
-def ladder(values):
-    """[[line, chance of more]] at half points from our 3rd to our 97th percentile, to read our chance at a book's line."""
-    low, high = np.quantile(values, [.03, .97])
-    points = np.unique(np.floor(np.linspace(low, high, RUNGS))) + .5
-    return [[float(x), round(float((values > x).mean()), 4)] for x in np.r_[points[0] - 1, points]]
+def ladder(values, most=RUNGS):
+    """[[line, chance of more]] at half points from our 3rd to our 97th percentile, to read our chance at a book's line. Wide stats skip some."""
+    low, high = (math.floor(x) for x in np.quantile(values, [.03, .97]))
+    points = np.arange(low - 1, high + 1, max(1, math.ceil((high - low) / most))) + .5
+    return [[float(x), round(float((values > x).mean()), 4)] for x in points]
 
 
 def market(score):
@@ -84,8 +85,8 @@ def market(score):
     margin, total = score[0] - score[1], score.sum(0)
     line, cover = half(margin)
     points, over = half(total)
-    return {"SPREAD": {"line": -line, "over": round(cover, 4), "avg": round(-float(margin.mean()), 2), "ladder": sorted([-x, p] for x, p in ladder(margin))},
-            "TOTAL": {"line": points, "over": round(over, 4), "avg": round(float(total.mean()), 2), "ladder": ladder(total)},
+    return {"SPREAD": {"line": -line, "over": round(cover, 4), "avg": round(-float(margin.mean()), 2), "ladder": sorted([-x, p] for x, p in ladder(margin, 99))},
+            "TOTAL": {"line": points, "over": round(over, 4), "avg": round(float(total.mean()), 2), "ladder": ladder(total, 99)},
             "ML": {"line": None, "over": round(float((margin > 0).mean() / max((margin != 0).mean(), 1e-9)), 4)}}
 
 
@@ -121,7 +122,7 @@ def start_worker(at, season):
 def one(task):
     """(ESPN id, page) for one game, or (ESPN id, None) when it can't be simulated."""
     from sim.export import stats
-    from sim.export.__main__ import people, site_game
+    from sim.export.__main__ import book_lines, people, site_game
     from sim.live import seed_of
     from sim.project import project
     espn, game_id, parts, sims, code = task
@@ -136,14 +137,17 @@ def one(task):
                 raise ValueError(f"no quarterback for {g[f'{w}_team']}")
         ours = {"model": code}
         if "market" in parts:
-            ours |= {"at": iso(p.at), "market": market(p.game.score)}
+            # Our numbers are done by now. A book's is only looked at to say that it was up first.
+            ours |= {"at": iso(p.at), "market": market(p.game.score), "early": bool(((site or {}).get("odds") or {}).get("details"))}
         if "props" in parts:
             log = stats.ordered(stats.attach(p.log, slots, kickers))
             snaps = np.zeros((len(players), sims), int)
             for s, j in zip(*np.nonzero(slots >= 0)):
                 snaps[slots[s, j]] = p.box["snaps"][s, j]
             abbr = {w: site[w]["abbr"] if site else g[f"{w}_team"] for w in ("home", "away")}
-            ours |= {"props_at": iso(p.at), "props": props([{**x, "team": abbr[x["team"]]} for x in players], stats.player_stats(log, sims, len(players)), snaps)}
+            up, _ = book_lines(espn, players, {"home": g["home_team"], "away": g["away_team"]}, p.at)
+            rows = props([{**x, "team": abbr[x["team"]]} for x in players], stats.player_stats(log, sims, len(players)), snaps)
+            ours |= {"props_at": iso(p.at), "props_early": False, "props": [{**r, **({"early": True} if (r["player"], r["stat"]) in up else {})} for r in rows]}
         side = lambda w: {k: site[w][k] for k in ("abbr", "name")} if site else {"abbr": g[f"{w}_team"], "name": g[f"{w}_team"]}
         return espn, {"league": "nfl", "game": game_id, "espn": espn, "season": g["season"], "week": g["week"], "kickoff": iso(g["kickoff"]), "home": side("home"), "away": side("away"), "ours": ours}
     except Exception as e:
@@ -177,7 +181,7 @@ TRIED = {}      # {ESPN id: when it last failed}, so a game that can't be made d
 
 def make(now, have=None, sims=SIMS):
     """The pages due now. have is {game: saved page}. A page's `ours` holds only the parts made now: market with `at`, props with `props_at`."""
-    saved = {str(p["espn"]): {k for k in ("market", "props") if p.get("ours", {}).get(k)} for p in (have or {}).values()}
+    saved = {str(p["espn"]): {k for k in ("market", "props") if p.get(k)} for p in (have or {}).values()}
     jobs = {e: parts for e, parts in due(now, coming(), saved).items() if e not in TRIED or now - TRIED[e] >= AGAIN}
     if not jobs:
         return []

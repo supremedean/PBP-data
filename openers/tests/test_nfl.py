@@ -44,6 +44,13 @@ def test_spread_is_written_from_the_home_side():
     assert [r[0] for r in rungs] == sorted(r[0] for r in rungs) and rungs[0][1] < rungs[-1][1]      # more points for home, more covers
 
 
+def test_market_ladder_has_every_half_point():
+    x = np.random.default_rng(1).integers(-30, 31, 5000)
+    lines = [r[0] for r in nfl.ladder(x, 99)]
+    assert np.diff(lines).tolist() == [1] * (len(lines) - 1)                # 3 and 7 are common margins, so none may be skipped
+    assert len(nfl.ladder(np.arange(400))) <= 33
+
+
 def test_props_count_only_games_he_plays_and_skip_unlikely_ones():
     sims = 1000
     players = [{"id": "q", "name": "Q", "team": "A", "pos": "QB"}, {"id": "w", "name": "W", "team": "A", "pos": "WR"}, {"id": "x", "name": "X", "team": "A", "pos": "WR"}]
@@ -56,3 +63,11 @@ def test_props_count_only_games_he_plays_and_skip_unlikely_ones():
     rows = {(r["player"], r["stat"]): r for r in nfl.props(players, stats, snaps)}
     assert rows["w", "RECY"]["avg"] == 60 and ("x", "RECY") not in rows
     assert ("q", "PASSRUSHY") in rows and ("w", "PASSRUSHY") not in rows
+
+
+def test_a_saved_part_is_not_made_again(monkeypatch):
+    monkeypatch.setattr(nfl, "coming", lambda *a: GAMES)
+    monkeypatch.setattr(nfl, "build", lambda at: pytest.fail("built for nothing"))
+    row = {"line": 1}
+    have = {k: {"espn": k, "market": {"TOTAL": row}, "props": [row] if k != "c" else []} for k in "abc"}
+    assert nfl.make(TUE, have) == []
