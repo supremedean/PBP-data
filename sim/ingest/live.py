@@ -2,8 +2,8 @@
 
 Five things differ from a finished week in the nflverse files:
     rosters     the weekly file has no rows for a week until that week starts, so the newest roster is carried forward
-    inactives   nflverse adds them after the game; ESPN lists who is out and who starts at quarterback before it. That list can be wrong
-                until kickoff, so a player is out only if ESPN's injury page says so too
+    inactives   nflverse adds them after the game; ESPN lists who is out and who starts at quarterback before it. Until
+                kickoff that list is last week's with today's names added, so ESPN's injury page and DraftKings overrule it
     quarterback until that list is out, the starter is the only quarterback DraftKings has passing lines for. The roster
                 file can still have him on the practice squad or behind someone else
     injuries    nflverse's file can miss a day's report until the next morning; ESPN's feed has a time on every entry
@@ -91,14 +91,33 @@ def confirmed(found, news):
     """The lists with only the players ESPN's injury page also has as out. Returns (lists, how many names were dropped).
 
     On 2026-12-25 the lists of three games had 55 names. Eleven of those players took the field, and the injury page had none of the eleven as out.
-    A name that is dropped is not called in either: he keeps the status he had. Without the injury page (`news` is None) the lists are used as they are.
+    A name that is dropped is not called in either: he keeps the status he had.
+
+    A player the page has as out is not dressed and does not start, whatever the list says. On 2026-12-27, 90 minutes before kickoff, the lists
+    were still last week's: they had two ruled out Falcons as dressed, and last week's quarterbacks as starters for three teams. Without the injury page (`news` is None) the lists are used as they are.
     """
     if news is None:
         return found, 0
     out = {p for p, (status, *_) in news.items() if NEWS.get(status) in ("Out", "Doubtful")}
-    kept = {espn: {side: {**s, "out": [p for p in s["out"] if p in out]} for side, s in sheet.items()} for espn, sheet in found.items()}
+    kept = {espn: {side: {"out": [p for p in s["out"] if p in out], "in": [p for p in s["in"] if p not in out], "qb": None if s["qb"] in out else s["qb"]}
+                   for side, s in sheet.items()} for espn, sheet in found.items()}
     count = lambda lists: sum(len(s["out"]) for sheet in lists.values() for s in sheet.values())
     return kept, count(found) - count(kept)
+
+
+def with_passers(found, listed, homes, news):
+    """The lists with DraftKings' one listed passer as each team's starter, unless the injury page has him out. ESPN names last week's starter
+    until kickoff. `listed` is from listed_passers, `homes` is {ESPN game id: (home team, away team)} in nflverse's names."""
+    out = {p for p, (status, *_) in (news or {}).items() if NEWS.get(status) in ("Out", "Doubtful")}
+    new = {}
+    for espn, sheet in found.items():
+        new[espn] = dict(sheet)
+        for team, (player, _) in listed.get(espn, {}).items():
+            side = dict(zip(homes.get(espn, ()), ("home", "away"))).get(nflverse_team(team))
+            if side and player not in out:
+                s = sheet[side]
+                new[espn][side] = {"out": [p for p in s["out"] if p != player], "in": [p for p in s["in"] if p != player] + [player], "qb": player}
+    return new
 
 
 def add_sheets(store, found, espn_to_gsis, now):
@@ -122,7 +141,7 @@ def add_sheets(store, found, espn_to_gsis, now):
         out[g["game_id"]] = note
     if out:
         store.put("rosters", pl.concat([rosters, *[c.with_columns(pl.lit(now).cast(AS_OF).alias("as_of")).select(rosters.columns) for c in changed]]))
-        known = [r for r in starters if r["home_qb_id"] and r["away_qb_id"]]
+        known = [r for r in starters if r["home_qb_id"] or r["away_qb_id"]]
         if known:
             store.put("gameday", pl.concat([gameday, pl.DataFrame(known, schema=gameday.schema)]))
     return out

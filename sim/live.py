@@ -120,13 +120,16 @@ def build_store():
     ids = IdMap(nflverse.read("players"), nflverse.read("rosters", season)).espn
     fresh = live.fresh_news()
     sheets, dropped = live.confirmed(live.sheets(soon["espn"].to_list()), fresh)
+    listed = ROOT / "data" / "props.json"
+    listed = json.loads(listed.read_text(encoding="utf-8")) if listed.exists() else {}
+    homes = {g["espn"]: (g["home_team"], g["away_team"]) for g in soon.iter_rows(named=True)}
+    sheets = live.with_passers(sheets, live.listed_passers(listed, list(sheets)), homes, fresh)
     found = live.add_sheets(store, sheets, ids, at)
     saved = {**live.read_news(DATA / "injuries"), **(fresh or {})}
     live.keep_news(store, saved, ids)
     news = live.add_news(store, saved, ids, at)
-    listed = ROOT / "data" / "props.json"
     week = store.table("schedule").filter((pl.col("kickoff") > at) & (pl.col("kickoff") < at + plan.AHEAD + timedelta(days=1)) & ~pl.col("game_id").is_in(list(found)))
-    lost = live.add_passers(store, live.listed_passers(json.loads(listed.read_text(encoding="utf-8")) if listed.exists() else {}, week["espn"].to_list()), ids, at)
+    lost = live.add_passers(store, live.listed_passers(listed, week["espn"].to_list()), ids, at)
     store.save()
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     # The exporter reads this for the versions in each game file.

@@ -368,6 +368,20 @@ def test_a_player_is_out_only_if_the_injury_page_agrees(monkeypatch):
     assert inputs.fresh_news() is None
 
 
+def test_last_weeks_list_does_not_overrule_the_injury_page_or_the_listed_passer():
+    """2026-12-27, 90 minutes before kickoff: two Falcons who were ruled out stood as dressed, and last week's quarterback as the starter."""
+    sheet = {"9": {"home": {"out": ["jones", "zac"], "in": ["dalton", "london", "pitts"], "qb": "dalton"}, "away": {"out": ["x"], "in": ["slovis", "y"], "qb": "slovis"}}}
+    news = {p: ("Out", "", None) for p in ("london", "slovis", "x")} | {"jones": ("Active", "", None)}
+    kept, _ = inputs.confirmed(sheet, news)
+    assert kept["9"]["home"]["in"] == ["dalton", "pitts"] and kept["9"]["away"] == {"out": ["x"], "in": ["y"], "qb": None}
+    homes, listed = {"9": ("ATL", "ARI")}, {"9": {"ATL": ("jones", "Jones"), "ARI": ("beck", "Beck"), "TB": ("z", "Z")}}
+    got = inputs.with_passers(kept, listed, homes, news)["9"]
+    assert got["home"] == {"out": [], "in": ["dalton", "pitts", "jones"], "qb": "jones"} and got["away"]["qb"] == "beck"
+    # A listed passer who was ruled out since does not start.
+    assert inputs.with_passers(kept, {"9": {"ATL": ("london", "L")}}, homes, news) == kept
+    assert inputs.with_passers(kept, {}, homes, None) == kept
+
+
 def test_inactives_and_starters_reach_the_projection_only_once_seen(store):
     from sim.models.usage import player_games
     early, at, games = without_week(store, 2025, 10)
