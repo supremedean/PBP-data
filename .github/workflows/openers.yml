@@ -1,0 +1,40 @@
+name: Our opening lines
+
+# Our own spread, total, moneyline and props, saved before the books open theirs, then what each book opened and closed at (openers/README.md).
+# It reads the `prices` branch and keeps its files on the `openers` branch, so main isn't touched. It needs no secret and asks no paid service.
+# To stop it at once, set the repository variable OPENERS to "false".
+
+on:
+  schedule:
+    # A start looks every 5 minutes for hours. The others wait their turn, so a lost start costs little.
+    - cron: '14,44 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    if: vars.OPENERS != 'false'
+    runs-on: ubuntu-latest
+    # GitHub ends any job at 360 minutes.
+    timeout-minutes: 350
+    concurrency:
+      group: openers
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: sim/requirements.txt
+      - run: pip install -r sim/requirements.txt
+      - name: Save our lines, and watch the books
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          python -m openers.run --out "$RUNNER_TEMP/openers" --branch openers --minutes 320
