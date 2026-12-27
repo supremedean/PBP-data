@@ -69,6 +69,12 @@ def test_the_saved_prices_at_the_start_decide(db, matcher):  # noqa: F811
     assert closing.score(db, {**bet, "player": "20"})["why"] == "no prices"
 
 
+def test_a_player_saved_without_an_id_is_found_by_name(db, matcher):  # noqa: F811
+    odds.record(db, look(START - 300, [pts(-110, 9.5, "Nick Nameonly", s, b) for b in BOOKS for s in ("over", "under")], books=BOOKS), matcher)
+    bet = {"league": "nba", "game": "1", "player": "77", "stat": "PTS", "side": "over", "line": 9.5, "price": 100}
+    assert closing.score(db, bet)["why"] == "no prices" and closing.score(db, {**bet, "name": "Nick Nameonly"})["ok"]
+
+
 def test_a_day_is_written_once_all_its_games_are_an_hour_old(tmp_path):
     from oddsdb import match as matching
 

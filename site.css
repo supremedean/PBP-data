@@ -408,5 +408,5 @@
  #explorerView #gameFilters .field{gap:2px}
  #explorerView .logPlay{padding-top:5px;padding-bottom:5px}
  #explorerView .logPlay .pFoot{margin-top:0;gap:4px 10px}
- #explorerView .logPlay .pFoot .textBtn{min-height:22px;padding-block:0}
+ #explorerView .logPlay .pFoot .textBtn{min-height:24px;padding-block:0}
 }

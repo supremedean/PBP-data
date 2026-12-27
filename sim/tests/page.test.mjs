@@ -403,6 +403,14 @@ test("game prices: best per side at the usual line, and nothing without a game k
   assert.equal(P.bookLinesHtml({ ...costs, game: undefined }, "AWY", "HOM"), "");
 });
 
+test("game prices: DraftKings' line leads, even when more books have another", () => {
+  const costs = { v: 1, at: "2026-12-27T11:00:00Z", kickoff: "2026-12-27T18:00:00Z", books: { draftkings: "DraftKings", a: "Book A", b: "Book B" }, players: {}, game: { TOTAL: [["draftkings", 40.5, -116, -103], ["a", 41, -105, -115], ["b", 41, -110, -110]] } };
+  const h = P.bookLinesHtml(costs, "AWY", "HOM");
+  assert.match(h, /O 40\.5<\/b> <span>−116<\/span><small>DraftKings/);
+  assert.doesNotMatch(h, /O 41/);
+  assert.match(h, /DraftKings' line\./);
+});
+
 test("sim against the line: the leaned side, the best price and the odds difference", () => {
   const stat = { mean: 66, q: [30, 45, 66, 80, 100], from: 0, n: [], line: { value: 58.5, over: .56, push: 0, raw: .62, price: null } };
   const x = { ...stat, n: [44, 56], from: 58 };   // 56% over 58.5

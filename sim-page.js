@@ -732,7 +732,8 @@ const SimPage = (() => {
   function bookLinesHtml(costs, away, home) {
     const g = costs?.game; if (!g) return "";
     const rows = k => (g[k] || []).map(([book, line, over, under]) => ({ book: bookName(costs, book), line, over, under }));
-    const main = l => l.length ? l.reduce((a, r) => l.filter(x => x.line === r.line).length > l.filter(x => x.line === a).length ? r.line : a, l[0].line) : null;
+    // DraftKings' line, the one the game lists and our simulation use; without it, the line most books have.
+    const main = l => l.length ? l.find(r => r.book === "DraftKings")?.line ?? l.reduce((a, r) => l.filter(x => x.line === r.line).length > l.filter(x => x.line === a).length ? r.line : a, l[0].line) : null;
     const signedLine = v => v === 0 ? "pick" : (v > 0 ? "+" : "−") + Math.abs(v), spread = rows("SPREAD"), ml = rows("ML"), total = rows("TOTAL"), s = main(spread), t = main(total);
     const bets = [spread.length && [`${away} ${signedLine(-s)}`, bestAt(spread, s, "under"), "under"], spread.length && [`${home} ${signedLine(s)}`, bestAt(spread, s, "over"), "over"], ml.length && [`${away} moneyline`, bestAt(ml, null, "under"), "under"], ml.length && [`${home} moneyline`, bestAt(ml, null, "over"), "over"], total.length && [`Over ${t}`, bestAt(total, t, "over"), "over"], total.length && [`Under ${t}`, bestAt(total, t, "under"), "under"]].filter(b => b && b[1]);
     if (!bets.length) return "";
@@ -742,7 +743,7 @@ const SimPage = (() => {
     const row = (team, side, at, ou) => { const sp = top(spread, s, side), win = top(ml, null, side), tot = top(total, t, ou); return `<tr><th scope="row">${esc(team)}</th>${cell(sp, sp?.[side], sp && signedLine(at))}${cell(win, win?.[side])}${cell(tot, tot?.[ou], tot && `${ou === "over" ? "O" : "U"} ${t}`)}</tr>`; };
     return `<h2>Game odds</h2><table class="smNight smLines smBoard"><thead><tr><th scope="col">Best price</th><th scope="col">Spread</th><th scope="col">Moneyline</th><th scope="col">Total</th></tr></thead><tbody>${row(away, "under", -s, "over")}${row(home, "over", s, "under")}</tbody></table>
     <details class="smBooksAll"><summary>Every book</summary><table class="smNight smLines"><thead><tr><th scope="col">Book</th><th scope="col">${esc(home)} spread</th><th scope="col">Total</th><th scope="col">${esc(away)} / ${esc(home)} ML</th></tr></thead><tbody>${books.map(b => `<tr><th scope="row">${esc(b)}</th>${at(spread, b, r => `${signedLine(r.line)}<small>${price(r.over)}</small>`)}${at(total, b, r => `${r.line}<small>${price(r.over)} / ${price(r.under)}</small>`)}${at(ml, b, r => `${price(r.under)}<small>${price(r.over)}</small>`)}</tr>`).join("")}</tbody></table></details>
-    <p class="smNote">The best price at any book for the line shown. Read ${esc(when(costs.at))}, so check the book before you bet.</p>`;
+    <p class="smNote">The best price at any book for ${[...spread, ...total].some(r => r.book === "DraftKings") ? "DraftKings' line. Other books' lines are under Every book" : "the line shown"}. Read ${esc(when(costs.at))}, so check the book before you bet.</p>`;
   }
   // NFL: who scores, with the best price at any book. Empty without a price file.
   function scorersHtml(d, costs) {

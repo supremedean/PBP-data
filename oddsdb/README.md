@@ -37,7 +37,7 @@ This file covers the pipeline, storage and operations. [SOURCES.md](SOURCES.md) 
 - **Gone is recorded.** A selection we asked for and didn't get back is marked gone. A failed request marks nothing.
 - **First seen is not opening, and last seen is not closing.** Both are named for what they are. A verified opening or closing price has to come from a source that says so, and would need its own column.
 - **No future data.** `board(ref, at)` uses only what had been read by `at`. Use it for every backtest. Two things in it are today's knowledge: the start time and who a name was matched to.
-- **No guesses.** An unknown market, book, side or price becomes a row in `issue`. A player is matched only when the name is unique in the two teams. Otherwise the prices are kept and the name waits in `match.review`.
+- **No guesses.** An unknown market, book, side or price becomes a row in `issue`. A player is matched only when the name is unique in the two teams, or when the last name is and one first name is the start of the other (Cam for Cameron). Otherwise the prices are kept and the name waits in `match.review`.
 - **Computed, not stored:** decimal odds and implied chance (the `observation` view), no-vig chance (`probability.fair_board`, which needs both sides from one look).
 
 ## Tables

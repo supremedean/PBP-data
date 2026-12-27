@@ -1,9 +1,12 @@
 """Ties a source's games and players to ours, using only the site's own files.
 
-Games: the same two teams within 12 hours. Players: one, and only one, player of those two teams with that name. Anything else stays
+Games: the same two teams within 12 hours. Players: one, and only one, player of those two teams with that name. When nobody has it, a short
+first name counts (Cam for Cameron) if the last name is the same and only one of their players fits. Anything else stays
 unmatched, keeps its prices, and waits in the review list; `resolve` settles it by hand. Nothing is ever given to a player on a guess.
 """
 import json
+import re
+import unicodedata
 from pathlib import Path
 
 from sim.ingest.ids import normalize
@@ -12,8 +15,19 @@ from sim.timeutil import utc
 ROOT = Path(__file__).resolve().parents[1]
 NEAR = 12 * 3600
 # Names a source writes that the rosters don't. Add one only after checking who it is.
-ALIASES = {}
+ALIASES = {("nba", "Airious Bailey"): "Ace Bailey"}
 TEAMS = {"Los Angeles Clippers": "LA Clippers"}  # a source's name to the site's
+
+
+def first_last(name):
+    words = unicodedata.normalize("NFKD", re.sub(r"\b(Jr|Sr|II|III|IV|V)\b\.?", "", name)).encode("ascii", "ignore").decode().lower().split()
+    clean = [w for x in words if (w := re.sub("[^a-z]", "", x))]
+    return (clean[0], "".join(clean[1:])) if len(clean) > 1 else (None, None)
+
+
+def short(a, b):
+    """Whether two (first, last) names differ only by a shorter first name of three letters or more."""
+    return bool(a[0] and b[0]) and a[1] == b[1] and min(len(a[0]), len(b[0])) >= 3 and (a[0].startswith(b[0]) or b[0].startswith(a[0]))
 
 
 def season_of(league, start_at):
@@ -61,10 +75,11 @@ class Matcher:
                              (lg, season_of(lg, start), espn, h, a, start, state.replace("STATUS_", "").lower())).fetchone()[0]
             self.events.setdefault((lg, normalize(home), normalize(away)), []).append((start, row))
             self.teams[row] = (h, a)
-        self.names = {}
+        self.names, self.parts = {}, {}
         for (lg, team), people in players.items():
             for espn, name in people:
                 self.names.setdefault((lg, team, normalize(name)), []).append((espn, name))
+                self.parts.setdefault((lg, team), {})[normalize(name)] = first_last(name)
 
     def event(self, league, home, away, start_at):
         home, away = TEAMS.get(home, home), TEAMS.get(away, away)
@@ -76,6 +91,11 @@ class Matcher:
         e = self.db.execute("SELECT league, home, away FROM event WHERE id=?", (event_id,)).fetchone()
         alias = ALIASES.get((e["league"], name))
         folded, found = normalize(alias or name), {}
+        if not any((e["league"], team, folded) in self.names for team in (e["home"], e["away"])):
+            wanted = first_last(name)
+            close = {key for team in (e["home"], e["away"]) for key, parts in self.parts.get((e["league"], team), {}).items() if short(wanted, parts)}
+            if len(close) == 1:
+                folded = alias = close.pop()
         for team in (e["home"], e["away"]):
             people = self.names.get((e["league"], team, folded), [])
             ids = {espn for espn, _ in people if espn}

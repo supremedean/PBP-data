@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from pricerun.combine import SHAPES, YES, Board, average, odds, solve, split
+from sim.ingest.ids import normalize
 from sim.timeutil import iso, utc
 
 from . import db as saved
@@ -26,7 +27,7 @@ PRICES = """SELECT b.key AS book, s.id, s.side, t.line, t.price, t.status, t.see
     FROM selection s JOIN raw_market w ON w.id = s.raw_market_id JOIN market m ON m.id = w.market_id JOIN book b ON b.id = s.book_id
     JOIN player_ref n ON n.id = s.player_ref_id JOIN player p ON p.id = n.player_id
     JOIN tick t ON t.selection_id = s.id AND t.seen_at = (SELECT max(seen_at) FROM tick WHERE selection_id = s.id AND seen_at < ?)
-    WHERE s.event_ref_id = ? AND p.espn_id = ? AND m.key = ? AND w.period = 'game' AND w.alternate = 0 AND s.side IN ('over', 'under')"""
+    WHERE s.event_ref_id = ? AND (p.espn_id = ? OR p.espn_id IS NULL AND p.folded = ?) AND m.key = ? AND w.period = 'game' AND w.alternate = 0 AND s.side IN ('over', 'under')"""
 
 
 def close(league, stat, rows, line, side, price, read_at, kickoff):
@@ -69,26 +70,26 @@ def iso_of(at):
     return iso(datetime.fromtimestamp(at, timezone.utc))
 
 
-def last_prices(db, ref, start, player, stat):
+def last_prices(db, ref, start, player, stat, name=None):
     """([[book, line, over price, under price]], read at) as they stood just before the start, or ([], None) without a good look.
 
-    Only books still offering both sides at one line count: an offer taken down before the start is no longer a price.
+    Some players were saved before their ESPN id was known, so `name` finds those. Only books still offering both sides at one line count: an offer taken down before the start is no longer a price.
     """
     looked = db.execute("SELECT max(at) FROM poll WHERE event_ref_id = ? AND ok = 1 AND at < ?", (ref, start)).fetchone()[0]
     if looked is None:
         return [], None
     offers = {}
-    for r in db.execute(PRICES, (start, ref, player, stat)):
+    for r in db.execute(PRICES, (start, ref, player, normalize(name or ""), stat)):
         if r["status"] == saved.OPEN and r["price"] is not None and r["line"] is not None:
             offers.setdefault(r["book"], {}).setdefault(r["line"] / 100, {})[r["side"]] = r["price"]
     return [[b, line, o["over"], o["under"]] for b, lines in sorted(offers.items()) for line, o in lines.items() if len(lines) == 1 and len(o) == 2], looked
 
 
 def score(db, bet):
-    """`close` for one bet from the saved prices. bet: league, game and player (ESPN ids), stat, side, line, price."""
+    """`close` for one bet from the saved prices. bet: league, game and player (ESPN ids), stat, side, line, price, and `name` if known."""
     row = db.execute("""SELECT r.id, e.start_at FROM event_ref r JOIN event e ON e.id = r.event_id WHERE e.league = ? AND e.espn_id = ?
         ORDER BY (SELECT count(*) FROM selection s WHERE s.event_ref_id = r.id) DESC""", (bet["league"], str(bet["game"]))).fetchone()
-    rows, at = last_prices(db, row[0], row[1], str(bet["player"]), bet["stat"]) if row else ([], None)
+    rows, at = last_prices(db, row[0], row[1], str(bet["player"]), bet["stat"], bet.get("name")) if row else ([], None)
     if at is None:
         return None
     return close(bet["league"], bet["stat"], rows, bet["line"], bet["side"], bet["price"], at, row[1])
@@ -96,7 +97,7 @@ def score(db, bet):
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="python -m oddsdb.closing", description=__doc__.splitlines()[0])
-    p.add_argument("bets", type=Path, help="one bet a line, as JSON: league, game, player, stat, side, line, price")
+    p.add_argument("bets", type=Path, help="one bet a line, as JSON: league, game, player, stat, side, line, price, and name if known")
     p.add_argument("--home", type=Path, default=saved.DEFAULT)
     a = p.parse_args(argv)
     db = saved.connect(a.home / "odds.db", create=False)

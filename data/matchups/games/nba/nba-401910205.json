@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910205","kickoff":"2026-12-28T02:00:00Z","as_of":"2026-12-27T03:07:00Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910205","kickoff":"2026-12-28T02:00:00Z","as_of":"2026-12-27T06:03:11Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["1966","LeBron James","away","F","BLK",24,-0.1002,0.62,0.56,"High",1],
 ["4431678","Tyrese Maxey","away","G","BLK",24,-0.1002,0.6,0.54,"High",1],
 ["4870562","Dominick Barlow","away","F","BLK",24,-0.1002,0.7,0.63,"High",0.986],
