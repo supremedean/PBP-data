@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910197","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T14:00:27Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910197","kickoff":"2026-12-27T23:00:00Z","as_of":"2026-12-27T15:00:25Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3064482","Bobby Portis","home","F","REB",7,-0.0574,4.98,4.69,"High",0.984],
 ["4997528","Nikola Jovic","home","F","REB",7,-0.0569,3.02,2.85,"High",0.944],
 ["3032977","Giannis Antetokounmpo","home","F","REB",7,-0.0568,10.34,9.75,"High",1],
