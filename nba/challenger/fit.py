@@ -11,7 +11,9 @@ from pathlib import Path
 import lightgbm as lgb
 import numpy as np
 import polars as pl
-from scipy.optimize import minimize_scalar
+import pickle
+
+from scipy.optimize import minimize, minimize_scalar
 from scipy.stats import nbinom
 
 from .build import OUT
@@ -20,7 +22,7 @@ PROPS = {"PTS": ("PTS",), "REB": ("REB",), "AST": ("AST",), "3PM": ("3PM",), "ST
          "PRA": ("PTS", "REB", "AST"), "P+R": ("PTS", "REB"), "P+A": ("PTS", "AST"), "R+A": ("REB", "AST")}
 TOP = 80
 Q = np.arange(.05, 1, .1)  # ten equal slices of the minutes distribution
-SKIP = {"game_id", "tip", "season", "team_id", "side", "player", "name", "minutes", "first"} | {"y_" + s for s in OUT}
+SKIP = {"game_id", "tip", "season", "team_id", "side", "player", "name", "minutes", "first", "starters_above"} | {"y_" + s for s in OUT}
 BASE = dict(learning_rate=.04, num_leaves=31, min_data_in_leaf=150, feature_fraction=.7, bagging_fraction=.8, bagging_freq=1, lambda_l2=5., verbose=-1, num_threads=4, seed=3)
 
 
@@ -47,11 +49,17 @@ def scale(d, m, play, target):
     return np.clip(m * target / np.maximum(s, 1), .5, 44)
 
 
-def pmf(mu, theta):
+def theta(mu, ab):
+    """How tightly counts sit around their mean; it may change with the size of the mean."""
+    return np.exp(ab[0]) * np.maximum(mu.mean(1, keepdims=True) / 10, .005) ** ab[1]
+
+
+def pmf(mu, ab):
     """Chance of 0..TOP for mean `mu` [rows, slices], averaged over the minutes slices."""
     k = np.arange(TOP + 1)[None, None, :]
-    mu = np.maximum(mu, 1e-6)[..., None]
-    return nbinom.pmf(k, theta, theta / (theta + mu)).mean(1)
+    mu = np.maximum(mu, 1e-6)
+    th = theta(mu, ab)[..., None]
+    return nbinom.pmf(k, th, th / (th + mu[..., None])).mean(1)
 
 
 class Model:
@@ -67,6 +75,7 @@ class Model:
             if va is not None:
                 b = train(Xa, ya, params, 0, init, (Xv[vsel], yv, initv))
                 s[name] = int(b.best_iteration * 1.1)
+                print(name, s[name], flush=True)
                 return b
             return train(Xa, ya, params, s[name], init)
 
@@ -134,12 +143,14 @@ class Model:
                 return (mu - y[ok] * np.log(mu)).sum()
             s["grow_" + st] = float(minimize_scalar(loss, bounds=(.3, 1.6), method="bounded").x)
         for prop, parts in PROPS.items():
-            y = np.minimum(sum(va["y_" + st].to_numpy() for st in parts), TOP).astype(int)[on]
-            mu = sum(self.means(m2, M, rate, st) for st in parts)[on]
+            use = on & (m2 >= 10)  # the players props are offered on
+            y = np.minimum(sum(va["y_" + st].to_numpy() for st in parts), TOP).astype(int)[use]
+            mu = np.maximum(sum(self.means(m2, M, rate, st) for st in parts)[use], 1e-6)
 
-            def loss(lt):
-                return -np.log(np.maximum(pmf(mu, np.exp(lt))[np.arange(len(y)), y], 1e-12)).sum()
-            s["theta_" + prop] = float(np.exp(minimize_scalar(loss, bounds=(0., 7.), method="bounded").x))
+            def loss(ab):
+                th = theta(mu, ab)
+                return -np.log(np.maximum(nbinom.pmf(y[:, None], th, th / (th + mu)).mean(1), 1e-12)).sum()
+            s["theta_" + prop] = [float(v) for v in minimize(loss, [2.5, 1.], method="Nelder-Mead", options={"xatol": .01, "fatol": .5, "initial_simplex": [[2.5, 1.], [3., 1.], [2.5, 1.5]]}).x]
 
     def predict(self, d):
         play, m, qs, rate = self.raw(d)
@@ -160,12 +171,18 @@ if __name__ == "__main__":
     for lineups in (False, True):
         tag = "_lineups" if lineups else ""
         file = out / f"settings{tag}.json"
-        if mode == "dev":
+        if mode == "retune":  # the tuning step again, on models already fitted
+            model, va = pickle.load(open(out / f"model{tag}.pkl", "rb")), d.filter(pl.col("season") == 2026)
+            model.tune(va)
+            file.write_text(json.dumps(model.s, indent=1))
+            test = 2026
+        elif mode == "dev":
             model = Model().fit(d.filter(pl.col("season") <= 2025), d.filter(pl.col("season") == 2026), lineups)
             file.write_text(json.dumps(model.s, indent=1))
+            pickle.dump(model, open(out / f"model{tag}.pkl", "wb"))
             test = 2026
         else:
             model = Model().fit(d.filter(pl.col("season") <= 2026), None, lineups, json.loads(file.read_text()))
             test = 2027
         model.predict(d.filter(pl.col("season") == test)).write_parquet(out / f"pred_{test}{tag}.parquet")
-        print(mode, tag, json.dumps({k: round(v, 3) if isinstance(v, float) else v for k, v in model.s.items()}), flush=True)
+        print(mode, tag, json.dumps({k: v for k, v in model.s.items()}), flush=True)
