@@ -209,7 +209,7 @@ for (const [name, broken, says] of fails) for (const view of ["game", "team", "p
 // Soccer, under the day's matches, and the Info tab of a game just played.
 for (const width of [390, 1280]) {
   const spot = pick("nba"), { page, context } = await open(spot, { width });
-  await page.click(width < 761 ? "#phoneTabs [data-go=scores]" : "#phoneTabs [data-go=scores]");
+  await page.click(width < 761 ? "#phoneTabs [data-go=games]" : "#phoneTabs [data-go=games]");
   await page.click("#scoresBar [data-league-tab=soccer]");
   await settle(page); await fits(page, "soccer");
   assert.match(await text(page), /News & Updates/);

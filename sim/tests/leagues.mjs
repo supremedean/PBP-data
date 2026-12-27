@@ -10,7 +10,7 @@ for (const width of [1280, 390]) {
     await page.goto("about:blank"); await page.goto(url + "#" + from);
     await page.evaluate(lg => { state.league = lg; }, lg); // the league that was selected before this page was opened
     if (from.startsWith("sim")) await page.waitForSelector("#simView [data-game]");
-    await page.click("#phoneTabs [data-go=scores]"); await page.click(`#scoresBar [data-league-tab=${lg}]`);
+    await page.click("#phoneTabs [data-go=games]"); await page.click(`#scoresBar [data-league-tab=${lg}]`);
     assert.deepEqual(await page.evaluate(() => [state.view, state.league, simView.classList.contains("hidden")]), ["scoreboard", lg, true], `${width}px, ${lg} from ${from}`);
   }
   await page.close();
