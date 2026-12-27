@@ -7,9 +7,11 @@ Each league has a module here with
                                         A prop can say so for itself with early: true
     results(pages) -> {(game, player id or "", stat): actual or "void"}   finished games; margin (home minus away) and total under "" and SPREAD, TOTAL, ML
     kickoffs(pages) -> {game: time}     optional, when start times can change
+    rework(now, pages) -> [page]        optional: games to make again because of major news, as `make` gives them, each with `why`, a list of
+                                        {player, name, team, from, to, seen, by, url}. `pages` are saved games no book has posted yet
     GRADE_EVERY                         optional, seconds between calls of `results`
 
-and this file does the rest: it saves a line of ours once and never changes it, writes down what each book opened and closed at (lines.py), and
+and this file does the rest: it saves a line of ours once, lets only major news replace it and only until a book has the game up, writes down what each book opened and closed at (lines.py), and
 grades (record.py). Files, on a branch of their own: <league>/index.json, <league>/games/<game>.json, <league>/record.json,
 <league>/top.json,
 <league>/bets/<month>.json. The simulators read none of it.
@@ -31,7 +33,7 @@ from pricerun.combine import SHAPES
 from sim.timeutil import iso, utc
 
 from . import record
-from .lines import TRUST, look
+from .lines import TRUST, look, usable
 
 LEAGUES = tuple(x for x in ("nba", "nfl") if (Path(__file__).parent / f"{x}.py").exists())
 SCHEMA = 1
@@ -76,6 +78,8 @@ def merge(old, page):
     ours = page["ours"]
     row = lambda x: {k: x[k] for k in ("player", "name", "team", "stat", *FIXED) if k in x} | {"books": {}, "open": None, "close": None, "bet": None}
     new = old or {"schema": SCHEMA, **{k: page[k] for k in ("league", "game", "espn", "season", "week", "kickoff", "home", "away")}, "trust": TRUST.get(page["league"], {}), "ours": {"at": None, "props_at": None}, "market": {}, "props": []}
+    if ours.get("who") and "who" not in new["ours"]:
+        new["ours"]["who"] = ours["who"]
     if ours.get("market") and not new["market"]:
         new["ours"] |= {"at": ours["at"], "model": ours.get("model"), "early": bool(ours.get("early"))}
         new["market"] = {k: row(v) for k, v in ours["market"].items() if v}
@@ -83,6 +87,49 @@ def merge(old, page):
         new["ours"] |= {"props_at": ours.get("props_at") or ours["at"], "props_model": ours.get("model"), "props_early": bool(ours.get("props_early", ours.get("early")))}
         new["props"] = [row(v) for v in ours["props"]]
     return new
+
+
+def posted(page, prices):
+    """Whether any book has anything on the game, in what we saved or in the newest prices, however old."""
+    sold = lambda stats: any(usable(rows, stat) for stat, rows in stats.items())
+    return any(r["books"] for _, _, r in record.rows(page)) or bool(prices) and (sold(prices.get("game", {})) or any(map(sold, prices.get("players", {}).values())))
+
+
+def on_sale(page, file):
+    """`posted` with the newest price file. One that can't be read counts as a book being up, because then nothing may change."""
+    try:
+        return posted(page, json.loads(file.read_text(encoding="utf-8")) if file.exists() else None)
+    except (AttributeError, TypeError, ValueError):
+        return True
+
+
+def newest(ours):
+    return max(stamp(x) for x in (ours["at"], ours["props_at"]) if x)
+
+
+def rework(page, fresh):
+    """Replaces our lines with ones that know the news, and keeps the old ones in `versions`. False when a book was up after all."""
+    ours, new = fresh["ours"], merge(None, fresh)
+    if ours.get("early") or ours.get("props_early") or any(x.get("early") for x in ours.get("props") or []):
+        return False
+    old = {k: page[k] for k in ("ours", "market", "props")}
+    parts = [k for k in ("market", "props") if new[k]]
+    if not parts:
+        return False
+    mine = {"market": ("at", "model", "early"), "props": ("props_at", "props_model", "props_early")}
+    page["ours"] = {**old["ours"], **{k: new["ours"][k] for part in parts for k in mine[part]}, **({"who": new["ours"]["who"]} if "who" in new["ours"] else {})}
+    page |= {k: new[k] for k in parts}
+    brief = lambda rows: {k: [v["line"], v["over"]] for k, v in rows.items()}
+    page.setdefault("versions", []).append(old)
+    page.setdefault("reworked", []).append({"at": ours.get("at") or ours["props_at"], "why": fresh["why"], "before": brief(old["market"]), "after": brief(page["market"])})
+    return True
+
+
+def undo(page, at):
+    """A book turned out to have been up before we reworked, so the lines from before that count again."""
+    while page.get("versions") and at <= newest(page["ours"]):
+        page |= page["versions"].pop()
+        next(x for x in reversed(page["reworked"]) if not x.get("undone"))["undone"] = True
 
 
 def watch(page, prices, now):
@@ -93,17 +140,27 @@ def watch(page, prices, now):
     seen = page.get("looked")
     if seen and at <= stamp(seen):
         return False
+    if page.get("versions") and not posted(page, None) and posted(page, prices):
+        undo(page, at)
+        page["versions"] = page["versions"][:1]          # the first one is followed too, to see whether the news helped
     last = not page.get("closed_at") or stamp(page["kickoff"]) - now <= CLOSE or at - stamp(page["closed_at"]) >= APART
-    changed, shapes, ours = False, SHAPES.get(page["league"], {}), page["ours"]
+    changed, shapes = False, SHAPES.get(page["league"], {})
     never = "9999"        # every line counts as up before ours when `make` saw one already
-    for stat, row in page["market"].items():
-        changed |= look(row, stat, prices.get("game", {}).get(stat, []), prices["at"], never if ours.get("early") else ours["at"], None, last, page["trust"].get("game"))
-    for row in page["props"]:
-        changed |= look(row, row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), prices["at"], never if ours.get("props_early") or row.get("early") else ours["props_at"], shapes.get(row["stat"]), last, page["trust"].get("props"))
+    for lines in (page, *page.get("versions", [])):
+        changed |= _looks(lines, page["trust"], prices, shapes, last, never)
     if changed:
         page["looked"] = prices["at"]
         if last:
             page["closed_at"] = prices["at"]
+    return changed
+
+
+def _looks(page, trust, prices, shapes, last, never):
+    changed, ours = False, page["ours"]
+    for stat, row in page["market"].items():
+        changed |= look(row, stat, prices.get("game", {}).get(stat, []), prices["at"], never if ours.get("early") else ours["at"], None, last, trust.get("game"))
+    for row in page["props"]:
+        changed |= look(row, row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), prices["at"], never if ours.get("props_early") or row.get("early") else ours["props_at"], shapes.get(row["stat"]), last, trust.get("props"))
     return changed
 
 
@@ -113,7 +170,7 @@ def settle(pages, found, now):
     for page in pages:
         if (page["game"], "", "TOTAL") not in found:
             continue
-        for who, stat, row in record.rows(page):
+        for who, stat, row in (x for lines in (page, *page.get("versions", [])) for x in record.rows(lines)):
             row["result"] = found.get((page["game"], who or "", stat), "void")
         page["graded"] = iso(datetime.fromtimestamp(now, timezone.utc))
         done.append(page)
@@ -123,7 +180,7 @@ def settle(pages, found, now):
 def forget(page):
     """Drops each book's own prices. The lines, the fair chances and the price of our bet stay. Returns True when there were any."""
     found = False
-    for _, _, row in record.rows(page):
+    for _, _, row in (x for lines in (page, *page.get("versions", [])) for x in record.rows(lines)):
         for book in row["books"].values():
             for k in ("open", "close"):
                 found |= len(book[k]) > 4
@@ -150,7 +207,7 @@ def push(root, out, branch, message):
 def index(out, league, pages, now):
     keep = [p for p in pages.values() if stamp(p["kickoff"]) > now - LISTED]
     rows = [{"game": p["game"], "espn": p["espn"], "season": p["season"], "week": p["week"], "kickoff": p["kickoff"], "home": p["home"], "away": p["away"], "file": f"games/{p['game']}.json",
-             "ours_at": p["ours"]["at"], "props_at": p["ours"]["props_at"], "props": len(p["props"]), "open": sum(bool(r["open"]) for _, _, r in record.rows(p)), "graded": p.get("graded"),
+             "ours_at": p["ours"]["at"], "props_at": p["ours"]["props_at"], "props": len(p["props"]), "open": sum(bool(r["open"]) for _, _, r in record.rows(p)), "graded": p.get("graded"), "reworked": next((x["at"] for x in reversed(p.get("reworked", [])) if not x.get("undone")), None),
              "lines": {k: [v["line"], v["over"], *(v["open"][1:3] if v["open"] else [None, None]), *(v["close"][1:3] if v["close"] else [None, None])] for k, v in p["market"].items()}}
             for p in sorted(keep, key=lambda p: (p["kickoff"], p["game"]))]
     dump(Path(out) / league / "index.json", {"schema": SCHEMA, "league": league, "games": rows})
@@ -192,6 +249,11 @@ def once(league, module, prices, out, now, results=True):
                     changed.add(page["game"])
             except (KeyError, ValueError, TypeError) as e:      # one bad file must not cost the other games
                 print(f"{page['game']}: {type(e).__name__} {e}", flush=True)
+    if hasattr(module, "rework"):
+        free = [p for p in open_ if stamp(p["kickoff"]) > now and p["market"] and not on_sale(p, Path(prices) / league / f"{p['espn']}.json")]
+        for fresh in attempt(module.rework, [], league, datetime.fromtimestamp(now, timezone.utc), free) if free else []:
+            if rework(pages[fresh["game"]], fresh):
+                changed.add(fresh["game"])
     over = [p for p in open_ if OVER < now - stamp(p["kickoff"]) < GIVE_UP]
     if results and over:
         changed |= {p["game"] for p in settle(over, attempt(module.results, {}, league, over), now)}
@@ -222,7 +284,7 @@ def refresh(root, prices):
         if str(path.relative_to(prices)) not in kept:
             path.unlink()
     _git(root, "fetch", "--depth", "1", "origin", "main")
-    _git(root, "checkout", "FETCH_HEAD", "--", *(f"data/{FOLDERS[x]}" for x in LEAGUES), "data/schedule.js", "data/props.json")
+    _git(root, "checkout", "FETCH_HEAD", "--", *(f"data/{FOLDERS[x]}" for x in LEAGUES), "data/schedule.js", "data/props.json", "data/news")
 
 
 def main(argv=None):

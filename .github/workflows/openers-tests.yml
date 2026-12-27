@@ -2,7 +2,7 @@ name: Our opening lines tests
 
 on:
   pull_request:
-    paths: ['openers/**', 'pricerun/**', 'nba/**', 'oddsdb/publish.py', 'oddsdb/probability.py', '.github/workflows/openers*.yml']
+    paths: ['openers/**', 'pricerun/**', 'nba/**', 'news/changes.py', 'oddsdb/publish.py', 'oddsdb/probability.py', '.github/workflows/openers*.yml']
   workflow_dispatch:
 
 permissions:

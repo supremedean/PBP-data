@@ -164,6 +164,23 @@ def ledger(pages):
     return out
 
 
+def reworked(pages):
+    """Our lines after major news against the ones they replaced, on lines both had. None before the first."""
+    now, before, games = [], [], set()
+    for page in pages:
+        if not page.get("versions"):
+            continue
+        old = {(who, stat): r for who, stat, r in rows(page["versions"][0])}
+        for who, stat, r in rows(page):
+            o = old.get((who, stat))
+            if o and r.get("open") and o.get("open") and not any(b.get("early") for x in (r, o) for b in x["books"].values()):
+                now.append((page["game"], stat, r))
+                before.append((page["game"], stat, o))
+                games.add(page["game"])
+    split = lambda found: {"game": tally([x for x in found if x[1] in GAME]), "props": tally([x for x in found if x[1] not in GAME])}
+    return {"games": len(games), "after": split(now), "before": split(before)} if games else None
+
+
 def build(pages, days=None):
     """record.json of a league. `days` is what pick_top locked."""
     pages, found, early, recent = list(pages), [], 0, []
@@ -184,4 +201,4 @@ def build(pages, days=None):
     recent.sort(key=lambda x: (x["day"], x["bet"][5]), reverse=True)
     return {"schema": 1, "marks": [f"{m:.0%}" for m in MARKS], "early": early, "bet_files": [f"bets/{m}.json" for m in sorted(ledger(pages))], "games": len({g for _, g, _, _ in found}),
             "all": {"game": of(lambda d, s: s in GAME), "props": of(lambda d, s: s not in GAME)}, "stats": {s: of(lambda d, x: x == s) for s in stats},
-            "days": [{"day": k, "game": of(lambda d, s: d == k and s in GAME), "props": of(lambda d, s: d == k and s not in GAME)} for k in dates], "top": top(pages, days or {}), "bets": recent[:RECENT]}
+            "days": [{"day": k, "game": of(lambda d, s: d == k and s in GAME), "props": of(lambda d, s: d == k and s not in GAME)} for k in dates], "top": top(pages, days or {}), "reworked": reworked(pages), "bets": recent[:RECENT]}
