@@ -126,6 +126,7 @@
       <select id="homeLeagueSelect" hidden aria-hidden="true"><option value="all">All</option><option value="nfl">NFL</option><option value="nba">NBA</option><option value="nhl">NHL</option><option value="cfb">CFB</option><option value="cbb">CBB</option><option value="soccer">Soccer</option></select>
       <div id="nightClock"></div>
     </section>
+    <section id="homeChanged" aria-label="What changed" hidden></section>
     <section id="homeBigPlays" aria-label="Today's big plays"></section>
     <section id="homeProps" aria-label="Your tracked props" hidden></section>
     <button type="button" id="homeResearch" class="linkRow"><span><strong>Player props</strong><small>DraftKings lines, hit rates and matchups for upcoming games</small></span></button>
@@ -3030,10 +3031,11 @@ async function openNbaDayGame(meta, opts = {}) {
     const minByQ = computeNbaMinClient(plays, starters, playerTeams, isLive);
     const _safeIsoDate = meta.date || (meta.startUtc ? getEtIsoDate(meta.startUtc) : "") || (opts.league === "cbb" ? state.cbbDate : state.scoreboardDate) || "";
     const sd = formatShortDay(_safeIsoDate);
+    const seasonTz = meta.seasonTz || (meta.startUtc && formatWallClock(meta.startUtc, "auto").tz) || "EST";
     const loaded = {
       id: meta.id,
-      label: `${away.abbr} @ ${home.abbr} — ${sd.md} (${meta.seasonTz})`,
-      seasonTz: meta.seasonTz,
+      label: `${away.abbr} @ ${home.abbr} — ${sd.md} (${seasonTz})`,
+      seasonTz,
       dateGroup: meta.date,
       startUtc: meta.startUtc,
       feedStatus: comp.status?.type || data.header?.status?.type || null,
@@ -3677,7 +3679,7 @@ function drawPreview(){
  ${x.sim&&!started?`<section>${simOdds(x)}</section>`:""}
  <section class="pvWide np" data-news><h2>News &amp; Updates</h2>${teams.map(t=>{const hurt=x.injuries.filter(n=>n.team===t.abbr);return `<h3>${e(t.abbr)} injuries</h3>${hurt.length?`<ul class="pvList">${hurt.slice(0,14).map(n=>`<li><strong>${e(n.name)} ${n.pos?"· "+e(n.pos):""}</strong><span>${e([n.status,n.injury].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>`:`<p class="pvNote">${x.loading?"Checking ESPN…":"Injury report unavailable right now."}</p>`}`}).join("")}</section>
  ${x.firstTd?`<section class="pvWide ftSection">${firstTdSection(x.firstTd,x.sim,started?null:x.costs)}</section>`:""}
- ${chance&&!(x.sim&&!started)?`<section class="pvWide"><h2>To win</h2><div class="pvChance"><span>${e(g.away.abbr)} ${Odds.html(chance.away)}</span><span>${e(g.home.abbr)} ${Odds.html(chance.home)}</span></div><div class="pvBar" aria-hidden="true"><i style="flex:${chance.away};background:${clubColor(g.away.color)}"></i><i style="flex:${chance.home};background:${clubColor(g.home.color)}"></i></div><p class="pvNote">Fair prices before the game, ${chance.from}</p></section>`:""}
+ ${chance&&!(x.sim&&!started)?`<section class="pvWide"><h2>To win</h2><div class="pvChance"><span>${e(g.away.abbr)} ${Odds.html(chance.away)}</span><span>${e(g.home.abbr)} ${Odds.html(chance.home)}</span></div><div class="pvBar" aria-hidden="true"><i style="flex:${chance.away};background:${clubColor(g.away.color)}"></i><i style="flex:${chance.home};background:${homeColor(g)}"></i></div><p class="pvNote">Fair prices before the game, ${chance.from}</p></section>`:""}
  ${trends.length?`<section class="pvWide"><h2>Recent form against today's lines</h2><div class="pvGrid" style="margin:0">${[true,false].map(over=>{const list=trends.filter(t=>t.over===over).filter((t,i,a)=>a.findIndex(o=>o.name===t.name&&o.team===t.team)===i).slice(0,8);return `<div class="pvScroll"><h3>${over?"OVER":"UNDER"}</h3>${list.length?`<table><thead><tr><th>Player</th><th>Line</th><th>Last 5</th></tr></thead><tbody>${list.map(t=>`<tr><td><button type="button" class="pvPlayer" data-team="${t.team===g.away.abbr?0:1}" data-name="${e(t.name)}">${e(t.name)}</button></td><td class="pvLine"><b>${t.line}</b> ${e(t.label)}${trendPrice(x,t,over)}</td><td class="pvHits"><b>${t.hits} of 5</b><small>${t.values.join(", ")}</small></td></tr>`).join("")}</tbody></table>`:`<p class="pvNote">None right now.</p>`}</div>`}).join("")}</div><p class="pvNote">DraftKings lines from ESPN, compared with each player's last five games, newest first. This is past results, not a prediction. Lines move, so check the current number.</p></section>`:""}
  ${x.sim&&!started&&lg==="nba"?`<section class="pvWide">${SimPage.playersHtml(x.sim)}</section>${SimPage.firstsHtml(x.sim,x.costs)?`<section class="pvWide">${SimPage.firstsHtml(x.sim,x.costs)}</section>`:""}`:""}
  ${x.sim&&x.costs&&!x.firstTd&&!started&&lg==="nfl"&&SimPage.scorersHtml(x.sim,x.costs)?`<section class="pvWide">${SimPage.scorersHtml(x.sim,x.costs)}</section>`:""}
@@ -6482,6 +6484,12 @@ function renderHomeSection(el, title, isoDate, items, expanded, expandKey) {
 // Reads straight down: live games, then what's coming up, then what's finished.
 let nightItems=[],nightCounts=[],nightDate="",nightOpen=false;
 const clubColor=c=>/^#[0-9a-f]{3,8}$/i.test(c||"")?c:"#8aa0a8";
+// The home team's color on a two-color bar. When it is too close to the visitor's to tell apart, the text color stands in.
+function homeColor(g){
+ const a=clubColor(g.away.color),h=clubColor(g.home.color),rgb=c=>c.length>6?[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)):null,x=rgb(a),y=rgb(h);
+ return x&&y&&Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])<80?"var(--ink)":h;
+}
+const redrawNight=()=>{if(state.view==="home")drawNight();};
 function drawNight(){
  const root=document.getElementById("nightClock"),now=Date.now();
  if(!root||!nightDate)return;
@@ -6495,12 +6503,14 @@ function drawNight(){
  const LIMIT=10,off=g=>/POSTPONED|CANCEL|ABANDONED/.test(g.statusName||""),at=g=>Date.parse(g.startUtc)||0;
  const all=nightItems.map(({lg,g})=>({lg,g,stage:off(g)?2:gameStage(g,lg)})).sort((a,b)=>a.stage-b.stage||at(a.g)-at(b.g)),rows=nightOpen?all:all.slice(0,LIMIT),mixed=new Set(all.map(r=>r.stage)).size>1,soon=all.find(r=>r.stage===1&&!r.g.timeTbd&&at(r.g)>now);
  const until=ms=>{const m=Math.round((ms-now)/60000);return m<1?"Starting now":m<60?`In ${m}m`:m<720?`In ${Math.floor(m/60)}h${m%60?` ${m%60}m`:""}`:"";};
+ // Who was ruled out or came back, and how far the line moved since. It fills in once its script and files are here.
+ const why=({lg,g,stage})=>stage===1&&(lg==="nfl"||lg==="nba")&&globalThis.NewsPage?NewsPage.reason(lg,g.id,g.odds,redrawNight):"";
  const line=g=>{const o=g.odds||{};return [o.details,o.ou>0&&"Total "+o.ou].filter(Boolean);};
  root.innerHTML=rows.map((r,i)=>{
   const {g,lg,stage}=r,fc=formatWallClock(g.startUtc,"auto"),time=g.timeTbd||!at(g)?"TBD":fc.short,[hour,half]=time.split(" "),played=stage!==1&&!off(g),status=off(g)?g.statusText||"Postponed":stage===0?dayStatus({...g,daySport:lg}).replace(/^Live\W*/,"")||"Live":stage===2?(/OT|SO/.test(g.statusText||"")?g.statusText.replace(/^Final\W*/i,"Final, ").replace("(","").replace(")",""):"Final"):r===soon?until(at(g)):"";
   const side=k=>{const t=g[k],o=g[k==="away"?"home":"away"],lost=stage===2&&played&&Number(t.score)<Number(o.score);return `<span class="slTeam${lost?" lost":""}"><i style="background:${clubColor(t.color)}"></i><span class="slName">${escapeHtml(t.name||t.abbr)}</span>${played?`<strong>${escapeHtml(String(t.score??""))}</strong>`:t.record?`<small>${escapeHtml(t.record)}</small>`:""}</span>`;};
   const head=mixed&&(!i||rows[i-1].stage!==stage)?`<h2>${["Live now","Coming up","Finished"][stage]}</h2>`:"";
-  return `${head}<button type="button" class="slGame s${stage}" data-night="${i}" aria-label="${escapeHtml(`${g.away.name} at ${g.home.name}, ${stage===1?(time==="TBD"?"time not set":"starts "+fc.short+" "+fc.tz):played?g.away.score+" to "+g.home.score+", "+status:status}`)}"><span class="slTime"><b>${hour}</b>${half?`<small>${half}</small>`:""}</span><span class="slLeague">${escapeHtml(HOME_LEAGUE_LABEL[lg]||lg.toUpperCase())}</span><span class="slTeams">${side("away")}${side("home")}</span><span class="slInfo">${status?`<b class="${stage===0?"live":""}">${escapeHtml(status)}</b>`:""}${stage===1&&line(g).length?`<span class="slLine">${line(g).map(v=>`<span>${escapeHtml(v)}</span>`).join("")}</span>`:""}</span></button>`;}).join("")+(all.length>LIMIT?`<button type="button" class="nightMore">${nightOpen?"Show fewer games":`Show all ${all.length} games`}</button>`:"");
+  return `${head}<button type="button" class="slGame s${stage}" data-night="${i}" aria-label="${escapeHtml(`${g.away.name} at ${g.home.name}, ${stage===1?(time==="TBD"?"time not set":"starts "+fc.short+" "+fc.tz):played?g.away.score+" to "+g.home.score+", "+status:status}`)}"><span class="slTime"><b>${hour}</b>${half?`<small>${half}</small>`:""}</span><span class="slLeague">${escapeHtml(HOME_LEAGUE_LABEL[lg]||lg.toUpperCase())}</span><span class="slTeams">${side("away")}${side("home")}</span><span class="slInfo">${status?`<b class="${stage===0?"live":""}">${escapeHtml(status)}</b>`:""}${stage===1&&line(g).length?`<span class="slLine">${line(g).map(v=>`<span>${escapeHtml(v)}</span>`).join("")}</span>`:""}</span>${why(r)}</button>`;}).join("")+(all.length>LIMIT?`<button type="button" class="nightMore">${nightOpen?"Show fewer games":`Show all ${all.length} games`}</button>`:"");
  root.onclick=e=>{
   if(e.target.closest(".nightMore")){nightOpen=!nightOpen;drawNight();return;}
   const r=rows[e.target.closest("[data-night]")?.dataset.night];if(!r)return;
@@ -6512,12 +6522,13 @@ document.getElementById("nightLeagues").onclick=e=>{const b=e.target.closest("[d
 // ---------- HOME: TODAY'S BIG PLAYS ----------
 const bigPlayGames=new Map();
 let bigPlaysBusy=false,bigPlaysOpen=false;
+// A game from the day before that has started and not finished.
+function lateGame({g}){return startedGame(g)&&!/FINAL|FULL_TIME|POSTPONED|CANCEL/.test(g.statusName||"")&&Date.now()-Date.parse(g.startUtc)<6*3600000;}
 function bigPlayTargets(){
  const today=getTodayEtIso(),[y,m,d]=today.split("-").map(Number);
  const yesterday=new Date(Date.UTC(y,m-1,d-1,12)).toISOString().slice(0,10);
- const live=g=>!/FINAL|FULL_TIME|POSTPONED|CANCEL/.test(g.statusName||"");
  // Late games keep their place after midnight until they finish.
- return [...collectAllGamesForDate(today),...collectAllGamesForDate(yesterday).filter(({g})=>startedGame(g)&&live(g)&&Date.now()-Date.parse(g.startUtc)<6*3600000)]
+ return [...collectAllGamesForDate(today),...collectAllGamesForDate(yesterday).filter(lateGame)]
   .filter(({lg,g})=>startedGame(g)&&(lg!=="cbb"||g.top25)&&(state.homeLeague==="all"||state.homeLeague===lg));
 }
 // The rules for what counts as big are in alerts.js, which the phone alerts share.
@@ -6622,11 +6633,15 @@ function renderHome() {
   if (sel) sel.value = state.homeLeague;
 
   const filterFn = (it) => state.homeLeague === "all" || it.lg === state.homeLeague;
-  const todayItems = collectAllGamesForDate(nowIso).filter(filterFn);
-  const yestItems = collectAllGamesForDate(yestIso).filter(filterFn);
+  // A game still being played after midnight stays with today's until it ends.
+  const yesterdays = collectAllGamesForDate(yestIso), late = yesterdays.filter(lateGame), todays = [...late, ...collectAllGamesForDate(nowIso)];
+  const todayItems = todays.filter(filterFn);
+  const yestItems = yesterdays.filter(it => !late.includes(it)).filter(filterFn);
 
-  nightItems=todayItems;nightCounts=collectAllGamesForDate(nowIso);nightDate=nowIso;
+  nightItems=todayItems;nightCounts=todays;nightDate=nowIso;
   drawNight();
+  if(!pagesLoaded)pagesReady.then(redrawNight);
+  withPages(()=>globalThis.NewsPage&&NewsPage.whatChanged(document.getElementById("homeChanged"),state.homeLeague==="all"?["nfl","nba"]:[state.homeLeague],(lg,id)=>{const hit=nightCounts.find(x=>x.lg===lg&&String(x.g.id)===id)?.g||pfSchedule(lg).find(g=>String(g.id)===id);if(hit)teamOpenGame(lg,hit);}));
   drawBigPlays();
   refreshBigPlays();
   document.getElementById("homeTodayFold").hidden = !todayItems.length;

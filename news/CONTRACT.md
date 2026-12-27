@@ -11,6 +11,7 @@ a missing player does to his teammates stays in each simulator's own tested mode
 | `news/collect.mjs` | Fetches every league, saves `data/news/`, and starts a simulator when a change matters |
 | `news/changes.py` | What the simulators read: changes as of a moment |
 | `news/effects.py` | The projection before and after a change |
+| `news/clock.mjs`, `news/clock.py` | When the books' lines moved, set beside when we read the news |
 | `news-page.js`, `news-page.css` | The News & Updates section |
 
 No AI is used. ESPN's lists are structured, and rules sort the headlines. `ai` in `usage` is there so that a cost would be seen if that changes.
@@ -53,8 +54,14 @@ Rules that keep bad reads out:
 ## `data/news/log/<lg>-<YYYY-MM>.jsonl`
 Every change, one per line, kept for good and only added to. The NBA openers read it too (`openers/`), so `player`, `name`, `team`, `from`, `to`, `seen`, `by` and `url` keep their names and meaning. A backtest may use a change only from its `seen` time on.
 
+## `data/news/clock/<lg>-<YYYY-MM>.jsonl`, for `nfl` and `nba`
+The news clock. In the three hours before a game the collector looks once a minute at the DraftKings line on ESPN's scoreboard and adds a row when it moved, left or came back:
+`{lg, game: espn id, away, home, start, book, via: "espn", after, seen, from, to, first}`. `from` and `to` are `[home favored by, total]`, or null when no line was shown. The move happened between `after` (the look before) and `seen`. `first` marks the first look of a job, which isn't a move. When no other coming game shows a line either, the feed is at fault and nothing is written. Kept for good and only added to. `LIVE = false` in `clock.mjs` stops it.
+
+`python -m news.clock FOLDER` sets every book's minute prices (the odds database's daily extract, private) beside our log: for each regular who will miss a game, or won't after all, when each book took the game down, moved the line, dropped his props and moved his teammates' props, in minutes before or after our read. `--save` keeps what each book still offered on his teammates at our read, at the rerun and at the last look. That file holds prices and never goes in this repo.
+
 ## `data/news/usage.json`
-`{"days": {"2026-12-26": {"reads", "requests", "failed", "bytes", "ms", "slowest_ms", "commits", "runs_started", "ai": {"calls": 0, "tokens": 0, "usd": 0}}}}`, 30 days.
+`{"days": {"2026-12-26": {"reads", "requests", "failed", "bytes", "ms", "slowest_ms", "commits", "runs_started", "clock_requests", "clock_failed", "ai": {"calls": 0, "tokens": 0, "usd": 0}}}}`, 30 days.
 
 ## When a simulator runs again (`changes.py`)
 A coming game is simulated again, by itself, when all of these hold:
@@ -77,6 +84,12 @@ The page also asks ESPN for headlines when it opens, so those are newer than the
 ```
 `unlined` names teams whose player lines were left out because they were read before the news: both simulators pull a player most of the way to his line, so an old one would undo the change. It ends with the next run that has newer lines. If a game's last run before the start is such a run, that team's props have no line and are not graded. That should be rare, because every run reads the lines again first. The first line of each prop is kept through it. `baseline` is the last projection published before the first change and never changes after that. The game's index row names the file as `updates`. `why` can hold a change without a `url` that the simulator saw at ESPN before the collector did.
 A before and after can also include a move of the betting line or weather, so `line` is there to show it.
+
+## Where the site shows it (`news-page.js`)
+Today reads both `index.json` files and the `updates.json` of games that haven't started or began in the last five hours. Nothing extra is saved for it.
+- **Under a game in the list:** the regulars (24 minutes a game, or about 30 yards) who were ruled out or came back over all its updates, and the line from before the first one when today's differs by a point, or the total by two. Out and back in shows nothing. A line that moved with no news in our files shows nothing either.
+- **What changed:** one entry per update, two days back, newest first, each with its source.
+- **Injuries on a game page** are ordered by usual playing time times how sure the absence is (the simulator file's `snap_share`, `minutes`, `absent[].usual`, `meta.out[].per_game`), quarterbacks first. Three to five show and the rest fold. Without a simulator file they stay ordered by status.
 
 ## `scenarios` in a game file
 For a regular on an injury list whose chance to play is between 5% and 95%: `[{id, name, team, p, players: [[id, name, stat, if he plays, if he sits], ..]}]`, counted from the same simulated games. Nothing is assumed: the simulations already draw him in or out.

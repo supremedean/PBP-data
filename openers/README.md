@@ -7,8 +7,10 @@ The branch is one commit that is replaced each time, because its past would keep
 - `run.py`: the job. Saves a line of ours once (major news can replace it, below), watches the books on the `prices` branch, and grades.
 - `lines.py`: one line of ours and what the books did with it.
 - `record.py`: the daily tracking.
+- `first.py`: the NBA's first basket, tracked apart from the other props.
 - `nba.py` (36 hours before the tip) and `nfl.py` (Tuesdays at 10 am Eastern: props for the week about to start, game lines for the week after, because
   books have the coming week's up by then): where our numbers come from. A league runs once it has a module here.
+- `log.py`: the forward log, three groups of bets fixed before the first one ([LOG.md](LOG.md)).
 - `sample.py`: invented files in the same shape, for building the page.
 
 ## Files, by league
@@ -26,6 +28,7 @@ those is a row:
 | `books` | For each book, `open` and `close`: [read at, line, its fair chance of the over, **our** chance at that line or null, price of the over, price of the under]. Prices are American and are deleted a week after the game; for ML they are home and away. Lines saved in the job's first hour (2026-12-27) have no prices, and a book that prices only one side isn't saved. `early: true` means it was up before ours |
 | `open`, `close` | The first four over all books, then how many there were. `open` is the first time any book had it |
 | `bet` | The one bet at the open: [book, side, line, price, our chance, expected profit per dollar, read at, edge, corrected chance, corrected edge]. The edge is our chance minus the one the price implies (the book's cut left in), as on the rest of the site. The corrected pair is null for lines without a tested correction. Null when ours wasn't first or no side had an expected profit |
+| `worth` | Props with a bet only: what it was worth at the newest look in the last 45 minutes, from `oddsdb/closing.py`: the closing fair chance of our side at our line, the expected profit at our price, and whether enough books were there (`ok`) |
 | `result` | The player's number, the total, or the home margin. "void" when he didn't play |
 
 The difference to sort by is our chance at a book's line minus its fair chance: `open[3] - open[2]`.
@@ -34,6 +37,15 @@ The difference to sort by is our chance at a book's line minus its fair chance: 
 odds: corrected = sigmoid(logit(fair) + trust x (logit(ours) - logit(fair))), with both kept between 0.005 and 0.995. It has `props`, `game` or single stats, which go before `props`; a missing one has no
 tested correction, so show none. NBA props have one (the test is in nba/REPORTS.md), and so do nine NFL stats whose books keep both sides near even (sim/REPORTS.md). NFL catches,
 touchdowns, interceptions, carries and kicking have none, because there the books move the price and we have no past prices to test against. It never changes our lines, the marks or the daily top lists.
+
+**First basket (NBA).** `first` in a game's file lists likely starters: `player`, `name`, `team`, `over` (our chance that he makes the first basket if he starts), `starts` (his chance to start),
+and `books`, `open`, `close`, `bet` and `result` as above, with null for the line and the under price. Books sell only the yes side, so their fair chance comes from their whole list,
+or from a usual cut of 17% when the list has fewer than ten players. `result` is 1, 0, or "void" when he didn't start (books refund that), and it is missing if the plays never came. FanDuel
+and Hard Rock come from the `prices` branch and DraftKings from ESPN. Games saved before 27 December 2026, 05:30 UTC have no `first`.
+
+`record.json` has them as `first_basket`, never inside the prop totals or the top lists; null before the first result. `bets` has totals at an expected profit of 0, 10 and 20% or more: `n`, `void`,
+`won`, `said`, `hit`, `units`, `range`, `moved` and `toward_us` (how often the price of that book then moved our way) and `at_close` (what the bets would earn on average if the closing price, cut
+removed, were right). `books` has the same by book, and `recent` the latest bets. On past prices the bets were about level and only the 20% ones looked promising, so there is no proven edge.
 
 **Major news.** Our lines are made again when major news lands before any book has anything up on the game. The new ones are the opener: `ours`, `market` and `props`
 are always the ones that count. `versions` holds the first ones, whole (`ours`, `market`, `props`), and `reworked` lists each change: `at`, `why` [{player, name, team, from, to,
@@ -57,10 +69,13 @@ and 6% or more, with units and a 95% range that counts a game as one piece of ev
 `top` has the same totals for the day's `10` and `25` biggest player prop edges, and `days` with each list. A list is locked in `top.json` when the first game of
 the day (Eastern) starts, holds one line a player, and is ordered by expected profit at the opening price.
 
-`bets/<month>.json` has every graded bet, voids included, as rows under `columns`; `bet_files` in `record.json` lists the months. The marks of 0, 3 and 6% are expected
+`bets/<month>.json` has every graded bet, voids included, as rows under `columns`; after the first 16 come when the price was read, the model version, the book's fair chance then,
+the closing fair chance and expected profit (props only, null without a good close), and the forward log's group. `bet_files` in `record.json` lists the months. The marks of 0, 3 and 6% are expected
 profit (`gain`), not `edge`.
 
 ## What counts
 
 Only lines the books opened after ours was saved count; `early` counts the others. A book's opener is the first line this job saw, which can be up to
 an hour or two after the book posted it, so a bet "at the open" uses a price that was really there, but maybe not the very first.
+
+Until 27 December 2026 the expected profit on a whole-number line took the chance of a push off twice, so it was too low there and some bets were missed. Bets saved before the fix stay as they were.

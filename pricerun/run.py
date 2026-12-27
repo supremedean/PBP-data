@@ -4,7 +4,9 @@ Reads the current prices from the `prices` branch, works out one fair number for
 main and the site aren't touched. One file per game, <league>/<season>-wk<week>/<game>.json:
 
     {"schema": 1, "league": "nfl", "game": ..., "espn": ..., "season": 2026, "week": 17, "kickoff": ..., "columns": [...],
-     "paired": {"sim_at": ..., "at": ..., "shapes": ..., "rows": [...], "yes": [...]}, "last": {...}}
+     "flagged": [...], "paired": {"sim_at": ..., "at": ..., "shapes": ..., "rows": [...], "yes": [...]}, "last": {...}}
+
+`flagged` is the log FLAGS.md grades: each prop side the first time a save saw it flagged, as FLAGGED columns. It is only added to.
 
 `paired` is the first run on prices read after the simulator's latest run, so the two knew about the same things. `last` is the latest run before
 kickoff. Nothing is written after kickoff. Raw prices are never saved, only the fair numbers and the flags.
@@ -29,6 +31,7 @@ LEAGUES = tuple(k for k in combine.SHAPES if k != "version")
 SCHEMA = 1
 LOOK = 5 * 60              # between looks for new prices
 FRESH = 60 * 60            # older prices are not used
+FLAGGED = ["player", "name", "stat", "book", "side", "line", "chance", "gain", "moved", "at"]
 CLOSE = 3 * 3600           # this near kickoff every new price is kept
 APART = 6 * 3600           # further off, `last` is refreshed this often, because each save is a commit
 AHEAD = 7 * 86400
@@ -70,6 +73,18 @@ def step(old, row, prices, now):
     return ["paired"] * paired + ["last"] * due
 
 
+def log(flagged, rows, at):
+    """The log with this save's new flags added: one for each prop side, its first, at the book offering the most."""
+    out, seen = list(flagged), {(f[0], f[2], f[4]) for f in flagged}
+    for r in rows:
+        x = dict(zip(combine.COLUMNS, r))
+        for book, side, line, chance, gain, moved in x["flags"]:      # biggest gain first
+            if (x["player"], x["stat"], side) not in seen:
+                seen.add((x["player"], x["stat"], side))
+                out.append([x["player"], x["name"], x["stat"], book, side, line, chance, gain, moved, at])
+    return out
+
+
 def write(path, page):
     path.parent.mkdir(parents=True, exist_ok=True)
     head = {k: v for k, v in page.items() if k not in ("paired", "last")}
@@ -101,7 +116,7 @@ def once(site, prices, out, now, leagues=LEAGUES):
                     continue
                 run = {"sim_at": row["as_of"], "at": book["at"], "saved": iso(datetime.fromtimestamp(now, timezone.utc)), "shapes": combine.SHAPES["version"], "yes": yes, "rows": rows}
                 page = {"schema": SCHEMA, "league": league, **{k: row[k] for k in ("game", "espn", "season")}, "week": week(league, row), "kickoff": row["kickoff"], "columns": combine.COLUMNS,
-                        "paired": (old or {}).get("paired"), "last": None, **{k: run for k in todo}}
+                        "flagged": log((old or {}).get("flagged", []), rows, book["at"]), "paired": (old or {}).get("paired"), "last": None, **{k: run for k in todo}}
                 write(path, page)
                 wrote.append(path)
             except (KeyError, ValueError, TypeError, OSError) as e:      # one bad file must not cost the other games their run

@@ -6,7 +6,8 @@ import path from "node:path";
 import http from "node:http";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { due, nap, pressing, write } from "../collect.mjs";
+import { due, nap, pause, pressing, write } from "../collect.mjs";
+import { boards, compare } from "../clock.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), COLLECT = path.join(here, "../collect.mjs");
 const file = name => fs.readFileSync(path.join(here, "fixtures", name), "utf8");
@@ -148,4 +149,38 @@ test("when to commit, how long to sleep, and the size of a file", () => {
   const text = write({ lg: "nfl", updated: "", sources: {}, items: [], players: {}, changes: big });
   assert.ok(Buffer.byteLength(text) <= 290_000);
   assert.equal(JSON.parse(text).changes[0].id, "0");
+});
+
+const lined = (id, home, total, start = "2026-12-26T18:00Z", state = "pre") => ({ id, date: start, status: { type: { state } }, competitions: [{ competitors: [{ homeAway: "home", team: { abbreviation: "H" + id } }, { homeAway: "away", team: { abbreviation: "A" + id } }], odds: home === null ? undefined : [{ provider: { name: "DraftKings" }, spread: home, overUnder: total }] }] });
+
+test("the clock keeps a line's moves and its leaving, each with the look before", () => {
+  const last = {}, look = (min, ...events) => compare("nba", { events }, last, NOW + min * MIN);
+  assert.deepEqual(look(0, lined("1", -7.5, 220), lined("2", 3, 230)).map(r => [r.game, r.from, r.to, r.first, r.after]), [["1", null, [7.5, 220], true, null], ["2", null, [-3, 230], true, null]]);
+  assert.equal(look(1, lined("1", -7.5, 220), lined("2", 3, 230)).length, 0);
+  const [gone] = look(2, lined("1", null), lined("2", 3, 230));
+  assert.deepEqual([gone.game, gone.from, gone.to, gone.after, gone.seen], ["1", [7.5, 220], null, "2026-12-26T16:01:00.000Z", "2026-12-26T16:02:00.000Z"]);
+  assert.deepEqual(look(8, lined("1", -13.5, 214), lined("2", 3, 230)).map(r => [r.from, r.to, r.first]), [[null, [13.5, 214], false]]);
+  // No line anywhere: the feed failed. A started game, and one further off, are left alone.
+  assert.equal(look(9, lined("1", null), lined("2", null)).length, 0);
+  assert.equal(look(10, lined("1", -1, 200, "2026-12-26T18:00Z", "in"), lined("3", -1, 200, "2026-12-27T18:00Z")).length, 0);
+  assert.equal(compare("nba", { message: "no" }, last, NOW).length, 0);
+});
+
+test("the clock asks only for days with a game close, and a fault doesn't stop the wait", async () => {
+  const g = (startUtc, statusName = "STATUS_SCHEDULED") => ({ startUtc, statusName });
+  // A late start in New York belongs to the day before in UTC.
+  const sched = { nfl: { games: [g("2026-12-26T18:00Z"), g("2026-12-26T18:30Z"), g("2026-12-26T23:00Z")] }, nba: { games: [g("2026-12-26T17:00Z", "STATUS_FINAL")] } };
+  assert.deepEqual(boards(sched, NOW), [["nfl", "20261226"]]);
+  assert.deepEqual(boards({ nba: { games: [g("2026-12-27T03:00Z")] } }, Date.parse("2026-12-27T01:00Z")), [["nba", "20261226"]]);
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "clock-")), was = globalThis.fetch, soon = new Date(Date.now() + 36e5).toISOString();
+  try {
+    let body = JSON.stringify({ events: [lined("1", -3, 44, soon)] });
+    globalThis.fetch = async () => ({ ok: true, text: async () => body });
+    const now = { nfl: { games: [g(soon)] } }, last = {};
+    assert.equal(await pause(20, now, last, out), 1);
+    assert.equal(fs.readdirSync(path.join(out, "clock")).length, 1);
+    globalThis.fetch = async () => { throw Error("down"); };
+    assert.equal(await pause(20, now, last, out), 0);
+    body = "";
+  } finally { globalThis.fetch = was; fs.rmSync(out, { recursive: true, force: true }); }
 });

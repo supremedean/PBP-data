@@ -16,12 +16,10 @@ away price, and ML is book, null, home price, away price. A price nobody shows i
 import argparse
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
 import time
-import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -31,11 +29,12 @@ from sim.timeutil import iso, utc
 from . import registry
 from .adapters.common import Error
 from .adapters.propline import PropLine
-from .match import NEAR, ROOT, TEAMS
+from .match import ALIASES, NEAR, ROOT, TEAMS, first_last, short
 
 FOLDERS = {"nfl": "sim", "nba": "sim-nba"}
 YES = ("TD", "FIRST_TD", "FIRST_BASKET", "DOUBLE_DOUBLE")          # shown without the page having a line for them
 SPARE = 60                   # requests left at which this stops for the day. The Mac's collector shares the key, keeps 50 back and slows down by itself
+DAY, DAY_FULL, QUIET_OK = 86400, 1000, 150  # PropLine's requests a day, and so few left that the collector may rightly be waiting
 TIGHT = 200                  # with this few left it reads every half hour, even close to a game
 GAME = ("SPREAD", "TOTAL", "ML")
 AHEAD = 7 * 86400            # games further off have no props
@@ -63,25 +62,19 @@ def further(root, now, near):
             if g["statusName"] == "STATUS_SCHEDULED" and str(g["id"]) not in seen and now < utc(g["startUtc"]).timestamp() < now + 2 * AHEAD]
 
 
-def _first_last(name):
-    words = unicodedata.normalize("NFKD", re.sub(r"\b(Jr|Sr|II|III|IV|V)\b\.?", "", name)).encode("ascii", "ignore").decode().lower().split()
-    clean = [w for x in words if (w := re.sub("[^a-z]", "", x))]
-    return (clean[0], "".join(clean[1:])) if len(clean) > 1 else (None, None)
-
-
 class People:
     """The game's players on the site, found by name. A short first name counts (Cam for Cameron) when only one player fits."""
     def __init__(self, players):
         self.full, self.parts = {}, []
         for p in players:
             self.full.setdefault(normalize(p["name"]), set()).add(p["id"])
-            self.parts.append((*_first_last(p["name"]), p["id"]))
+            self.parts.append((*first_last(p["name"]), p["id"]))
 
     def find(self, name):
         found = self.full.get(normalize(name))
         if not found:
-            first, last = _first_last(name)
-            found = {i for f, l, i in self.parts if first and f and l == last and min(len(f), len(first)) >= 3 and (f.startswith(first) or first.startswith(f))}
+            wanted = first_last(name)
+            found = {i for f, l, i in self.parts if short(wanted, (f, l))}
         return next(iter(found)) if len(found) == 1 else None
 
 
@@ -112,7 +105,7 @@ def game_file(look, row, game):
             continue
         if not q.player:
             continue
-        who = people.find(q.player)
+        who = people.find(ALIASES.get((look.league, q.player), q.player))
         if who is None or known[0] not in shown[who] and known[0] not in YES:
             continue
         line = 0.5 if q.side in ("yes", "no") and known[0] == "TD" else q.line
@@ -130,7 +123,7 @@ def _even(price):
     return price - 100 if price > 0 else price + 100
 
 
-def read(root, out, source, now):
+def read(root, out, source, now, asked=None):
     """Asks once for each league with a coming game and writes its files. Returns (files written, requests left or None, fault).
 
     fault says which league has no prices and why, or is None: its request failed, or a game is close and no file came out of the answer.
@@ -144,6 +137,8 @@ def read(root, out, source, now):
         if not games or left is not None and left <= SPARE:
             continue
         markets = [m for m, (key, period, alternate) in registry.SOURCES[source.name][league].items() if period == "game" and not alternate and (key in GAME or registry.subject_kind(key) == "player")]
+        if asked is not None:
+            asked.append(league)
         try:
             looks, meta = source.odds(league, markets, list(names))
         except Error as e:
@@ -198,11 +193,29 @@ def push(root, out, branch):
     _git(root, "push", "--force", "origin", f"{commit}:refs/heads/{branch}")
 
 
+def others_at(before, left, asked, now, soon=True):
+    """When the Mac's collector, the only other user of the key, was last seen to have asked: the count fell by more than our own `asked`.
+    The run watcher warns when that is long ago. `before` is the last usage.json, or None."""
+    stamp = iso(datetime.fromtimestamp(int(now), timezone.utc))
+    if not soon or not before or "others_at" not in before:     # with no game within a day, the collector may rightly ask little
+        return stamp
+    had = before["left"]
+    if utc(before["at"]).date() != datetime.fromtimestamp(now, timezone.utc).date():
+        if had <= QUIET_OK:                  # it had good reason to be quiet, and may not have started the new day yet
+            return stamp
+        had = DAY_FULL
+    return stamp if had - left > asked else before["others_at"]
+
+
+def usage(out):
+    path = Path(out) / "usage.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
 def spent(out, now):
     """Whether the last run stopped today because few requests were left."""
-    path = Path(out) / "usage.json"
-    usage = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
-    return bool(usage) and utc(usage["at"]).date() == datetime.fromtimestamp(now, timezone.utc).date() and usage["left"] <= SPARE
+    last = usage(out)
+    return bool(last) and utc(last["at"]).date() == datetime.fromtimestamp(now, timezone.utc).date() and last["left"] <= SPARE
 
 
 def pause(root, now):
@@ -231,10 +244,14 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
         return 0
     good, since = False, None              # whether any read worked, and when the reads began to fail
     while True:
-        wrote, left, fault = read(a.root, out, source, clock())
+        asked = []
+        wrote, left, fault = read(a.root, out, source, clock(), asked)
         tidy(out, clock())
         if left is not None:               # the run watcher warns when the day's requests run low
-            (out / "usage.json").write_text(json.dumps({"at": iso(datetime.fromtimestamp(int(clock()), timezone.utc)), "left": left}), encoding="utf-8")
+            now = clock()
+            soon = any(utc(r["kickoff"]).timestamp() - now <= DAY for league in FOLDERS for r, _ in coming(a.root, league, now))
+            seen = others_at(usage(out), left, len(asked), now, soon)
+            (out / "usage.json").write_text(json.dumps({"at": iso(datetime.fromtimestamp(int(now), timezone.utc)), "left": left, "others_at": seen}), encoding="utf-8")
         if a.branch and (wrote or left is not None):
             push(a.root, out, a.branch)
         wait = pause(a.root, clock())

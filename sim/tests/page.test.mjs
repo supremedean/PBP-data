@@ -390,6 +390,16 @@ test("matchup lists: one row per player, the right side of neutral, strongest fi
   assert.deepEqual(P.matchups(mates).map(x => x.id), ["m4", "m3", "m2"]); assert.equal(P.matchups(mates, { most: 99 }).length, 4);
 });
 
+test("the first matchups mix teams and markets, and teammates in one stat share a row", () => {
+  const r = (id, team, stat, score, avg, game = "g") => ({ game, id, name: id, stat, score, team, avg, change: (score - 50) / 500, confidence: "High", pos: "G" });
+  const rows = [r("a", "home", "3PM", 90, 2), r("b", "home", "3PM", 90, 4), r("b", "home", "PTS", 80, 20), r("c", "home", "PTS", 85, 15), r("d", "away", "3PM", 88, 3), r("e", "home", "3PM", 87, 3, "h"), r("f", "away", "AST", 70, 6, "h"), r("g", "home", "REB", 10, 6), r("h", "home", "TGT", 99, 6)];
+  const got = o => P.varied(rows, o).map(x => [x.id + " " + x.stat, x.also.map(a => a.id).join()]);
+  // b leads the threes with the bigger number. Threes come twice at most, and c's points wait because his team is up already, but nobody is lost.
+  assert.deepEqual(got({}), [["b 3PM", "a"], ["d 3PM", ""], ["f AST", ""], ["e 3PM", ""], ["c PTS", "b"]]);
+  assert.deepEqual(got({ first: 0 }).map(x => x[0]), ["b 3PM", "d 3PM", "e 3PM", "c PTS", "f AST"]);
+  assert.deepEqual(got({ up: false }), [["g REB", ""]]);
+});
+
 test("the matchups page has its own address, for a week or a day", () => {
   assert.equal(P.readHash("#sim/matchups/2026-wk16").day, "2026-wk16"); assert.equal(P.readHash("#sim/nba/matchups").league, "nba"); assert.equal(P.readHash("#sim/matchups/nonsense").day, null);
 });
@@ -401,6 +411,14 @@ test("game prices: best per side at the usual line, and nothing without a game k
   assert.match(h, /<th scope="row">HOM<\/th><td><b>−2\.5<\/b> <span>−105<\/span><small>Book B<\/small>/);
   assert.doesNotMatch(h, /O \d|NaN|undefined/);
   assert.equal(P.bookLinesHtml({ ...costs, game: undefined }, "AWY", "HOM"), "");
+});
+
+test("game prices: DraftKings' line leads, even when more books have another", () => {
+  const costs = { v: 1, at: "2026-12-27T11:00:00Z", kickoff: "2026-12-27T18:00:00Z", books: { draftkings: "DraftKings", a: "Book A", b: "Book B" }, players: {}, game: { TOTAL: [["draftkings", 40.5, -116, -103], ["a", 41, -105, -115], ["b", 41, -110, -110]] } };
+  const h = P.bookLinesHtml(costs, "AWY", "HOM");
+  assert.match(h, /O 40\.5<\/b> <span>−116<\/span><small>DraftKings/);
+  assert.doesNotMatch(h, /O 41/);
+  assert.match(h, /DraftKings' line\./);
 });
 
 test("sim against the line: the leaned side, the best price and the odds difference", () => {

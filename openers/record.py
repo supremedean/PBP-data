@@ -14,7 +14,8 @@ RECENT = 200
 EDGES = (0.0, 0.03, 0.06, 0.10, 0.15)      # our chance minus the one the price implies, in steps fixed on the same day
 CORRECTED = (0.0, 0.01, 0.02, 0.03, 0.04)  # corrected edges, "or more", fixed on the same day too
 TOP = (10, 25)
-BET = ["day", "game", "player", "name", "stat", "side", "line", "book", "price", "chance", "gain", "edge", "result", "units", "corrected", "corrected_edge"]
+BET = ["day", "game", "player", "name", "stat", "side", "line", "book", "price", "chance", "gain", "edge", "result", "units", "corrected", "corrected_edge",
+       "read_at", "model", "fair_open", "fair_close", "close_gain", "group"]
 
 
 def day(page):
@@ -153,15 +154,28 @@ def top(pages, days):
     return {**{str(n): {**paid(b)["0%"], **said(b)} for n, b in bets.items()}, "days": lists}
 
 
-def ledger(pages):
-    """{month: every graded bet of its games}, small enough for a page to filter."""
-    out = {}
+def ledger(pages, log=()):
+    """{month: every graded bet of its games}, small enough for a page to filter. `log` has the bets of the three groups (log.py)."""
+    out, group = {}, {(x["game"], x["player"], x["stat"], x["at"]): x["group"] for x in log}
     for page in sorted(pages, key=lambda p: (p["kickoff"], p["game"])):
         for who, stat, r in rows(page):
             b, y = r.get("bet"), r.get("result")
             if b and y is not None and not any(x.get("early") for x in r["books"].values()):
-                out.setdefault(day(page)[:7], []).append([day(page), page["game"], who, r.get("name"), stat, b[1], b[2], b[0], b[3], b[4], b[5], b[7], y, 0.0 if y == "void" else round(units(b, stat, y), 3), b[8], b[9]])
+                out.setdefault(day(page)[:7], []).append([day(page), page["game"], who, r.get("name"), stat, b[1], b[2], b[0], b[3], b[4], b[5], b[7], y, 0.0 if y == "void" else round(units(b, stat, y), 3), b[8], b[9],
+                                                            b[6], page["ours"].get("props_model" if who else "model"), fair_open(r), *worth(r), group.get((page["game"], who, stat, b[6]))])
     return out
+
+
+def fair_open(row):
+    """The chance of our side by the book we bet at, its cut removed."""
+    b, over = row["bet"], (row["books"].get(row["bet"][0]) or {}).get("open")
+    return None if not over else over[2] if b[1] == "over" else round(1 - over[2], 4)
+
+
+def worth(row):
+    """(fair chance of our side at the close, expected profit at our price), or nothing when the last prices weren't good enough to say."""
+    x = row.get("worth")
+    return (x["chance"], x["gain"]) if x and x["ok"] else (None, None)
 
 
 def reworked(pages):
@@ -182,7 +196,7 @@ def reworked(pages):
 
 
 def build(pages, days=None):
-    """record.json of a league. `days` is what pick_top locked."""
+    """record.json of a league, without the forward log. `days` is what pick_top locked."""
     pages, found, early, recent = list(pages), [], 0, []
     for page in pages:
         for who, stat, r in rows(page):

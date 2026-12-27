@@ -86,7 +86,7 @@ def bet(row, rows, at, trust=None):
             continue
         p, push = mine
         for side, chance, price in (("over", p, over), ("under", 1 - p, under)):
-            gain = expected_value(price, chance * (1 - push), push)
+            gain = expected_value(price, chance, push)          # which takes the pushes out itself
             if gain > 0 and (best is None or gain > best[5]):
                 best = [b, side, line, price, round(chance, 4), round(gain, 4), at, round(chance - implied(price), 4), None, None]
                 if trust is not None:
