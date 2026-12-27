@@ -226,7 +226,8 @@ def read_news(folder):
 
 
 def fresh_news():
-    """ESPN's injury page as it is now, in the form of read_news, or None if it can't be read. The saved copy can be an hour old, and most
+    """ESPN's injury page as it is now, in the form of read_news, or None if it can't be read. It has only the 25 newest entries of each team,
+    so a player missing from it can still be out, and his saved entry counts on. The saved copy can be an hour old, and most
     inactives are added to the page in the quarter of an hour after the teams name them."""
     try:
         rows = [(player, (status, injury, utc(at), back)) for _, player, _, status, _, injury, at, back in espn_injuries() if at]
@@ -234,15 +235,6 @@ def fresh_news():
         print(f"ESPN's injury page not available ({err})")
         return None
     return dict(rows) or None
-
-
-def still_listed(saved, fresh):
-    """The saved entries that still count: a player ESPN has taken off its page is cleared. A page with less than half of the listed players
-    is a broken one and clears nobody."""
-    listed = {p for p, (status, *_) in saved.items() if status in NEWS}
-    if not fresh or 2 * len(listed & set(fresh)) < len(listed):
-        return {**saved, **(fresh or {})}
-    return dict(fresh)
 
 
 def keep_news(store, news, espn_to_gsis):

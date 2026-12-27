@@ -524,14 +524,6 @@ def test_news_is_read_from_old_and_new_rows(tmp_path):
     assert inputs.read_news(tmp_path) == {"7": ("Out", "Knee", utc("2026-12-25T20:00Z"), "2027-01-03")}
 
 
-def test_a_player_taken_off_the_injury_page_is_cleared():
-    saved = {p: ("Out", "Knee", None, None) for p in "1234"}
-    page = {p: ("Out", "Knee", None, None) for p in "123"}
-    assert inputs.still_listed(saved, page) == page
-    # A page that can't be read, or with most players missing, clears nobody.
-    assert inputs.still_listed(saved, None) == saved and set(inputs.still_listed(saved, {"1": page["1"]})) == set("1234")
-
-
 def test_an_old_out_counts_when_he_is_not_back_by_the_next_game(store):
     early, at, games = without_week(store, 2025, 10)
     early.put("injuries", store.table("injuries").filter(pl.col("as_of") <= at))

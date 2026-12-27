@@ -69,6 +69,19 @@ test("a player who disappears is active only after two good reads 5 minutes apar
   assert.equal(back.players[1].gone, undefined);
 });
 
+test("a player pushed off a full list by newer entries is not cleared", () => {
+  const at = min => iso(NOW - min * 6e4), page = n => Object.fromEntries(Array.from({ length: n }, (_, i) => [100 + i, state("active", { at: at(i) })]));
+  const before = { 1: state("reserve", { at: at(500) }), 2: state("out", { at: at(5) }), 3: state("out", { at: at(500), team: "ZZZ" }) };
+  const run = n => { let o = { at: iso(NOW - HOUR), players: before }; for (const t of [0, 6e5]) { const r = M.refresh(o, page(n), NOW + t); o = { at: iso(NOW + t), players: r.players, changes: r.changes }; } return o; };
+  // Player 2's entry is newer than others still on the list, and player 3's team isn't full: those two really left.
+  assert.deepEqual(run(25).changes.map(c => c.player), ["2", "3"]);
+  assert.deepEqual(Object.keys(run(25).players), ["1"]);
+  assert.deepEqual(run(24).changes.map(c => c.player), ["1", "2", "3"]);
+  // Pushed off players don't make a good read look short.
+  const long = Object.fromEntries(Array.from({ length: 90 }, (_, i) => [1000 + i, state("reserve", { at: at(900) })]));
+  assert.equal(M.refresh({ at: iso(NOW - HOUR), players: long }, page(25), NOW).suspect, false);
+});
+
 test("a short read is refused", () => {
   const r = M.refresh({ at: iso(NOW), players: many(20) }, many(11), NOW);
   assert.equal(r.suspect, true);
