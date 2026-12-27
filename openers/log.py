@@ -1,4 +1,4 @@
-"""The forward log: three groups of bets, fixed on 2026-12-27 before the first one, each followed to its closing price and its result.
+"""The forward log: groups of bets, each fixed before its first one and followed to its closing price and its result. A, B and C on 2026-12-27, D a day later.
 
 LOG.md has the rules. A bet is written down at the look that found it and is never changed or dropped; only its closing value, its result and
 its units are filled in later. Nothing is added afterwards, and a new idea needs a new group with its own start.
@@ -12,7 +12,7 @@ from .lines import corrected, usable
 
 RULES = 1
 START = "2026-12-27T08:00:00Z"          # nothing read before this goes in, neither news nor prices
-NEED = {"A": {"games": 150, "bets": 500}, "B": {"news": 100}, "C": {"season": 2027}}      # when a group may be judged, and not before
+NEED = {"A": {"games": 150, "bets": 500}, "B": {"news": 100}, "C": {"season": 2027}, "D": {"games": 50, "bets": 300}}      # when a group may be judged, and not before
 OPENER_EDGE = .02                       # A: corrected edge
 NEWS_GAIN, NEWS_MINUTES = .10, 28       # B: expected profit by the simulator's own chance, and the usual minutes of the man who is out
 NEWS_STATS = ("PTS", "REB", "AST", "PRA", "P+R", "P+A", "R+A")
@@ -20,6 +20,8 @@ UNDER_CHANCE = .65                      # C: our chance of the under
 UNDER_STATS = ("ATT", "CMP", "PASSY", "RECY", "RUSHY", "LONGREC", "LONGRUSH", "RUSHRECY", "PASSRUSHY")
 LATE = 3600                             # B: prices read longer than this after the simulator ran aren't a first look
 AWAY = ("out", "reserve")
+LIST_START = "2026-12-28T08:00:00Z"     # D: the same for the day's ten
+US = ("draftkings", "fanduel", "betmgm", "caesars", "fanatics", "betrivers", "hardrock")          # D: books that take bets in the US
 
 
 def entry(group, page, row, b, fair, model, code, **more):
@@ -106,6 +108,33 @@ def after_news(page, sim, updates, prices, log, looked, trust, code):
     return out
 
 
+def daily(page, picks, prices, listed, code):
+    """Group D: the simulator's daily ten (data/picks), each prop at the first look after it was on the list, at the best US price for exactly that line.
+
+    picks: the day's file. listed: {game and player: ...} already decided, which this adds to. One a player and game, the first one listed; where
+    no US book has that line it is written off, not bet at another line. While no US book has the stat at all it waits."""
+    out = []
+    if utc(prices["at"]) < utc(LIST_START) or utc(prices["at"]) <= utc(picks["saved"]):
+        return out
+    for x in picks["rows"]:
+        key = f"{page['game']} {x['player']}"
+        if x["game"] != page["game"] or key in listed:
+            continue
+        sold = [r for r in usable(prices["players"].get(x["player"], {}).get(x["stat"], []), x["stat"]) if r[0] in US]
+        if not sold:
+            continue
+        side = "over" if x["over"] else "under"
+        same = [(b, line, *((over, under) if x["over"] else (under, over))) for b, line, over, under in sold if line == x["line"]]
+        listed[key] = {"game": page["game"], "name": x["name"], "stat": x["stat"], "side": side, "line": x["line"], "at": prices["at"], "books": len(sold), "same": len(same)}
+        if not same:
+            continue
+        book, line, price, other = max(same, key=lambda r: -implied(r[2]))
+        win, push = x["win"] / (x["win"] + x["lose"]), max(0.0, 1 - x["win"] - x["lose"])
+        b = [book, side, line, price, round(x["sim"], 4), round(expected_value(price, x["sim"], push), 4), prices["at"], round(x["sim"] - implied(price), 4), round(win, 4), round(win - implied(price), 4)]
+        out.append(entry("D", page, x, b, no_vig(price, other), None, code, listed={"rank": x["rank"], "as_of": x["as_of"], "saved": picks["saved"], "price": x["price"]}))
+    return out
+
+
 def worth(league, stat, rows, line, side, price, at, kickoff):
     """What a bet is worth at the newest prices, or None when they are too early to be the last ones."""
     if not 0 < utc(kickoff).timestamp() - utc(at).timestamp() <= FRESH:
@@ -135,7 +164,7 @@ def settle(log, found):
     return changed
 
 
-def build(log, looked):
+def build(log, looked, listed=None):
     """Totals by group for record.json. `value` is the answer: the average profit per unit if the closing prices were right, voids left out."""
     out = {}
     for g, need in NEED.items():
@@ -149,4 +178,5 @@ def build(log, looked):
         out[g] = {"bets": len(bets), "graded": k, "scored": n, "games": have["games"], "need": need, "enough": all(have.get(q, 0) >= v for q, v in need.items() if q != "season") and "season" not in need,
                   "value": round(total / n, 4) if n else None, "value_range": [round((total - half) / n, 4), round((total + half) / n, 4)] if half is not None else None,
                   "units": round(units, 2), "units_range": [round(units - wide, 2), round(units + wide, 2)] if wide is not None else None, **({"news": have["news"], "news_seen": sum(not x.get("late") for x in looked.values())} if g == "B" else {})}
+    out["D"] |= {"listed": len(listed or {}), "no_price": sum(not x["same"] for x in (listed or {}).values())}
     return out

@@ -1,6 +1,6 @@
 # The forward log
 
-Three groups of bets, fixed on 27 December 2026 before the first one went in. The question is whether any of them would make money, and the answer is
+Four groups of bets, each fixed before its first one went in: A, B and C on 27 December 2026, D for bets from 28 December. The question is whether any of them would make money, and the answer is
 what they were worth at the closing price. `log.py` writes them down as they happen, on the `openers` branch in `<league>/log.json`. The totals are in `record.json` under `log`.
 
 | | Group | In when | Judged after |
@@ -8,10 +8,11 @@ what they were worth at the closing price. `log.py` writes them down as they hap
 | A | NBA opening props | Our opener was saved first, and at the first look the bet has a corrected edge of 2 points or more. One a player and game, the largest corrected edge | 150 games and 500 bets with a closing price |
 | B | NBA teammates after news | A man who usually plays 28 minutes or more is ruled out (he wasn't before), the simulator has run this game again because of it, and this is the first look at the books after that run, within an hour of it. Overs on points, rebounds, assists and their sums, with 10% or more expected profit by the simulator's own chance, at the best of the books. One a teammate, the largest | 100 pieces of news with a bet that has a closing price |
 | C | NFL unders | The opening bet is an under at 65% or more by our own chance, in ATT, CMP, PASSY, RECY, RUSHY, LONGREC, LONGRUSH, RUSHRECY or PASSRUSHY. One a player and game, the largest gap to that book's fair chance | Next season (2027). This season's bets are kept but settle nothing |
+| D | The simulator's daily ten, NBA and NFL apart | The prop is on its day's list (`data/picks/<league>/days`), at the first look at the books after that list was saved. The best price at a US book for exactly the listed line and side. One a player and game, the first one listed, also when it later leaves the list | 300 bets with a closing price from 50 games, in each league |
 
 ## Rules
 
-- A bet is never changed or dropped. Only `close`, `result` and `units` are filled in later. Nothing read before the log's start, 27 December 2026 at 3 am Eastern, goes in, neither news nor prices.
+- A bet is never changed or dropped. Only `close`, `result` and `units` are filled in later. Nothing read before the log's start, 27 December 2026 at 3 am Eastern, goes in, neither news nor prices. For D the start is 28 December at 3 am Eastern.
 - `value`, the average expected profit per unit at the closing fair price, decides. Its 95% range counts a game as one piece of evidence. A group whose range isn't above zero when it may be judged is not a betting product.
 - Results (`units`) are shown beside it. They are far noisier and don't decide.
 - `code` is the version of this code, `model` that of our numbers. A model that changes doesn't start the count again, but the groups can then be split by it.
@@ -21,8 +22,13 @@ what they were worth at the closing price. `log.py` writes them down as they hap
 
 `group`, `rules`, `league`, `season`, `game`, `espn`, `kickoff`, `player`, `name`, `team`, `stat`, `side`, `line`, `book`, `price`, `at` (when the price was read), `chance` (ours, pushes left out),
 `fair` (that book's, its cut removed), `gain` (expected profit per unit), `edge`, `corrected`, `corrected_edge`, `model`, `code`, `close` (null, or what `oddsdb/closing.py` says at the newest
-look in the last 45 minutes; it counts when `ok` is true), `result` (his number, or "void" when he didn't play), `units`, and in B `news` with who was out, when ESPN dated it, when we read it and when the simulator ran.
+look in the last 45 minutes; it counts when `ok` is true), `result` (his number, or "void" when he didn't play), `units`, in D `listed` (its rank, when the simulator ran, when the list was saved and the price shown on it), and in B `news` with who was out, when ESPN dated it, when we read it and when the simulator ran.
 
 `news` at the end of the file has every piece of news that was acted on: the prices seen and the bets made, which can be none. `late: true` means the first prices after the run came more than an hour later, so it doesn't count.
 
 The correction in A was tested on DraftKings' opening props only, and B uses the simulator's own chance, whose edges are known to be too big. That is why the closing price decides.
+
+In D, `chance` is the simulator on its own, which is what the list is ranked by, and `corrected` is the chance after the pull to the line, which is the one the site shows. The books counted are DraftKings, FanDuel, BetMGM,
+Caesars, Fanatics, BetRivers and Hard Rock. `listed` at the end of the file has every listed prop that was looked up, with how many of those books had the stat (`books`) and how many had that line (`same`). With none at that line there is no bet, and `no_price` counts these,
+because a list whose lines are gone by the time you look isn't worth much either. While none of them has the stat, it waits for the next look. A game needs a page of our openers to be followed, so NFL games count from week 17 on.
+The ten are the simulator's biggest disagreements, not bets it calls good, so losing about the books' cut (some 6%) is what to expect if it knows nothing they don't.
