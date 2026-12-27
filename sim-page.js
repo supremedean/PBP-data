@@ -1218,27 +1218,37 @@ const SimPage = (() => {
   const opLine = (r, side, line, chance) => r.stat === "ML" ? fairPrice(side === "over" ? chance : 1 - chance) : line == null ? "—" : r.stat === "SPREAD" ? signedLine(side === "over" ? line : -line) : line;
   const opSide = (r, side) => r.market && r.stat !== "TOTAL" ? opTeam(r.g, side) : side === "over" ? "Over" : "Under";
   const bookTitle = k => ({ draftkings: "DraftKings", fanduel: "FanDuel", betmgm: "BetMGM", pinnacle: "Pinnacle", fanatics: "Fanatics", betrivers: "BetRivers", hardrock: "Hard Rock", thescore: "theScore", bovada: "Bovada" })[k] || k;
+  // A book's price on one side of an entry [read at, line, fair chance of the over, our chance there, over price, under price]. Files saved
+  // without prices give the fair one, the book's margin taken out.
+  const opPrice = (v, side) => { const real = v?.[side === "over" ? 4 : 5]; return isPrice(real) ? odds(real) : v?.[2] == null ? "—" : fairPrice(side === "over" ? v[2] : 1 - v[2]); };
+  const hasPrices = r => r.books.some(b => [b.open, b.close].some(v => isPrice(v?.[4]) || isPrice(v?.[5])));
+  const chanceOf = (side, p) => p == null ? null : side === "over" ? p : 1 - p;
   function opRow(r, view, now) {
-    const g = r.g, started = Date.parse(g.kickoff) <= now, side = view === "diff" ? r.side : "over", at = `${g.away.abbr} at ${g.home.abbr}`;
+    const g = r.g, started = Date.parse(g.kickoff) <= now, side = view === "diff" ? r.side : "over", at = `${g.away.abbr} at ${g.home.abbr}`, money = r.stat === "ML";
     const name = r.market ? at : r.name, under = r.market ? `${opStat(r.stat)}${view === "moves" && r.stat !== "TOTAL" ? ` · ${g.home.abbr}` : ""}` : `${r.team} ${opStat(r.stat)}`;
-    const cell = (v, note = "") => `<span><b>${esc(v)}</b>${note ? `<small>${esc(note)}</small>` : ""}</span>`, ours = cell(opLine(r, side, r.line, r.over));
-    let cells;
-    if (view === "diff") cells = ours + cell(opLine(r, side, r.best.open[1], r.best.open[2]), bookTitle(r.best.book)) + cell(`+${Math.round(Math.abs(r.best.diff) * 100)}%`, opSide(r, side));
-    else cells = ours + cell(opLine(r, side, r.open[1], r.open[2])) + cell(opLine(r, side, r.close[1], r.close[2]), r.move.toward > 0 ? "our way" : r.move.toward < 0 ? "away" : r.move.moved ? "moved" : "no move");
-    const each = (v) => v ? `${esc(opLine(r, side, v[1], v[2]))}${r.stat === "ML" || v[2] == null ? "" : `<small>${fairPrice(side === "over" ? v[2] : 1 - v[2])}</small>`}` : "—";
-    const table = `<table class="smPlays opBooks"><thead><tr><th scope="col">Book</th><th scope="col">Opened</th><th scope="col">${started ? "Closed" : "Now"}</th></tr></thead><tbody>${r.books.sort((a, b) => Math.abs(b.diff ?? 0) - Math.abs(a.diff ?? 0)).map(b => `<tr><th scope="row">${esc(bookTitle(b.book))}${b.early ? "<small>up before ours</small>" : ""}</th><td>${each(b.open)}</td><td>${each(b.close)}</td></tr>`).join("")}</tbody></table>`;
+    const cell = (v, ...notes) => `<span><b>${esc(v)}</b>${notes.filter(Boolean).map(n => `<small>${esc(n)}</small>`).join("")}</span>`;
+    // Ours is our fair price at our own line, and also at the book's line when that differs, so the two prices can be set side by side.
+    const theirs = view === "diff" ? r.best.open : r.open, moved = !money && theirs[1] != null && theirs[1] !== r.line && chanceOf(side, theirs[3]) != null;
+    const ours = money ? cell(opLine(r, side, null, r.over)) : cell(opLine(r, side, r.line), fairPrice(chanceOf(side, r.over)), moved && `${fairPrice(chanceOf(side, theirs[3]))} at ${opLine(r, side, theirs[1])}`);
+    // The row's own open and close are over all books and carry no price, so show one book's real price at that line where we have it.
+    const quote = (v, key) => { const b = r.books.find(b => b[key] && b[key][1] === v[1] && isPrice(b[key][side === "over" ? 4 : 5])); return b ? [b[key], bookTitle(b.book)] : [v.slice(0, 4), ""]; };
+    const book = (v, ...notes) => money ? cell(opPrice(v, side), ...notes) : cell(opLine(r, side, v[1]), opPrice(v, side), ...notes);
+    const cells = view === "diff" ? ours + book(r.best.open, bookTitle(r.best.book)) + cell(`+${Math.round(Math.abs(r.best.diff) * 100)}%`, opSide(r, side))
+      : ours + book(...quote(r.open, "open")) + book(...quote(r.close, "close"), r.move.toward > 0 ? "our way" : r.move.toward < 0 ? "away" : r.move.moved ? "moved" : "no move");
+    const each = v => v ? `<b>${esc(money ? opPrice(v, side) : `${opLine(r, side, v[1])} ${opPrice(v, side)}`)}</b>${chanceOf(side, v[3]) == null ? "" : `<small>ours ${fairPrice(chanceOf(side, v[3]))}</small>`}` : "—";
+    const table = `<table class="smPlays opBooks"><thead><tr><th scope="col">${money ? "Book" : `Book · ${esc(opSide(r, side))}`}</th><th scope="col">Opened</th><th scope="col">${started ? "Closed" : "Now"}</th></tr></thead><tbody>${r.books.sort((a, b) => Math.abs(b.diff ?? 0) - Math.abs(a.diff ?? 0)).map(b => `<tr><th scope="row">${esc(bookTitle(b.book))}${b.early ? "<small>up before ours</small>" : ""}</th><td>${each(b.open)}</td><td>${each(b.close)}</td></tr>`).join("")}</tbody></table>`;
     const bet = r.bet ? `<p class="smNote">Tracked bet: ${esc(opSide(r, r.bet[1]))} ${r.stat === "ML" ? "" : esc(opLine(r, r.bet[1], r.bet[2]))} at ${odds(r.bet[3])}, ${esc(bookTitle(r.bet[0]))}.</p>` : "";
     const done = r.result == null ? "" : `<p class="smNote">Result: <b>${esc(r.result === "void" ? "didn't play" : r.stat === "SPREAD" || r.stat === "ML" ? r.result === 0 ? "tie" : `${opTeam(g, r.result > 0 ? "over" : "under")} by ${Math.abs(r.result)}` : r.result)}</b></p>`;
-    return `<details class="opRow" data-fold="op-${esc(`${g.game}-${r.player || ""}-${r.stat}`)}"><summary><span class="opName"><b>${esc(name)}</b><small>${esc(under)}${r.market ? "" : ` · ${esc(at)}`}</small></span>${cells}</summary>${table}<p class="smNote">${r.stat === "ML" ? "Prices are" : "The small price is"} the book's with its margin taken off${r.stat === "ML" ? "" : `, for the ${esc(opSide(r, side))}`}.</p>${bet}${done}</details>`;
+    return `<details class="opRow" data-fold="op-${esc(`${g.game}-${r.player || ""}-${r.stat}`)}"><summary><span class="opName"><b>${esc(name)}</b><small>${esc(under)}${r.market ? "" : ` · ${esc(at)}`}</small></span>${cells}</summary>${table}<p class="smNote">${hasPrices(r) ? "Book prices are what each book offered." : "Book prices here have the book\'s margin taken out, so the real price is a bit worse."} Ours is our fair price for the same line.</p>${bet}${done}</details>`;
   }
   function openerList(games, view, filter, count, open, now = Date.now()) {
     let rows = openerRows(view === "diff" ? games.filter(g => Date.parse(g.kickoff) > now) : games).filter(r => filter === "game" ? r.market : filter === "props" ? !r.market : true);
     if (view === "moves") rows = rows.filter(r => r.move).sort((a, b) => b.move.size - a.move.size);
     const chips = `<div class="smChips" role="group" aria-label="Lines shown">${[["all", "All"], ["game", "Game lines"], ["props", "Player props"]].map(([k, t]) => `<button type="button" data-opm="${k}" aria-pressed="${k === filter}">${t}</button>`).join("")}</div>`;
-    const head = view === "diff" ? ["Ours", "Book opened", "Gap"] : ["Ours", "Opened", "Latest"];
+    const real = rows.some(hasPrices), head = view === "diff" ? ["Ours", "Book opened", "Gap"] : ["Ours", "Opened", "Latest"];
     const lead = view === "diff" ? "The book openers furthest from ours, biggest gap first. Tap a line to see every book." : "Where the books started and finished, biggest move first. Once a game starts, latest is the close.";
     const list = rows.slice(0, count).map(r => opRow(r, view, now)).join("").replace(/data-fold="([^"]*)"/g, (m, k) => open?.has(k) ? `${m} open` : m);
-    return `<section class="smCard wide"><p class="smLead">${lead}</p>${chips}${rows.length ? `<div class="opHead" aria-hidden="true"><span>Line</span>${head.map(t => `<span>${t}</span>`).join("")}</div>${list}${rows.length > count ? `<button type="button" class="smBack" data-more="${count + 25}">Show more (${rows.length - count} left)</button>` : ""}` : `<p class="smNote">${view === "diff" ? "No book has opened a line on a coming game yet." : "No lines to compare yet."}</p>`}<p class="smNote">${view === "diff" ? "<b>Gap</b> is our chance for that side at the book's line minus the book's own chance." : ""} These aren't picks, and our openers haven't been shown to beat a sportsbook.</p></section>`;
+    return `<section class="smCard wide"><p class="smLead">${lead}</p>${chips}${rows.length ? `<div class="opHead" aria-hidden="true"><span>Line</span>${head.map(t => `<span>${t}</span>`).join("")}</div>${list}${rows.length > count ? `<button type="button" class="smBack" data-more="${count + 25}">Show more (${rows.length - count} left)</button>` : ""}` : `<p class="smNote">${view === "diff" ? "No book has opened a line on a coming game yet." : "No lines to compare yet."}</p>`}<p class="smNote">${view === "diff" ? "<b>Gap</b> is our chance for that side at the book's line minus the book's own chance. " : ""}${real ? "" : "Book prices have the book's margin taken out for now. "}These aren't picks, and our openers haven't been shown to beat a sportsbook.</p></section>`;
   }
   // Flat one-unit bets: how many, won and lost, units, and a 95% range that counts a game as one piece of evidence, as openers/record.py does.
   function tallyBets(rows) {

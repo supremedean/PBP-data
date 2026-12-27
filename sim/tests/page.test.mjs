@@ -442,3 +442,16 @@ test("openers: the edge slider counts bets at or over the edge, with a range by 
   assert.match(P.edgeResults(bets, 5), /5% edge or more<\/b> · 2 bets/);
   assert.match(P.edgeResults(bets, 15), /· 0 bets/); assert.doesNotMatch(P.edgeResults(bets, 15), /NaN|undefined/);
 });
+
+test("openers: a price beside each number, the book's own when saved", () => {
+  const game = { game: "g", kickoff: "2030-01-01T00:00:00Z", home: { abbr: "HOM" }, away: { abbr: "AWY" }, market: {},
+    props: [{ player: "p", name: "A", team: "HOM", stat: "REB", line: 2.5, over: .6, books: { betmgm: { open: ["t", 1.5, .66, .8, -200, 150] } }, open: ["t", 1.5, .66, .8, 1] }] };
+  const now = Date.parse("2029-01-01T00:00:00Z"), html = P.openerList([game], "diff", "all", 25, new Set(), now);
+  assert.match(html, /<b>2\.5<\/b><small>−150<\/small><small>−400 at 1\.5<\/small>/);
+  assert.match(html, /<b>1\.5<\/b><small>−200<\/small><small>BetMGM<\/small>/);
+  assert.doesNotMatch(html, /margin taken out/);
+  const moves = { ...game.props[0], close: ["t", 1.5, .7, .8, 3], books: { betmgm: { open: ["t", 1.5, .66, .8, -200, 150], close: ["t", 1.5, .7, .8, -230, 170] } } };
+  assert.match(P.openerList([{ ...game, props: [moves] }], "moves", "all", 25, new Set(), now), /<b>1\.5<\/b><small>−200<\/small><small>BetMGM<\/small>.*<b>1\.5<\/b><small>−230<\/small><small>BetMGM<\/small>/);
+  game.props[0].books.betmgm.open.length = 4;
+  assert.match(P.openerList([game], "diff", "all", 25, new Set(), now), /<b>1\.5<\/b><small>−194<\/small>[\s\S]*margin taken out/);
+});
