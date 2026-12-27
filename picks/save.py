@@ -331,7 +331,8 @@ def rebuild(league, at=None, home=HOME, site=None):
     """Adds games that started before picks were saved, from the last file published before kickoff. They get no ranks, because no list
     was saved, and no game prices, because none were read at the time."""
     at, site, n = at or now(), site or SITES[league], 0
-    files = [f for f in site.glob("*-wk*/*.json") if f.name not in ("first.json", "engine.json") and "replay" not in f.name] if league == "nfl" else [f for f in site.glob("games/*.json") if "replay" not in f.name]
+    files = [f for f in site.glob("*-wk*/*.json" if league == "nfl" else "games/*.json")
+             if f.name not in ("first.json", "engine.json") and "replay" not in f.name and not f.name.endswith(".updates.json")]
     for f in sorted(files):
         main = load(f)
         if utc(main["meta"]["kickoff"]) <= at and not game_file(league, main, home).exists():
