@@ -1,6 +1,6 @@
 # Shared odds contract, `quote/1` (draft)
 
-For both simulators. Code and checks: `contract.py`. Made-up examples: `tests/fixtures.json`. Readers for the saved files are in `saved.py`. Both simulators read their prop lines through them.
+For the simulators and anything else that reads a price. Code and checks: `contract.py`. Made-up examples: `tests/fixtures.json`. Readers for the saved files are in `saved.py`. Both simulators read their prop lines through them.
 
 A record is **one book's one market for one subject, as read at one moment**. It holds only what the book offered. Model outputs stay in the
 simulators' own files and join on `(sport, event.id, subject.id, market, period, outcomes[].line)`.
@@ -16,7 +16,7 @@ simulators' own files and join on `(sport, event.id, subject.id, market, period,
 | `book` | `draftkings`, `fanduel`, ...; `nflverse` when the line is nflverse's |
 | `open_line` | The opening line, else null |
 | `outcomes` | `[{side, line, price}]`. Sides: `over`/`under`, `home`/`away`, `yes`/`no`. `line` in the market's own unit (yards, points, catches), null when the market has none. A home spread of -3.5 means home gives 3.5 |
-| `source` | `espn`, `the-odds-api`, `nflverse` |
+| `source` | `espn`, `the-odds-api`, `nflverse`, `propline` |
 | `source_updated_utc`, `retrieved_utc` | When the source says it changed (null if it doesn't say) and when we read it |
 | `snapshot` | Id of the read this came from. A game file records the one it used |
 | `flags` | `after_start`, `stale`, `one_sided`, `sides_inferred`, `unmatched`, `closing_unproven`, `no_read_time`, `synthetic` |
@@ -27,7 +27,45 @@ Rules:
 - `fair()` gives the book's chance with its cut removed only for two priced, complementary sides of one record at one line.
 - `usable(record, as_of)` is the gate for a pregame run: read by then, before the start, matched, and no older than 6 hours (90 minutes inside the last 2 hours).
 - A name match must be unique within the two teams, or the record is `unmatched`.
-- Records from `the-odds-api` are not written to any file the public can download until Dean settles the terms question.
+- DraftKings prop prices bought from `the-odds-api` (`sim/prices.py`) go into the NFL game files as `line.price`, `[over, under]`, at Dean's choice of 2026-12-26. Don't publish more of that source's data than that without asking him.
+
+## Current prices from many books (the `prices` branch)
+
+`oddsdb/publish.py` writes one file per coming game, `nfl/<ESPN id>.json` or `nba/<ESPN id>.json`, to the `prices` branch. The site reads it
+from raw.githubusercontent.com. **This file, `v: 1`, is the one format for current prices from more than one book.** `quote/1` is how code
+reads it: `saved.books()` turns a file into records. Don't write a second file of current prices, or a second collector.
+
+    {"v": 1, "at": read time, "kickoff": ..., "books": {key: name},
+     "game":    {"SPREAD": [[book, home line, home price, away price]], "TOTAL": [[book, line, over, under]], "ML": [[book, null, home, away]]},
+     "players": {player id: {market: [[book, line, over, under]]}}}
+
+- One row per book, its main line only. No alternates, periods, history or opening lines.
+- Player ids are the ones in the simulator's game file: gsis for the NFL, ESPN athlete id for the NBA.
+- The first price of a row is over, yes or home; the second is under, no or away. Either can be null.
+- A yes-only market such as `FIRST_TD`, `FIRST_BASKET` or `DOUBLE_DOUBLE` has a null line, and its yes price stands where the over's does. Anytime TD is line 0.5.
+- Where a book lists two main lines, the file keeps the one whose two prices are most alike. Books can differ in line, so fair chance, consensus and best price only combine rows at the same line.
+- `players` can be empty and any market can be missing. A name that doesn't match a player is left out.
+- theScore Bet's prices are its Ontario book's.
+- Opening and closing prices stay out of this file. The odds history thread supplies them from its archive.
+- `at` is when we asked, not when a book last moved its price. A file stays up if a later read fails, so check `at` before calling a price current.
+- A game's file leaves when the game starts. A missing file doesn't mean the books took the game down: PropLine drops a team's next game while that team is playing.
+
+## Who changes what
+
+| Part | Owner thread |
+|---|---|
+| Collector, its database and archive, history, opening and closing prices, `oddsdb/publish.py` and its workflow, the PropLine request budget, source names in `oddsdb/registry.py` | Odds history |
+| This contract, `feeds/`, what the `prices` file means, market names shown on the site, the rules for fair chance, consensus and freshness of current prices, `sim/prices.py` | Shared odds and pricing |
+| What a model does with a price (`pricerun/`, the simulators) | NFL and NBA simulator threads |
+| How a price looks on a page | Site design |
+
+Changing the `prices` file:
+- A new book, stat or field keeps `v: 1`. Readers must ignore keys, markets and extra row entries they don't know. Tell the shared odds thread.
+- A market key in `feeds/contract.py` is stored in the collector's database and archive, so ask the odds history thread before renaming one. Display names can change freely. Book names live in `oddsdb/registry.py`, which is theirs.
+- Renaming or removing something, or changing what it means, raises `v`. Both odds threads agree first, and `sim-page.js`, `pricerun/` and `saved.books()` change in the same release.
+- `feeds/tests/test_board.py` feeds the publisher a made-up read and checks what comes out, so an unagreed change fails.
+
+Fair chance is `contract.fair()` (multiplicative). `oddsdb/probability.py` has the measured comparison and `consensus()`; use those rather than writing another.
 
 ## Readers for what we already save (`saved.py`)
 
@@ -35,6 +73,7 @@ Rules:
 |---|---|---|
 | `current(props, games)` | `data/props.json` | The lines and prices on the board now, with alternate "N or more" prices |
 | `history(props, games)` | `data/props.json` | Every saved move of each prop |
+| `books(espn, sport, file, games, players)` | a `prices` branch file | Every book's current main lines and prices |
 | `game_lines(games)` | `data/schedule.js` | Spread, total and moneyline of games still to be played |
 | `kept(week, games)` | `data/sim/lines/*.json` | ESPN opening, seen and last lines (no prices) |
 | `nfl_lines(records, players, abbr, at)` | records | What `book_lines` in `sim/export` returns |
@@ -52,4 +91,5 @@ What the saved files can't tell, so the records don't either:
 
 1. Readers and parity test: done, above. No requests, nothing published.
 2. Each simulator switches its own reader. No projection math changes. Done for prop lines (`book_lines` in `sim/export`, `board` in `nba/feed.py`). Still to do: `parse_odds` in `picks`.
-3. Add the prop price fetch (PR 82) as one more source behind the same shape, with one credit budget shared by everything that uses the key.
+3. Current prices from many books read through `books()`. `sim-page.js` and `pricerun/` read the file directly, which the rules above keep safe.
+4. `firsttd/odds.py` reads the same Odds API key with no credit cap. Keep it off until it shares the budget in `sim/prices.py`.
