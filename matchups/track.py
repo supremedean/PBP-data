@@ -12,7 +12,8 @@
 How it is judged was fixed on 2026-12-27, before any result was looked at:
   - A Nightmare is a score of 60 or more and a Trap one of 40 or less, with a change of at least 3%, as on the page.
   - A Nightmare counts as a bet on the over and a Trap as one on the under, at the last line saved before the game.
-  - "top" has each player's strongest market once, as the page lists him. "all" has every market.
+  - "top" has each player's strongest market once. "all" has every market. (Since later that day the page puts teammates with the same
+    market on one row. The groups here stay as they were fixed.)
   - Players in one game rise and fall together, so a game is one piece of evidence in every range.
 """
 import argparse
