@@ -22,6 +22,7 @@ CHANCE = {"probable": .9, "questionable": .55, "day-to-day": .6, "doubtful": .2}
 WORDS = {"ruled out": "out", "listed as out": "out", "won't play": "out", "doubtful": "doubtful", "questionable": "questionable", "probable": "probable"}
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 SAID = re.compile(rf".*\b({'|'.join(WORDS)})\b[^.]*?\b({'|'.join(DAYS)})\b", re.I | re.S)          # the last such word before a day
+CLEARED = re.compile(r"\b(will play|will start|will return|is available|available to play|been cleared|(?:hasn't|has not|won't|not|isn't) (?:yet )?(?:be |been )?(?:officially )?ruled out)\b", re.I)          # a note that says the opposite, or nothing yet
 LISTED, UNLISTED = .85, .35  # the same when DraftKings does, or does not, offer his props while offering his teammates'
 
 
@@ -140,8 +141,9 @@ def said(text, dated):
     """("questionable", "2026-12-27") from "is listed as questionable for Sunday's game", or None. The day is the first one from the note's own date on.
 
     ESPN's status often says only "Out" or "Day-To-Day", with a guessed return date, while its note has the team's report for one game."""
-    found = SAID.match((text or "").replace("\u2019", "'"))
-    if not found or not dated:
+    text = (text or "").replace("\u2019", "'")
+    found = SAID.match(text)
+    if not found or not dated or CLEARED.search(text):
         return None
     day = datetime.fromisoformat(dated.replace("Z", "+00:00")).astimezone(EASTERN).date()
     return WORDS[found[1].lower()], (day + timedelta(days=(DAYS.index(found[2].lower()) - day.weekday()) % 7)).isoformat()

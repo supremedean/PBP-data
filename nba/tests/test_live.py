@@ -175,6 +175,8 @@ def test_injury_reports_decide_who_is_available(monkeypatch):
     ("Wembanyama (ankle) is listed as doubtful for Sunday's game, Matthew Tynan reports.", ("doubtful", "2026-12-27")),
     ("Dieng, who was listed as questionable, won't play Monday versus the Magic.", ("out", "2026-12-28")),
     ("Jaquez (ankle) has been ruled out for Saturday's game.", ("out", "2026-12-26")),
+    ("Smith (hip), who was listed as questionable, will play Sunday.", None), ("Smith was upgraded from doubtful and is available for Sunday's game.", None),
+    ("Smith hasn't been ruled out for Sunday's game.", None), ("Smith was questionable but has been ruled out for Sunday's game.", ("out", "2026-12-27")),
     ("Jackson underwent a procedure Wednesday to repair his foot.", None), ("Collins (ankle) won't return to Saturday's game.", None), (None, None)])
 def test_a_note_says_which_game_it_is_about(text, want):
     assert feed.said(text, "2026-12-27T02:16Z") == want          # still Saturday evening in the East
