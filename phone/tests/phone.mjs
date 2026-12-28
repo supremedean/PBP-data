@@ -47,7 +47,7 @@ await mf.ready;
 
 const browser = await chromium.launch({ channel: "chromium" }), errors = [], wait = ms => new Promise(r => setTimeout(r, ms)), until = async (f, what, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(100)) if (await f()) return; assert.fail("waited for " + what); };
 async function open({ app, width = 390, ua }) {
-  const context = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, ...(ua ? { userAgent: ua } : {}) });
+  const context = await browser.newContext({ viewport: { width, height: 844 }, timezoneId: "America/New_York", deviceScaleFactor: 2, isMobile: true, hasTouch: true, ...(ua ? { userAgent: ua } : {}) });
   await context.grantPermissions(["notifications"], { origin: "http://localhost:8123" });
   await context.addInitScript(([app, sub]) => {
     if (app) Object.defineProperty(navigator, "standalone", { value: true });
