@@ -1,0 +1,21 @@
+{"schema":1,"league":"nfl","game":"2026_17_DET_CHI","kickoff":"2027-01-03T21:25:00Z","as_of":"2026-12-28T01:35:10Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0032464","Kalif Raymond","home","WR","TGT",97,0.0922,4.05,4.42,"Moderate",0.933],
+["00-0040735","Luther Burden III","home","WR","TGT",94,0.0757,6.36,6.84,"Moderate",0.921],
+["00-0040126","Colston Loveland","home","TE","TGT",93,0.0718,5.78,6.2,"Moderate",0.947],
+["00-0036275","D'Andre Swift","home","RB","RUSHY",8,-0.1795,95.68,78.5,"High",0.936],
+["00-0039918","Caleb Williams","home","QB","ATT",92,0.0715,31.28,33.52,"Moderate",0.948],
+["00-0036275","D'Andre Swift","home","RB","RUSH",9,-0.0894,21.46,19.54,"Low",0.936],
+["00-0039918","Caleb Williams","home","QB","CMP",91,0.0691,19.9,21.28,"Moderate",0.948],
+["00-0036275","D'Andre Swift","home","RB","TGT",91,0.0666,3.86,4.12,"Moderate",0.936],
+["00-0039919","Rome Odunze","home","WR","TGT",90,0.0641,5.73,6.1,"Moderate",0.936],
+["00-0037197","Isiah Pacheco","away","RB","RUSHY",28,-0.0818,38.83,35.65,"Moderate",0.641],
+["00-0037197","Isiah Pacheco","away","RB","RUSH",29,-0.0379,8.83,8.5,"Low",0.641],
+["00-0039139","Jahmyr Gibbs","away","RB","RUSH",32,-0.0314,17.53,16.98,"Low",0.887],
+["00-0039065","Sam LaPorta","away","TE","TGT",67,0.0212,6.26,6.39,"Moderate",0.904],
+["00-0039139","Jahmyr Gibbs","away","RB","RUSHY",35,-0.0549,78.92,74.58,"High",0.887],
+["00-0039139","Jahmyr Gibbs","away","RB","TGT",64,0.0171,5.41,5.5,"Moderate",0.887],
+["00-0036963","Amon-Ra St. Brown","away","WR","TGT",63,0.0164,9.47,9.62,"Moderate",0.899],
+["00-0033106","Jared Goff","away","QB","CMP",38,-0.015,21.68,21.35,"Moderate",0.918],
+["00-0033106","Jared Goff","away","QB","ATT",60,0.0126,33.35,33.77,"Moderate",0.918],
+["00-0037240","Jameson Williams","away","WR","TGT",50,0.0002,6.65,6.65,"Moderate",0.913]
+]}
