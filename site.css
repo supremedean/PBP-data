@@ -248,9 +248,9 @@
  .hurtList li{display:grid;grid-template-columns:1fr 1.1fr;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}.hurtList li>:last-child{text-align:right}.hurtList small{display:block;color:var(--muted);font-size:var(--t1)}
  #nflBigPlaysList{display:grid;gap:0;margin-top:8px}.bigPlayCard{padding:9px 0;border-top:1px solid var(--line)}.bigTop{display:flex;align-items:center;gap:8px;font-size:var(--t2)}.bigTop .mono{font-size:17px;font-weight:720;font-stretch:80%}.bigTop span{margin-left:auto;color:var(--muted)}.bigPlayCard .textBtn{padding-left:0}
  body[data-game-tab=plays] #explorerView :is(#propTracker,#liveProps,#gameSummary,#boxScoreSection,#injuryReportSection),
- body[data-game-tab=box] #explorerView :is(#livePlay,#liveProps,#propTracker,#gameSummary,#nflBigPlaysSection,#gameFilters,#gameLog),
- body[data-game-tab=props] #explorerView :is(#livePlay,#gameSummary,#boxScoreSection,#injuryReportSection,#nflBigPlaysSection,#gameFilters,#gameLog),
- body[data-game-tab=info] #explorerView :is(#livePlay,#liveProps,#propTracker,#boxScoreSection,#injuryReportSection,#nflBigPlaysSection,#gameFilters,#gameLog){display:none}
+ body[data-game-tab=box] #explorerView :is(#livePlay,#liveSim,#liveProps,#propTracker,#gameSummary,#nflBigPlaysSection,#gameFilters,#gameLog),
+ body[data-game-tab=props] #explorerView :is(#livePlay,#liveSim,#gameSummary,#boxScoreSection,#injuryReportSection,#nflBigPlaysSection,#gameFilters,#gameLog),
+ body[data-game-tab=info] #explorerView :is(#livePlay,#liveSim,#liveProps,#propTracker,#boxScoreSection,#injuryReportSection,#nflBigPlaysSection,#gameFilters,#gameLog){display:none}
  #nflBigPlaysSection{order:5}
  .noTracker:not(:has(#liveProps:not([hidden]))) #phoneSections [data-tab=props]{display:none}
 
@@ -366,7 +366,7 @@
   .gameSide #boxScoreSection{order:2}.gameSide #nflBigPlaysSection{order:3}.gameSide #injuryReportSection{order:4}
   .gameSide #gameKpis{grid-template-columns:1fr}
   .gbName abbr{display:none}.gbName>span{display:block;font-size:27px;border-bottom:4px solid color-mix(in srgb,var(--club) 74%,#fff)}.gbTeam strong{font-size:54px}#phoneScore{display:grid;grid-template-columns:1fr auto 1fr;gap:34px}.gbTeam{gap:22px}.gbTeam.away{justify-content:flex-end}.gbTeam.home{justify-content:flex-end}#phoneScore small{font-size:16px}
-  body[data-game-tab] #explorerView :is(#gameSummary){display:grid}body[data-game-tab] #explorerView #gameLog,body[data-game-tab] #explorerView :is(#propTracker,#liveProps:not([hidden]),#livePlay:not([hidden]),#boxScoreSection,#injuryReportSection,#nflBigPlaysSection){display:block}body[data-game-tab] #explorerView #gameFilters{display:grid}
+  body[data-game-tab] #explorerView :is(#gameSummary){display:grid}body[data-game-tab] #explorerView #gameLog,body[data-game-tab] #explorerView :is(#propTracker,#liveProps:not([hidden]),#livePlay:not([hidden]),#liveSim:not([hidden]),#boxScoreSection,#injuryReportSection,#nflBigPlaysSection){display:block}body[data-game-tab] #explorerView #gameFilters{display:grid}
   #phoneFilters{display:none}#gameFilters:not(.open) #filterBody{display:grid}.filterGrid{grid-template-columns:1.4fr 1fr 1fr}.filterGrid .wide{grid-column:auto}
   #tableHead,.logPlay{grid-template-columns:166px minmax(0,1fr) 122px 72px}
   .clubColumns [data-pane].offTab{display:none}
@@ -416,7 +416,7 @@
 .tile .clubAnchor{display:inline-block;padding-block:4px;margin-block:-4px}
 
 /* work.html: scores, play-by-play, teams and players only. */
-[data-work] :is(#phoneTabs [data-go="lines"],#phoneTabs [data-go="record"],#gamesSim,#leagueBtnTennis,#alertsButton,#alertsPanel,#alertStack,#menuAlerts,#menuRecords,#btnImport,#btnIngestion,#homeChanged,#homeProps,#homeResearch,#homeSim,#gameNews,#explorerOddsBox,#winChart,#liveProps,#propTracker,.lcWin,.oddsLine){display:none!important}
+[data-work] :is(#phoneTabs [data-go="lines"],#phoneTabs [data-go="record"],#gamesSim,#leagueBtnTennis,#alertsButton,#alertsPanel,#alertStack,#menuAlerts,#menuRecords,#btnImport,#btnIngestion,#homeChanged,#homeProps,#homeResearch,#homeSim,#gameNews,#explorerOddsBox,#winChart,#liveSim,#liveProps,#propTracker,.lcWin,.oddsLine){display:none!important}
 [data-work] #phoneTabs{grid-template-columns:repeat(2,1fr)}
 [data-work] #headerMenuPanel section:has(#btnImport),[data-work] #headerMenuPanel section:has(#menuRecords){display:none}
 

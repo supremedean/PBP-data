@@ -1633,3 +1633,31 @@ Replayed as of Tuesday 10 am Eastern without a betting line, weeks 2 to 18 of 20
 - Not tested: Wednesday to Friday. The saved history has only each week's final report, so the rule that a limited or missed practice doesn't settle it yet is a judgment. A player who isn't on a published report counts as healthy.
 - Not used: ESPN's return date, which has no history here.
 - Snap counts come up to a day after a game. At first that made the evening after a game look one week too far back (Bijan Robinson 0.91 on 27 December, hours after he sat out). A game now counts four hours after kickoff, with who missed it read from the inactives and the injury report. On that evening's data he gets 0.42. It also helps Tuesdays, when Monday's snap counts are missing: the 2026 Brier score goes from .0982 to .0963.
+
+## The rest of a live game (28 December 2026)
+
+A live NFL game's page can play the rest of the game in the visitor's browser, from ESPN's live score, clock, ball, timeouts and box score. The quarterback who threw last plays on, and the visitor can change him or take players out.
+
+Replayed on 768 regular season games of 2024 to 2026 (2026 through week 15), with teams and players as known an hour before kickoff, picked up at the end of Q1, halftime, the end of Q3 and with 4:00 left. The marks were written first. 1,000 sims a game.
+
+| Check | Ours | Compared with | Result |
+|---|---|---|---|
+| Winner, Brier score | .1407 | nflverse's win chance with the spread, .1398 | 0.0009 worse, 95% interval -.0004 to +.0021; the mark was under +.004 |
+| Winner, within 3 points in every tenth | 7 of 10 tenths | | **Missed** |
+| Final margin, CRPS | 4.28 | simple guess 4.58 | 9.6 standard errors better |
+| Final total | 4.60 | 4.98 | 11.9 |
+| Passing yards still to come | 13.7 | 17.8 | 14.5 |
+| Receiving yards | 4.74 | 5.30 | 76 |
+| Rushing yards | 3.60 | 3.93 | 32 |
+| Passing yards after a quarterback change, 179 games | 13.7 | starter kept, 42.4 | 11.4 |
+
+The simple guess is the score or stat so far plus the pregame projection times the share of the game left.
+
+- The calibration miss: home teams given 30 to 40% won 26%, 50 to 60% won 47%, and 80 to 90% won 82%. nflverse's chance is off in the same places (34% against 26%, 53% against 47%), each tenth is only 200 to 300 moments, and 30s and 50s lean the same way in 2021 to 2023. Not corrected.
+- Today's targets and carries move who gets the ball: catches 1.0%, receiving yards 0.6%, carries 2.2% and rushing yards 1.1% better than the pregame split (7 to 9 standard errors). It does nothing for the winner. Weights fitted on 2022 and 2023.
+- 80% ranges held 84% of margins and 85% of totals. With 4:00 left they are wide: 88% and 93%.
+- It is as good as a free win chance, not better. Nothing here was compared with live betting lines, so the card says so.
+- Not used: how well an offense is playing today beyond the score. ESPN's own win chance was not compared.
+- Reading the state from ESPN's plays matched nflverse on 2,011 of 2,038 plays of 14 games; the rest are mostly a yard off after official timeouts.
+
+Run it with `python -m sim.backtest.live --seasons 2024 2025 2026`.

@@ -7,6 +7,8 @@ Before a kickoff, `off` is the team about to receive.
 `shifts` holds what sets these two teams apart from the league (see models/teams.py): name -> [home offense, away offense],
 or one such pair per sim (2 x sims) to play different games side by side. Without it both teams are average.
 `cast` (see cast.py) adds the players: who passes, who is thrown to and who runs.
+`start` begins from a game under way instead of the opening kickoff: any of the names in STATE, as one number or one per sim
+(score and timeouts as [home, away]). `clock` counts down the half, not the quarter, and `second_half` is who receives after it.
 """
 import numpy as np
 
@@ -33,11 +35,12 @@ WOBBLE = {"passes": 0.32, "sack": 0.33, "scramble": 0.50, "air": 0.18, "intercep
 PULL, PULL_CAP = 0.44, 16
 QUALITY = {"sack": -0.030, "intercept": -0.036, "complete": 0.020, "after_catch": 0.016, "run_yards": 0.0165, "air": 0.007}  # shift per point of quality, from sim.backtest.tune
 MAX_STEPS = 400
+STATE = ["score", "timeouts", "qtr", "clock", "off", "second_half", "down", "togo", "yl", "kick", "moving", "drives"]
 LAST_SNAP = 3  # seconds usually left when a timeout sets up the last play of a half
 
 
 class Game:
-    def __init__(self, league, sims=10_000, seed=0, playoff=False, shifts=None, cast=None, wobble=True):
+    def __init__(self, league, sims=10_000, seed=0, playoff=False, shifts=None, cast=None, wobble=True, start=None):
         self.p, self.n, self.playoff = league, sims, playoff
         self.shifts = {k: np.asarray(v) for k, v in (shifts or {}).items()}
         if self.shifts and wobble:
@@ -57,6 +60,9 @@ class Game:
         self.moving = np.zeros(sims, bool)  # clock running before the next snap
         self.drives = zero()          # possessions finished in overtime
         self.over = np.zeros(sims, bool)
+        for k, v in (start or {}).items():
+            here, v = getattr(self, k), np.asarray(v)
+            here[...] = v[:, None] if v.ndim < here.ndim and here.ndim == 2 else v
         self.log, self.two_tries, self.timeouts_used = [], 0, 0
 
     def play(self):

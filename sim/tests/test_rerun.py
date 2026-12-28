@@ -15,7 +15,7 @@ from sim.models.league import League
 ROOT, SIMS, TIMES = Path(__file__).resolve().parents[2], 10_000, 2
 BOX = {"ATT": "pass_att", "CMP": "completions", "PASSY": "pass_yards", "PASSTD": "pass_td", "INT": "interceptions", "TGT": "targets", "REC": "receptions", "RECY": "rec_yards", "LONGREC": "long_rec", "RUSH": "carries", "RUSHY": "rush_yards", "RUSHTD": "rush_td"}
 CODE = """
-const [E, P, engine, setup, n] = [require(process.argv[1]), require(process.argv[2]), require(process.argv[3]), require(process.argv[4]), +process.argv[5]], g = E.prepare(engine, setup), sum = {}, sq = {};
+const [E, P, engine, setup, n, live] = [require(process.argv[1]), require(process.argv[2]), require(process.argv[3]), require(process.argv[4]), +process.argv[5], JSON.parse(process.argv[6])], g = E.prepare(engine, setup, live), sum = {}, sq = {};
 const add = (c, k, v = 1) => { c[k] = (c[k] || 0) + v; };
 for (let i = 0; i < n; i++) {
   const r = g.play(i * 7919 + 1), c = { home: r.score[0], away: r.score[1], margin: r.score[0] - r.score[1], total: r.score[0] + r.score[1], homeWin: +(r.score[0] > r.score[1]), square: (r.score[0] - r.score[1]) ** 2 };
@@ -46,8 +46,8 @@ def python_side(game, log, setup):
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
-@pytest.mark.parametrize("playoff", [False, True], ids=["regular", "playoff"])
-def test_browser_games_match_the_engine(playoff, tmp_path):
+@pytest.mark.parametrize("playoff, live", [(False, False), (True, False), (False, True)], ids=["regular", "playoff", "under way"])
+def test_browser_games_match_the_engine(playoff, live, tmp_path):
     g, league, rng = sample.GAMES[playoff], League(), np.random.default_rng(6)
     cast, usage = sample.dressed(g, SIMS, 8)
     # Every shift the engine reads, plus weather that differs from sim to sim. The page keeps 100 versions of it, so the engine gets the same 100.
@@ -59,9 +59,18 @@ def test_browser_games_match_the_engine(playoff, tmp_path):
     assert setup["weather"]["names"] == ["complete", "make", "punt"]
     for name, data in (("engine", rerun.engine_file(league, usage.table, sample.AS_OF)), ("setup", setup)):
         (tmp_path / f"{name}.json").write_text(json.dumps(data))
+    start, now = None, None
+    if live:
+        # Third quarter, 8:00 left, the away team at the home team's 38, a backup quarterback in for the home team.
+        state, seen = {"score": [10, 14], "timeouts": [2, 3], "clock": 1380, "off": 1, "down": 2, "togo": 7, "yl": 38, "kick": 0}, {"targets": [{"WR 1": 9, "TE 1": 4}, {"WR 3": 8}], "carries": [{"RB 2": 11}, {"RB 1": 3, "RB 2": 9}]}
+        names = [[p["name"] for p in s["players"]] for s in setup["sides"]]
+        full = lambda side, short: next(n for n in names[side] if n.endswith(short))
+        now = {"start": {**state, "quarter": 3, "secondHalf": 0}, "sides": [{"qb": full(s, q), "seen": {full(s, p): {k: seen[k][s].get(p, 0) for k in seen} for p in {**seen["targets"][s], **seen["carries"][s]}}} for s, q in ((0, "QB 2"), (1, "QB 1"))]}
+        cast.resume(0, 2220, [names[0].index(full(0, "QB 2")), names[1].index(full(1, "QB 1"))], {k: [[next((v for p, v in seen[k][s].items() if full(s, p) == n), 0) for n in names[s]] for s in (0, 1)] for k in seen})
+        start = {**state, "qtr": 3, "second_half": 0}
     n = SIMS * TIMES
-    run = subprocess.Popen(["node", "-e", CODE, ROOT / "sim-engine.js", ROOT / "sim-page.js", tmp_path / "engine.json", tmp_path / "setup.json", str(n)], stdout=subprocess.PIPE, text=True)
-    game = gm.Game(league, SIMS, 12, playoff, shifts, cast)
+    run = subprocess.Popen(["node", "-e", CODE, ROOT / "sim-engine.js", ROOT / "sim-page.js", tmp_path / "engine.json", tmp_path / "setup.json", str(n), json.dumps(now)], stdout=subprocess.PIPE, text=True)
+    game = gm.Game(league, SIMS, 12, playoff, shifts, cast, start=start)
     ours = python_side(game, game.play(), setup)
     text, _ = run.communicate(timeout=300)
     assert run.returncode == 0
@@ -72,7 +81,7 @@ def test_browser_games_match_the_engine(playoff, tmp_path):
         mean, seen = total.get(k, 0) / n, np.mean(x) * SIMS + total.get(k, 0)
         if seen >= 50:
             z[k] = (np.mean(x) - mean) / np.sqrt(np.var(x) / SIMS + max(square.get(k, 0) / n - mean ** 2, 0) / n)
-    assert len(z) > 200
+    assert len(z) > (120 if live else 200)
     assert {k: round(float(v), 1) for k, v in z.items() if abs(v) > 4.5} == {}
     # Chance alone gives a spread of 1. A small difference in many places would widen it.
     assert np.std(list(z.values())) < 1.25

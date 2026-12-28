@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-XoNd/HUkS2UovGKaKXO6kEb9taoGXHTTxeyZDSCUK5s='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vq4BVttjXt7ZLPO28Lo6h00h3+Dr9ljKz3FFUzyicVQ='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Scores</title>
   <meta name="theme-color" content="#1b3036">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css?v=a5287e47">
-  <link rel="stylesheet" href="site.css?v=b05dc8db">
+  <link rel="stylesheet" href="site.css?v=23ea8da1">
   <link rel="stylesheet" href="props-page.css?v=b2d6b15f">
   <link rel="stylesheet" href="firsttd-page.css?v=103877e8">
-  <link rel="stylesheet" href="sim-page.css?v=19a25192">
+  <link rel="stylesheet" href="sim-page.css?v=a08f3a51">
   <link rel="stylesheet" href="tennis-page.css?v=5c3ec1c3">
   <link rel="stylesheet" href="alerts.css?v=a415eb84">
   <link rel="stylesheet" href="news-page.css?v=cccafd33">
@@ -178,6 +178,7 @@
     </section>
 
     <section id="livePlay" class="sim liveCard" aria-label="Live play" hidden></section>
+    <section id="liveSim" class="sim liveCard" aria-label="Simulate the rest" hidden></section>
     <section id="liveProps" class="sim liveCard" aria-label="Live player lines" hidden></section>
     <section id="propTracker" class="panel" aria-label="Prop tracker">
       <h2>Prop tracker</h2>
@@ -4025,7 +4026,7 @@ async function ensureExtras(lg,id){
   saveExtras(lg,id,await res.json());
   if(state.view==="explorer"&&state.gameId===id&&state.league===lg){
    const game=getCurrentGame(),enriched=computeEnrichedPlays(game);
-   renderGameExtras(game,enriched);renderProps(game,enriched);drawLivePlay(game);drawLiveProps(game);
+   renderGameExtras(game,enriched);renderProps(game,enriched);drawLivePlay(game);drawLiveSim(game);drawLiveProps(game);
    playClips=clipsForGame(game,enriched);
    for(const pid of playClips.keys()){const slot=document.querySelector(`[data-share="${CSS.escape(pid)}"]`)?.parentElement;if(slot)slot.outerHTML=playActions({id:pid});}
   }
@@ -4251,6 +4252,14 @@ function drawLivePlay(game){
  if(!window.LiveCard)return;
  LiveCard.update(document.getElementById("livePlay"),{game,league:state.league,live:isLiveGame(game),win:gameExtras.get(state.league+game.id)?.win,
   time:p=>{const t=formatWallClock(p.wc);const part=state.league==="cbb"?p.q<3?p.q+"H":"OT":quarterLabel(p.q);return [part+(p.clk?" "+p.clk:""),p.wc&&t.display+" "+t.tz].filter(Boolean).join(" · ");}});
+}
+// The rest of a live NFL game, played by the simulator in this browser. The card lives in live-sim.js.
+function drawLiveSim(game){
+ if(WORK||!window.LiveSim)return;
+ const lg=state.league,last=game.plays?.at(-1),url="https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event="+encodeURIComponent(game.id);
+ LiveSim.update(document.getElementById("liveSim"),{game,league:lg,live:isLiveGame(game),label:game.statusText||(last?quarterLabel(last.q)+" "+(last.clk||""):""),last:last?.id,load:()=>simGame(game.id),file:simFile,
+  get:async()=>{const ask=async u=>{const r=await fetch(u,{cache:"no-store",signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error("ESPN didn't answer. Try again in a moment.");return r.json();};
+   const [summary,situation]=await Promise.all([ask(url),ask(coreFeed(lg,game.id)+"/situation").catch(()=>null)]);return {summary,situation};}});
 }
 // Live player lines, from ESPN's feed of DraftKings' live odds.
 async function liveLines(lg,game,names){
@@ -5035,7 +5044,7 @@ let phoneFilterKey="all|all||all";
 // Two columns on wide screens. On smaller ones the wrappers disappear and the old order holds.
 {const view=document.getElementById("explorerView"),main=document.createElement("div"),aside=document.createElement("div");main.className="gameMain";aside.className="gameSide";
  for(const id of ["gameSummary","propTracker","nflBigPlaysSection","boxScoreSection","injuryReportSection","gameNews"]){const el=document.getElementById(id);if(el)aside.append(el);}
- for(const id of ["livePlay","liveProps","gameFilters","gameLog"])main.append(document.getElementById(id));
+ for(const id of ["livePlay","liveSim","liveProps","gameFilters","gameLog"])main.append(document.getElementById(id));
  view.append(aside,main);}
 document.getElementById("boxScoreBody").addEventListener("click",()=>{phoneFilterKey=[state.playerFilter,state.category,state.search,state.quarter].join("|");},true);
 function renderPhone(){
@@ -5115,7 +5124,7 @@ function drawShell(){
  document.getElementById("tzBtnFixed").setAttribute("aria-pressed",String(state.tzMode==="fixed_est"));
 }
 // The larger page scripts load after the first screen is up. Anything that needs one waits here.
-const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js","tennis-page.js"];
+const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js",...WORK?[]:["live-sim.js"],"tennis-page.js"];
 let pagesLoaded=false;
 const pagesReady=Promise.all(PAGE_SCRIPTS.map(src=>new Promise(done=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=s.onerror=done;setTimeout(()=>document.head.append(s),0);}))).then(()=>{pagesLoaded=true;if(state.view==="explorer"||state.view==="preview")render();});
 function withPages(f){if(pagesLoaded){f();return;}pagesReady.then(f);}
@@ -5184,7 +5193,7 @@ function render() {
   document.getElementById("teamShortcuts").innerHTML=[game.away,game.home].map(t=>teamLink(state.league,t.abbr)).join("");
   renderPeriodMilestones(game, enriched);
   renderGameExtras(game,enriched);
-  drawLivePlay(game);drawLiveProps(game);
+  drawLivePlay(game);drawLiveSim(game);drawLiveProps(game);
   renderProps(game,enriched);
   renderPlayerSelect(game, enriched);
   renderExplorerOdds(game);
