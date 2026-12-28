@@ -9,6 +9,7 @@ Every prediction with a bet behind it, saved before the game starts and graded a
 | `results/<season>-wk<week>.csv` | One row per graded pick with everything about it. This is the table to open in a spreadsheet |
 | `locks.jsonl` | A fingerprint of each game's picks when they were graded. Grading stops if a file no longer matches |
 | `record.json` | Totals for the Track record page, from live picks only |
+| `edges/live.json`, `edges/replay-*.json` | Bets by the size of the edge, live and replayed ("Results by edge" below) |
 | `versions.jsonl` | Every version of the correction (`priced` is the pair for the props the book reprices), and every comparison between two of them |
 
 ## Rules
@@ -48,6 +49,26 @@ Every prediction with a bet behind it, saved before the game starts and graded a
 Rows are only added. When a league corrects a stat, a new row with the same `game` and `id` follows, marked `correction`, and the last one counts. The NFL is checked again for 8 days and the NBA for 3.
 
 Every range treats a game as one piece of evidence, because bets on the same game win and lose together.
+
+## Results by edge
+
+`picks/buckets.py` writes one file of bets for each source, all in one format, so the Track record page can cut them by edge, stat, side and date. A live file and a replay are never added together, and no game is in both.
+
+- `games` is a list of [Eastern day, game] and `stats` a list of names (`spread`, `total` and `winner` for games). `bets` has rows of `columns`: `game` and `stat` are places in those lists, `second` is 1 when the pick is the under or the away side,
+  `edge` is in points, `won` is 1, 0 or null for a push, and `returned` is the profit on a bet of 1.
+- **The edge** is the simulator's own chance (`sim`) minus the chance the price needs to break even, with the book's cut left in. The pulled chance the Board uses gives far smaller edges. Every pick is there, also those with an edge below zero.
+- `priced: false` means there were no prices. The edge is then only the distance from an even chance, and `returned` is null, so show the win rate and never units.
+- `tuned` is the stretch of games the simulator's settings were chosen on. A replay of those is flattered.
+- `unpriced` in a live file counts picks without a price, which are left out. Voids are left out too, and so are first touchdowns, first baskets and double-doubles.
+
+| File | Games | Against |
+|---|---|---|
+| `live.json` | Saved before the start, from 25 December 2026. Written with every grading | The price saved with the pick |
+| NFL `replay-games.json` | 2021 to 24 December 2026, 1,000 sims each | Closing prices from nflverse. Few edges are big, because the simulator is aimed at the closing line |
+| NFL `replay-props.json` | 2026 season to week 16 | The last line before the start. There are no past prices. Catches, passing touchdowns and interceptions are left out, because the book moves their price |
+| NBA `replay-props.json` | 2026-27 season to 23 December | DraftKings' last listed line and price. The replay knew who sat out, which flatters it |
+
+A replay is made by hand (the commands are at the top of the file) from today's simulator, so it isn't what we would have said then. A small bucket says little: show the number of bets with each one, and a range that counts a game as one piece of evidence.
 
 ## Weekly refit
 
