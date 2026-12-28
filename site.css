@@ -426,7 +426,9 @@
 /* Wide desktop: the game's summary and box score sit on top, and the plays use the whole width below them. */
 @media(min-width:1180px){
  [data-work] #explorerView:not(.hidden){display:flex;flex-direction:column;align-items:stretch;max-width:1680px}
- [data-work] #explorerView .gameSide{order:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);align-items:start}
+ [data-work] #explorerView .gameSide{order:1;display:flex;flex-direction:row;align-items:flex-start}
+ [data-work] #explorerView .gameSide>*{flex:1 1 0;min-width:0}
+ [data-work] #explorerView .gameSide>#boxScoreSection{flex-grow:1.6}
  [data-work] #explorerView .gameSide>:is(#gameSummary,#boxScoreSection,#nflBigPlaysSection,#injuryReportSection){max-height:430px;overflow:auto;overscroll-behavior:auto}
  [data-work] #explorerView .gameMain{order:2}
  [data-work] #tableHead,[data-work] #explorerView .logPlay{grid-template-columns:166px minmax(240px,1.35fr) minmax(0,1fr) minmax(0,1fr) 122px 72px}

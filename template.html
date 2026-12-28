@@ -5642,7 +5642,8 @@ function publishResult(lg,id,comp){
 const scorePending=new Map(),scoreChecked=new Map();
 async function syncScores(lg,games,force=false){
  const now=Date.now();
- const targets=games.filter(g=>g.statusName==="STATUS_IN_PROGRESS"||/^STATUS_(SCHEDULED|HALFTIME|END_PERIOD)$/.test(g.statusName)&&Date.parse(g.startUtc)<=now);
+ // Anything that has started and isn't over, so a game saved as delayed or at halftime is read again too.
+ const targets=games.filter(g=>g.statusName==="STATUS_IN_PROGRESS"||!/FINAL|FULL_TIME|POSTPONED|CANCEL|FORFEIT/.test(g.statusName||"")&&Date.parse(g.startUtc)<=now);
  const dates=new Set(targets.map(g=>getEtIsoDate(g.startUtc)));
  for(const date of dates){
   const key=lg+date;
