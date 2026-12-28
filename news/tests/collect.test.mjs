@@ -6,7 +6,7 @@ import path from "node:path";
 import http from "node:http";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { addNotes, due, listed, nap, pause, pressing, watched, write } from "../collect.mjs";
+import { addNotes, due, listed, nap, pause, pressing, stillThere, watched, write } from "../collect.mjs";
 import { boards, compare } from "../clock.mjs";
 import { pdf } from "./report-pdf.mjs";
 
@@ -276,4 +276,20 @@ test("a changed injury list ends the wait, an unchanged or broken one doesn't", 
     assert.ok(await report() > 1000);
     assert.equal(listed({ 7: { level: "active", status: "Active" } }), "[]");
   } finally { globalThis.fetch = was; fs.rmSync(out, { recursive: true, force: true }); }
+});
+
+test("a player pushed off the page is dropped once he left his team", async () => {
+  const p = (team, more = {}) => ({ name: "P", team, level: "reserve", status: "Injured Reserve", ...more }), iso = h => new Date(NOW - h * 36e5).toISOString();
+  const roster = ids => ({ athletes: [{ items: Array.from({ length: 50 }, (_, i) => ({ id: String(900 + i) })) }, { items: ids.map(id => ({ id })) }] });
+  const players = { 1: p("IND"), 2: p("IND"), 3: p("MIN"), 4: p("WSH"), 5: p("NE", { gone: iso(0) }), 6: p("NE", { rostered: iso(2) }), 7: p("NE") }, asked = [];
+  const rosterOf = async team => { asked.push(team); if (team === "MIN") throw Error("HTTP 500"); return team === "WSH" ? { athletes: [{ items: [{ id: "9" }] }] } : roster(["1"]); };
+  const now = await stillThere(players, { 7: p("NE") }, rosterOf, NOW);
+  // Only 2 left. MIN's roster failed and WSH's is too short, so 3 and 4 stay and are asked again. 5 to 7 need no look.
+  assert.deepEqual(Object.keys(now), ["1", "3", "4", "5", "6", "7"]);
+  assert.deepEqual(asked, ["IND", "MIN", "WSH"]);
+  assert.equal(now[1].rostered, new Date(NOW).toISOString());
+  assert.equal(now[3].rostered, undefined);
+  asked.length = 0;
+  await stillThere(now, { 7: p("NE") }, rosterOf, NOW + 36e5);
+  assert.deepEqual(asked, ["MIN", "WSH"]);
 });
