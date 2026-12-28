@@ -105,7 +105,7 @@ def game_file(look, row, game):
             continue
         if not q.player:
             continue
-        who = people.find(ALIASES.get((look.league, q.player), q.player))
+        who = people.find(q.player) or people.find(ALIASES.get((look.league, q.player), q.player))
         if who is None or known[0] not in shown[who] and known[0] not in YES:
             continue
         line = 0.5 if q.side in ("yes", "no") and known[0] == "TD" else q.line

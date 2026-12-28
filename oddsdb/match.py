@@ -1,8 +1,9 @@
 """Ties a source's games and players to ours, using only the site's own files.
 
 Games: the same two teams within 12 hours. Players: one, and only one, player of those two teams with that name. When nobody has it, a short
-first name counts (Cam for Cameron) if the last name is the same and only one of their players fits. Anything else stays
-unmatched, keeps its prices, and waits in the review list; `resolve` settles it by hand. Nothing is ever given to a player on a guess.
+first name counts (Cam for Cameron), or an initial (G. Antetokounmpo), if the last name is the same and only one of their players fits.
+Anything else stays unmatched, keeps its prices, and waits in the review list; `resolve` settles it by hand. Nothing is ever given to a
+player on a guess. Names that aren't a player's, such as a team's defense, are never matched and don't wait for anyone.
 """
 import json
 import re
@@ -14,8 +15,14 @@ from sim.timeutil import utc
 
 ROOT = Path(__file__).resolve().parents[1]
 NEAR = 12 * 3600
-# Names a source writes that the rosters don't. Add one only after checking who it is.
-ALIASES = {("nba", "Airious Bailey"): "Ace Bailey"}
+# Names a source writes that the rosters don't. Add one only after checking who it is. The NFL's were checked in nflverse's list of players.
+ALIASES = {("nba", "Airious Bailey"): "Ace Bailey", ("nba", "Carlton Carrington"): "Bub Carrington", ("nfl", "Andres Borregales"): "Andy Borregales",
+           ("nfl", "Andrew Ogletree"): "Drew Ogletree", ("nfl", "Antiwan Henning"): "A.J. Henning", ("nfl", "Demeioun Robinson"): "Chop Robinson",
+           ("nfl", "Easton Mascarenas"): "Easton Mascarenas-Arnold", ("nfl", "Jeremiah Love"): "Jeremiyah Love", ("nfl", "Zonovan Knight"): "Bam Knight"}
+# What books put where a player's name goes: a defense, nobody at all, and a heading that PropLine passes on.
+NOT_A_PLAYER = re.compile(r"(D/ST| Defense)$|^No .*Touchdown Scorer$|^Add outcomes$")
+SIM = "data/sim"                 # the simulator's NFL games, whose rosters are newer than core.js
+SIM_BEFORE, SIM_AFTER = 2 * 86400, 10 * 86400
 TEAMS = {"Los Angeles Clippers": "LA Clippers"}  # a source's name to the site's
 
 
@@ -42,6 +49,31 @@ def pushed(path):
     return json.loads(raw[raw.index("push(") + 5:raw.rindex(")")])
 
 
+def simulated(root, now=None):
+    """The simulator's NFL game files, from data/, that start around `now`. Every one it lists without a `now`."""
+    path = Path(root) / SIM / "index.json"
+    if not path.exists():
+        return []
+    return [f"{SIM}/{g['file']}" for g in json.loads(path.read_text(encoding="utf-8"))["games"] if ".." not in g["file"] and (now is None or now - SIM_BEFORE < utc(g["kickoff"]).timestamp() < now + SIM_AFTER)]
+
+
+def _newcomers(root, players):
+    """[(team, name)] of the simulator's NFL players the other files don't have on that team.
+
+    One whose last name belongs to somebody there who isn't in the simulator is left out: they may be one man under two names."""
+    people = {}
+    for name in simulated(root):
+        if (Path(root) / name).exists():
+            game = json.loads((Path(root) / name).read_text(encoding="utf-8"))
+            for p in game["players"]:
+                people.setdefault(game["meta"][p["team"]]["abbr"], set()).add(p["name"])
+    out = []
+    for team, names in people.items():
+        have, seen = {normalize(n): first_last(n)[1] for _, n in players.get(("nfl", team), ())}, {normalize(n) for n in names}
+        out += [(team, n) for n in sorted(names) if normalize(n) not in have and not any(last == first_last(n)[1] and folded not in seen for folded, last in have.items())]
+    return out
+
+
 def site(root=ROOT):
     """(games, players) from the site's files: [(league, espn id, home name, away name, home abbr, away abbr, start, status)], {(league, team abbr): {(espn id or None, name)}}."""
     schedule, core = pushed(root / "data" / "schedule.js"), pushed(root / "data" / "core.js")
@@ -63,6 +95,8 @@ def site(root=ROOT):
     for g in props["games"].values():
         for p in g["lines"]:
             add(g["lg"], p["team"], str(p["id"]), p["name"])
+    for team, name in _newcomers(root, players):
+        add("nfl", team, None, name)
     return games, players
 
 
@@ -89,11 +123,16 @@ class Matcher:
     def _player(self, event_id, name):
         """(player id or None, how)."""
         e = self.db.execute("SELECT league, home, away FROM event WHERE id=?", (event_id,)).fetchone()
-        alias = ALIASES.get((e["league"], name))
-        folded, found = normalize(alias or name), {}
-        if not any((e["league"], team, folded) in self.names for team in (e["home"], e["away"])):
+        if NOT_A_PLAYER.search(name):
+            return None, "unmatched"
+        listed = lambda folded: any((e["league"], team, folded) in self.names for team in (e["home"], e["away"]))
+        folded, found, alias = normalize(name), {}, None
+        if not listed(folded) and (e["league"], name) in ALIASES:
+            folded = alias = normalize(ALIASES[e["league"], name])
+        if not listed(folded):
             wanted = first_last(name)
-            close = {key for team in (e["home"], e["away"]) for key, parts in self.parts.get((e["league"], team), {}).items() if short(wanted, parts)}
+            fits = (lambda a, b: a[1] == b[1] and b[0][:1] == a[0]) if len(wanted[0] or "") == 1 else short
+            close = {key for team in (e["home"], e["away"]) for key, parts in self.parts.get((e["league"], team), {}).items() if parts[0] and fits(wanted, parts)}
             if len(close) == 1:
                 folded = alias = close.pop()
         for team in (e["home"], e["away"]):
@@ -140,11 +179,19 @@ class Matcher:
             self.db.execute("UPDATE player_ref SET player_id=?, how=? WHERE id=?", (who, how, row["id"]))
         return row["id"]
 
+    def again(self):
+        """Tries everyone unmatched once more, also in games that are over and get no more looks. Returns how many were settled."""
+        settled = 0
+        for ref_id, name in self.db.execute("SELECT n.event_ref_id, n.name FROM player_ref n JOIN event_ref r ON r.id = n.event_ref_id WHERE n.player_id IS NULL AND r.event_id IS NOT NULL").fetchall():
+            row = self.player_ref(ref_id, name, None)
+            settled += self.db.execute("SELECT player_id IS NOT NULL FROM player_ref WHERE id=?", (row,)).fetchone()[0]
+        return settled
+
 
 def review(db):
-    """Everyone still waiting for a match, with how many prices depend on it."""
-    return [dict(r) for r in db.execute("""SELECT n.id, r.league, r.away || ' at ' || r.home AS game, n.name, n.how, count(s.id) AS selections FROM player_ref n
-        JOIN event_ref r ON r.id = n.event_ref_id LEFT JOIN selection s ON s.player_ref_id = n.id WHERE n.player_id IS NULL GROUP BY n.id ORDER BY selections DESC""")]
+    """Every player still waiting for a match, with how many prices depend on it."""
+    return [r for r in map(dict, db.execute("""SELECT n.id, r.league, r.away || ' at ' || r.home AS game, n.name, n.how, count(s.id) AS selections FROM player_ref n
+        JOIN event_ref r ON r.id = n.event_ref_id LEFT JOIN selection s ON s.player_ref_id = n.id WHERE n.player_id IS NULL GROUP BY n.id ORDER BY selections DESC""")) if not NOT_A_PLAYER.search(r["name"])]
 
 
 def resolve(db, ref_id, player_id):
