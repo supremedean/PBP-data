@@ -242,7 +242,10 @@ class Usage:
         role = code % 4
         self.active[4 * UNKNOWN:] = [active[done & (role == r)].mean() for r in range(4)]
         chance = self.before_report(df, view.at, self.active[code])
-        known = df["kickoff"].dt.epoch("s").to_numpy() - 90 * 60 <= view.at.timestamp()
+        # The clock alone doesn't make the list known. ESPN can be minutes late with it, and until a team has its inactives its report counts.
+        # On 2026-12-27 a run 90 minutes before kickoff had LeQuint Allen at 77% two days after he was ruled out.
+        named = df.select((pl.col("status") == "INA").any().over("game_id", "team"))["status"].to_numpy()
+        known = (df["kickoff"].dt.epoch("s").to_numpy() - 90 * 60 <= view.at.timestamp()) & (done | named)
         df = df.with_columns(pl.Series("p_active", np.where(known, active.astype(float), chance)))
         df = crowd(df)
         self.everyone = df.select("gsis_id", "group").unique("gsis_id", keep="last", maintain_order=True)

@@ -524,6 +524,29 @@ def test_news_is_read_from_old_and_new_rows(tmp_path):
     assert inputs.read_news(tmp_path) == {"7": ("Out", "Knee", utc("2026-12-25T20:00Z"), "2027-01-03")}
 
 
+def test_the_report_counts_until_the_team_has_its_inactives(store):
+    from sim.models.usage import Usage
+    early, _, games = without_week(store, 2025, 10)
+    g = games.sort("kickoff", "game_id").row(1, named=True)
+    at = g["kickoff"] - minutes(89)
+    past = early.table("schedule").filter(pl.col("kickoff") < at - timedelta(days=2))["game_id"].implode()
+    for name in ("snaps", "plays", "results"):
+        early.put(name, store.table(name).filter(pl.col("game_id").is_in(past)))
+    inputs.carry_rosters(early, at)
+    who = early.table("rosters").filter((pl.col("game_id") == g["game_id"]) & (pl.col("status") == "ACT") & (pl.col("position") == "WR")).sort("gsis_id")
+    out, other = who.filter(pl.col("team") == g["home_team"]).head(1), who.filter(pl.col("team") == g["home_team"]).tail(1)
+    known = store.table("injuries").filter(pl.col("as_of") < at - timedelta(days=2))
+    note = {**{k: out[k][0] for k in ("season", "week", "game_id", "team", "gsis_id", "position", "full_name")}, "report_status": "Out", "report_primary_injury": "Knee",
+            "practice_status": "Did Not Participate In Practice", "as_of_estimated": False, "as_of": at}
+    early.put("injuries", pl.concat([known, pl.DataFrame([note], schema=known.schema)]))
+    chance = lambda: dict(Usage(early.view(at), 2025, first_season=2023).players.filter(pl.col("game_id") == g["game_id"]).select("gsis_id", "p_active").iter_rows())
+    assert chance()[out["gsis_id"][0]] < 0.05
+    # Once the list has another of his teammates and not him, he dresses.
+    early.put("rosters", pl.concat([early.table("rosters"), other.with_columns(pl.lit("INA").alias("status"))]))
+    now = chance()
+    assert now[out["gsis_id"][0]] == 1 and now.get(other["gsis_id"][0], 0) == 0
+
+
 def test_an_old_out_counts_when_he_is_not_back_by_the_next_game(store):
     early, at, games = without_week(store, 2025, 10)
     early.put("injuries", store.table("injuries").filter(pl.col("as_of") <= at))
