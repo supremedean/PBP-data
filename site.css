@@ -419,3 +419,31 @@
 [data-work] :is(#phoneTabs [data-go="lines"],#phoneTabs [data-go="record"],#gamesSim,#leagueBtnTennis,#alertsButton,#alertsPanel,#alertStack,#menuAlerts,#menuRecords,#btnImport,#btnIngestion,#homeChanged,#homeProps,#homeResearch,#homeSim,#gameNews,#explorerOddsBox,#winChart,#liveProps,#propTracker,.lcWin,.oddsLine){display:none!important}
 [data-work] #phoneTabs{grid-template-columns:repeat(2,1fr)}
 [data-work] #headerMenuPanel section:has(#btnImport),[data-work] #headerMenuPanel section:has(#menuRecords){display:none}
+
+.workOnly{display:none}
+[data-work] .workOnly:not([hidden]){display:flex;max-width:420px;margin-bottom:10px}
+.pStats,#tableHead .workCol{display:none}
+/* Wide desktop: the game's summary and box score sit on top, and the plays use the whole width below them. */
+@media(min-width:1180px){
+ [data-work] #explorerView:not(.hidden){display:flex;flex-direction:column;align-items:stretch;max-width:1680px}
+ [data-work] #explorerView .gameSide{order:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);align-items:start}
+ [data-work] #explorerView .gameSide>:is(#gameSummary,#boxScoreSection,#nflBigPlaysSection,#injuryReportSection){max-height:430px;overflow:auto;overscroll-behavior:auto}
+ [data-work] #explorerView .gameMain{order:2}
+ [data-work] #tableHead,[data-work] #explorerView .logPlay{grid-template-columns:166px minmax(240px,1.35fr) minmax(0,1fr) minmax(0,1fr) 122px 72px}
+ [data-work] #tableHead .workCol{display:block;text-align:left}
+ [data-work] #tableHead span:nth-child(3),[data-work] #tableHead span:nth-child(4){text-align:left}
+ [data-work] #explorerView .pStats{grid-column:3/5;grid-row:1/3;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;align-content:start;font-size:14px}
+ [data-work] #explorerView .pStats>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+ [data-work] #explorerView .pStats>div:nth-child(3){grid-column:2}
+ [data-work] #explorerView .pStats small{color:var(--muted)}
+ [data-work] #explorerView .pScore{grid-column:5}
+ [data-work] #explorerView .pClock{grid-column:6}
+ [data-work] #explorerView .pFoot{grid-column:2}
+ [data-work] #explorerView .logPlay :is(.pFoot>.stat,.pMore,.playExpand){display:none}
+ [data-work] #explorerView .logPlay .playCopy{display:inline-block}
+}
+@media(min-width:1180px){
+ [data-work] #explorerView .pStats>div{flex-direction:row;flex-wrap:wrap;align-content:start;gap:2px 9px;line-height:1.5}
+ [data-work] #explorerView .pStats>div>span:first-child:not(.stat){flex:0 0 100%}
+}
+[data-work] .workOnly:not([hidden]){flex-direction:column;align-items:stretch}

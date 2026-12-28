@@ -110,6 +110,7 @@
     </section>
     <section id="pfHistory" data-pane="log" class="panel" hidden></section>
     <div id="pfGameHead" data-pane="plays">
+      <label class="field workOnly" id="pfGamePick" hidden><span>Game</span><select id="pfGameSelect"></select></label>
       <div class="profileBar"><h2 id="pfGame">Play-by-play</h2><p id="pfStatus" role="status"></p><div class="scrollCards"><button type="button" id="previousCards" aria-label="Newer games">‹</button><button type="button" id="nextCards" aria-label="Older games">›</button></div></div>
     <nav id="pfCards" aria-label="Games with player events"></nav>
       <div id="pfTotals" aria-label="Filter events by statistic"></div>
@@ -1840,6 +1841,13 @@ function pfDraw(x) {
     }
   }
   drawMoments(x,hits);
+  if(WORK){
+    // Every game in the player's log, so any of them can be picked from the plays themselves.
+    const all=saved?savedLog(x).map(i=>i.g):hits.map(h=>h.g),pick=pfEl("GameSelect"),shown=String(x.selected||current?.g.id||"");
+    const list=all.map(g=>`<option value="${esc(String(g.id))}">${esc([day(g),g.away.abbr+" "+(g.away.score??"–")+" @ "+g.home.abbr+" "+(g.home.score??"–")].join(" · "))}</option>`).join("");
+    if(list!==pick.made){pick.innerHTML=list;pick.made=list;}
+    pick.value=shown;pfEl("GamePick").hidden=all.length<2;
+  }
   const log=pfEl("Log");
   const enabled=!!current && !!pfMarkets[x.lg];
   pfEl("Stats").hidden=!enabled;pfEl("Totals").hidden=!enabled;
@@ -2335,6 +2343,12 @@ pfEl("Cards").onclick=e=>{
   pfActive.selected=pfActive.query.selected=b.dataset.game;
   pfDraw(pfActive);replaceAppHistory();
   pfEl("Cards").querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+};
+pfEl("GameSelect").onchange=e=>{
+  const x=pfActive,id=e.target.value;
+  if(!x)return;
+  x.selected=x.query.selected=id;x.want?.add(id);replaceAppHistory();
+  if(x.hits.has(id))pfDraw(x);else if(x.busy)x.again=true;else pfLoad(x);
 };
 pfEl("Refresh").onclick=()=>pfLoad(pfActive);
 pfEl("Live").onclick=toggleLivePoll;
@@ -4849,12 +4863,15 @@ function buildRowHtml(p, game, plays) {
     isHockey() && p.third && ["Second assist", names(p.third) + " " + (p.thirdTotal ? statBadgeHtml("A", p.thirdTotal, 1) : "")],
     isFootball() && ["Drive", "#" + (p.dr || "—")],
   ].filter(x => x && x[1] && x[1].trim());
+  // On the work page a wide screen shows both players' numbers on the row itself, without opening it.
+  const who = (name, role, stats) => `<div>${name ? `<span>${names(name)}${role ? ` <small>${e(role)}</small>` : ""}</span>` : ""}${stats}</div>`;
+  const wide = WORK ? `<div class="pStats">${who(p.player, "", total + (isBasketball() && state.comboStat !== p.pStatLabel ? " " + combo(p.pCombos, p.player) : ""))}${who(p.secondary, p.secRole, p.secondary ? second + (isBasketball() ? " " + combo(p.sCombos, p.secondary) : "") : "")}${isHockey() && p.third ? who(p.third, "A", p.thirdTotal ? statBadgeHtml("A", p.thirdTotal, 1) : "") : ""}</div>` : "";
   return `<li id="play-row-${e(p.id)}" class="logPlay${p.sc ? " scored" : ""}${stop ? " longGap" : ""}${odd ? " odd" : ""}${open ? " play-open" : ""}">
     <div class="pTime">${e(p.fc.display)}${p.fc.tz ? ` <small>${e(p.fc.tz)}</small>` : ""}${state.showDelta && p.deltaSec !== null ? ` <span class="pGap">${formatDelta(p.deltaSec)}</span>` : ""}</div>
     <div class="pClock"><b>${quarterLabel(p.q)}</b> ${e(p.clk)}</div>
     <div class="pBody"><p>${p.tm ? `<b class="club" style="background:${clubColor(team?.color)}">${e(p.tm)}</b> ` : ""}${catBadgeHtml(p.cat, p.sc)} ${names(p.tx)}</p>${note ? `<p class="flag">${e(note)}</p>` : ""}</div>
     <div class="pScore${p.scoreChanged ? " changed" : ""}">${e(game.away.abbr)} ${p.as} – ${p.hs} ${e(game.home.abbr)}</div>
-    <div class="pFoot">${down ? `<span>${down}</span>` : ""}${total}${isBasketball() && state.comboStat !== p.pStatLabel ? combo(p.pCombos, p.player) : ""}<span class="pTools">${playActions(p)}<button class="playCopy textBtn" type="button" data-copy="${e(p.id)}" aria-label="Copy time and play">Copy</button><button class="playExpand textBtn" type="button" aria-expanded="${open}">${open ? "Less" : "Details"}</button></span></div>
+    <div class="pFoot">${down ? `<span>${down}</span>` : ""}${total}${isBasketball() && state.comboStat !== p.pStatLabel ? combo(p.pCombos, p.player) : ""}<span class="pTools">${playActions(p)}<button class="playCopy textBtn" type="button" data-copy="${e(p.id)}" aria-label="Copy time and play">Copy</button><button class="playExpand textBtn" type="button" aria-expanded="${open}">${open ? "Less" : "Details"}</button></span></div>${wide}
     ${more.length ? `<dl class="pMore">${more.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
   </li>`;
 }
@@ -4883,7 +4900,7 @@ function latestDrive(game){return Math.max(0,...game.plays.map(p=>p.dr||0));}
 function driveOpen(game,n){return (isLiveGame(game)?n===latestDrive(game):n<=2)!==state.expandedDrives.has(n);}
 function renderTable(game, filtered) {
   const tbody = document.getElementById("tableBody"), plays = computeEnrichedPlays(game);
-  document.getElementById("tableHead").innerHTML = `<span>Eastern wall clock</span><span>Play</span><span>Score</span><span>${isHockey() ? "Per" : "Qtr"} / clock</span>`;
+  document.getElementById("tableHead").innerHTML = `<span>Eastern wall clock</span><span>Play</span>${WORK?`<span class="workCol">Player, this game</span><span class="workCol">${isHockey()?"Assist or other player":"Second player, this game"}</span>`:""}<span>Score</span><span>${isHockey() ? "Per" : "Qtr"} / clock</span>`;
   document.getElementById("tableStatus").textContent = `Showing ${filtered.length.toLocaleString()} of ${game.plays.length.toLocaleString()} plays`;
   document.getElementById("logLatest").hidden = !isLiveGame(game) || !filtered.length;
   const activeFilters = [];
