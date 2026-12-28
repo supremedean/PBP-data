@@ -611,3 +611,14 @@ def test_matchups_go_out_after_the_games_and_never_stop_a_run(tmp_path, monkeypa
     rows = None
     assert not live.refresh_matchups("nfl")
     assert len(sent) == 1 and json.loads(site.read_text())["rows"]
+
+
+def test_whatif_numbers_replace_the_old_ones_only_when_every_team_is_there(tmp_path, monkeypatch):
+    monkeypatch.setattr(live, "OUT", tmp_path / "out")
+    monkeypatch.setattr(live, "DATA", tmp_path)
+    monkeypatch.setattr(live, "publish", lambda message, change, paths: (change(), paths)[1])
+    teams = {str(i): {} for i in range(32)}
+    monkeypatch.setattr(live, "sh", lambda *command, **k: (tmp_path / "out" / "whatif.json").write_text(json.dumps({"teams": teams})))
+    assert live.refresh_whatif() == ("data/sim/whatif.json",) and len(json.loads((tmp_path / "whatif.json").read_text())["teams"]) == 32
+    teams.pop("0")
+    assert not live.refresh_whatif() and len(json.loads((tmp_path / "whatif.json").read_text())["teams"]) == 32

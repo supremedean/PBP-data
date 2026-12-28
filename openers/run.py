@@ -130,6 +130,13 @@ def newest(ours):
     return max(stamp(x) for x in (ours["at"], ours["props_at"]) if x)
 
 
+def who_rests(page, ours):
+    """Teams without props of ours because they may rest, as of the newest props."""
+    page["ours"].pop("rest", None)
+    if ours.get("rest"):
+        page["ours"]["rest"] = ours["rest"]
+
+
 def rework(page, fresh):
     """Replaces our lines with ones that know the news, and keeps the old ones in `versions`. False when a book was up after all."""
     ours, new = fresh["ours"], merge(None, fresh)
@@ -142,6 +149,8 @@ def rework(page, fresh):
     mine = {"market": ("at", "model", "early"), "props": ("props_at", "props_model", "props_early")}
     page["ours"] = {**old["ours"], **{k: new["ours"][k] for part in parts for k in mine[part]}, **({"who": new["ours"]["who"]} if "who" in new["ours"] else {})}
     page |= {k: new[k] for k in (*parts, "first") if k in new}
+    if "props" in parts:
+        who_rests(page, ours)
     brief = lambda rows: {k: [v["line"], v["over"]] for k, v in rows.items()}
     page.setdefault("versions", []).append(old)
     page.setdefault("reworked", []).append({"at": ours.get("at") or ours["props_at"], "why": fresh["why"], "before": brief(old["market"]), "after": brief(page["market"])})
@@ -180,6 +189,7 @@ def swap(page, fresh, sold):
         return False
     page["props"] = rows + more
     page["ours"]["who"] = ours.get("who") or page["ours"].get("who", {})
+    who_rests(page, ours)
     page.setdefault("reworked", []).append({"at": ours["props_at"], "why": fresh["why"], "part": "props", "props": changed + len(more)})
     return True
 

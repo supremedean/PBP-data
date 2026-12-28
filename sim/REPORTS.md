@@ -1685,3 +1685,11 @@ Snaps are from 2013 on, for players who played the game before.
 The game page shows this as "What's at stake" in the last two weeks. No projection uses it.
 
 Our openers leave out the props of teams in the first two rows, made on the Monday before the last week (`stakes.resting`). Run as of those Mondays in 2023 to 2025, the rule named 17 teams. Of the 15 usual quarterbacks who had played the week before, 13 played under 60% of their usual snaps (not Jared Goff in 2023 or Justin Herbert in 2024). Their regular backs and receivers played 42% of their usual snaps. Game lines are made a week earlier, before this is known, and don't change.
+
+## What-if matchups (28 December 2026)
+
+`sim/whatif.py` gives expected points for any two teams without simulating all 992 pairs. Each team is simulated against 24 others with today's players (384 pairs, 600 sims each, about a minute), and what players add to the ratings is split into one number for each offense and one for each defense.
+
+- On 64 other pairs simulated 2,500 times each, the numbers were 0.36 points off on the margin, 0.32 on the total and 1.2 points on the chance to win (typical miss, simulation noise included). Without today's players the margin was 1.05 off, 4.0 at worst.
+- For the 14 games of week 17 that had openers, the spread was within 0.9 points of our opener. Totals were within 1.3 except DEN at NE (2.2 higher), because the what-if leaves out weather.
+- It has the same limits as our openers: no betting line in it, and too cautious on big favorites (PHI at SF 11.7 against 17.5 at DraftKings).

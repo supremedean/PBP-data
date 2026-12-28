@@ -192,3 +192,15 @@ Written by hand with `python -m sim.backtest.edges <score files> --out data/sim/
 - `past/<espn id>.json` keeps every prop's line, prices, raw chance and shown chance from the last run before the tip, plus `first`, the line and chance when we first published them. `health` keeps the injury reports the runs saw, per listed player and oldest first, one entry per change: `[when, status, injury, expected return, 1 if DraftKings offers his props, 0 if not or null if not known, the chance to play we gave him]`, with `"report"` at the end when the word came from the NBA's own report (`data/news/nba-report.json`). A null status means he left the list. Files from before this was added on 2026-12-26 have none. Game files are deleted after three days; these stay.
 - `past/<espn id>.json` also keeps `inputs`, what a run knew, so that `nba/challenger/shadow.py` can forecast the same game from the same facts. It is a list of at most two entries, the first run that had props and the newest (one when they are the same). Files from before this was added on 2026-12-27 have none. An entry is `{at, lineups, home_by, total, season, season_type, teams, who, means, minutes, props}`. `teams` is `[home, away]` as ESPN ids. `who` is `{"home": [...], "away": [...]}`, one row per player the run took as available, `[player id, name, position, chance to play, 1 if announced as a starter, 0 if not, null before the starters are out]`, in the order the run used them. Those are exactly the players it simulated: everyone on the team who is not in a row was out to it, and a low chance does not take him off. `means` is `{"<player>|<stat>": the simulator's mean when he plays, before the pull to the line}` for the props that had a line, `minutes` is `{"<player>": mean minutes when he plays}`, and `props` is that run's `props` as above. Nothing on the site reads `inputs`.
 - `graded.json` holds sums per graded game, and `record.json` is rebuilt from it and from `nba/params/backtest.json`. `crps` is null there.
+
+## What-if matchups (`data/sim/whatif.json`)
+
+Numbers for a game between any two NFL teams today, about 2 kB, made by `sim/whatif.py` after every batch of runs but the ones just before kickoff. The file may be missing.
+
+`{schema, as_of, sims, base, home, spread, teams}`. `teams` goes by nflverse's codes (`LA` and `WAS`, where the site writes LAR and WSH), each `{off, def, today}`. `off` is points the team scores over an average one and `def` points it gives up over an average one, today's injuries included. `today` is how much of the two comes from the players expected to play.
+
+- Home points: `base + off[home] + def[away] + home / 2`. Away points: `base + off[away] + def[home] - home / 2`. On neutral ground leave out `home / 2`.
+- Spread: home points minus away points, rounded to a half. Total: their sum, rounded to a half.
+- Home win chance: the normal curve at (home points minus away points) / `spread`. Ties are split, so fair moneylines come straight from it.
+
+There is no weather in it, and no rest, travel or betting line.

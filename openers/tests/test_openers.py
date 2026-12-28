@@ -510,7 +510,9 @@ def test_a_prop_can_change_until_a_book_has_it_and_the_first_line_stays():
 
 def test_a_prop_a_book_already_had_goes_back_to_the_line_before():
     p = three()
+    p["ours"]["rest"] = ["BUF"]
     assert run.swap(p, props_again(NOW, ("7", "PTS", 12.5), ("7", "REB", 12.5)), set())
+    assert "rest" not in p["ours"]      # the newest props know who may rest
     assert run.swap(p, props_again(NOW + 1800, ("7", "PTS", 13.5), ("7", "REB", 13.5)), set()) and [x["line"] for x in p["props"][0]["was"]] == [9.5, 12.5]
     look = {**prices(NOW + 900, [["x", 9.5, -110, -110]])}
     look["players"]["8"] = {"PTS": [["x", 9.5, -110, -110]]}
