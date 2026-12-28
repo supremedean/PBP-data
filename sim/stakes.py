@@ -240,6 +240,12 @@ def season(view, year):
     return done, left, plan["week"].max()
 
 
+def resting(view, g):
+    """The sides of a last-week game that may rest their regulars: nothing left to win, or only small seeds."""
+    x = build(view, g)
+    return [w for w in ("home", "away") if group(set(x[w]["can"])) in ("locked", "minor") or (x[w]["settled"] or 0) >= .5] if x and x["week"] == x["last"] else []
+
+
 def build(view, g):
     """The section of a game's page, or None outside the last weeks of the regular season."""
     if g["game_type"] != "REG":

@@ -145,6 +145,16 @@ def regulars(cast, everyone, team):
     return {starter["gsis_id"]: entry(starter, "snap_share")} | {r["gsis_id"]: entry(r, "share_usual") for r in everyone if r["group"] in ("RB", "WR", "TE") and (r["share_usual"] or 0) >= REGULAR}
 
 
+def resting(view, g):
+    """The sides that get no props of ours in the last week, because teams with little left to play for mostly rest their regulars."""
+    from sim import stakes
+    try:
+        return stakes.resting(view, g)
+    except Exception as e:
+        print(f"{g['game_id']}: can't tell who may rest ({type(e).__name__}: {e})", flush=True)
+        return []
+
+
 def one(task):
     """(ESPN id, page) for one game, or (ESPN id, None) when it can't be simulated."""
     from polars import col as c
@@ -178,7 +188,10 @@ def one(task):
             up, _ = book_lines(espn, players, {"home": g["home_team"], "away": g["away_team"]}, p.at)
             misses.mark(players, averages(finished(None, SHARED["store"].view(p.at)), g["season"]))
             made = misses.correct(stats.player_stats(log, sims, len(players)), players)
-            rows = props([{**x, "team": abbr[x["team"]]} for x in players], made, snaps)
+            rest = resting(SHARED["store"].view(p.at), g)
+            rows = [r for r in props([{**x, "team": abbr[x["team"]]} for x in players], made, snaps) if r["team"] not in {abbr[w] for w in rest}]
+            if rest:
+                ours["rest"] = [abbr[w] for w in rest]
             ours |= {"props_at": iso(p.at), "props_early": False, "props": [{**r, **({"early": True} if (r["player"], r["stat"]) in up else {})} for r in rows]}
         side = lambda w: {k: site[w][k] for k in ("abbr", "name")} if site else {"abbr": g[f"{w}_team"], "name": g[f"{w}_team"]}
         return espn, {"league": "nfl", "game": game_id, "espn": espn, "season": g["season"], "week": g["week"], "kickoff": iso(g["kickoff"]), "home": side("home"), "away": side("away"), "ours": ours}
@@ -219,7 +232,7 @@ TRIED = {}      # {ESPN id: when it last failed}, so a game that can't be made d
 
 def make(now, have=None, sims=SIMS):
     """The pages due now. have is {game: saved page}. A page's `ours` holds only the parts made now: market with `at`, props with `props_at`."""
-    saved = {str(p["espn"]): {k for k in ("market", "props") if p.get(k)} for p in (have or {}).values()}
+    saved = {str(p["espn"]): {k for k in ("market", "props") if p.get(k) or k == "props" and p.get("ours", {}).get("rest")} for p in (have or {}).values()}
     wait = waiting(now, [(str(g["id"]), utc(g["startUtc"]), (g["home"]["abbr"], g["away"]["abbr"])) for g in slate()])
     jobs = {e: parts for e, parts in due(now, coming(), saved, wait).items() if e not in TRIED or now - TRIED[e] >= AGAIN}
     return simulate(jobs, now, sims) if jobs else []

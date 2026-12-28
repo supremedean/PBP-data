@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import numpy as np
 import pytest
 
-from openers import nfl
+from openers import nfl, run
 
 U = timezone.utc
 TUE = datetime(2026, 12, 29, 15, 0, tzinfo=U)       # 10 am Eastern
@@ -89,6 +89,15 @@ def test_a_saved_part_is_not_made_again(monkeypatch):
 def saved(who="7", chance=1.0, **more):
     ours = {"at": "2026-12-29T15:05:00Z", "props_at": None, "who": {who: [1.0, chance, "A B", "MIN"]}}
     return {"espn": "c", "kickoff": "2027-01-10T18:00:00Z", "ours": ours, "market": {"TOTAL": {"line": 1}}, "props": [], **more}
+
+
+def test_a_game_where_both_sides_rest_is_not_made_again_for_its_props(monkeypatch):
+    monkeypatch.setattr(nfl, "coming", lambda *a: {"a": THU17})
+    monkeypatch.setattr(nfl, "slate", lambda *a: [])
+    monkeypatch.setattr(nfl, "build", lambda at: pytest.fail("built for nothing"))
+    saved = run.merge(None, {"league": "nfl", "game": "g", "espn": "a", "season": 2026, "week": 18, "kickoff": "2027-01-10T18:00:00Z", "home": {}, "away": {}, "ours": {"rest": ["BUF", "NYJ"], "props_at": "x", "props": []}})
+    assert saved["ours"]["rest"] == ["BUF", "NYJ"] and saved["props"] == []
+    assert nfl.make(TUE, {"g": {**saved, "market": {"TOTAL": {}}}}) == []
 
 
 @pytest.fixture

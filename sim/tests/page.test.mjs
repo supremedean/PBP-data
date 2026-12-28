@@ -482,5 +482,13 @@ test("what's at stake says what each result brings, and only when the file has i
   assert.ok(!week17.includes("Division<")); // the same whatever happens
   assert.match(says("2026_18_NYJ_BUF"), /93% chance that the seed is settled before this game/);
   assert.match(says("settled"), /the No\. 1 seed is settled.*Expect rest\. In this place since 2013, 23 of 26/s);
+  const sure = structuredClone(all["2026_17_BUF_MIA"]); sure.stakes.home.win.first_pick = sure.stakes.home.lose.first_pick = 1;
+  assert.match(P.stakesCard(sure, ""), /The first pick is theirs either way\./);
   for (const k in all) assert.ok(!/undefined|NaN|null/.test(says(k)), k);
+});
+
+test("openers say whose props are left out because they may rest", () => {
+  const g = { game: "g", kickoff: "2027-01-10T18:00:00Z", home: { abbr: "BUF" }, away: { abbr: "NYJ" }, ours: { rest: ["BUF"] }, market: {}, props: [] }, now = Date.parse("2027-01-04T12:00:00Z");
+  assert.match(P.openerList([g], "diff", "props", 10, new Set(), now), /No player props of ours for BUF in the last week/);
+  assert.ok(!P.openerList([g], "diff", "game", 10, new Set(), now).includes("No player props of ours"));
 });
