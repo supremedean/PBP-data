@@ -171,7 +171,7 @@ def watch(page, prices, now):
     changed, shapes = False, SHAPES.get(page["league"], {})
     never = "9999"        # every line counts as up before ours when `make` saw one already
     for lines in (page, *page.get("versions", [])):
-        changed |= _looks(lines, page["trust"], prices, shapes, last, never)
+        changed |= _looks(page, lines, prices, shapes, last, never)
         changed |= baskets(lines, first.sold(prices["players"]), prices["at"], stamp(page["kickoff"]) - now <= CLOSE)
     if changed or begun:
         page["looked"] = prices["at"]
@@ -186,13 +186,14 @@ def baskets(lines, books, at, last):
     return first.look(lines.get("first", []), books, at, "9999" if ours.get("early") else ours["at"] or "9999", last)
 
 
-def _looks(page, trust, prices, shapes, last, never):
-    changed, ours = False, page["ours"]
-    for stat, row in page["market"].items():
+def _looks(page, lines, prices, shapes, last, never):
+    """`lines` is the page itself or one of its older versions, which hold only our lines: the league and the kickoff are the page's."""
+    changed, ours, trust = False, lines["ours"], page["trust"]
+    for stat, row in lines["market"].items():
         changed |= look(row, stat, prices.get("game", {}).get(stat, []), prices["at"], never if ours.get("early") else ours["at"], None, last, trust.get("game"))
-    for row in page["props"]:
+    for row in lines["props"]:
         changed |= look(row, row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), prices["at"], never if ours.get("props_early") or row.get("early") else ours["props_at"], shapes.get(row["stat"]), last, trust.get(row["stat"], trust.get("props")))
-    for row in page["props"]:
+    for row in lines["props"]:
         if row["bet"] and (now := log.worth(page["league"], row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), row["bet"][2], row["bet"][1], row["bet"][3], prices["at"], page["kickoff"])):
             changed |= now != row.get("worth")
             row["worth"] = now
@@ -309,8 +310,10 @@ def once(league, module, prices, out, now, results=True, root=ROOT):
                     changed.add(page["game"])
                 if attempt(forward, False, league, page, looked, book, root, now):
                     changed.add(page["game"])
-            except (KeyError, ValueError, TypeError) as e:      # one bad file must not cost the other games
-                print(f"{page['game']}: {type(e).__name__} {e}", flush=True)
+                TROUBLE.discard((league, page["game"]))
+            except (KeyError, ValueError, TypeError) as e:      # one bad file must not cost the other games, but the run ends red
+                TROUBLE.add((league, page["game"]))
+                print(f"::warning::{page['game']}: {type(e).__name__} {e}", flush=True)
     held = book.setdefault("closing", {})
     noted = attempt(picked.closing, False, league, league, root, prices, held, now)
     if results:
