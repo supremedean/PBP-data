@@ -1,4 +1,18 @@
 season,week,game,player,name,stat,book,side,line,chance,gain,moved,actual,won
+2026,16,2026_16_ARI_NO,00-0041368,Harrison Wallace III,RECY,pinnacle,under,50.5,0.5,0.04,0,42.0,1
+2026,16,2026_16_ARI_NO,00-0041027,Jeremiyah Love,RECY,fanatics,over,10.5,0.3689,0.0699,1,42.0,1
+2026,16,2026_16_CAR_PIT,00-0039150,Bryce Young,INT,fanatics,over,0.5,0.4716,0.0375,0,0.0,0
+2026,16,2026_16_CAR_PIT,00-0036139,Rico Dowdle,RUSHY,betrivers,under,41.5,0.5508,0.0855,1,20.0,1
+2026,16,2026_16_CLE_BAL,00-0033119,Jacoby Brissett,PASSTD,fanduel,over,1.5,0.4086,0.0378,0,1.0,0
+2026,16,2026_16_CLE_BAL,00-0040162,Dylan Sampson,RUSHY,bovada,over,13.5,0.5931,0.1323,1,28.0,1
+2026,16,2026_16_CLE_BAL,00-0040668,Shedeur Sanders,PASSTD,pinnacle,over,1.5,0.3576,0.0442,0,1.0,0
+2026,16,2026_16_JAX_DAL,00-0040719,Bhayshul Tuten,RUSHY,pinnacle,under,69.5,0.5,0.035,0,55.0,1
+2026,16,2026_16_JAX_DAL,00-0036971,Trevor Lawrence,INT,betrivers,over,0.5,0.4434,0.0641,0,1.0,1
+2026,16,2026_16_LAC_MIA,00-0038128,Malik Willis,INT,betrivers,under,0.5,0.4433,0.0329,0,2.0,0
+2026,16,2026_16_SF_KC,00-0031236,Brandin Cooks,RECY,draftkings,over,1.5,0.628,0.1887,1,0.0,0
+2026,16,2026_16_SF_KC,00-0031236,Brandin Cooks,RECY,bovada,over,1.5,0.628,0.1741,1,0.0,0
+2026,16,2026_16_SF_KC,00-0031236,Brandin Cooks,RECY,fanduel,under,5.5,0.6022,0.0654,1,0.0,1
+2026,16,2026_16_TEN_LV,00-0041562,Fernando Mendoza,ATT,pinnacle,under,31.5,0.5128,0.0358,0,35.0,0
 2026,16,2026_16_WAS_MIN,00-0040509,Ben Yurosek,RECY,fanduel,under,4.5,0.7232,0.2054,1,0.0,1
 2026,16,2026_16_WAS_MIN,00-0040509,Ben Yurosek,RECY,draftkings,over,0.5,0.5987,0.1635,1,0.0,0
 2026,16,2026_16_WAS_MIN,00-0040509,Ben Yurosek,RECY,bovada,over,0.5,0.5987,0.143,1,0.0,0
