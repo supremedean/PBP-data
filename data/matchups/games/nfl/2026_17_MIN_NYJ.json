@@ -1,20 +1,20 @@
-{"schema":1,"league":"nfl","game":"2026_17_MIN_NYJ","kickoff":"2027-01-03T18:00:00Z","as_of":"2026-12-27T23:50:40Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nfl","game":"2026_17_MIN_NYJ","kickoff":"2027-01-03T18:00:00Z","as_of":"2026-12-28T00:00:37Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["00-0030565","Geno Smith","home","QB","CMP",1,-0.1052,19.6,17.54,"Moderate",0.921],
 ["00-0039890","Adonai Mitchell","home","WR","TGT",5,-0.0741,4.88,4.52,"Moderate",0.904],
 ["00-0037740","Garrett Wilson","home","WR","TGT",7,-0.0699,7.92,7.37,"Moderate",0.904],
 ["00-0030565","Geno Smith","home","QB","ATT",8,-0.0653,30.38,28.39,"Moderate",0.921],
 ["00-0040736","Mason Taylor","home","TE","TGT",15,-0.0478,4.13,3.93,"Moderate",0.906],
-["00-0037525","Jordan Mason","away","RB","RUSHY",76,0.1047,41.85,46.23,"High",0.902],
-["00-0035229","T.J. Hockenson","away","TE","TGT",27,-0.0284,6.43,6.25,"Moderate",0.947],
-["00-0033293","Aaron Jones","away","RB","RUSHY",67,0.0639,46.27,49.23,"High",0.903],
+["00-0037525","Jordan Mason","away","RB","RUSHY",72,0.0876,42.51,46.23,"High",0.902],
+["00-0035229","T.J. Hockenson","away","TE","TGT",32,-0.0225,6.39,6.25,"Moderate",0.947],
 ["00-0039794","Braelon Allen","home","RB","RUSH",67,0.0316,13.44,13.86,"Low",0.895],
 ["00-0038120","Breece Hall","home","RB","RUSH",66,0.0292,12.25,12.61,"Low",0.894],
-["00-0029604","Kirk Cousins","away","QB","CMP",37,-0.016,20.78,20.45,"Moderate",0.951],
-["00-0029604","Kirk Cousins","away","QB","ATT",38,-0.0143,32.83,32.36,"Moderate",0.951],
-["00-0037525","Jordan Mason","away","RB","RUSH",60,0.0177,10.54,10.72,"Low",0.902],
-["00-0036322","Justin Jefferson","away","WR","TGT",43,-0.0089,9.64,9.56,"Moderate",0.943],
+["00-0029604","Kirk Cousins","away","QB","ATT",35,-0.0189,32.99,32.36,"Moderate",0.951],
+["00-0033293","Aaron Jones","away","RB","RUSHY",64,0.051,46.84,49.23,"High",0.903],
+["00-0029604","Kirk Cousins","away","QB","CMP",36,-0.0174,20.81,20.45,"Moderate",0.951],
+["00-0038994","Jordan Addison","away","WR","TGT",38,-0.0151,6.21,6.12,"Moderate",0.942],
+["00-0037525","Jordan Mason","away","RB","RUSH",60,0.0179,10.54,10.72,"Low",0.902],
+["00-0036322","Justin Jefferson","away","WR","TGT",40,-0.0122,9.68,9.56,"Moderate",0.943],
 ["00-0039794","Braelon Allen","home","RB","RUSHY",56,0.0223,62.31,63.7,"High",0.895],
 ["00-0038120","Breece Hall","home","RB","RUSHY",55,0.0186,49.95,50.88,"High",0.894],
-["00-0038994","Jordan Addison","away","WR","TGT",45,-0.0062,6.16,6.12,"Moderate",0.942],
-["00-0033293","Aaron Jones","away","RB","RUSH",52,0.0041,11.23,11.27,"Low",0.903]
+["00-0033293","Aaron Jones","away","RB","RUSH",53,0.0046,11.22,11.27,"Low",0.903]
 ]}
