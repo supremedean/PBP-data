@@ -1,4 +1,4 @@
-"""The forward log: groups of bets, each fixed before its first one and followed to its closing price and its result. A, B and C on 2026-12-27, D a day later.
+"""The forward log: groups of bets, each fixed before its first one and followed to its closing price and its result. A, B and C on 2026-12-27, D and E a day later.
 
 LOG.md has the rules. A bet is written down at the look that found it and is never changed or dropped; only its closing value, its result and
 its units are filled in later. Nothing is added afterwards, and a new idea needs a new group with its own start.
@@ -12,7 +12,7 @@ from .lines import corrected, usable
 
 RULES = 1
 START = "2026-12-27T08:00:00Z"          # nothing read before this goes in, neither news nor prices
-NEED = {"A": {"games": 150, "bets": 500}, "B": {"news": 100}, "C": {"season": 2027}, "D": {"games": 50, "bets": 300}}      # when a group may be judged, and not before
+NEED = {"A": {"games": 150, "bets": 500}, "B": {"news": 100}, "C": {"season": 2027}, "D": {"games": 50, "bets": 300}, "E": {"graded": 1000}}      # when a group may be judged, and not before
 OPENER_EDGE = .02                       # A: corrected edge
 NEWS_GAIN, NEWS_MINUTES = .10, 28       # B: expected profit by the simulator's own chance, and the usual minutes of the man who is out
 NEWS_STATS = ("PTS", "REB", "AST", "PRA", "P+R", "P+A", "R+A")
@@ -156,10 +156,10 @@ def follow(log, page, prices):
 
 
 def settle(log, found):
-    """Fills in results. `found` can have a game again, after a stat correction."""
+    """Fills in results, except those of group E, which come with its bets (picked.py). `found` can have a game again, after a stat correction."""
     changed = False
     for x in log:
-        if (x["game"], "", "TOTAL") in found and x["result"] != (y := found.get((x["game"], x["player"], x["stat"]), "void")):
+        if x["group"] != "E" and (x["game"], "", "TOTAL") in found and x["result"] != (y := found.get((x["game"], x["player"], x["stat"]), "void")):
             x["result"], x["units"], changed = y, 0.0 if y == "void" else round(record.units([None, x["side"], x["line"], x["price"]], x["stat"], y), 3), True
     return changed
 
@@ -174,7 +174,7 @@ def build(log, looked, listed=None):
         total, half = record.spread([x["close"]["gain"] for x in scored], [x["game"] for x in scored])
         units, wide = record.spread([x["units"] for x in done], [x["game"] for x in done])
         n, k = len(scored), len(done)
-        have = {"games": len({x["game"] for x in scored}), "bets": n, "news": len({x["news"]["id"] for x in scored if x.get("news")})}
+        have = {"games": len({x["game"] for x in scored}), "bets": n, "graded": k, "news": len({x["news"]["id"] for x in scored if x.get("news")})}
         out[g] = {"bets": len(bets), "graded": k, "scored": n, "games": have["games"], "need": need, "enough": all(have.get(q, 0) >= v for q, v in need.items() if q != "season") and "season" not in need,
                   "value": round(total / n, 4) if n else None, "value_range": [round((total - half) / n, 4), round((total + half) / n, 4)] if half is not None else None,
                   "units": round(units, 2), "units_range": [round(units - wide, 2), round(units + wide, 2)] if wide is not None else None, **({"news": have["news"], "news_seen": sum(not x.get("late") for x in looked.values())} if g == "B" else {})}
