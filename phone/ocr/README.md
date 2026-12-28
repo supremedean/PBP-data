@@ -1,0 +1,1 @@
+Tesseract.js 7.0.0 and tesseract.js-core 7.0.0 (Apache 2.0, see LICENSE) and the English data from @tesseract.js-data/eng 1.0.0, 4.0.0_best_int (MIT), unchanged from npm. `phone/own.js` loads them only when someone picks a screenshot of a bet slip, so that the picture is read on the phone and never uploaded.
