@@ -1627,3 +1627,4 @@ Replayed as of Tuesday 10 am Eastern without a betting line, weeks 2 to 18 of 20
 - Players under 50% get no line of ours on Tuesday and no place on a list of picks. In 2026 that would have been 607 of 13,982 props the books listed.
 - Not tested: Wednesday to Friday. The saved history has only each week's final report, so the rule that a limited or missed practice doesn't settle it yet is a judgment. A player who isn't on a published report counts as healthy.
 - Not used: ESPN's return date, which has no history here.
+- Snap counts come up to a day after a game. At first that made the evening after a game look one week too far back (Bijan Robinson 0.91 on 27 December, hours after he sat out). A game now counts four hours after kickoff, with who missed it read from the inactives and the injury report. On that evening's data he gets 0.42. It also helps Tuesdays, when Monday's snap counts are missing: the 2026 Brier score goes from .0982 to .0963.
