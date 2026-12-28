@@ -22,7 +22,7 @@ Four sections, the same at every width: a bar at the bottom on phones and at the
 - **Research**: the Simulator, plus Player Props and First TD when they are turned on.
 - **Search**: teams, players and games, with recent searches.
 
-Live updates, time zone, dark mode, alerts, track records, Import Data and the Ingestion Script are in the menu at the top right. Every address from before the redesign still opens the same page. [`REDESIGN.md`](REDESIGN.md) explains the design.
+Live updates, time zone, dark mode, alerts and track records are in the menu at the top right. Every address from before the redesign still opens the same page. [`REDESIGN.md`](REDESIGN.md) explains the design.
 
 ## Files
 - `template.html`: the site. Edit this one. `index.html` is built from it.
