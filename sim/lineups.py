@@ -5,10 +5,12 @@ deliberately does not reuse how the simulators read their inputs, so a fault the
 """
 import json
 import re
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
 from nba import feed
+from nba.net import get
 from news.changes import plain
 
 from .timeutil import EASTERN, iso, utc
@@ -31,6 +33,18 @@ LEDGER = "rechecks.json"
 TRIES, SETTLE, AGAIN = 2, timedelta(minutes=10), timedelta(minutes=15)   # reruns for one finding, and the wait after a run and between tries
 TOO_LATE, WARN = timedelta(minutes=8), timedelta(minutes=45)   # no rerun is asked for this close; unfixed by this close, say so anyway
 REMEMBER = timedelta(hours=48)
+BUDGET = 60     # seconds of asking ESPN for one league's look, so that a hung ESPN can't hold up a run waiting for kickoff
+
+
+def quick(budget=BUDGET):
+    """An ask() that waits 10 seconds a try, and gives up on anything new once `budget` seconds have gone by."""
+    until = time.monotonic() + budget
+
+    def ask(url):
+        if time.monotonic() > until:
+            raise TimeoutError("ESPN is too slow")
+        return json.loads(get(url, tries=3, timeout=10))
+    return ask
 
 
 def coming(folder, at):
@@ -186,18 +200,19 @@ def report_stopped(path, at):
     return None
 
 
-def nba_official(game, row):
+def nba_official(game, row, ask):
     """Once the starters are marked, ESPN's game roster has dropped the inactives."""
     out = []
     for side in ("home", "away"):
-        team = next((c for c in feed.ask(f"{feed.SITE}summary?event={row['espn']}")["header"]["competitions"][0]["competitors"] if c["homeAway"] == side), None)
-        ids, first = feed.sheet(row["espn"], team["id"]) if team else (set(), set())
-        if not first:
+        team = next((c for c in ask(f"{feed.SITE}summary?event={row['espn']}")["header"]["competitions"][0]["competitors"] if c["homeAway"] == side), None)
+        entries = ask(feed.ROSTER.format(row["espn"], team["id"])).get("entries", []) if team else []
+        ids, first = {int(e["playerId"]) for e in entries}, {int(e["playerId"]) for e in entries if e.get("starter")}
+        if len(first) != 5:   # not marked yet
             continue
         mine = {int(p["id"]): p for p in game["players"] if p["team"] == side}
         out += [f"{p['name']} is not on the official list but projected ({p['p_play']:.0%} to play)" for i, p in mine.items() if i not in ids and p["p_play"] > REGULAR]
-        names = feed.squad(team["id"])
-        out += [f"{names[i][0]} is starting but not projected" for i in first if i in names and (i not in mine or not mine[i]["p_play"])]
+        names = {int(a["id"]): a["displayName"] for a in ask(f"{feed.SITE}teams/{team['id']}/roster").get("athletes", [])}
+        out += [f"{names[i]} is starting but not projected" for i in first if i in names and (i not in mine or not mine[i]["p_play"])]
     return out
 
 
@@ -208,7 +223,7 @@ def sentence(league, row, found):
 
 def look(league, at, root=ROOT, ask=None):
     """([(index row, findings)] for the coming games that disagree, {key: sentence} for what went wrong with the checking itself)."""
-    ask = ask or feed.ask
+    ask = ask or quick()
     found_games, out = [], {}
     url = NFL if league == "NFL" else feed.SITE
     try:
@@ -236,7 +251,7 @@ def look(league, at, root=ROOT, ask=None):
             else:
                 found = [(p, hurt[int(p["id"])]) for p in game["players"] if int(p["id"]) in hurt]
                 notes = nba_report(game, injured(game, found, day, at) + cleared(game, hurt, day, at), hurt, report, day, at)
-                official = lambda game, row, ask: nba_official(game, row)
+                official = nba_official
             try:
                 notes += official(game, row, ask) if near else []
             except Exception as e:   # ESPN drops a request now and then, and the next look tries again

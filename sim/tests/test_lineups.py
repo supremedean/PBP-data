@@ -1,4 +1,6 @@
 import json
+
+import pytest
 from datetime import datetime, timedelta, timezone
 
 from sim import lineups
@@ -144,3 +146,12 @@ def test_no_rerun_right_after_a_run_and_a_late_finding_is_told_at_once(tmp_path)
     assert not lineups.requests("nfl", at, tmp_path, lambda url: listed)
     assert "start is close" in lineups.problems(at, tmp_path, lambda url: listed)["lineup 1 Drake London is out but projected"]
     assert lineups.with_reruns("nfl", {"2": [{"seen": "x"}]}, utc("2026-12-27T18:00Z"), tmp_path / "nowhere") == {"2": [{"seen": "x"}]}
+
+
+def test_a_hung_espn_cannot_hold_a_run_for_long(monkeypatch):
+    calls = []
+    monkeypatch.setattr(lineups, "get", lambda url, **how: calls.append(how) or b"{}")
+    assert lineups.quick()("u") == {} and calls == [{"tries": 3, "timeout": 10}]
+    with pytest.raises(TimeoutError):
+        lineups.quick(-1)("u")
+    assert len(calls) == 1
