@@ -1575,7 +1575,12 @@ engine gave them about 4.
 
 So it helps our openers and players without a line. With a line, the site's numbers barely change, because the line already did this work. The three bands behind the factors were chosen
 after seeing all years; the straight lines between them were not tried on other shapes.
-The fit asked for 1.05 for the most frequent runners, but that made them worse on 2024 to 2026 (1.7%, 3.7 standard errors overall), so they are left alone. That choice was made after seeing those years. Longest runs were left alone: with a line they got no better.
+The fit asked for 1.05 for the most frequent runners, but that made them worse on 2024 to 2026 (1.7%, 3.7 standard errors overall), so they are left alone. That choice was made after seeing those years.
+
+**Longest rush (added 28 December).** It was too high for the same quarterbacks: 9.5 yards against a real 8.6 in 2021 to 2023, and 10.0 against 6.3 in Sunday's nine games of week 16. Its factor goes from 0.65 at 5 usual
+rushing yards to 1 from 14 on, fitted on 2021 to 2023 only. Replayed as of Tuesdays without a line, 1,305 starts: CRPS -0.65% in 2024, -1.04% in 2025, -2.25% in 2026, and -1.25% together (2.8 standard errors).
+Two similar shapes had been looked at on those years first, so expect a little less. With a book line in 2026 it was slightly worse
+after the pull toward the line (287 props, 1.3 standard errors), so it is used only for our openers and for players without a line on their longest rush.
 
 ## Tight ends' longest catch
 

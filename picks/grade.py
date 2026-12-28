@@ -17,6 +17,7 @@ from matchups import track as matchups
 from sim.priced import numbers
 from sim.timeutil import iso, utc
 
+from . import buckets
 from . import save as picks
 
 HOME = picks.HOME
@@ -244,6 +245,10 @@ def update(league, truth, at, home=HOME):
     done = read_results(home, league)
     if done:
         (home / league / "record.json").write_text(json.dumps(record(league, done.values(), at), separators=(",", ":")), encoding="utf-8")
+        try:          # only the page reads it, so trouble there must not hold back results
+            buckets.write(home, league, "live", buckets.live(league, done.values(), at))
+        except Exception as err:
+            print(f"::warning::{league} results by edge not written: {type(err).__name__} {err}")
     print(f"picks: {len(new)} {league} games graded for the first time, {len(done)} picks in all")
     return new
 

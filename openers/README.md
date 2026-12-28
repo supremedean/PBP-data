@@ -10,7 +10,7 @@ The branch is one commit that is replaced each time, because its past would keep
 - `first.py`: the NBA's first basket, tracked apart from the other props.
 - `nba.py` (36 hours before the tip) and `nfl.py` (Tuesdays at 10 am Eastern: props for the week about to start, game lines for the week after, because
   books have the coming week's up by then): where our numbers come from. A league runs once it has a module here.
-- `log.py`: the forward log, three groups of bets fixed before the first one ([LOG.md](LOG.md)).
+- `log.py`: the forward log, groups of bets fixed before the first one ([LOG.md](LOG.md)). `picked.py` is its group E, the saved picks with an edge of 6 points or more.
 - `sample.py`: invented files in the same shape, for building the page.
 
 ## Files, by league
