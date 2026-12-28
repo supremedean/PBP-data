@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910204","kickoff":"2026-12-28T01:30:00Z","as_of":"2026-12-28T01:04:33Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910204","kickoff":"2026-12-28T01:30:00Z","as_of":"2026-12-28T01:25:06Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4397040","Brandon Williams","home","G","PRA",14,-0.0467,15.06,14.36,"High",0.985],
 ["3975","Stephen Curry","home","G","PRA",14,-0.0465,31.9,30.42,"High",1],
 ["6589","Draymond Green","home","F","PRA",15,-0.0454,15.5,14.8,"High",1],
