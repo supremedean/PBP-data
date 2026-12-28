@@ -1501,7 +1501,7 @@ const SimPage = (() => {
     charts.clear();
     let shown = null;
     try {
-      if (st.top === "record") { const [x, saved] = await Promise.all([get("record.json"), get(picksFile("record.json")).catch(() => null)]); sample = x.sample; body = titleHtml(`${st.league === "nba" ? "NBA" : "NFL"} Track Record`, "How the simulator's saved picks and projections have done") + savedHtml(saved) + recordHtml(x); }
+      if (st.top === "record") { const [x, saved] = await Promise.all([get("record.json"), get(picksFile("record.json")).catch(() => null)]); sample = x.sample; body = titleHtml(`${st.league === "nba" ? "NBA" : "NFL"} Track Record`, "How the simulator's saved picks and projections have done") + `<div class="egHost" data-edges="${st.league}"></div>` + savedHtml(saved) + recordHtml(x); }
       else if (st.top === "openers") body = await openersHtml();
       else if (onBoard()) ({ html: body, sample } = await boardHtml());
       else if (st.top === "plays" || st.top === "lists") { const ix = await get("index.json"); sample = ix.sample; body = await playsHtml(ix); }
@@ -1533,6 +1533,8 @@ const SimPage = (() => {
     const booksAt = root.querySelector(".smBooks")?.scrollLeft || 0;
     root.innerHTML = `${st.game && st.top === "games" ? "" : topBar()}${sampleBar(sample)}${head}${body}<p class="smNote smEnd">Every number is a chance or a range from simulated games, not a sure thing. Data: ${onBoard() ? "nflverse, SportsDataverse (CC BY 4.0), FTN Data, ESPN, DraftKings, Open-Meteo" : st.league === "nba" ? `<a href="https://sportsdataverse.org" rel="noopener">SportsDataverse</a> (CC BY 4.0), ESPN, DraftKings` : "nflverse, FTN Data, ESPN, Open-Meteo"}.</p>`;
     if (focus) root.querySelector(`[data-${focus[0]}="${CSS.escape(focus[1])}"]`)?.focus({ preventScroll: true });
+    const edges = root.querySelector("[data-edges]");
+    if (edges) globalThis.EdgesPage?.mount(edges, edges.dataset.edges, get);
     say(root.querySelector("[data-say]")?.dataset.say);
     const slot = shown && root.querySelector("[data-news]");
     if (slot) news?.(slot, shown);
