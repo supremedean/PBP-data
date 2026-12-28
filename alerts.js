@@ -71,6 +71,11 @@ var Alerts = (() => {
     });
     return out;
   }
+  // The players who made a play. ESPN also lists the snapper, whoever kicked the extra point after a touchdown and the like.
+  function makers(list) {
+    const id = x => x.athlete?.$ref?.match(/athletes\/(\d+)/)?.[1], of = f => (list || []).filter(x => f(x.type || "")).map(id).filter(Boolean), scorers = of(t => t === "scorer"), after = of(t => t === "patScorer").filter(i => !scorers.includes(i));
+    return [...new Set(of(t => !/snapper|holder|tackle|assistedBy|patScorer|defender|rebounder|fouler|offense|^sub/i.test(t)))].filter(i => !after.includes(i));
+  }
   // The big plays since the last look at a game. The phone alerts read games the same way, so what this needs from the page is passed in.
   async function readPlays(lg, seen, base, get, pick) {
     const items = [];
@@ -81,7 +86,7 @@ var Alerts = (() => {
     else items.push(...data.items || []);
     seen.page = last;
     const teams = [seen.game.away, seen.game.home];
-    const plays = items.filter(p => p.text).map(p => ({ id: String(p.id), wc: p.wallclock || "", q: p.period?.number || 0, clk: p.clock?.displayValue || "", tx: p.text, short: p.shortText || "", as: Number(p.awayScore || 0), hs: Number(p.homeScore || 0), sc: p.scoringPlay ? 1 : 0, tm: teams.find(t => t.id === p.team?.$ref?.match(/teams\/(\d+)/)?.[1])?.abbr || "" }));
+    const plays = items.filter(p => p.text).map(p => ({ id: String(p.id), wc: p.wallclock || "", q: p.period?.number || 0, clk: p.clock?.displayValue || "", tx: p.text, short: p.shortText || "", as: Number(p.awayScore || 0), hs: Number(p.homeScore || 0), sc: p.scoringPlay ? 1 : 0, tm: teams.find(t => t.id === p.team?.$ref?.match(/teams\/(\d+)/)?.[1])?.abbr || "", who: makers(p.participants) }));
     if (!plays.length) return [];
     // The rules compare each score with the one before, so begin from the score at the first play of this page.
     const start = last === 1 && !seen.before ? [] : [{ ...(seen.before || plays[0]), id: "start", sc: 1 }];

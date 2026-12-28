@@ -71,6 +71,7 @@ ${old ? `<p class="say">${old}</p>` : `<p class="soft">This is a test for now, s
         const got = await ask("/pair", { method: "POST", body: { code, sub: sub.toJSON(), settings: { tz: Intl.DateTimeFormat().resolvedOptions().timeZone } } });
         await tell();
         mine = { token: got.token, sender: url, endpoint: sub.endpoint, settings: got.settings }; save(); state = got;
+        await loadOwn();
         settings(); say("Alerts are on. Send yourself a test below.");
       } catch (err) { say(err.message, true); b.disabled = false; }
     };
@@ -78,6 +79,9 @@ ${old ? `<p class="say">${old}</p>` : `<p class="soft">This is a test for now, s
 
   // ---- the switches
 
+  // The visitor's own alerts have a file of their own, loaded with the switches.
+  let own = null;
+  const loadOwn = async () => { own ||= (await import("./own.js")).ownAlerts({ main, ask, leagues: LEAGUES, sender: () => url, state: () => state, took: got => { state = got; }, back: text => { settings(); say(typeof text === "string" ? text : ""); scrollTo(0, 0); } }); };
   const when = at => new Date(at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
   function ago(at) { const m = Math.round((Date.now() - at) / 60000); return !at ? "not yet" : m < 1 ? "less than a minute ago" : m < 90 ? `${m} minute${m === 1 ? "" : "s"} ago` : when(at); }
   function settings() {
@@ -88,15 +92,20 @@ ${old ? `<p class="say">${old}</p>` : `<p class="soft">This is a test for now, s
 ${silent ? `<p class="say bad">The sender last looked for news ${ago(state.checked)}. It should do that every few minutes, so alerts may be missing.</p>` : ""}
 <button type="button" class="go" id="test">Send me a test</button>
 <h2>Which alerts</h2><div class="rows">${KINDS.map(row).join("")}</div>
+${own.section()}
 <h2>Injuries and top 10 for</h2>${chips("sims", LEAGUES.slice(0, 2))}
 <h2>Big plays from</h2>${chips("leagues", LEAGUES)}<p class="soft">College games count when a ranked team plays, and every bowl.</p>
+<button type="button" class="plain" id="widget">Put big plays on your home screen</button>
 <h2>How many, and when</h2><div class="rows"><label class="row"><span><b>Most in a day</b><small>${state.today} sent today. The last 5 places are kept for injuries and the top 10, because big plays alone can fill a day.</small></span><select name="limit">${[10, 20, 40].map(n => `<option ${n === s.limit ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-<label class="row"><span><b>Quiet hours</b><small>Nothing is sent. An injury or top 10 still worth knowing comes when they end. Big plays don't.</small></span><input type="checkbox" role="switch" name="quiet" ${s.quiet ? "checked" : ""}></label></div>
+<label class="row"><span><b>Quiet hours</b><small>Nothing is sent. An injury or top 10 still worth knowing comes when they end. Big plays don't.</small></span><input type="checkbox" role="switch" name="quiet" ${s.quiet ? "checked" : ""}></label>
+<label class="row" ${s.quiet ? "" : "hidden"}><span><b>Let 24-hour alerts through</b><small>Bets and other alerts that end by themselves still come during quiet hours.</small></span><input type="checkbox" role="switch" name="late" ${s.late ? "checked" : ""}></label></div>
 <div class="times" ${s.quiet ? "" : "hidden"}><input type="time" name="from" aria-label="Quiet from" value="${s.from}"> to <input type="time" name="to" aria-label="Quiet until" value="${s.to}"></div>
-<h2>Sent and opened, last 30 days</h2><table><thead><tr><th scope="col">Alert</th><td>Sent</td><td>Opened</td></tr></thead><tbody>${KINDS.map(([k, t]) => `<tr><th scope="row">${t}</th><td>${c[k]?.sent || 0}</td><td>${c[k]?.opened || 0}</td></tr>`).join("")}</tbody></table>${total ? `<p class="soft">${total} more ${total === 1 ? "was" : "were"} held back by the daily limit.</p>` : ""}
+<h2>Sent and opened, last 30 days</h2><table><thead><tr><th scope="col">Alert</th><td>Sent</td><td>Opened</td></tr></thead><tbody>${[...KINDS, ["own", "Your own alerts"]].map(([k, t]) => `<tr><th scope="row">${t}</th><td>${c[k]?.sent || 0}</td><td>${c[k]?.opened || 0}</td></tr>`).join("")}</tbody></table>${total ? `<p class="soft">${total} more ${total === 1 ? "was" : "were"} held back by the daily limit.</p>` : ""}
 ${state.last.length ? `<h2>Latest</h2><ul class="last">${state.last.map(x => `<li>${esc(x.title)}<small>${esc(when(x.at))}${x.status === "sent" ? x.opened ? ", opened" : "" : ", not delivered"}</small></li>`).join("")}</ul>` : ""}
 <p class="soft">Last looked for news: ${ago(state.checked)}.${state.trouble ? ` Trouble reading ${esc(state.trouble)}.` : ""}</p>
 <div class="foot"><button type="button" class="plain" id="off">Disconnect this phone</button></div>`;
+    own.wire();
+    main.querySelector("#widget").onclick = () => own.widget();
     main.querySelector("#test").onclick = async e => { e.target.disabled = true; say("Sending…"); try { state = await ask("/test", { method: "POST", body: {} }); settings(); say("Sent. It should arrive within a few seconds."); } catch (err) { again(err); } };
     main.querySelector("#off").onclick = async () => {
       try { await ask("/me", { method: "DELETE" }); } catch (err) { if (err.status !== 401) return say(err.message, true); }
@@ -113,7 +122,7 @@ ${state.last.length ? `<h2>Latest</h2><ul class="last">${state.last.map(x => `<l
     state.settings = { ...state.settings, ...part };
     const top = scrollY, name = document.activeElement?.name, k = document.activeElement?.dataset?.k, chip = document.activeElement?.dataset?.chip;
     settings(); scrollTo(0, top); (name ? main.querySelector(`[name="${name}"]`) : k && main.querySelector(`[data-chip="${chip}"][data-k="${k}"]`))?.focus({ preventScroll: true });
-    queue = queue.then(async () => { const got = await ask("/me", { method: "PUT", body: { settings: part } }); mine.settings = got.settings; save(); say(""); }).catch(async err => { try { state = await ask("/me"); } catch {} again(err); });
+    queue = queue.then(async () => { const got = await ask("/me", { method: "PUT", body: { settings: part } }); state = { ...got, settings: state.settings }; mine.settings = got.settings; save(); say(""); }).catch(async err => { try { state = await ask("/me"); } catch {} again(err); });
   }
 
   // ---- which of these to show
@@ -127,7 +136,7 @@ ${state.last.length ? `<h2>Latest</h2><ul class="last">${state.last.map(x => `<l
   if (!app && (apple || !mine) && location.hash !== "#settings") return install();
   if (!mine?.token || !url) return setup();
   tell();
-  try { state = await ask("/me"); mine.settings = state.settings; save(); settings(); if (!state.connected) mine.endpoint = ""; renew().catch(() => {}); } catch (err) {
+  try { [state] = await Promise.all([ask("/me"), loadOwn()]); mine.settings = state.settings; save(); settings(); if (!state.connected) mine.endpoint = ""; renew().catch(() => {}); } catch (err) {
     if (err.status === 401) { mine = {}; save(); setup(); say(err.message, true); } else main.innerHTML = `<h1>Phone alerts</h1><p class="say bad">${esc(err.message)}</p><div class="foot"><button type="button" class="plain" onclick="location.reload()">Try again</button></div>`;
   }
 })();

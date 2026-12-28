@@ -113,3 +113,68 @@ test("one look never reads more than the free plan allows", async () => {
   const w = setup(); await w.join(); w.files[board].events = Array.from({ length: 60 }, (_, i) => ({ ...game("in", "1"), id: String(100 + i) })); await w.look();
   assert.ok(w.asked.length <= 40, String(w.asked.length)); const first = new Set(w.asked); w.asked = []; await w.look(30000); assert.ok(w.asked.filter(u => /plays/.test(u) && !first.has(u)).length > 10, "the rest come next time");
 });
+
+// ---- a visitor's own alerts
+
+const CHI = { id: "3", abbr: "CHI", name: "Bears" }, LOVE = { id: "44", name: "Jordan Love" }, GB = { id: "9", abbr: "GB", name: "Packers" }, box = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=77";
+const live = (more = {}, scores = [0, 0], last = "1") => { const g = game("in", last); g.status = { period: 2, displayClock: "5:00", type: { state: "in", name: "STATUS_IN_PROGRESS", shortDetail: "5:00 - 2nd" }, ...more }; g.competitions[0].competitors[0].score = String(scores[0]); g.competitions[0].competitors[1].score = String(scores[1]); return g; };
+const passing = yards => ({ boxscore: { players: [{ statistics: [{ name: "passing", keys: ["completions/passingAttempts", "passingYards", "passingTouchdowns", "interceptions"], athletes: [{ athlete: { id: "44" }, stats: ["20/30", String(yards), "2", "0"] }] }] }] } });
+const quiet = { big: false, injury: false, top10: false }, add = (w, ...watches) => w.sender.handle("POST", "/watch", w.token, { watches });
+
+test("a team's alerts: start, close, halftime and final, each once", async () => {
+  const w = setup(); await w.join(quiet); await add(w, { lg: "nfl", team: CHI, what: ["start", "close", "half", "final"] });
+  w.files[board].events = [live({ period: 1, displayClock: "14:00" })]; await w.look(30000); await w.look(30000);
+  assert.deepEqual(w.titles(), ["GB at CHI has started"]); assert.equal(w.out[0].url, "#nfl-game-77");
+  w.files[board].events = [live({ type: { state: "in", name: "STATUS_HALFTIME", shortDetail: "Halftime" } }, [10, 7])]; await w.look(); await w.look(); assert.equal(w.titles().at(-1), "Halftime: GB 7, CHI 10");
+  w.files[board].events = [live({ period: 4, displayClock: "4:10" }, [17, 14])]; await w.look(); w.sender.games.clear(); w.sender.boards.clear(); await w.look(); assert.equal(w.titles().at(-1), "Close late: GB 14, CHI 17"); assert.equal(w.out.length, 3);
+  w.files[board].events = [live({ type: { state: "post", completed: true, shortDetail: "Final" } }, [17, 14])]; await w.look(); await w.look(); assert.equal(w.titles().at(-1), "Final: GB 14, CHI 17"); assert.equal(w.out.length, 4);
+  assert.ok(!w.asked.includes(box), "no box score is read for a team");
+});
+
+test("a bet is followed to its end, during quiet hours too, and then goes away", async () => {
+  const w = setup(); await w.join({ ...quiet, quiet: true, from: "11:00", to: "23:00" });
+  const until = START + 60 * MIN; await add(w, { lg: "nfl", team: GB, player: LOVE, game: "77", what: [], bet: { stat: "PASSY", line: 249.5, over: true }, until }, { lg: "nfl", team: CHI, game: "77", what: [], bet: { m: "spread", line: 3.5 }, until }, { lg: "nfl", team: CHI, what: ["final"] });
+  w.files[board].events = [live({ type: { state: "in", name: "STATUS_HALFTIME", shortDetail: "Halftime" } }, [7, 10])]; w.files[box] = passing(140); await w.look();
+  assert.deepEqual(w.out.map(m => m.body), ["Jordan Love over 249.5 passing yards: 140. CHI +3.5: down 3"]);
+  w.files[board].events = [live({ period: 4, displayClock: "9:00" }, [20, 24])]; w.files[box] = passing(252); w.at = until - MIN; await w.look(0); await w.look();
+  assert.equal(w.titles().at(-1), "Won: Jordan Love over 249.5 passing yards"); assert.equal(w.out.length, 2);
+  w.files[board].events = [live({ type: { state: "post", completed: true, shortDetail: "Final" } }, [20, 24])]; w.files[box] = passing(249); await w.look(); await w.look(); await w.look();
+  assert.equal(w.out.at(-1).title, "Final: GB 24, CHI 20"); assert.equal(w.out.at(-1).body, "Jordan Love over 249.5 passing yards: 249, lost. CHI +3.5: lost", "the final numbers decide, even after a correction"); assert.equal(w.out.length, 3);
+  await w.look(60 * MIN); assert.equal((await w.sender.handle("GET", "/me", w.token, {})).watches.length, 1, "the two with an end are gone");
+  const me = await w.sender.handle("GET", "/me", w.token, {}); assert.equal(me.today, 0, "own alerts don't use up the other limit"); assert.equal(me.ownToday, 3);
+});
+
+test("a player's plays, and a play that several alerts ask for comes once", async () => {
+  const w = setup(); await w.join({ ...quiet, big: true }); await add(w, { lg: "nfl", team: CHI, what: ["score"] }, { lg: "nfl", team: GB, player: LOVE, what: ["big"] });
+  const by = (id, type) => ({ type, athlete: { $ref: `http://x/athletes/${id}?lang=en` } }), kick = { text: "M.Santos 30 yard field goal is GOOD.", shortText: "", participants: [by(5, "scorer")] };
+  w.files[board].events = [live()]; w.files[plays] = { pageCount: 1, items: [play(1, START + MIN, { participants: [by(44, "passer"), by(5, "patScorer"), by(5, "kicker")] }), play(2, START + MIN, kick)] };
+  await w.look(); assert.deepEqual(w.titles(), ["22-YD TOUCHDOWN · GB 7, CHI 0", "FIELD GOAL · GB 14, CHI 0"]);
+  await w.sender.handle("POST", "/unwatch", w.token, { id: (await w.sender.handle("GET", "/me", w.token, {})).watches[0].id }); w.files[board].events = [live({}, [0, 0], "4")];
+  w.files[plays].items.push(play(3, w.at + 1000, kick), play(4, w.at + 1000, { text: "J.Love pass deep to X for 41 yards", shortText: "", scoringPlay: false, participants: [by(44, "passer")] })); await w.look();
+  assert.deepEqual(w.titles().slice(2), ["41-YD CATCH · GB 28, CHI 0"]);
+});
+
+test("news about a team or player, only what is new", async () => {
+  const w = setup(); await w.join(quiet); await add(w, { lg: "nfl", team: GB, what: ["news"] }, { lg: "nfl", team: GB, player: LOVE, what: ["news"] });
+  const item = (id, seen, more) => ({ id, seen: iso(seen), kind: "injury", title: id, teams: ["GB"], players: [], ...more }), url = SITE + "data/news/nfl.json";
+  w.files[url] = { items: [item("old", START - MIN), item("trade", START + MIN, { kind: "news" }), item("Love out", START + MIN, { players: [{ id: "44" }] }), item("Bears", START + MIN, { teams: ["CHI"] })] };
+  await w.look(); await w.look(); assert.deepEqual(w.out.map(m => [m.title, m.body]), [["Packers: news", "Love out"]]);
+});
+
+test("own alerts only take what makes sense", async () => {
+  const w = setup(); await w.join(quiet);
+  for (const bad of [{ lg: "xfl", what: ["big"] }, { lg: "nfl", team: CHI, what: [] }, { lg: "nhl", team: CHI, player: LOVE, what: ["big"] }, { lg: "nfl", team: CHI, bet: { m: "spread", line: "x" }, what: [] }, { lg: "nfl", team: CHI, player: LOVE, bet: { stat: "PTS", line: 2 } }]) await assert.rejects(add(w, bad), { status: 400 });
+  const me = await add(w, { lg: "nfl", team: { ...CHI, name: "<b>Bears" }, what: ["final", "nonsense"], until: START + 900 * 24 * 60 * MIN }); assert.deepEqual(me.watches[0].what, ["final"]); assert.ok(!me.watches[0].team.name.includes("<")); assert.ok(me.watches[0].until <= START + 8 * 24 * 60 * MIN);
+  await add(w, { lg: "nfl", what: ["final"] }); assert.equal((await add(w, { lg: "nfl", what: ["final"] })).watches.length, 2, "the same alert twice is kept once");
+  await assert.rejects(add(w, ...Array.from({ length: 39 }, (_, i) => ({ lg: "nfl", team: { ...CHI, id: String(i + 100) }, what: ["final"] }))), { status: 409 });
+});
+
+test("the widget reads big plays with its own key, even with big play alerts off", async () => {
+  const w = setup(); await w.join(quiet); const { key } = await w.sender.handle("POST", "/widget", w.token, {}); assert.equal((await w.sender.handle("POST", "/widget", w.token, {})).key, key);
+  await assert.rejects(w.sender.handle("GET", "/widget", "guess", {}), { status: 401 }); await assert.rejects(w.sender.handle("GET", "/me", key, {}), { status: 401 }, "the widget's key opens nothing else");
+  assert.deepEqual((await w.sender.handle("GET", "/widget", key, {})).plays, []);
+  w.files[board].events = [live()]; w.files[plays] = { pageCount: 1, items: [play(1, START - MIN), play(2, START)] }; await w.look(); w.sender.games.clear(); await w.look();
+  const got = await w.sender.handle("GET", "/widget", key, {}); assert.equal(got.plays.length, 2); assert.equal(got.plays[0].score, "GB 14, CHI 0"); assert.equal(got.live, 1); assert.equal(w.out.length, 0, "a feed is not an alert");
+  w.asked.length = 0; await w.look(7 * 60 * MIN); assert.ok(!w.asked.includes(board), "nobody looks at the widget any more, so nothing is read for it");
+  await w.sender.handle("DELETE", "/me", w.token, {}); await assert.rejects(w.sender.handle("GET", "/widget", key, {}), { status: 401 });
+});
