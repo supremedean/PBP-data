@@ -230,8 +230,11 @@ game_id,season,week,espn,unit,kind,direct,td_team,td_player_id,td_player_name,qt
 2026_16_CLE_BAL,2026,16,401873149,offense,rush,true,BAL,00-0034975,J.Hill,1,10:22,331,24,2026-12-27T18:13:12Z,,true,,agreed
 2026_16_GB_CHI,2026,16,401873141,offense,pass,true,CHI,00-0039919,R.Odunze,1,03:31,798,1,2026-12-25T18:28:05.357Z,,true,,agreed
 2026_16_HOU_PHI,2026,16,401873140,offense,pass,true,HOU,00-0034981,F.Moreau,1,04:22,593,16,2026-12-25T01:33:44.857Z,,true,,agreed
+2026_16_JAX_DAL,2026,16,401873154,offense,rush,true,JAX,00-0040719,B.Tuten,1,12:09,306,18,2026-12-28T01:33:26.810Z,,true,,agreed
 2026_16_LAC_MIA,2026,16,401873150,offense,rush,true,MIA,00-0040198,O.Gordon,2,10:34,1258,19,2026-12-27T18:49:26.193Z,,true,,agreed
 2026_16_LA_SEA,2026,16,401873143,offense,rush,true,LA,00-0039738,B.Corum,1,08:07,358,1,2026-12-26T01:25:37.557Z,,true,,agreed
 2026_16_NE_NYJ,2026,16,401873151,offense,pass,true,NYJ,00-0039451,I.Williams,1,07:28,380,22,2026-12-27T18:15:14.840Z,,true,,agreed
+2026_16_SF_KC,2026,16,401873153,offense,pass,true,KC,00-0039067,R.Rice,3,09:17,2185,4,2026-12-27T23:00:27.900Z,,true,,agreed
 2026_16_TB_ATL,2026,16,401873146,offense,pass,true,TB,00-0040129,E.Egbuka,1,07:22,343,4,2026-12-27T18:12:19.857Z,,true,,agreed
+2026_16_TEN_LV,2026,16,401873152,offense,rush,true,LV,00-0040122,A.Jeanty,2,11:39,1089,7,2026-12-27T21:48:03Z,,true,,agreed
 2026_16_WAS_MIN,2026,16,401873147,offense,rush,true,MIN,00-0029604,K.Cousins,1,07:34,362,1,2026-12-27T01:19:29.430Z,,true,,agreed
