@@ -409,8 +409,9 @@ const SimPage = (() => {
   // ---------- page ----------
   let root, load, changed, schedule = () => [], scores = null, nowSlot = null, resize, renew = null, firstTd = null, news = null, prices = null, openers = null, hub = null, gameLog = null, holding = null, timer = null, hold = 0, clean = null;
   const files = new Map(), loaded = new Map(), charts = new Map();
-  const fresh = () => ({ league: "nfl", game: null, tab: "game", player: null, stat: null, mode: null, side: "home", target: "margin", sim: 0, at: 0, speed: 1, line: null, record: "all", open: new Set(), top: "games", prop: "all", day: null, slot: null, list: "day", slant: "up", where: "all", team: "all", sure: "all", sort: "edge", only: "all", row: null, basis: "raw" });
+  const fresh = () => ({ league: "nfl", game: null, tab: "game", player: null, stat: null, mode: null, side: "home", target: "margin", sim: 0, at: 0, speed: 1, line: null, record: "all", open: new Set(), top: "games", wa: null, wh: null, wn: false, prop: "all", day: null, slot: null, list: "day", slant: "up", where: "all", team: "all", sure: "all", sort: "edge", only: "all", row: null, basis: "raw" });
   let st = fresh();
+  const NFL_CLUBS = { ARI: "Arizona Cardinals", ATL: "Atlanta Falcons", BAL: "Baltimore Ravens", BUF: "Buffalo Bills", CAR: "Carolina Panthers", CHI: "Chicago Bears", CIN: "Cincinnati Bengals", CLE: "Cleveland Browns", DAL: "Dallas Cowboys", DEN: "Denver Broncos", DET: "Detroit Lions", GB: "Green Bay Packers", HOU: "Houston Texans", IND: "Indianapolis Colts", JAX: "Jacksonville Jaguars", KC: "Kansas City Chiefs", LA: "Los Angeles Rams", LAC: "Los Angeles Chargers", LV: "Las Vegas Raiders", MIA: "Miami Dolphins", MIN: "Minnesota Vikings", NE: "New England Patriots", NO: "New Orleans Saints", NYG: "New York Giants", NYJ: "New York Jets", PHI: "Philadelphia Eagles", PIT: "Pittsburgh Steelers", SEA: "Seattle Seahawks", SF: "San Francisco 49ers", TB: "Tampa Bay Buccaneers", TEN: "Tennessee Titans", WAS: "Washington Commanders" };
   const TABS = [["report", "Report"], ["game", "Game"], ["yours", "Your run"], ["replay", "Replay"], ["box", "Box score"], ["why", "Why"]];
   async function get(name, league = st.league) {
     const path = league + "/" + name;
@@ -488,7 +489,7 @@ const SimPage = (() => {
   }
   // The betting lists share a row of tabs. The games list and the track record have their own place in the site's tab bar.
   const onBoard = () => st.top === "plays" && !st.day;
-  const topBar = () => onBoard() ? "" : `<div class="smTop"><div>${["games", "record"].includes(st.top) ? "" : `<div class="smTabs main" role="group" aria-label="Lines">${[["plays", "Board"], ["openers", "Openers"], ["matchups", "Matchups"], ["lists", "Leaders"]].map(([k, t]) => `<button type="button" data-top="${k}" ${(st.top === "plays" ? "lists" : st.top) === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`}<div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.league === k}">${t}</button>`).join("")}</div></div></div>`;
+  const topBar = () => onBoard() ? "" : `<div class="smTop"><div>${["games", "record"].includes(st.top) ? "" : `<div class="smTabs main" role="group" aria-label="Lines">${[["plays", "Board"], ["openers", "Openers"], ["matchups", "Matchups"], ["lists", "Leaders"], ...(st.league === "nfl" ? [["whatif", "What if"]] : [])].map(([k, t]) => `<button type="button" data-top="${k}" ${(st.top === "plays" ? "lists" : st.top) === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`}<div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.league === k}">${t}</button>`).join("")}</div></div></div>`;
   // The saved row of a game, also when it has left the main list.
   async function findRow(ix, id) {
     const here = ix.games.find(g => g.game === id), key = here ? null : Object.keys(ix.past || {}).find(k => ix.past[k].includes(id));
@@ -1494,15 +1495,52 @@ const SimPage = (() => {
     return top("Our own opening lines next to the books'") + (lost ? `<p class="smAlert">${lost} of ${wanted.length} games couldn't be loaded.</p>` : "") + behind + openerList(games, view, st.opm || "all", st.opn || 25, st.open, now) + (view === "diff" && st.opm !== "game" ? firstCard(games, st.open, now) : "");
   }
 
+  // ---------- what if: any two teams ----------
+  // data/sim/whatif.json (sim/whatif.py) holds one number for each offense and defense, and these sums give any pair.
+  // Its team codes are nflverse's, which the site writes as LAR and WSH.
+  function whatif(file, away, home, neutral = false) {
+    const h = file.teams[home], a = file.teams[away], edge = neutral ? 0 : file.home / 2;
+    const x = file.base + h.off + a.def + edge, y = file.base + a.off + h.def - edge, z = (x - y) / file.spread / Math.SQRT2;
+    // The normal curve (Abramowitz and Stegun's approximation of erf).
+    const t = 1 / (1 + .3275911 * Math.abs(z)), erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-z * z);
+    return { home: x, away: y, margin: Math.round((x - y) * 2) / 2, total: Math.round((x + y) * 2) / 2, win: (1 + (z < 0 ? -erf : erf)) / 2 };
+  }
+  async function whatifHtml() {
+    const top = titleHtml("What if", "Any two NFL teams, as they stand today");
+    if (st.league !== "nfl") return `${top}<p class="smNote">This is NFL only for now.</p>`;
+    let file;
+    try { file = await get("whatif.json"); } catch { return `${top}<section class="smCard"><p class="smNote" role="status">The numbers aren't up yet. They come with a simulator run, so check back later.</p></section>`; }
+    // The site's schedule supplies each team's color, and the first game still to come is the first pair shown.
+    const games = schedule("nfl"), colors = {}, code = abbr => ({ LAR: "LA", WSH: "WAS" })[abbr] || abbr;
+    for (const g of games) for (const t of [g.away, g.home]) colors[code(t.abbr)] = t.color;
+    const next = games.filter(g => Date.parse(g.startUtc) > Date.now() && NFL_CLUBS[code(g.home.abbr)] && NFL_CLUBS[code(g.away.abbr)]).sort((a, b) => Date.parse(a.startUtc) - Date.parse(b.startUtc))[0];
+    if (!file.teams[st.wa] || !file.teams[st.wh] || st.wa === st.wh) [st.wa, st.wh] = next ? [code(next.away.abbr), code(next.home.abbr)] : ["NYG", "NE"];
+    const A = st.wa, H = st.wh, r = whatif(file, A, H, st.wn), short = c => ({ LA: "LAR", WAS: "WSH" })[c] || c, club = c => ({ abbr: short(c), color: colors[c] });
+    const list = Object.keys(file.teams).sort((a, b) => NFL_CLUBS[a].localeCompare(NFL_CLUBS[b]));
+    const choose = (side, label, now) => `<label>${label}<select data-club="${side}">${list.map(c => `<option value="${c}" ${c === now ? "selected" : ""}>${esc(NFL_CLUBS[c])}</option>`).join("")}</select></label>`;
+    const field = `<div class="smSeg wiField" role="group" aria-label="Field">${[["home", "Home field"], ["neutral", "Neutral field"]].map(([k, t]) => `<button type="button" data-field="${k}" aria-pressed="${(k === "neutral") === st.wn}">${t}</button>`).join("")}</div>`;
+    const spread = v => !v ? "PK" : v > 0 ? "+" + v : "−" + -v;
+    const nick = c => NFL_CLUBS[c].split(" ").pop();
+    const row = (c, at, points, line, total, win) => `<tr><th scope="row"><span class="wiTeam">${badge(club(c))}<span>${esc(nick(c))}<small>${at} · ${points.toFixed(1)} points</small></span></span></th><td><b>${spread(line)}</b></td><td><b>${total} ${r.total}</b></td><td><b>${fairPrice(win)}</b><small>${pct(win)}</small></td></tr>`;
+    const signed = v => (v > 0 ? "+" : "−") + Math.abs(v).toFixed(1);
+    // Offense: more is better. Defense: it is points given up, so more is worse.
+    const injury = c => { const [off, def] = file.teams[c].today, bits = [Math.abs(off) >= .5 && `scores ${Math.abs(off).toFixed(1)} ${off > 0 ? "more" : "fewer"}`, Math.abs(def) >= .5 && `gives up ${Math.abs(def).toFixed(1)} ${def > 0 ? "more" : "fewer"}`].filter(Boolean); return `<li><b>${esc(nick(c))}:</b> ${bits.length ? `${bits.join(" and ")} points than usual` : "close to their usual level"}</li>`; };
+    return `${top}<section class="smCard wi"><div class="wiPick">${choose("away", st.wn ? "Team 1" : "Away", A)}<button type="button" class="wiSwap" data-swap aria-label="Swap the two teams">⇄</button>${choose("home", st.wn ? "Team 2" : "Home", H)}</div>${field}
+<table class="wiLines"><thead><tr><th scope="col">Our lines</th><th scope="col">Spread</th><th scope="col">Total</th><th scope="col">Moneyline</th></tr></thead><tbody>${row(A, st.wn ? "Neutral" : "Away", r.away, r.margin, "O", 1 - r.win)}${row(H, st.wn ? "Neutral" : "Home", r.home, -r.margin, "U", r.win)}</tbody></table></section>
+<section class="smCard wi"><h2>Who’s expected to play</h2><ul class="wiHurt">${injury(A)}${injury(H)}</ul></section>
+<p class="smNote">These leave out weather, rest and betting lines, and are too cautious on big favorites, so they aren’t picks. The moneyline is a fair price with no bookmaker’s cut. As of ${esc(when(file.as_of))}.</p>`;
+  }
+
   // ---------- routing ----------
   // #sim, #sim/2026-wk17 (a week), #sim/plays, #sim/plays/2026-12-25 (a day), #sim/record, #sim/<game>/<tab> and #sim/<game>/player/<id>/<stat>
   // NBA pages have #sim/nba, #sim/nba/2026-12-26 (a day), #sim/nba/plays and #sim/nba/record. An NBA game's id starts with nba-, so its links look like the NFL's.
-  function hash() { const e = encodeURIComponent, home = st.league === "nba" ? "#sim/nba" : "#sim"; return st.top === "lists" ? `${home}/${st.day ? "plays/" + st.day : "lists"}` : st.top === "openers" ? `${home}/openers${st.opv && st.opv !== "diff" ? "/" + st.opv : ""}` : st.top !== "games" ? `${home}/${st.top}${["plays", "matchups"].includes(st.top) && st.day ? "/" + st.day : ""}` : !st.game ? st.slot && st.slot !== nowSlot ? `${home}/${st.slot}` : home : st.player ? `#sim/${e(st.game)}/player/${e(st.player)}${st.stat ? "/" + st.stat : ""}` : `#sim/${e(st.game)}/${st.tab}`; }
+  function hash() { const e = encodeURIComponent, home = st.league === "nba" ? "#sim/nba" : "#sim"; return st.top === "lists" ? `${home}/${st.day ? "plays/" + st.day : "lists"}` : st.top === "openers" ? `${home}/openers${st.opv && st.opv !== "diff" ? "/" + st.opv : ""}` : st.top === "whatif" ? `${home}/whatif${st.wa && st.wh ? `/${st.wa}/${st.wh}${st.wn ? "/neutral" : ""}` : ""}` : st.top !== "games" ? `${home}/${st.top}${["plays", "matchups"].includes(st.top) && st.day ? "/" + st.day : ""}` : !st.game ? st.slot && st.slot !== nowSlot ? `${home}/${st.slot}` : home : st.player ? `#sim/${e(st.game)}/player/${e(st.player)}${st.stat ? "/" + st.stat : ""}` : `#sim/${e(st.game)}/${st.tab}`; }
   function readHash(h) {
     const p = String(h || "").split("/").slice(1).map(v => { try { return decodeURIComponent(v); } catch { return ""; } });
     const league = /^nba(-|$)/.test(p[0] || "") ? "nba" : "nfl";
     if (p[0] === "nba") p.shift();
     if (p[0] === "record" || p[0] === "lists") return { league, top: p[0] };
+    if (p[0] === "whatif") return { league, top: p[0], wa: NFL_CLUBS[p[1]] ? p[1] : null, wh: NFL_CLUBS[p[2]] ? p[2] : null, wn: p[3] === "neutral" };
     if (p[0] === "openers") return { league, top: p[0], opv: ["moves", "record"].includes(p[1]) ? p[1] : "diff" };
     if (p[0] === "plays") return { league, top: p[0], day: /^\d{4}-\d\d-\d\d$/.test(p[1] || "") ? p[1] : null };
     if (p[0] === "matchups") return { league, top: p[0], day: SLOT.test(p[1] || "") ? p[1] : null };
@@ -1525,6 +1563,7 @@ const SimPage = (() => {
     try {
       if (st.top === "record") { const [x, saved] = await Promise.all([get("record.json"), get(picksFile("record.json")).catch(() => null)]); sample = x.sample; body = titleHtml(`${st.league === "nba" ? "NBA" : "NFL"} Track Record`, "How the simulator's saved picks and projections have done") + `<div class="egHost" data-edges="${st.league}"></div>` + savedHtml(saved) + recordHtml(x); }
       else if (st.top === "openers") body = await openersHtml();
+      else if (st.top === "whatif") body = await whatifHtml();
       else if (onBoard()) ({ html: body, sample } = await boardHtml());
       else if (st.top === "plays" || st.top === "lists") { const ix = await get("index.json"); sample = ix.sample; body = await playsHtml(ix); }
       else if (st.top === "matchups") { const ix = await get("index.json"); sample = ix.sample; body = await matchupsPage(ix); }
@@ -1599,6 +1638,8 @@ const SimPage = (() => {
     else if ("mybook" in d) { const keys = myBooks(); if (!d.mybook) keys.clear(); else if (!keys.delete(d.mybook)) keys.add(d.mybook); keepBooks([...keys]); go({ bn: 40 }, false); }
     else if (d.row) go({ row: st.row === d.row ? null : d.row }, false);
     else if (d.opv) go({ opv: d.opv, opn: 25 }, false);
+    else if ("swap" in d) go({ wa: st.wh, wh: st.wa }, false);
+    else if (d.field) go({ wn: d.field === "neutral" }, false);
     else if (d.opm) go({ opm: d.opm, opn: 25 }, false);
     else if (d.more) go({ opn: +d.more }, false);
     else if (d.list) go({ list: d.list }, false);
@@ -1620,6 +1661,7 @@ const SimPage = (() => {
     else if (e.type !== "change") return;
     else if ("target" in d) go({ target: t.value }, false);
     else if ("record" in d) go({ record: t.value }, false);
+    else if ("club" in d) go(d.club === "away" ? { wa: t.value, wh: t.value === st.wh ? st.wa : st.wh } : { wh: t.value, wa: t.value === st.wa ? st.wh : st.wa }, false);
     else if ("choose" in d) go({ [d.choose]: t.value }, false);
     else if ("speed" in d) { st.speed = +t.value; if (timer) run(); }
     else if (t.id === "smLine") { const v = parseFloat(t.value); go({ line: Number.isFinite(v) && v >= 0 ? Math.round(v * 2) / 2 : null }, false); }
@@ -1655,7 +1697,7 @@ const SimPage = (() => {
   }
   const show = h => { st = { ...st, line: null, slot: null, ...readHash(h) }; return draw({ top: true }); };
   const KINDS = { RUN, PASS, SACK, PUNT, FIELD_GOAL, KICKOFF, PENALTY, COMPLETE, INCOMPLETE, INTERCEPTED, FUMBLE_LOST, GOOD, TOUCHDOWN, DEFENSIVE_TOUCHDOWN, THREE, SAFETY };
-  return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopText, hoopBox, stretches, court, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, firstCard, edgeResults, tallyBets, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
+  return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopText, hoopBox, stretches, court, whatif, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, firstCard, edgeResults, tallyBets, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 

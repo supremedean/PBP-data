@@ -253,3 +253,14 @@
 .lsWho>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px 24px}.lsWho fieldset{margin:0;padding:0;border:0;min-width:0}.lsWho legend{padding:0 0 6px;font-size:14px;font-weight:700}.lsWho p{margin:8px 0 0;font-size:13px;color:var(--muted)}.lsQb{display:flex;align-items:center;gap:10px;font-size:14px}.lsQb select{flex:1;min-width:0;min-height:48px;font-size:16px}
 .lsOut{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 12px}.lsOut label{display:flex;align-items:center;gap:9px;min-height:44px;font-size:14px}.lsOut input{flex:none;width:20px;height:20px;margin:0}.lsOut em{font-style:normal;font-size:12px;color:var(--muted)}
 .sim .smStakes .smMates{margin:10px 0 0}.smStakes .smMates :is(th,td):first-child{width:34%}
+/* What if: any two teams */
+.smCard.wi{max-width:720px}
+.wiPick{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:end;margin-bottom:10px}.wiPick label{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--muted);min-width:0}.sim .wiPick select{width:100%}
+.sim .wiSwap{width:44px;height:44px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--accent);font-size:18px}
+.wiField{margin-bottom:12px}
+.sim .wiLines{width:100%;border-collapse:collapse}.sim .wiLines :is(th,td){padding:10px 6px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}.sim .wiLines thead th{border:0;font-size:12px;color:var(--muted)}.sim .wiLines :is(th,td):first-child{text-align:left;white-space:normal;padding-left:0;width:100%}.wiLines td small,.wiTeam small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.wiTeam{display:flex;align-items:center;gap:10px}
+.wiHurt{margin:0;padding-left:18px;font-size:14px;line-height:1.7}
+@media(max-width:760px){.sim .wiLines :is(th,td){padding:10px 4px}.wiTeam{gap:6px}}
+@media(max-width:520px){.wiPick{grid-template-columns:minmax(0,1fr) auto}.wiPick label{grid-column:1}.sim .wiSwap{grid-column:2;grid-row:1/3;align-self:center}.wiTeam small{white-space:nowrap}.sim .wiLines :is(th,td){padding:10px 3px}}
+@media(max-width:359px){.wiTeam .smBadge{display:none}.sim .wiLines{font-size:12px}}
