@@ -45,3 +45,18 @@ def test_expected_margins_and_early_weeks():
     level, edge = stakes.ratings(done)
     assert abs(sum(level.values())) < 1e-6 and -3 < edge < 6
     assert stakes.build(None, {"game_type": "WC"}) is None
+
+
+def test_who_may_rest(monkeypatch):
+    side = lambda can, settled=None: {"can": can, "settled": settled}
+    says = lambda **x: monkeypatch.setattr(stakes, "build", lambda view, g: {"week": 18, "last": 18, **x})
+    says(home=side([1]), away=side([0]))
+    assert stakes.resting(None, {}) == ["home"]
+    says(home=side([1, 2], .9), away=side([5, 6]))         # one game still to play before it
+    assert stakes.resting(None, {}) == ["home", "away"]
+    says(home=side([1, 2], .3), away=side([0, 7]))
+    assert stakes.resting(None, {}) == []
+    says(week=17, home=side([1]), away=side([5, 6]))
+    assert stakes.resting(None, {}) == []
+    monkeypatch.setattr(stakes, "build", lambda view, g: None)
+    assert stakes.resting(None, {}) == []

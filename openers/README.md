@@ -55,7 +55,8 @@ In the NBA news is major when a player who usually plays 20 minutes is ruled out
 Every look, 5 minutes apart, reads ESPN's injury list and the NBA's report for the games still waiting, besides the news log: the news job can be hours apart at night. A comeback counts only from the log, which waits for a second read.
 "Up" also means DraftKings' line on ESPN, which can come before the `prices` branch has the game.
 `ours.who` has each player's usual minutes and chance to play when our lines were made. In the NFL it is the same for the quarterback we have starting and for backs, receivers and
-tight ends who usually play half the snaps. "Out" and "doubtful" are about a team's next game, so for the week after only injured reserve counts. There `who` is [usual share of snaps, chance to play, name, team], by ESPN's player id, while props go by the league's own.
+tight ends who usually play half the snaps. "Out" and "doubtful" are about a team's next game, so for the week after only injured reserve counts. In the last week of the NFL season `ours.rest` lists teams whose seed is settled or that only play for small seeds: they mostly rest their regulars (sim/REPORTS.md, "Playoff stakes"), so their players get no props of ours.
+There `who` is [usual share of snaps, chance to play, name, team], by ESPN's player id, while props go by the league's own.
 
 NFL props come when books already have the game's spread up, so there each prop can still be made again until any book has that prop. Such a row has its own `at` and `model`, and `was`: the lines before it,
 the first one whole and followed like the others. A prop he no longer gets is moved to `dropped`, and the entry in `reworked` says `part: "props"` and how many `props` changed. If a book turns out to

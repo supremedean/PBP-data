@@ -94,6 +94,8 @@ def merge(old, page):
     new = old or {"schema": SCHEMA, **{k: page[k] for k in ("league", "game", "espn", "season", "week", "kickoff", "home", "away")}, "trust": TRUST.get(page["league"], {}), "ours": {"at": None, "props_at": None}, "market": {}, "props": []}
     if ours.get("who") and ("who" not in new["ours"] or ours.get("props") and not new["props"]):   # the props know today's chances to play
         new["ours"]["who"] = ours["who"]
+    if "rest" in ours and not new["props"]:
+        new["ours"]["rest"] = ours["rest"]
     if ours.get("market") and not new["market"]:
         new["ours"] |= {"at": ours["at"], "model": ours.get("model"), "early": bool(ours.get("early"))}
         new["market"] = {k: row(v) for k, v in ours["market"].items() if v}

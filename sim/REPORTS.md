@@ -1683,3 +1683,5 @@ Snaps are from 2013 on, for players who played the game before.
 - The same rule a week ahead, times the chance of being settled by then, **missed**: 0.4 points better on 61 games, z 1.0.
 
 The game page shows this as "What's at stake" in the last two weeks. No projection uses it.
+
+Our openers leave out the props of teams in the first two rows, made on the Monday before the last week (`stakes.resting`). Run as of those Mondays in 2023 to 2025, the rule named 17 teams. Of the 15 usual quarterbacks who had played the week before, 13 played under 60% of their usual snaps (not Jared Goff in 2023 or Justin Herbert in 2024). Their regular backs and receivers played 42% of their usual snaps. Game lines are made a week earlier, before this is known, and don't change.
