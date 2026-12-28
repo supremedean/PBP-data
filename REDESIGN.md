@@ -14,7 +14,7 @@ The clock comes first. Every play hangs on a rail at its wall-clock time. A stop
 | NBA, NFL, NHL, CFB, CBB, Soccer, Tennis tabs | **Scores**, as a row of chips you can reorder. The last league is remembered. |
 | Simulator, Player Props and First TD buttons | **Research**, as a switch at the top. Only the parts that are on show up, and one part alone shows no switch. |
 | Magnifier and the header search box | **Search**, with recent searches |
-| Live updates, time zone, Import Data, Ingestion Script | Header menu |
+| Live updates, time zone | Header menu |
 | Moon button | Header menu, "Dark mode" |
 | Alerts bell | Still in the header, and in the header menu |
 | Track record tabs | Still inside each tool, and in the header menu |

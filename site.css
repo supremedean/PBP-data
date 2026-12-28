@@ -323,13 +323,12 @@
  .pvList li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.pvList span{text-align:right;color:var(--muted)}
 
  /* Dialogs, messages */
- .modal{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;background:#0d1f2499}.sheet{display:flex;flex-direction:column;gap:12px;width:100%;max-width:520px;max-height:88dvh;padding:16px;overflow:auto;border-radius:10px 10px 0 0;background:var(--surface);padding-bottom:calc(16px + env(safe-area-inset-bottom))}.sheet.wide{max-width:820px}.sheetHead,.sheetTools{display:flex;justify-content:space-between;gap:10px;align-items:start}.sheetTools{flex-wrap:wrap}#scriptCode{overflow:auto;min-height:200px;padding:14px;border-radius:var(--radius);background:var(--board);color:var(--board-ink);font-size:var(--t2);white-space:pre}
  #toast{position:fixed;z-index:80;right:14px;left:14px;bottom:calc(72px + env(safe-area-inset-bottom));padding:12px 16px;border-radius:var(--radius);background:var(--ink);color:var(--surface);font-weight:600;font-size:14px;box-shadow:var(--shadow)}
  #openingNote{display:none;padding:64px 20px;text-align:center;font-weight:650;color:var(--muted)}.openingGame #openingNote{display:block}
 
  @media(min-width:620px){
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.bpWrap{flex-basis:46%}
-  .hurtList li{grid-template-columns:1fr 1.6fr}#pf{grid-template-columns:2fr 1fr auto;align-items:end}.modal{align-items:center;padding:16px}.sheet{border-radius:10px}
+  .hurtList li{grid-template-columns:1fr 1.6fr}#pf{grid-template-columns:2fr 1fr auto;align-items:end}
   #gameKpis{grid-template-columns:repeat(3,1fr)}#propForm+div,.propCards{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
  }
  @media(max-width:560px){.pvPair{gap:12px}.pvPair .pvGame{grid-template-columns:minmax(0,1fr) auto 14px;gap:0 6px;padding:7px 0}.pvPair .pvGame>span{grid-column:1/-1;font-size:var(--t1);color:var(--muted)}.pvPair .long{display:none}.pvPair .short{display:inline}}
@@ -416,9 +415,9 @@
 .tile .clubAnchor{display:inline-block;padding-block:4px;margin-block:-4px}
 
 /* work.html: scores, play-by-play, teams and players only. */
-[data-work] :is(#phoneTabs [data-go="lines"],#phoneTabs [data-go="record"],#gamesSim,#leagueBtnTennis,#alertsButton,#alertsPanel,#alertStack,#menuAlerts,#menuRecords,#btnImport,#btnIngestion,#homeChanged,#homeProps,#homeResearch,#homeSim,#gameNews,#explorerOddsBox,#winChart,#liveSim,#liveProps,#propTracker,.lcWin,.oddsLine){display:none!important}
+[data-work] :is(#phoneTabs [data-go="lines"],#phoneTabs [data-go="record"],#gamesSim,#leagueBtnTennis,#alertsButton,#alertsPanel,#alertStack,#menuAlerts,#menuRecords,#homeChanged,#homeProps,#homeResearch,#homeSim,#gameNews,#explorerOddsBox,#winChart,#liveSim,#liveProps,#propTracker,.lcWin,.oddsLine){display:none!important}
 [data-work] #phoneTabs{grid-template-columns:repeat(2,1fr)}
-[data-work] #headerMenuPanel section:has(#btnImport),[data-work] #headerMenuPanel section:has(#menuRecords){display:none}
+[data-work] #headerMenuPanel section:has(#menuRecords){display:none}
 
 .workOnly{display:none}
 [data-work] .workOnly:not([hidden]){display:flex;max-width:420px;margin-bottom:10px}

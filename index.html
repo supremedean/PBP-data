@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vq4BVttjXt7ZLPO28Lo6h00h3+Dr9ljKz3FFUzyicVQ='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-unaPqH2QJbuxdZinpVlAxFfje/xG5R+1GPCEuomVk4M='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
   <meta name="theme-color" content="#1b3036">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css?v=a5287e47">
-  <link rel="stylesheet" href="site.css?v=23ea8da1">
+  <link rel="stylesheet" href="site.css?v=17047f64">
   <link rel="stylesheet" href="props-page.css?v=b2d6b15f">
   <link rel="stylesheet" href="firsttd-page.css?v=103877e8">
   <link rel="stylesheet" href="sim-page.css?v=a08f3a51">
@@ -48,7 +48,6 @@
       <section><h2>Time zone</h2><div class="seg" role="group" aria-label="Time zone"><button id="tzBtnAuto" type="button">Auto ET</button><button id="tzBtnFixed" type="button">Fixed EST</button></div></section>
       <section><h2>Display and alerts</h2><button type="button" id="themeSwitch" role="switch" aria-checked="false">Dark mode<i aria-hidden="true"></i></button><button type="button" id="menuAlerts">Alert settings</button></section>
       <section><h2>Track records</h2><div id="menuRecords"></div></section>
-      <section><h2>Data tools</h2><button id="btnImport" type="button">Import Data (JSON / CSV)</button><button id="btnIngestion" type="button">Ingestion Script</button></section>
     </div>
   </header>
 
@@ -255,25 +254,6 @@
   <div id="alertStack" role="status" aria-live="polite"></div>
   <div id="toast" class="hidden" role="status"></div>
 
-  <div id="ingestionModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="ingestionTitle">
-    <div class="sheet wide">
-      <div class="sheetHead"><div><h2 id="ingestionTitle">Ingestion script: pull more games</h2><p class="quiet">Ready-to-run R and Python for ESPN's UTC <code>wallclock</code> feed</p></div><button id="closeIngestion" type="button" class="iconBtn" aria-label="Close">×</button></div>
-      <div class="sheetTools"><div class="chips" id="scriptTabs"><button data-tab="nba_py" type="button" class="script-tab">NBA (Python)</button><button data-tab="nba_r" type="button" class="script-tab">NBA (R / hoopR)</button><button data-tab="nfl_py" type="button" class="script-tab">NFL (Python)</button><button data-tab="nfl_r" type="button" class="script-tab">NFL (R / espnscrapeR)</button></div><button id="copyScriptBtn" type="button" class="primary">Copy snippet</button></div>
-      <pre id="scriptCode" tabindex="0"></pre>
-    </div>
-  </div>
-
-  <div id="importModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="importTitle">
-    <div class="sheet">
-      <div class="sheetHead"><div><h2 id="importTitle">Import a game (JSON or CSV)</h2><p class="quiet">Loads exported plays into this browser session</p></div><button id="closeImport" type="button" class="iconBtn" aria-label="Close">×</button></div>
-      <label class="field"><span>League</span><select id="importLeague"><option value="nba">NBA</option><option value="nfl">NFL</option><option value="nhl">NHL</option></select></label>
-      <label class="field"><span>File (.json or .csv)</span><input id="importFile" type="file" accept=".json,.csv,text/csv,application/json"></label>
-      <p class="quiet">Columns (CSV) or keys (JSON plays array): <code>wc</code> (UTC ISO timestamp), <code>q</code>, <code>clk</code>, <code>as</code>, <code>hs</code>, <code>tm</code>, <code>tx</code>. Optional: <code>sc</code>, <code>dr</code>, <code>dd</code>, <code>yl</code>.</p>
-      <div id="importError" class="flag hidden"></div>
-      <div class="actions"><button id="cancelImport" type="button" class="plain">Cancel</button><button id="confirmImport" type="button" class="primary">Load game</button></div>
-    </div>
-  </div>
-
 <script src="data/core.js"></script>
 <script src="data/schedule.js"></script>
 <script src="props-model.js"></script>
@@ -316,121 +296,6 @@ function loadPlayLogs(lg){
   }).catch(()=>{delete playLogs[lg];return {};});
 }
 
-const SCRIPTS = {
-  nba_py: `import requests, pandas as pd
-
-def fetch_nba_game_pbp(event_id: str) -> pd.DataFrame:
-    url = f"https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary?event={event_id}"
-    data = requests.get(url, timeout=20).json()
-    comp = data["header"]["competitions"][0]
-    teams = {str(c["team"]["id"]): c["team"]["abbreviation"] for c in comp["competitors"]}
-    rows = []
-    for p in data.get("plays", []):
-        tid = str(p.get("team", {}).get("id", "")) if p.get("team") else ""
-        rows.append({
-            "id": str(p.get("id", "")),
-            "wc": p.get("wallclock", ""),
-            "q": p.get("period", {}).get("number", 0),
-            "clk": p.get("clock", {}).get("displayValue", ""),
-            "as": int(p.get("awayScore", 0) or 0),
-            "hs": int(p.get("homeScore", 0) or 0),
-            "tm": teams.get(tid, ""),
-            "sc": int(bool(p.get("scoringPlay"))),
-            "tx": p.get("text", ""),
-        })
-    df = pd.DataFrame(rows)
-    df["et_auto"] = pd.to_datetime(df["wc"], utc=True).dt.tz_convert("America/New_York")
-    return df
-
-# Example: TOR @ WSH (Dec 22, 2026)
-df = fetch_nba_game_pbp("401910169")
-df.to_csv("nba_401910169_pbp.csv", index=False)`,
-
-  nba_r: `library(hoopR)
-library(dplyr)
-library(lubridate)
-
-pbp <- load_nba_pbp(seasons = 2026) |>
-  filter(game_id == 401910169) |>
-  mutate(
-    wc = wallclock,
-    et_auto = with_tz(ymd_hms(wallclock, tz = "UTC"), "America/New_York"),
-    est_fixed = with_tz(ymd_hms(wallclock, tz = "UTC"), "Etc/GMT+5")
-  ) |>
-  select(id, wc, et_auto, est_fixed, q = period_number,
-         clk = clock_display_value, as = away_score, hs = home_score,
-         tm = team_id, sc = scoring_play, tx = text)
-
-write.csv(pbp, "nba_401910169_pbp.csv", row.names = FALSE)`,
-
-  nfl_py: `import requests, pandas as pd
-
-def fetch_nfl_game_pbp(event_id: str) -> pd.DataFrame:
-    url = f"https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event={event_id}"
-    data = requests.get(url, timeout=20).json()
-    comp = data["header"]["competitions"][0]
-    teams = {str(c["team"]["id"]): c["team"]["abbreviation"] for c in comp["competitors"]}
-    rows = []
-    for d_idx, drive in enumerate(data.get("drives", {}).get("previous", []), 1):
-        d_team = drive.get("team", {}).get("abbreviation", "")
-        for p in drive.get("plays", []):
-            start = p.get("start", {})
-            tid = str(p.get("team", {}).get("id", "")) if p.get("team") else ""
-            rows.append({
-                "id": str(p.get("id", "")),
-                "wc": p.get("wallclock", ""),
-                "q": p.get("period", {}).get("number", 0),
-                "clk": p.get("clock", {}).get("displayValue", ""),
-                "dr": d_idx,
-                "dd": start.get("shortDownDistanceText", ""),
-                "yl": start.get("possessionText", ""),
-                "as": int(p.get("awayScore", 0) or 0),
-                "hs": int(p.get("homeScore", 0) or 0),
-                "tm": teams.get(tid, d_team),
-                "sc": int(bool(p.get("scoringPlay"))),
-                "tx": p.get("text", ""),
-            })
-    df = pd.DataFrame(rows)
-    df["et_auto"] = pd.to_datetime(df["wc"], utc=True).dt.tz_convert("America/New_York")
-    return df
-
-df = fetch_nfl_game_pbp("401873128")
-df.to_csv("nfl_401873128_pbp.csv", index=False)`,
-
-  nfl_r: `library(httr2)
-library(dplyr)
-library(purrr)
-library(lubridate)
-
-fetch_nfl_pbp <- function(event_id) {
-  url <- paste0("https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=", event_id)
-  res <- request(url) |> req_perform() |> resp_body_json()
-  drives <- res$drives$previous
-  map2_dfr(drives, seq_along(drives), function(d, idx) {
-    d_team <- d$team$abbreviation %||% ""
-    map_dfr(d$plays, function(p) {
-      tibble(
-        id = as.character(p$id %||% ""),
-        wc = p$wallclock %||% "",
-        et_auto = with_tz(ymd_hms(p$wallclock, tz = "UTC"), "America/New_York"),
-        q = p$period$number %||% 0L,
-        clk = p$clock$displayValue %||% "",
-        dr = idx,
-        dd = p$start$shortDownDistanceText %||% "",
-        yl = p$start$possessionText %||% "",
-        as = as.integer(p$awayScore %||% 0L),
-        hs = as.integer(p$homeScore %||% 0L),
-        tm = d_team,
-        sc = as.integer(isTRUE(p$scoringPlay)),
-        tx = p$text %||% ""
-      )
-    })
-  })
-}
-
-df <- fetch_nfl_pbp("401872658")
-write.csv(df, "nfl_401872658_pbp.csv", row.names = FALSE)`
-};
 
 // Updated NBA event-type pills: removed Review, added Rebound & Assist
 const NBA_CATS = [
@@ -506,7 +371,6 @@ const state = {
   showDelta: true,
   timeFrom: "",
   timeTo: "",
-  activeScriptTab: "nba_py",
   customGames: { nba: [], nfl: [], nhl: [], cfb: [], cbb: [] },
   expandedDrives: new Set(),
 };
@@ -5255,102 +5119,6 @@ function resetFilters() {
   render();
 }
 
-function parseCsvLine(line) {
-  const out = []; let cur = ""; let inQ = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (inQ) {
-      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
-      else if (ch === '"') inQ = false;
-      else cur += ch;
-    } else {
-      if (ch === '"') inQ = true;
-      else if (ch === ",") { out.push(cur); cur = ""; }
-      else cur += ch;
-    }
-  }
-  out.push(cur);
-  return out;
-}
-
-function handleImport() {
-  const errEl = document.getElementById("importError");
-  errEl.classList.add("hidden");
-  const fileInput = document.getElementById("importFile");
-  const league = document.getElementById("importLeague").value;
-  if (!fileInput.files || !fileInput.files[0]) {
-    errEl.textContent = "Please choose a .json or .csv file first.";
-    errEl.classList.remove("hidden");
-    return;
-  }
-  const file = fileInput.files[0];
-  const reader = new FileReader();
-  reader.onload = e => {
-    try {
-      const text = String(e.target.result || "").trim();
-      let plays = [];
-      const label = file.name.replace(/\.(json|csv)$/i, "");
-      if (file.name.toLowerCase().endsWith(".json")) {
-        const parsed = JSON.parse(text);
-        const arr = Array.isArray(parsed) ? parsed : (parsed.plays || []);
-        if (!Array.isArray(arr) || arr.length === 0) throw new Error("JSON must contain a non-empty array of plays.");
-        plays = arr.map((p, i) => ({
-          id: String(p.id || p.play_id || i + 1), wc: p.wc || p.utc_wallclock || p.wallclock || "",
-          q: Number(p.q || p.quarter || 1), clk: String(p.clk || p.clock || ""),
-          as: Number(p.as || p.away_score || 0), hs: Number(p.hs || p.home_score || 0),
-          tm: String(p.tm || p.team || ""), sc: Number(p.sc || p.scoring_play || 0) ? 1 : 0,
-          cat: String(p.cat || p.category || "other"), dr: Number(p.dr || p.drive || 0) || undefined,
-          dd: p.dd || p.down_distance || "", yl: p.yl || p.yard_line || "",
-          rz: Number(p.rz || p.red_zone || 0) ? 1 : 0, tx: String(p.tx || p.description || p.text || ""),
-        }));
-      } else {
-        const lines = text.split(/\r?\n/).filter(l => l.trim());
-        if (lines.length < 2) throw new Error("CSV must have a header row and at least one play row.");
-        const hdr = parseCsvLine(lines[0]).map(h => h.trim().toLowerCase());
-        const idx = (...names) => names.map(n => hdr.indexOf(n)).find(i => i >= 0) ?? -1;
-        const iWc = idx("utc_wallclock", "wc", "wallclock"), iTx = idx("description", "tx", "text");
-        if (iWc < 0 || iTx < 0) throw new Error("CSV must include wc/utc_wallclock and tx/description columns.");
-        for (let r = 1; r < lines.length; r++) {
-          const cols = parseCsvLine(lines[r]);
-          plays.push({
-            id: idx("play_id", "id") >= 0 ? cols[idx("play_id", "id")] : String(r),
-            wc: cols[iWc] || "",
-            q: idx("quarter", "q") >= 0 ? Number(cols[idx("quarter", "q")] || 1) : 1,
-            clk: idx("clock", "clk") >= 0 ? cols[idx("clock", "clk")] : "",
-            as: idx("away_score", "as") >= 0 ? Number(cols[idx("away_score", "as")] || 0) : 0,
-            hs: idx("home_score", "hs") >= 0 ? Number(cols[idx("home_score", "hs")] || 0) : 0,
-            tm: idx("team", "tm") >= 0 ? cols[idx("team", "tm")] : "",
-            sc: idx("scoring_play", "sc") >= 0 ? (Number(cols[idx("scoring_play", "sc")]) ? 1 : 0) : 0,
-            cat: idx("category", "cat") >= 0 ? cols[idx("category", "cat")] : "other",
-            tx: cols[iTx] || "",
-          });
-        }
-      }
-      const lastP = plays[plays.length - 1];
-      const customId = `custom-${Date.now()}`;
-      state.customGames[league].push({
-        id: customId, label: `[Imported] ${label}`, seasonTz: "EST", dateGroup: "imported", venue: "Imported file",
-        away: { abbr: "AWY", name: "Away", color: "#475569", score: lastP.as || 0, ls: [] },
-        home: { abbr: "HME", name: "Home", color: "#0f766e", score: lastP.hs || 0, ls: [] },
-        missingWc: plays.filter(p => !p.wc).length,
-        playerTeams: {},
-        plays,
-      });
-      state.league = league;
-      state.gameId = customId;
-      state.view = "explorer";
-      pushAppHistory();
-      resetFilters();
-      document.getElementById("importModal").classList.add("hidden");
-      showToast(`Imported ${plays.length} plays into ${league.toUpperCase()}`);
-    } catch (err) {
-      errEl.textContent = err.message || "Failed to parse file.";
-      errEl.classList.remove("hidden");
-    }
-  };
-  reader.readAsText(file);
-}
-
 // --- Browser History (Back / Forward button support) ---
 let _isPoppingHistory = false;
 function openPreviewLink(lg,id){
@@ -5599,44 +5367,6 @@ document.getElementById("btnLast2Min").addEventListener("click", () => {
   }
   render();
 });
-
-// Ingestion modal
-function openScriptTab(tab) {
-  state.activeScriptTab = tab;
-  document.getElementById("scriptCode").textContent = SCRIPTS[tab];
-  document.querySelectorAll(".script-tab").forEach(btn => btn.setAttribute("aria-pressed", String(btn.dataset.tab === tab)));
-}
-document.getElementById("btnIngestion").addEventListener("click", () => {
-  document.getElementById("ingestionModal").classList.remove("hidden");
-  openScriptTab(isBasketball() ? "nba_py" : "nfl_py");
-});
-document.getElementById("closeIngestion").addEventListener("click", () => document.getElementById("ingestionModal").classList.add("hidden"));
-document.querySelectorAll(".script-tab").forEach(btn => btn.addEventListener("click", () => openScriptTab(btn.dataset.tab)));
-document.getElementById("copyScriptBtn").addEventListener("click", () => {
-  const txt = document.getElementById("scriptCode").textContent;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(txt).then(() => showToast("Snippet copied to clipboard")).catch(() => fallbackCopy(txt));
-  } else fallbackCopy(txt);
-});
-function fallbackCopy(txt) {
-  const ta = document.createElement("textarea");
-  ta.value = txt;
-  document.body.appendChild(ta);
-  ta.select();
-  try { document.execCommand("copy"); showToast("Snippet copied to clipboard"); } catch (e) {}
-  document.body.removeChild(ta);
-}
-
-// Import modal
-document.getElementById("btnImport").addEventListener("click", () => {
-  document.getElementById("importLeague").value = state.league;
-  document.getElementById("importError").classList.add("hidden");
-  document.getElementById("importModal").classList.remove("hidden");
-});
-document.getElementById("closeImport").addEventListener("click", () => document.getElementById("importModal").classList.add("hidden"));
-document.getElementById("cancelImport").addEventListener("click", () => document.getElementById("importModal").classList.add("hidden"));
-document.getElementById("confirmImport").addEventListener("click", handleImport);
-
 
 // --- 30-Second Client-Side Live Polling (CORS-enabled ESPN API, $0 server cost) ---
 function updateLivePollButton() {
@@ -6895,9 +6625,8 @@ if (_btnToggleInjury) {
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !panel.classList.contains("hidden")) { closeMenu(); btn.focus(); }
-    if (e.key === "Escape") for (const id of ["ingestionModal", "importModal"]) document.getElementById(id).classList.add("hidden");
   });
-  panel.addEventListener("click", e => { if (e.target.closest("#btnImport,#btnIngestion,#menuAlerts,[data-record]")) closeMenu(); });
+  panel.addEventListener("click", e => { if (e.target.closest("#menuAlerts,[data-record]")) closeMenu(); });
   document.getElementById("menuAlerts").addEventListener("click", e => { e.stopPropagation(); if (document.getElementById("alertsPanel").hidden) document.getElementById("alertsButton").click(); });
 })();
 
