@@ -1,3 +1,4 @@
-{"schema":1,"league":"nfl","day":"2027-01-02","saved":"2026-12-27T13:02:54Z","rows":[
-
+{"schema":1,"league":"nfl","day":"2027-01-02","saved":"2026-12-28T13:02:27Z","rows":[
+{"rank":1,"id":"prop|00-0036355|ATT","game":"2026_17_KC_LAC","kickoff":"2027-01-03T01:00:00Z","as_of":"2026-12-28T13:00:12Z","player":"00-0036355","name":"Justin Herbert","team":"LAC","stat":"ATT","over":false,"line":33.5,"price":null,"sim":0.7186,"book":0.5,"gap":0.2186,"win":0.554,"lose":0.446,"p_play":0.948},
+{"rank":2,"id":"prop|00-0033873|CMP","game":"2026_17_KC_LAC","kickoff":"2027-01-03T01:00:00Z","as_of":"2026-12-28T13:00:12Z","player":"00-0033873","name":"Patrick Mahomes","team":"KC","stat":"CMP","over":true,"line":20.5,"price":null,"sim":0.5883,"book":0.5,"gap":0.0883,"win":0.4951,"lose":0.5049,"p_play":0.946}
 ]}
