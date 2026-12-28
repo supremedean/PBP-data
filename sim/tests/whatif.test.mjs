@@ -17,3 +17,8 @@ test("neutral ground favors neither side, whichever is listed first", () => {
 });
 
 test("a matchup has its own address", () => assert.deepEqual(readHash("#sim/whatif/NYG/NE/neutral"), { league: "nfl", top: "whatif", wa: "NYG", wh: "NE", wn: true }));
+
+test("swapping teams on neutral ground never moves the line, even at a half", () => {
+  const f = { base: 20, home: 1, spread: 12, teams: { A: { off: 3.75, def: 0 }, B: { off: 0, def: 0 } } };
+  assert.equal(whatif(f, "A", "B", true).margin, -whatif(f, "B", "A", true).margin);
+});

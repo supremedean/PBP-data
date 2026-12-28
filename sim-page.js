@@ -1503,7 +1503,7 @@ const SimPage = (() => {
     const x = file.base + h.off + a.def + edge, y = file.base + a.off + h.def - edge, z = (x - y) / file.spread / Math.SQRT2;
     // The normal curve (Abramowitz and Stegun's approximation of erf).
     const t = 1 / (1 + .3275911 * Math.abs(z)), erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-z * z);
-    return { home: x, away: y, margin: Math.round((x - y) * 2) / 2, total: Math.round((x + y) * 2) / 2, win: (1 + (z < 0 ? -erf : erf)) / 2 };
+    return { home: x, away: y, margin: Math.sign(x - y) * Math.round(Math.abs(x - y) * 2) / 2, total: Math.round((x + y) * 2) / 2, win: (1 + (z < 0 ? -erf : erf)) / 2 };
   }
   async function whatifHtml() {
     const top = titleHtml("What if", "Any two NFL teams, as they stand today");
