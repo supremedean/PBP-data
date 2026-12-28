@@ -18,7 +18,7 @@ export class AlertSender extends DurableObject {
   async call(method, path, token, body) {
     try {
       const data = await this.sender.handle(method, path, token, body);
-      if (method === "POST" && path === "/pair" || method === "PUT") await this.ctx.storage.setAlarm(Date.now() + 1000);
+      if (method === "POST" && ["/pair", "/watch"].includes(path) || method === "PUT") await this.ctx.storage.setAlarm(Date.now() + 1000);
       return { status: 200, data };
     } catch (e) {
       if (!e.status) console.error(e);
@@ -47,7 +47,7 @@ export default {
     let body = {};
     if (request.method === "POST" || request.method === "PUT") {
       const text = await request.text();
-      try { if (text.length > 5000) throw 0; body = JSON.parse(text || "{}") || {}; } catch { return Response.json({ error: "Bad request" }, { status: 400, headers }); }
+      try { if (text.length > 20000) throw 0; body = JSON.parse(text || "{}") || {}; } catch { return Response.json({ error: "Bad request" }, { status: 400, headers }); }
     }
     const { status, data } = await sender(env).call(request.method, url.pathname, (request.headers.get("Authorization") || "").replace(/^Bearer /, ""), body);
     return Response.json(data, { status, headers });
