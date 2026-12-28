@@ -1661,3 +1661,25 @@ The simple guess is the score or stat so far plus the pregame projection times t
 - Reading the state from ESPN's plays matched nflverse on 2,011 of 2,038 plays of 14 games; the rest are mostly a yard off after official timeouts.
 
 Run it with `python -m sim.backtest.live --seasons 2024 2025 2026`.
+
+## Playoff stakes (28 December 2026)
+
+What teams do in the last two weeks, by what they still play for. Each season since 2002 was played on 1,200 times with coin flips from the results known before the week. The table's tiebreakers gave all 300 real playoff seeds of 2002 to 2025.
+
+| Before the last week | Teams | Usual quarterback under 60% of his usual snaps | Regular backs and receivers, share of usual snaps | Margin against the season's ratings |
+|---|---|---|---|---|
+| Seed settled | 67 | 23 of 26 | 50% | -7.5 (error 1.9) |
+| In, only small seeds open | 42 | 14 of 26 | 68% | -2.5 (2.7) |
+| Bye, home game or a place still open | 286 | 17 of 149 | 91% | +1.4 (0.8) |
+| Out | 373 | 22 of 168 | 91% | +0.5 (0.7) |
+| Weeks 9 to third-last, all teams | | 243 of 2,551 | 94% | 0 |
+
+Snaps are from 2013 on, for players who played the game before.
+
+- The second-to-last week looks like any other week in every place. Only 7 teams were settled that early.
+- Teams that were out, and those that could still get the first pick, played their regulars and did about as well as their season said (first pick in reach: -0.8 points in the second-to-last week, +1.5 in the last). There is no sign of tanking on the field.
+- The closing line already has the rest in it: it moves 8.3 points against settled teams. Our openers see no line, so they don't.
+- Rule tested: move the margin of a settled team by its 2002 to 2013 miss (6.3 points). On 28 games of 2014 to 2025 the error fell from 13.0 to 10.7 points (z 2.2) and the number came 5 points nearer the closing line. All years had been looked at before the split, so this is not a clean unseen test.
+- The same rule a week ahead, times the chance of being settled by then, **missed**: 0.4 points better on 61 games, z 1.0.
+
+The game page shows this as "What's at stake" in the last two weeks. No projection uses it.

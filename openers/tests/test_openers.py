@@ -67,11 +67,14 @@ def test_units():
 
 def test_ours_never_changes_and_parts_can_come_apart():
     first = {**page(), "ours": {k: v for k, v in ours().items() if k != "props"}}
+    first["ours"]["who"] = {"7": [1., 0.]}
     saved = run.merge(None, first)
     assert saved["props"] == [] and saved["ours"]["props_at"] is None
     later = page(at=NOW)
     later["ours"]["market"]["TOTAL"]["line"] = 99
+    later["ours"]["who"] = {"7": [1., 1.]}      # back since the game lines were made
     saved = run.merge(saved, later)
+    assert saved["ours"]["who"] == {"7": [1., 1.]}
     assert saved["market"]["TOTAL"]["line"] == 9.5 and saved["ours"]["at"] == iso(NOW - 3600)
     assert len(saved["props"]) == 1 and saved["ours"]["props_at"] == iso(NOW)
     assert run.merge(json.loads(json.dumps(saved)), page()) == saved
@@ -458,6 +461,10 @@ def test_a_book_that_was_up_before_the_rework_brings_the_older_lines_back():
     assert run.watch(p, prices(NOW + 900, [["x", 9.5, -110, -110]]), t)          # after the first rework and before the second
     assert p["ours"]["at"] == iso(NOW) and [bool(x.get("undone")) for x in p["reworked"]] == [False, True] and len(p["versions"]) == 1
     assert p["versions"][0]["ours"]["at"] == iso(NOW - 3600) and p["props"][0]["bet"] and "early" not in p["props"][0]["books"]["x"]
+    n = run.merge(None, page())
+    run.rework(n, newer(NOW))
+    n["reworked"].append({"at": iso(NOW + 60), "part": "props"})      # props alone were made again after that
+    assert run.watch(n, prices(NOW - 900, [["x", 9.5, -110, -110]]), NOW + 100) and [bool(x.get("undone")) for x in n["reworked"]] == [True, False]
     q = run.merge(None, page())
     run.rework(q, newer(NOW))
     run.watch(q, prices(NOW - 60, [["x", 7.5, -110, -110]]), NOW + 60)

@@ -92,7 +92,7 @@ def merge(old, page):
     ours = page["ours"]
     row = lambda x: {k: x[k] for k in ("player", "name", "team", "stat", *FIXED) if k in x} | {"books": {}, "open": None, "close": None, "bet": None}
     new = old or {"schema": SCHEMA, **{k: page[k] for k in ("league", "game", "espn", "season", "week", "kickoff", "home", "away")}, "trust": TRUST.get(page["league"], {}), "ours": {"at": None, "props_at": None}, "market": {}, "props": []}
-    if ours.get("who") and "who" not in new["ours"]:
+    if ours.get("who") and ("who" not in new["ours"] or ours.get("props") and not new["props"]):   # the props know today's chances to play
         new["ours"]["who"] = ours["who"]
     if ours.get("market") and not new["market"]:
         new["ours"] |= {"at": ours["at"], "model": ours.get("model"), "early": bool(ours.get("early"))}
@@ -206,7 +206,7 @@ def undo(page, at):
         if "first" not in old:
             page.pop("first", None)
         page |= old
-        next(x for x in reversed(page["reworked"]) if not x.get("undone"))["undone"] = True
+        next(x for x in reversed(page["reworked"]) if not x.get("undone") and x.get("part") != "props")["undone"] = True
 
 
 def watch(page, prices, now):
