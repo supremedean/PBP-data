@@ -316,10 +316,13 @@ export function usage(out, now, add, extra = {}) {
 
 // ---- publishing, in Actions only
 
+// Coaches say after a game who sits out the next one, so the job stays this long after the last start. The schedule file can be hours old, so the clock decides and not the score.
+const AFTER = 5 * HOUR;
 export function nap(sched, now) {
-  const starts = ["nfl", "nba"].flatMap(lg => coming(sched[lg].games, now).map(g => Date.parse(g.startUtc) - now));
-  const next = Math.min(Infinity, ...starts);
-  return next <= 90 * MIN ? 5 * MIN : next <= 6 * HOUR ? 10 * MIN : 0;
+  const games = ["nfl", "nba"].flatMap(lg => sched[lg].games);
+  const next = Math.min(Infinity, ...coming(games, now).map(g => Date.parse(g.startUtc) - now));
+  const played = games.some(g => !/POSTPONED|CANCEL/.test(g.statusName) && Date.parse(g.startUtc) <= now && now - Date.parse(g.startUtc) <= AFTER);
+  return next <= 90 * MIN ? 5 * MIN : next <= 6 * HOUR || played ? 10 * MIN : 0;
 }
 export const due = (urgent, last, now) => urgent.length > 0 || !last || now - Date.parse(last) >= 28 * MIN;
 
@@ -428,6 +431,11 @@ async function main(argv) {
   const last = {};
   let pending = [], urgent = [], lines = 0;
   const code = () => { try { return git("rev-parse", "HEAD:news"); } catch { return ""; } }, began = publishing ? code() : "";
+  // The fresh job waits in the queue until this one has ended.
+  const handOver = why => {
+    try { run("gh", ["workflow", "run", "news.yml", "--ref", "main", "-f", "publish=true"], { timeout: 60000 }); console.log(`${why}, so a fresh job takes over`); return true; }
+    catch (err) { console.log(`could not start a fresh job: ${err.message.split("\n")[0]}`); return false; }
+  };
   for (;;) {
     const now = clock(), r = await read(out, now, last);
     pending.push(...r.changes);
@@ -439,14 +447,13 @@ async function main(argv) {
       } catch (err) { console.log(err.message); if (!minutes) throw err; }
     }
     // Publishing brings in the newest main. When this code changed there, a fresh job takes over with everything saved.
-    if (publishing && minutes && !pending.length && !lines && code() !== began) {
-      try { run("gh", ["workflow", "run", "news.yml", "--ref", "main", "-f", "publish=true"], { timeout: 60000 }); console.log("the code changed, so a fresh job takes over"); return; }
-      catch (err) { console.log(`could not start a fresh job: ${err.message.split("\n")[0]}`); }
-    }
+    if (publishing && minutes && !pending.length && !lines && code() !== began && handOver("the code changed")) return;
     const wait = minutes ? nap(r.sched, clock()) : 0;
     if (!wait || Date.now() + wait > end) {
       // Line moves can't be read again later, so they are saved before the job ends.
       if (publishing && lines) try { await publish(pending, now); } catch (err) { console.log(err.message); }
+      // Out of time with games still close. GitHub drops most scheduled starts, so none is waited for.
+      if (publishing && wait) handOver("time is up");
       return;
     }
     lines += await pause(wait, r.sched, last, out);

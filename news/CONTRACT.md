@@ -118,4 +118,6 @@ On the minute-level prices of 2026-12-26 (29 games) this hid one game, Thunder a
 
 While a job waits between reads it looks at the injury list of each league with an NFL or NBA game in the next day, once a minute. When a status or a note about a game changed, or the NBA has a new official report, the full read comes at once instead of up to 10 minutes later, though never twice within a minute. When this folder's code changes on main, the job hands over to a fresh one after its next push.
 
+A job stays from six hours before an NFL or NBA game until five hours after the last start, because coaches say after a game who sits out the next one. When its 320 minutes run out in that time it starts the job that follows it.
+
 A projection's `why` names the level each simulator file used (`out`, `doubtful`, `questionable`, `active`), so a doubtful player is never called out.

@@ -177,6 +177,12 @@ test("when to commit, how long to sleep, and the size of a file", () => {
   assert.equal(nap(sched(games), NOW), 5 * MIN);
   assert.equal(nap(sched(games), NOW - 120 * MIN), 10 * MIN);
   assert.equal(nap(sched(games), NOW - 600 * MIN), 0);
+  // After the last start it stays five hours, whatever the saved schedule still says about the game.
+  const after = (min, statusName) => nap(sched([{ ...games[0], statusName }]), NOW + (80 + min) * MIN);
+  assert.equal(after(1, "STATUS_SCHEDULED"), 10 * MIN);
+  assert.equal(after(299, "STATUS_FINAL"), 10 * MIN);
+  assert.equal(after(301, "STATUS_FINAL"), 0);
+  assert.equal(after(60, "STATUS_POSTPONED"), 0);
   assert.equal(pressing("nfl", [{ team: "CHI" }, { team: "DAL" }], games, NOW).length, 1);
   assert.equal(pressing("nhl", [{ team: "CHI" }], games, NOW).length, 0);
   assert.equal(due([], new Date(NOW - 10 * MIN).toISOString(), NOW), false);

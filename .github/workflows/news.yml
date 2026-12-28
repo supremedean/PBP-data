@@ -5,7 +5,7 @@ name: Update news and availability
 
 on:
   schedule:
-    # Every quarter hour. A start that finds an NFL or NBA game within six hours stays and reads every 5 or 10 minutes.
+    # Every quarter hour. A start that finds an NFL or NBA game within six hours, or one that began in the last five, stays and reads every 5 or 10 minutes.
     - cron: '4,19,34,49 * * * *'
   workflow_dispatch:
     inputs:
