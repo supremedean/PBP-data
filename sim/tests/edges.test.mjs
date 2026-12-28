@@ -33,6 +33,7 @@ test("the range is wider when bets in a game move together", () => {
 test("Kelly stakes by the price, within the caps, from the day's bankroll", () => {
   assert.equal(E.fraction({ price: 100, edge: 6 }), .12);
   assert.equal(E.fraction({ price: 100, edge: -2 }), 0);
+  assert.equal(E.fraction({ price: 100, edge: 6 }, .5), .06);
   assert.equal(E.fraction({ price: null, edge: 6 }), null);
   const one = E.kelly(bets.slice(0, 1), { bank: 1000, part: .25, cap: .05, gameCap: .05 });
   assert.equal(Math.round(one.end), 1030);

@@ -45,19 +45,20 @@
   const days = bets => [...bets.reduce((m, x) => m.set(x.day, [...(m.get(x.day) || []), x]), new Map())].sort(([a], [b]) => a < b ? -1 : 1);
 
   // The share of the bankroll Kelly would put on a bet: the edge over the price's break-even chance, divided by the chance of losing at that price.
-  function fraction(x) {
+  // `keep` is the share of the edge to believe. The simulator's edges come out too big, so sizing from the raw figure stakes far too much.
+  function fraction(x, keep = 1) {
     if (x.price === null || x.price === undefined) return null;
     const even = x.price < 0 ? -x.price / (100 - x.price) : 100 / (x.price + 100);
-    return Math.max(0, x.edge / 100 / (1 - even));
+    return Math.max(0, keep * x.edge / 100 / (1 - even));
   }
   // Stakes are set from the bankroll at the start of each day. Bets on one game are linked, so a game has its own cap.
-  function kelly(bets, { bank, part, cap, gameCap }) {
+  function kelly(bets, { bank, part, cap, gameCap, keep = 1 }) {
     let now = bank, peak = bank, drop = 0, placed = 0;
     const path = [], byDay = new Map();
     for (const [day, list] of days(bets)) {
       const games = new Map();
       for (const x of list) {
-        const f = fraction(x);
+        const f = fraction(x, keep);
         if (!f) continue;
         const l = games.get(x.game) || [];
         l.push([x, Math.min(cap, part * f)]); games.set(x.game, l);
@@ -92,7 +93,7 @@
   const SOURCES = { live: "live", props: "replay-props", games: "replay-games" };
 
   const files = new Map(), state = {};
-  const fresh = () => ({ view: "live", source: "props", stat: "all", side: "all", min: 6, from: "", to: "", cut: "bands", month: null, on: null, bank: 1000, part: .25, cap: .03, gameCap: .05, show: "units" });
+  const fresh = () => ({ view: "live", source: "props", stat: "all", side: "all", min: 6, from: "", to: "", cut: "bands", month: null, on: null, bank: 1000, part: .25, keep: 1 / 3, cap: .03, gameCap: .05, show: "units" });
   const load = (get, league, name) => {
     const key = `../picks/${league}/edges/${name}.json`;
     if (!files.has(key)) files.set(key, get(key, league).then(f => ({ ...f, rows: read(f) })).catch(e => { files.delete(key); if (name === SOURCES.games && e?.missing) return null; throw e; }));
@@ -165,6 +166,8 @@
     if (!run) return `<section class="smCard wide"><h2>With Kelly sizing</h2><p class="smNote">This needs each bet’s price, which this file doesn’t carry yet.</p></section>`;
     const share = v => [v, `${Math.round(v * 100)}%`];
     return `<section class="smCard wide"><h2>With Kelly sizing</h2>${chips("part", "Kelly size", [[1, "Full"], [.5, "Half"], [.25, "Quarter"]], s.part)}
+      <p class="smAlert"><b>Don’t take these as bet sizes.</b> The simulator’s edges come out too big, about three times too big for the NBA. In the NBA prop backtest, bets it gave 6 points or more still lost 2.3¢ per $1, over 12,826 of them.</p>
+      <p class="smLead">How much of each edge to believe</p>${chips("keep", "How much of the edge to believe", [[1 / 3, "A third"], [.5, "Half"], [1, "All of it"]], s.keep)}
       <div class="egFields"><label class="egField"><span>Starting bankroll, $</span><input type="number" data-eg="bank" min="1" step="100" inputmode="numeric" value="${s.bank}"></label>${select("cap", "Most on one bet", [.01, .02, .03, .05, .1].map(share), s.cap)}${select("gameCap", "Most on one game", [.02, .05, .1, .2].map(share), s.gameCap)}</div>
       <div class="smTiles"><div><small>Ends at</small><strong>${money(run.end)}</strong></div><div><small>Profit</small><strong class="${tone(run.profit)}">${run.profit > 0 ? "+" : ""}${money(run.profit)}</strong></div><div><small>Biggest drop</small><strong>${pct(run.drop)}</strong></div><div><small>Bets staked</small><strong>${run.placed.toLocaleString()}</strong></div></div>
       ${line(run.path, s.bank)}
@@ -179,7 +182,7 @@
       e.stopPropagation();
       const { eg, v } = b.dataset;
       if (eg === "on") s.on = s.on === v ? null : v;
-      else if (eg === "min" || eg === "part") s[eg] = Number(v);
+      else if (eg === "min" || eg === "part" || eg === "keep") s[eg] = Number(v);
       else s[eg] = v;
       if (eg === "view" || eg === "source") Object.assign(s, { stat: "all", side: "all", from: "", to: "", month: null, on: null });
       draw(`button[data-eg="${eg}"][data-v="${v}"]`);
