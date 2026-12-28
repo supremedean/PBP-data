@@ -48,3 +48,12 @@ def test_the_saved_files_keep_replays_out_of_the_live_games():
         for name, page in pages.items():
             assert page["league"] == league and page["source"] == name.split("-")[0] and all((b[5] is None) != page["priced"] for b in page["bets"])
             assert name == "live" or not started & {g for _, g in page["games"]}
+
+
+def test_trouble_with_this_file_does_not_hold_back_results(tmp_path, monkeypatch):
+    from openers.tests.test_picked import finish, pick, write
+    write(tmp_path, [pick("7", .65)])
+    monkeypatch.setattr(buckets, "live", lambda *a: 1 / 0)
+    finish(tmp_path, {"7": 12})
+    home = tmp_path / "data/picks/nba"
+    assert (home / "record.json").exists() and (home / "locks.jsonl").exists() and not (home / "edges").exists()

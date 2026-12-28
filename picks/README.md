@@ -59,7 +59,7 @@ Every range treats a game as one piece of evidence, because bets on the same gam
 - **The edge** is the simulator's own chance (`sim`) minus the chance the price needs to break even, with the book's cut left in. The pulled chance the Board uses gives far smaller edges. Every pick is there, also those with an edge below zero.
 - `priced: false` means there were no prices. The edge is then only the distance from an even chance, and `returned` is null, so show the win rate and never units.
 - `tuned` is the stretch of games the simulator's settings were chosen on. A replay of those is flattered.
-- `unpriced` in a live file counts picks without a price, which are left out. Voids are left out too.
+- `unpriced` in a live file counts picks without a price, which are left out. Voids are left out too, and so are first touchdowns, first baskets and double-doubles.
 
 | File | Games | Against |
 |---|---|---|
