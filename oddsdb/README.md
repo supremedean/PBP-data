@@ -113,6 +113,10 @@ Set `"fallback": "the-odds-api"` to have it run while PropLine has been failing 
     python -m oddsdb.archive check         hash every archived file again
     python -m oddsdb.archive restore-check open the newest backup and check it
 
+### Nightly copy to Google Drive
+
+`mac/start-backup.sh` installs `mac/backup.py` as its own nightly job on the collecting Mac. It only reads this folder and doesn't use the `backup` setting above. It sends the archive files once, a compressed database copy without the prices those files hold, and a dated copy of `tracker/`, the sheets and `config.json`. How it went is in `~/Public/odds-status/backup.json`, and a failure shows a Mac notification. The file's header says how to restore.
+
 ## Current prices for the website
 
 `publish.py` gives the site each book's current spread, total, moneyline and main player lines for the games in the simulator. `.github/workflows/player-prices.yml` runs it on GitHub, so it works without the Mac. It asks PropLine once per league every 15 minutes when a game starts within 6 hours, and every 30 otherwise.
