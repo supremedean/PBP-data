@@ -102,11 +102,11 @@
 
   const chips = (name, label, options, on) => `<div class="smChips" role="group" aria-label="${label}">${options.map(([k, t]) => `<button type="button" data-eg="${name}" data-v="${k}" aria-pressed="${String(k) === String(on)}">${t}</button>`).join("")}</div>`;
   const select = (name, label, options, on) => `<label class="egField"><span>${label}</span><select data-eg="${name}">${options.map(([k, t]) => `<option value="${esc(k)}"${String(k) === String(on) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
-  const rangeText = (r, show) => r ? `<small>${show(r[0])} to ${show(r[1])}</small>` : `<small>too few games</small>`;
+  const rangeText = (r, show) => r && r[0] === r[1] ? "" : r ? `<small>${show(r[0])} to ${show(r[1])}</small>` : `<small>too few games</small>`;
 
   function note(file, s) {
     const nba = file.league === "nba", first = s.from || file.from, last = s.to || file.to;
-    if (s.view === "live") return `<p class="smNote">Picks saved before each game, graded at the price saved with them.${file.unpriced ? ` ${file.unpriced.toLocaleString()} picks had no price and are left out.` : ""} ${day(file.from)} to ${day(file.to)}.</p>`;
+    if (s.view === "live") return `<p class="smNote">Picks saved before each game, graded at the price saved with them.${file.unpriced ? ` ${file.unpriced.toLocaleString()} picks had no price and are left out.` : ""} First touchdowns, first baskets and double-doubles aren’t counted here. ${day(file.from)} to ${day(file.to)}.</p>`;
     const against = !file.priced ? "the last line before each start. There are no past prices, so this shows wins and losses only"
       : s.source === "games" ? "closing prices" : nba ? "DraftKings’ last listed line and price" : "the last line before each start";
     const tuned = file.tuned && first <= file.tuned[1] && last >= file.tuned[0];
@@ -118,7 +118,7 @@
     const groups = s.cut === "bands" ? BANDS.map(([a, b, label]) => [a, label, base.filter(x => x.edge >= a && x.edge < b)]) : FLOORS.map(a => [a, `${a} or more`, base.filter(x => x.edge >= a)]);
     const rows = groups.map(([floor, label, list]) => {
       const t = tally(list);
-      return `<tr><th scope="row">${Number.isFinite(floor) ? `<button type="button" class="smLink" data-eg="min" data-v="${floor}">${label}</button>` : label}</th><td>${t.n.toLocaleString()}<small>${gameCount(t.games)}</small></td><td>${pct(t.rate.mean)}${t.n ? rangeText(t.rate.range, pct) : ""}</td>${file.priced ? `<td class="${tone(t.units)}">${signed(t.units)}<small>${cents(t.per.mean)} per $1</small>${t.n && t.per.range ? `<small>${cents(t.per.range[0])} to ${cents(t.per.range[1])}</small>` : ""}</td>` : ""}</tr>`;
+      return `<tr><th scope="row">${Number.isFinite(floor) ? `<button type="button" class="smLink" data-eg="min" data-v="${floor}">${label}</button>` : label}</th><td>${t.n.toLocaleString()}<small>${gameCount(t.games)}</small></td><td>${pct(t.rate.mean)}${t.n ? rangeText(t.rate.range, pct) : ""}</td>${file.priced ? `<td class="${tone(t.units)}">${signed(t.units)}<small>${cents(t.per.mean)} per $1</small>${t.n && t.per.range && t.per.range[0] !== t.per.range[1] ? `<small>${cents(t.per.range[0])} to ${cents(t.per.range[1])}</small>` : ""}</td>` : ""}</tr>`;
     }).join("");
     return `<section class="smCard wide"><h2>By ${word.toLowerCase()} size</h2>${chips("cut", "How to group", [["bands", "Bands"], ["floors", "At least"]], s.cut)}
       <table class="egTable"><thead><tr><th scope="col">${word}, points</th><th scope="col">Bets</th><th scope="col">Won</th>${file.priced ? `<th scope="col">Units</th>` : ""}</tr></thead><tbody>${rows}</tbody></table>
@@ -166,7 +166,7 @@
     if (!run) return `<section class="smCard wide"><h2>With Kelly sizing</h2><p class="smNote">This needs each bet’s price, which this file doesn’t carry yet.</p></section>`;
     const share = v => [v, `${Math.round(v * 100)}%`];
     return `<section class="smCard wide"><h2>With Kelly sizing</h2>${chips("part", "Kelly size", [[1, "Full"], [.5, "Half"], [.25, "Quarter"]], s.part)}
-      <p class="smAlert"><b>Don’t take these as bet sizes.</b> The simulator’s edges come out too big, about three times too big for the NBA. In the NBA prop backtest, bets it gave 6 points or more still lost 2.3¢ per $1, over 12,826 of them.</p>
+      <p class="smAlert"><b>Don’t take these as bet sizes.</b> In the NBA prop backtest no band of edges made money, and bets rated 6 points or more lost 2.3¢ per $1 over 12,826 of them. Line moves suggest NBA edges are about three times too big, which is why a third is the starting choice, but even a third has not been shown to hold up against results.</p>
       <p class="smLead">How much of each edge to believe</p>${chips("keep", "How much of the edge to believe", [[1 / 3, "A third"], [.5, "Half"], [1, "All of it"]], s.keep)}
       <div class="egFields"><label class="egField"><span>Starting bankroll, $</span><input type="number" data-eg="bank" min="1" step="100" inputmode="numeric" value="${s.bank}"></label>${select("cap", "Most on one bet", [.01, .02, .03, .05, .1].map(share), s.cap)}${select("gameCap", "Most on one game", [.02, .05, .1, .2].map(share), s.gameCap)}</div>
       <div class="smTiles"><div><small>Ends at</small><strong>${money(run.end)}</strong></div><div><small>Profit</small><strong class="${tone(run.profit)}">${run.profit > 0 ? "+" : ""}${money(run.profit)}</strong></div><div><small>Biggest drop</small><strong>${pct(run.drop)}</strong></div><div><small>Bets staked</small><strong>${run.placed.toLocaleString()}</strong></div></div>
