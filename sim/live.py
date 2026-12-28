@@ -314,6 +314,21 @@ def refresh_matchups(league, seconds=600):
         return False
 
 
+def refresh_whatif(seconds=400):
+    """Rebuilds the numbers for a game between any two teams (sim/whatif.py). An extra too: if it fails, the last ones stay."""
+    file, target = OUT / "whatif.json", DATA / "whatif.json"
+    try:
+        file.unlink(missing_ok=True)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        sh(sys.executable, "-m", "sim.whatif", "--out", str(file), timeout=seconds)
+        if len(json.loads(file.read_text(encoding="utf-8"))["teams"]) != 32:
+            raise ValueError("some teams are missing")
+        return publish("Update what-if matchups", lambda: shutil.copyfile(file, target), ("data/sim/whatif.json",))
+    except Exception as e:
+        print(f"::warning::the what-if matchups were not updated: {e}", flush=True)
+        return False
+
+
 def publish_games(rows):
     from phone import news
     from picks import save as picks
@@ -462,6 +477,8 @@ def main():
             start_first_td(jobs)
         if a.publish and done:
             refresh_matchups("nfl")
+            if any(j.kind != "pregame" for j in jobs):     # the last run before kickoff changes little and others may wait behind it
+                refresh_whatif()
         return done
 
     def state(at):
