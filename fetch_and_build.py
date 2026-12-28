@@ -374,8 +374,12 @@ def build_page():
     with open(OUT_HTML, "w", encoding="utf-8") as f:
         f.write(page)
     # The work page: same code and data, with a flag that leaves out the simulator and everything about betting.
+    mark = '<body data-game-tab="plays"'
+    # Without the flag work.html would quietly be the full site, so stop the build instead.
+    if mark not in page:
+        raise SystemExit("template.html: the body tag changed, so work.html can't be flagged")
     with open(os.path.join(os.path.dirname(OUT_HTML), "work.html"), "w", encoding="utf-8") as f:
-        f.write(page.replace('<body data-game-tab="plays"', '<body data-work data-game-tab="plays"', 1).replace("<title>Play by Play</title>", "<title>Scores</title>", 1))
+        f.write(page.replace(mark, '<body data-work data-game-tab="plays"', 1).replace("<title>Play by Play</title>", "<title>Scores</title>", 1))
     print(f"Rebuilt {OUT_HTML} ({os.path.getsize(OUT_HTML)/1024:.1f} KB)")
 
 if __name__ == "__main__":

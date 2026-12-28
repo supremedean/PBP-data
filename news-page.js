@@ -126,6 +126,7 @@ var NewsPage = (() => {
  const work = () => typeof document !== "undefined" && !!document.body?.hasAttribute?.("data-work");
  // The simulator's saved numbers for one coming game: its row, its game file and what changed.
  function sim(lg, espn, wake) {
+  if (work()) return null;
   const ix = read(simDir(lg) + "index.json", { cache: "no-cache" }, null, wake);
   const row = !ix.data?.sample && ix.data?.games?.find(g => String(g.espn) === String(espn));
   if (!row) return null;
@@ -155,6 +156,7 @@ var NewsPage = (() => {
  // ---------- what changed ----------
  // The coming and just started games whose projection changed on news: [{ lg, row, doc }].
  function changedGames(wake, now = Date.now()) {
+  if (work()) return [];
   return ["nfl", "nba"].flatMap(lg => {
    const ix = read(simDir(lg) + "index.json", { cache: "no-cache" }, null, wake).data;
    return ix?.sample ? [] : (ix?.games || []).filter(g => g.updates && Date.parse(g.kickoff) > now - 5 * 36e5).map(row => ({ lg, row, doc: read(simDir(lg) + row.updates, { cache: "no-cache" }, null, wake).data })).filter(x => x.doc?.updates?.length);
