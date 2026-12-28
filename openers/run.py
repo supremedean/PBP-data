@@ -35,7 +35,7 @@ from oddsdb.publish import FOLDERS, ROOT, _git, fetch
 from pricerun.combine import SHAPES
 from sim.timeutil import iso, utc
 
-from . import first, log, record
+from . import first, log, picked, record
 from .lines import TRUST, look, usable
 
 LEAGUES = tuple(x for x in ("nba", "nfl") if (Path(__file__).parent / f"{x}.py").exists())
@@ -311,6 +311,10 @@ def once(league, module, prices, out, now, results=True, root=ROOT):
                     changed.add(page["game"])
             except (KeyError, ValueError, TypeError) as e:      # one bad file must not cost the other games
                 print(f"{page['game']}: {type(e).__name__} {e}", flush=True)
+    held = book.setdefault("closing", {})
+    noted = attempt(picked.closing, False, league, league, root, prices, held, now)
+    if results:
+        noted |= attempt(picked.graded, False, league, league, root, book["bets"], held, code(root))
     if hasattr(module, "first_prices"):
         coming = [p for p in open_ if p.get("first") and stamp(p["kickoff"]) > now]
         for game, books in (attempt(module.first_prices, {}, league, coming) if coming else {}).items():
@@ -339,14 +343,16 @@ def once(league, module, prices, out, now, results=True, root=ROOT):
     record.pick_top([p for p in pages.values() if record.day(p) in begun], days)
     if len(days) > known:
         dump(file, days)
-    if book["bets"] or book["news"] or book.get("listed"):
+    if book["bets"] or book["news"] or book.get("listed") or held:
         dump(path, book)
-    if changed or len(days) > known or not (Path(out) / league / "record.json").exists():
+    if changed or noted or len(days) > known or not (Path(out) / league / "record.json").exists():
         index(out, league, pages, now)
-        for month, bets in record.ledger(pages.values(), [x for x in book["bets"] if x["group"] != "D"]).items():
+        for month, bets in record.ledger(pages.values(), [x for x in book["bets"] if x["group"] not in "DE"]).items():
             dump(Path(out) / league / "bets" / f"{month}.json", {"schema": SCHEMA, "columns": record.BET, "bets": bets})
-        dump(Path(out) / league / "record.json", {"league": league, "updated": iso(datetime.fromtimestamp(now, timezone.utc)), **record.build(pages.values(), days), "first_basket": first.build(pages.values()), "log": log.build(book["bets"], book["news"], book.get("listed"))})
-    return len(changed) + len(days) - known
+        totals = log.build(book["bets"], book["news"], book.get("listed"))
+        totals["E"]["looks"] = picked.looks([x for x in book["bets"] if x["group"] == "E"])
+        dump(Path(out) / league / "record.json", {"league": league, "updated": iso(datetime.fromtimestamp(now, timezone.utc)), **record.build(pages.values(), days), "first_basket": first.build(pages.values()), "log": totals})
+    return len(changed) + len(days) - known + noted
 
 
 def refresh(root, prices):
@@ -357,7 +363,7 @@ def refresh(root, prices):
         if str(path.relative_to(prices)) not in kept:
             path.unlink()
     _git(root, "fetch", "--depth", "1", "origin", "main")
-    _git(root, "checkout", "FETCH_HEAD", "--", *(f"data/{FOLDERS[x]}" for x in LEAGUES), *(f"data/picks/{x}/days" for x in LEAGUES), "data/schedule.js", "data/props.json", "data/news")
+    _git(root, "checkout", "FETCH_HEAD", "--", *(f"data/{FOLDERS[x]}" for x in LEAGUES), *(f"data/picks/{x}" for x in LEAGUES), "data/schedule.js", "data/props.json", "data/news")
 
 
 def main(argv=None):

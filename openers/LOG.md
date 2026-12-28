@@ -1,6 +1,6 @@
 # The forward log
 
-Four groups of bets, each fixed before its first one went in: A, B and C on 27 December 2026, D for bets from 28 December. The question is whether any of them would make money, and the answer is
+Five groups of bets, each fixed before its first one went in: A, B and C on 27 December 2026, D and E for games from 28 December. The question is whether any of them would make money, and the answer is
 what they were worth at the closing price. `log.py` writes them down as they happen, on the `openers` branch in `<league>/log.json`. The totals are in `record.json` under `log`.
 
 | | Group | In when | Judged after |
@@ -9,6 +9,7 @@ what they were worth at the closing price. `log.py` writes them down as they hap
 | B | NBA teammates after news | A man who usually plays 28 minutes or more is ruled out (he wasn't before), the simulator has run this game again because of it, and this is the first look at the books after that run, within an hour of it. Overs on points, rebounds, assists and their sums, with 10% or more expected profit by the simulator's own chance, at the best of the books. One a teammate, the largest | 100 pieces of news with a bet that has a closing price |
 | C | NFL unders | The opening bet is an under at 65% or more by our own chance, in ATT, CMP, PASSY, RECY, RUSHY, LONGREC, LONGRUSH, RUSHRECY or PASSRUSHY. One a player and game, the largest gap to that book's fair chance | Next season (2027). This season's bets are kept but settle nothing |
 | D | The simulator's daily ten, NBA and NFL apart | The prop is on its day's list (`data/picks/<league>/days`), at the first look at the books after that list was saved. The best price at a US book for exactly the listed line and side. One a player and game, the first one listed, also when it later leaves the list | 300 bets with a closing price from 50 games, in each league |
+| E | The picks we'd bet, NBA and NFL apart | Every saved player prop (`data/picks`, live, as locked at the start) whose own simulator chance is 6 points or more above the chance its saved price needs to break even. One unit at that price. Games that start from 28 December, 3 am Eastern | 1,000 settled bets in that league, then 2,000 and 4,000 |
 
 ## Rules
 
@@ -32,3 +33,17 @@ In D, `chance` is the simulator on its own, which is what the list is ranked by,
 Caesars, Fanatics, BetRivers and Hard Rock. `listed` at the end of the file has every listed prop that was looked up, with how many of those books had the stat (`books`) and how many had that line (`same`). With none at that line there is no bet, and `no_price` counts these,
 because a list whose lines are gone by the time you look isn't worth much either. While none of them has the stat, it waits for the next look. A game needs a page of our openers to be followed, so NFL games count from week 17 on.
 The ten are the simulator's biggest disagreements, not bets it calls good, so losing about the books' cut (some 6%) is what to expect if it knows nothing they don't.
+
+## Group E
+
+Dean's point of 28 December: we choose what we bet on, so success isn't beating the book on every line, it is whether the bets we'd make earn money. The mark of 6 points was picked after seeing 25 to 27 December,
+where it had done well, so those days don't count.
+
+- **What decides** is `units`, what the bets returned at the price saved with the pick. The group *pays* when the average return is above zero by 2.5 standard errors and the closing value is above zero too.
+  It *loses* when either is below zero by as much. Anything else is *not settled* until the next look, and after 4,000 bets not settled counts as no. 2.5 is used instead of the usual 2 because there are three looks.
+- The closing value needs a closing price on at least half of the bets, or the group can't pass.
+- `looks` in `record.json` has each look: `return` and `value` for each unit, and `give`, how far off the return could be. A look uses the games that filled it and stays as it was, apart from stat corrections.
+- Several props of one player or game can be in it. They win and lose together, so a game counts as one piece of evidence. About 20 bets come from an NBA game, so 1,000 bets are only some 50 games, and "not settled" is the likeliest first answer.
+- `picked.py` writes a bet down once the pick has its result (`picks/grade.py`), because only then is the pick surely the locked one. Until then `closing` in `log.json` keeps the last value before the start.
+  `at` is when the simulator ran, `book` is "saved" (the price on the pick), and `chance`, `corrected` and `fair` are the pick's `sim`, `win` and `book`. A game doesn't need a page of our openers.
+- The mark, the price and the looks stay. Another mark would be a new group with its own start.
