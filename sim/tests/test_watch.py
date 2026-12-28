@@ -210,3 +210,12 @@ def test_an_ended_long_job_is_started_again():
     assert not watch.stopped([run("completed", "skipped")], at)                                             # switched off
     assert not watch.stopped([run("completed", "failure", "2026-12-27T14:40:00Z", "workflow_dispatch")], at)   # just tried
     assert not watch.stopped([], at)
+
+
+def test_a_short_job_is_started_when_its_timetable_has_been_missed():
+    every = watch.EVERY["nba-challenger.yml"]
+    assert not watch.overdue([run(SUNDAY - hours(2))], SUNDAY, every)
+    assert watch.overdue([run(SUNDAY - hours(3))], SUNDAY, every)
+    assert not watch.overdue([run(SUNDAY - hours(5), None, status="in_progress")], SUNDAY, every)
+    assert not watch.overdue([run(SUNDAY - hours(5), "skipped")], SUNDAY, every)
+    assert not watch.overdue([], SUNDAY, every)
