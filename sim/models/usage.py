@@ -4,6 +4,8 @@ One table holds every skill player on a game-day roster, with what was known abo
 injury status, depth chart, and how much playing time is up for grabs in his position group. Past games train the model and
 the coming game uses exactly the same columns, so the two cannot drift apart. Every history column is shifted by one game.
 """
+from datetime import timedelta
+
 import numpy as np
 import polars as pl
 
@@ -189,29 +191,32 @@ def report_code(df):
 
 
 LAST = ["played", "short", "scratch", "listed", "out"]  # a player's last game: played, left early, inactive without an injury, inactive as questionable or with a practice note, ruled out or doubtful
+GAME_OVER = timedelta(hours=4)
 AHEAD = 2                         # the next game, or a later one
 
 
-def last_game(df):
+def last_game(df, now):
     """What each player did in his team's last finished game this season, as one number with the size of his role and how many games ahead this one is.
 
     One row per game_id, team and gsis_id with `last_code`, null without such a game, and `later`: whether the row is a finished game that tells how often players like him play.
+    A game counts as finished GAME_OVER after kickoff. Its snap counts come up to a day later, so until then who missed it comes from the inactives and the injury report.
     """
     side = ["team", "season"]
-    games = df.group_by(*side, "game_id").agg(pl.col("kickoff").first(), pl.col("played_game").first()).sort("kickoff").with_columns(pl.int_range(pl.len()).over(side).alias("number"))
+    df = df.with_columns((pl.col("played_game") | (pl.col("kickoff") <= now - GAME_OVER)).alias("over"))
+    games = df.group_by(*side, "game_id").agg(pl.col("kickoff").first(), pl.col("played_game", "over").first()).sort("kickoff").with_columns(pl.int_range(pl.len()).over(side).alias("number"))
     listed = (pl.col("report") != "none") | (pl.col("practice") != "none")
-    away = pl.col("status") == "INA"
+    away = (pl.col("status") == "INA") | ~pl.col("played_game") & pl.col("report").is_in(["out", "doubtful"])
     did = pl.when(away & pl.col("report").is_in(["out", "doubtful"])).then(4).when(away & listed).then(3).when(away).then(2).when(pl.col("partial").fill_null(False)).then(1).otherwise(0)
     role = pl.col("share_usual").fill_null(0.0).cut(ROLE_EDGES, left_closed=True).to_physical().cast(pl.Int64)
-    base = df.filter("played_game").join(games.select("game_id", "team", "number"), on=["game_id", "team"]).select("gsis_id", *side, pl.col("number").alias("base"), (did * 4 + role).alias("what"))
-    newest = games.filter("played_game").group_by(side).agg(pl.col("number").max().alias("newest"))
+    base = df.filter("over").join(games.select("game_id", "team", "number"), on=["game_id", "team"]).select("gsis_id", *side, pl.col("number").alias("base"), (did * 4 + role).alias("what"))
+    newest = games.filter("over").group_by(side).agg(pl.col("number").max().alias("newest"))
     games = games.join(newest, on=side)
     out = []
     for k in range(AHEAD):
         # A finished game is compared with the one `k + 1` before it. For a coming game that is the newest finished one.
         gap = pl.col("number") - pl.col("newest")
         at = games.filter("played_game").with_columns((pl.col("number") - k - 1).alias("base"), pl.lit(True).alias("later"))
-        to = games.filter(~pl.col("played_game") & (gap.clip(1, AHEAD) == k + 1)).with_columns(pl.col("newest").alias("base"), pl.lit(False).alias("later"))
+        to = games.filter(~pl.col("over") & (gap.clip(1, AHEAD) == k + 1)).with_columns(pl.col("newest").alias("base"), pl.lit(False).alias("later"))
         out.append(pl.concat([at, to]).join(base, on=[*side, "base"]).select("game_id", "team", "gsis_id", (pl.col("what") + 4 * len(LAST) * k).alias("last_code"), "later", pl.lit(k).alias("ahead")))
     return pl.concat(out)
 
@@ -299,7 +304,7 @@ class Usage:
 
     def before_report(self, df, at, chance):
         """Chances to play, with those of coming games whose injury report is not out taken from each player's last game."""
-        rows = last_game(df)
+        rows = last_game(df, at)
         active = df.filter(pl.col("status") == "ACT").select("game_id", "team", "gsis_id", pl.lit(True).alias("on"))
         past = rows.filter("later").join(active, on=["game_id", "team", "gsis_id"], how="left")
         n = 4 * len(LAST) * AHEAD
