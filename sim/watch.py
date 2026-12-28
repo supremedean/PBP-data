@@ -45,6 +45,8 @@ QUEUED_LONG = timedelta(minutes=15)   # the free plan runs 20 jobs at once; a lo
 BAD = ("failure", "timed_out", "startup_failure")
 # These stay up for hours and GitHub often drops the start that should follow, so one that has ended is started again. None publishes the site.
 LONG = ("player-prices.yml", "price-run.yml", "openers.yml")
+# Short jobs on a timetable GitHub may not keep: started when the newest run is this old.
+EVERY = {"nba-challenger.yml": timedelta(hours=3)}
 # What each workflow does, and how old its last good run may get. The simulators have no limit here: their games are checked one by one.
 WORKFLOWS = {
     "sim-run.yml": ("NFL simulator or its grading", None),
@@ -236,6 +238,11 @@ def stopped(runs, at):
     return bool(runs) and runs[0]["conclusion"] != "skipped" and should_start(runs, at, False)
 
 
+def overdue(runs, at, every):
+    """Whether to start a short job: its newest run began `every` or longer ago. A skipped run means it is switched off."""
+    return stopped(runs, at) and at - utc(runs[0]["created_at"]) >= every
+
+
 def starts(nfl_games, nba_games, nba_index, runs, at):
     """The simulator workflows to start now."""
     out = []
@@ -321,6 +328,10 @@ def main():
         for file in LONG:
             if stopped(runs[file], at):
                 print("starting", file)   # a failure here, such as a job switched off under Actions, must not stop the checks
+                subprocess.run(["gh", "workflow", "run", file, "--ref", "main"], timeout=60)
+        for file, every in EVERY.items():
+            if overdue(runs[file], at, every):
+                print("starting", file)
                 subprocess.run(["gh", "workflow", "run", file, "--ref", "main"], timeout=60)
         # A look at a game that is still being played finds nothing and ends, so this may start one every time.
         if any(reports.due(league, at) for league in reports.SITES) and not any(r["status"] != "completed" for r in runs["game-reports.yml"]):

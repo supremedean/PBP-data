@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910208","kickoff":"2026-12-29T01:00:00Z","as_of":"2026-12-28T03:17:32Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910208","kickoff":"2026-12-29T01:00:00Z","as_of":"2026-12-28T05:22:58Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3908809","Donovan Mitchell","away","G","PTS",2,-0.0887,24.31,22.15,"High",1],
 ["3992","James Harden","away","G","PTS",2,-0.0887,18.85,17.18,"High",1],
 ["4066328","Jarrett Allen","away","C","PTS",2,-0.0887,13.35,12.17,"High",1],

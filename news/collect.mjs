@@ -161,6 +161,24 @@ export async function official(old, espn, teams, now, count) {
   return old;
 }
 
+// A player pushed off ESPN's NFL page has no newer word, so he would stay listed after a trade or a release. Once a day his team's roster on ESPN says
+// whether he is still there: it has injured reserve and the practice squad too. One who left is dropped without a change, because he isn't healthy, just gone.
+// `rosterOf(team)` gives ESPN's answer. A roster that can't be read, or is far too short, drops nobody.
+const SQUAD = 40;
+export async function stillThere(players, read, rosterOf, now) {
+  const due = Object.keys(players).filter(id => !read[id] && !players[id].gone && !(now - Date.parse(players[id].rostered) < 20 * HOUR)), out = { ...players };
+  for (const team of [...new Set(due.map(id => players[id].team))]) {
+    let ids;
+    try { ids = new Set((await rosterOf(team)).athletes.flatMap(g => g.items).map(a => String(a.id))); if (ids.size < SQUAD) throw Error(`only ${ids.size} players`); }
+    catch (err) { console.log(`${team} roster not read: ${err.message}`); continue; }
+    for (const id of due.filter(id => players[id].team === team)) {
+      if (ids.has(id)) out[id] = { ...players[id], rostered: stamp(now) };
+      else { delete out[id]; console.log(`${players[id].name} is no longer on ${team}'s roster, off the list`); }
+    }
+  }
+  return out;
+}
+
 export async function league(lg, old, sched, now, count, report = null, last = {}) {
   const spec = LEAGUES[lg], teams = sched[lg].teams;
   const sources = { news: source(old?.sources?.news), injuries: source(old?.sources?.injuries, spec.injuries ? "full" : "none"), moves: source(old?.sources?.moves, spec.moves ? "full" : "none") };
@@ -200,6 +218,7 @@ export async function league(lg, old, sched, now, count, report = null, last = {
         for (const c of changes) { const n = was.players[c.player]?.note; if (n?.day === Report.today(now)) c.from = n.to; }
         changes = changes.filter(c => c.from !== c.to);
         notes = addNotes(players, was.players, now);
+        if (lg === "nfl") players = await stillThere(players, read, team => get(`${SITE}${spec.paths[0]}/teams/${team}/roster`, count), now);
         good(sources.injuries, now, size);
         for (const c of changes) fresh.push(E.injuryItem(lg, c, c.player, now, c));
         // Nothing is known about before the first read, so only recent entries are shown as items.

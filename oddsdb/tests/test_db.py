@@ -1,4 +1,5 @@
 """db.record, db.board and match."""
+import json
 import sqlite3
 
 import pytest
@@ -140,6 +141,40 @@ def test_unmatched_is_tried_again_and_resolve_settles(db, matcher):
     row = next(r for r in matching.review(db) if r["name"] == "Sam Same")
     matching.resolve(db, row["id"], later.known("nba", "21", "Sam Same", "BET"))
     assert who(db, "Sam Same") == ("21", "review")
+
+
+def test_initials_aliases_and_names_of_nobody(db, matcher, monkeypatch):
+    monkeypatch.setattr(matching, "ALIASES", {("nba", "Robert Baker"): "Bob Baker", ("nba", "Ann Archer"): "Lee Half"})
+    names = ["A. Archer", "M. Twin", "S. Same", "Robert Baker", "Ann Archer", "BET Bees D/ST", "Beta Bees Defense", "No Touchdown Scorer", "No 2nd Half Touchdown Scorer", "Add outcomes", "X. Archer"]
+    odds.record(db, look(T, [pts(player=n) for n in names]), matcher)
+    assert who(db, "A. Archer") == ("10", "alias") and who(db, "Robert Baker") == ("20", "alias")
+    assert who(db, "Ann Archer") == ("10", "name")              # his own name comes before an alias
+    assert who(db, "M. Twin") == who(db, "S. Same") == (None, "ambiguous") and who(db, "X. Archer") == (None, "unmatched")
+    assert {r["name"] for r in matching.review(db)} == {"M. Twin", "S. Same", "X. Archer"} and len(ticks(db)) == len(names)
+
+
+def test_again_settles_a_game_that_gets_no_more_looks(db, matcher):
+    odds.record(db, look(T, [pts(player="New Guy"), pts(player="Nobody Here")]), matcher)
+    before = ticks(db)
+    later = matching.Matcher(db, GAMES, {**PLAYERS, ("nba", "ALP"): PLAYERS["nba", "ALP"] | {("99", "New Guy")}})
+    assert later.again() == 1 and who(db, "New Guy") == ("99", "name") and who(db, "Nobody Here") == (None, "unmatched")
+    assert later.again() == 0 and ticks(db) == before
+
+
+def test_the_simulators_players_fill_an_old_roster(tmp_path):
+    folder = tmp_path / "data" / "sim"
+    folder.mkdir(parents=True)
+    (tmp_path / "data/schedule.js").write_text("x.push({});")
+    (tmp_path / "data/props.json").write_text('{"games":{}}')
+    (tmp_path / "data/core.js").write_text('x.push({"playerTeamsNFL":{"Drew Oak":["GAM"],"Justin Elm":["GAM"],"Gus Gale":["GAM"]}});')
+    (folder / "index.json").write_text(json.dumps({"games": [{"file": "a.json", "kickoff": "2027-01-15T18:00:00Z"}, {"file": "gone.json", "kickoff": "2027-01-15T18:00:00Z"}, {"file": "../../x.json", "kickoff": "2027-01-15T18:00:00Z"}]}))
+    (folder / "a.json").write_text(json.dumps({"meta": {"home": {"abbr": "GAM"}, "away": {"abbr": "DEL"}},
+                                               "players": [{"name": n, "team": t} for n, t in (("Andrew Oak", "home"), ("Justin Elm", "home"), ("Patrick Elm", "home"), ("New Man", "away"))]}))
+    players = matching.site(tmp_path)[1]
+    assert players["nfl", "DEL"] == {(None, "New Man")}
+    assert players["nfl", "GAM"] == {(None, "Drew Oak"), (None, "Justin Elm"), (None, "Gus Gale"), (None, "Patrick Elm")}          # Andrew may be Drew
+    assert matching.simulated(tmp_path) == ["data/sim/a.json", "data/sim/gone.json"]
+    assert matching.simulated(tmp_path, START) and not matching.simulated(tmp_path, START + 90 * 86400)
 
 
 def test_game_matching_and_rescheduled_start(db, matcher):

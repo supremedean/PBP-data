@@ -131,7 +131,7 @@ Set `"fallback": "the-odds-api"` to have it run while PropLine has been failing 
 
 - The Odds API's adapter has only seen made-up answers. PropLine's has read one real answer per league, so nothing is known yet about gaps, outages or how often prices really change.
 - Fanatics' defensive interception prices don't say what they are for, so they are left as issues.
-- Defenders, team defenses and players missing from the site's rosters stay unmatched, with their prices kept.
+- Players missing from the site's rosters and the simulator's NFL games stay unmatched, with their prices kept, and are tried again whenever those files change. Team defenses and "no scorer" have no player and aren't counted as waiting.
 - PropLine's theScore prices are its Ontario book's.
 - N+ rungs are stored as overs at N-0.5. Sacks come in halves, so their rungs are left as issues.
 - PropLine says it has no uptime promise.

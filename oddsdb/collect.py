@@ -216,6 +216,14 @@ class Collector:
         write_json(path, state)
 
     # ---- the site's files
+    def _site_files(self, now):
+        """The files to fetch. The simulator's game files come last, by when its list has just been fetched."""
+        yield from (*SITE_FILES, f"{match.SIM}/index.json")
+        try:
+            yield from match.simulated(self.home / "site", now)
+        except (KeyError, ValueError) as e:
+            self.log("site files unreadable", root=match.SIM, error=type(e).__name__)
+
     def refresh_site(self, now):
         url = self.config.get("site_url")
         if not url or self.site_checked is not None and now - self.site_checked < 3600:
@@ -224,7 +232,7 @@ class Collector:
         if not url.startswith("https://"):
             return self.log("site_url must be https", url=url)
         seen = read_json(self.home / "site" / "etags.json", {})
-        for name in SITE_FILES:
+        for name in self._site_files(now):
             target = self.home / "site" / name
             headers = {h: v for h, v in (("If-None-Match", seen.get(name, {}).get("etag")), ("If-Modified-Since", seen.get(name, {}).get("modified"))) if v and target.exists()}
             try:
@@ -248,11 +256,14 @@ class Collector:
         if self.config.get("site_url") and all((self.home / "site" / f).exists() for f in SITE_FILES):
             root = self.home / "site"
         try:
-            stamp = (str(root), *((root / f).stat().st_mtime_ns for f in SITE_FILES))
+            stamp = (str(root), *((root / f).stat().st_mtime_ns for f in SITE_FILES), max((f.stat().st_mtime_ns for f in (root / match.SIM).glob("**/*.json")), default=0))
             if stamp != self.matched:
                 games, players = match.site(root)
                 with odds.transaction(self.db):
                     self.matcher = match.Matcher(self.db, games, players)
+                    settled = self.matcher.again()
+                if settled:
+                    self.log("players matched", count=settled)
                 self.matched = stamp
         except sqlite3.Error:
             raise
