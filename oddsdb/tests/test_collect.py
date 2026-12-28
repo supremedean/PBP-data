@@ -262,7 +262,12 @@ def test_key_from_the_keychain():
 
 
 def test_site_files_are_refreshed_with_validators(world):
-    seen = []
+    seen, sim = [], world.tmp / "repo" / "data" / "sim"
+    sim.mkdir()
+    rows = [{"file": f"{n}.json", "kickoff": iso(NOW + days * 86400)} for n, days in (("near", 1), ("far", 30))]
+    (sim / "index.json").write_text(json.dumps({"games": rows}))
+    for r in rows:
+        (sim / r["file"]).write_text(json.dumps({"meta": {"home": {"abbr": "SEA"}, "away": {"abbr": "NE"}}, "players": [{"name": "New Guy", "team": "home"}]}))
 
     def opener(request, timeout):
         seen.append(dict(request.header_items()))
@@ -274,10 +279,11 @@ def test_site_files_are_refreshed_with_validators(world):
     world.config["site_url"] = "https://example.test"
     c = world.make(opener=opener)
     c.step()
-    assert (world.home / "site" / "data" / "core.js").exists() and len(seen) == 3
+    assert (world.home / "site" / "data" / "core.js").exists() and len(seen) == 5 and not (world.home / "site/data/sim/far.json").exists()
+    assert c.matcher.names["nfl", "SEA", "newguy"] == [(None, "New Guy")]
     world.clock.t += 3601
     c.step()
-    assert len(seen) == 6 and c.matched[0] == str(world.home / "site")
+    assert len(seen) == 10 and c.matched[0] == str(world.home / "site")
 
 
 def test_scarce_credits_go_to_the_closest_game(world):
