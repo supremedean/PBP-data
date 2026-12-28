@@ -10,6 +10,7 @@ Each league has a module here with
     kickoffs(pages) -> {game: time}     optional, when start times can change
     rework(now, pages) -> [page]        optional: games to make again because of major news, as `make` gives them, each with `why`, a list of
                                         {player, name, team, from, to, seen, by, url}. `pages` are saved games no book has posted yet
+    rework_props(now, pages) -> [page]  optional: the same for games that are up, where each prop can still change until a book has that prop
     GRADE_EVERY                         optional, seconds between calls of `results`
     RECHECK                             optional, seconds after the start in which a graded game is looked at once a day for stat corrections
 
@@ -145,6 +146,59 @@ def rework(page, fresh):
     return True
 
 
+def listed(prices):
+    """{(player, stat)} that any book sells in a price file, however old it is."""
+    return {(str(who), stat) for who, stats in prices.get("players", {}).items() for stat, rows in stats.items() if usable(rows, stat)}
+
+
+def swap(page, fresh, sold):
+    """Major news on a game that is up: replaces our props no book has yet. The first line stays beside the new one, in `was`. False when nothing changed.
+
+    sold: {(player, stat)} some book has. Each new row carries its own time, `at`, because the others keep theirs."""
+    ours, key = fresh["ours"], lambda r: (r["player"], r["stat"])
+    early = {key(r) for r in ours.get("props") or [] if r.get("early")} | sold
+    fixed = lambda r: bool(r["books"]) or r.get("early") or key(r) in early
+    new = {key(r): {**r, "at": ours["props_at"], "model": ours.get("model")} for r in merge(None, fresh)["props"]}
+    if ours.get("props_early") or not new:
+        return False
+    rows, changed = [], 0
+    for old in page["props"]:
+        if fixed(old):
+            rows.append(old)
+            new.pop(key(old), None)
+            continue
+        changed += 1
+        older = old.pop("was", [])
+        if key(old) in new:
+            rows.append({**new.pop(key(old)), "was": [*older, old]})
+        else:          # he isn't expected to play, or no longer enough
+            page.setdefault("dropped", []).append({**old, "was": older, "dropped": ours["props_at"]} if older else {**old, "dropped": ours["props_at"]})
+    more = [r for k, r in new.items() if k not in early]
+    if not changed and not more:
+        return False
+    page["props"] = rows + more
+    page["ours"]["who"] = ours.get("who") or page["ours"].get("who", {})
+    page.setdefault("reworked", []).append({"at": ours["props_at"], "why": fresh["why"], "part": "props", "props": changed + len(more)})
+    return True
+
+
+def swap_back(page, prices):
+    """A book turned out to have had a prop up before we made it again, so the line from before that counts."""
+    at, sold = stamp(prices["at"]), listed(prices)
+    for i, row in enumerate(page["props"]):
+        while row.get("was") and not row["books"] and (row["player"], row["stat"]) in sold and at <= stamp(row["at"]):
+            older = row["was"]
+            row = page["props"][i] = {**older[-1], **({"was": older[:-1]} if older[:-1] else {})}
+    for row in [r for r in page.get("dropped", []) if (r["player"], r["stat"]) in sold and at <= stamp(r["dropped"])]:
+        page["dropped"].remove(row)
+        page["props"].append({k: v for k, v in row.items() if k != "dropped"})
+
+
+def olds(page):
+    """The first version of each prop that was made again on its own."""
+    return [r["was"][0] for r in page["props"] if r.get("was")]
+
+
 def undo(page, at):
     """A book turned out to have been up before we reworked, so the lines from before that count again."""
     while page.get("versions") and at <= newest(page["ours"]):
@@ -167,6 +221,7 @@ def watch(page, prices, now):
     if begun:
         undo(page, at)
         page["versions"] = page["versions"][:1]          # the first one is followed too, to see whether the news helped
+    swap_back(page, prices)
     last = not page.get("closed_at") or stamp(page["kickoff"]) - now <= CLOSE or at - stamp(page["closed_at"]) >= APART
     changed, shapes = False, SHAPES.get(page["league"], {})
     never = "9999"        # every line counts as up before ours when `make` saw one already
@@ -191,9 +246,10 @@ def _looks(page, lines, prices, shapes, last, never):
     changed, ours, trust = False, lines["ours"], page["trust"]
     for stat, row in lines["market"].items():
         changed |= look(row, stat, prices.get("game", {}).get(stat, []), prices["at"], never if ours.get("early") else ours["at"], None, last, trust.get("game"))
-    for row in lines["props"]:
-        changed |= look(row, row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), prices["at"], never if ours.get("props_early") or row.get("early") else ours["props_at"], shapes.get(row["stat"]), last, trust.get(row["stat"], trust.get("props")))
-    for row in lines["props"]:
+    rows = [*lines["props"], *olds(lines)]
+    for row in rows:
+        changed |= look(row, row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), prices["at"], never if ours.get("props_early") or row.get("early") else row.get("at") or ours["props_at"], shapes.get(row["stat"]), last, trust.get(row["stat"], trust.get("props")))
+    for row in rows:
         if row["bet"] and (now := log.worth(page["league"], row["stat"], prices["players"].get(str(row["player"]), {}).get(row["stat"], []), row["bet"][2], row["bet"][1], row["bet"][3], prices["at"], page["kickoff"])):
             changed |= now != row.get("worth")
             row["worth"] = now
@@ -227,6 +283,8 @@ def settle(pages, found, now):
             continue
         for who, stat, row in (x for lines in (page, *page.get("versions", [])) for x in record.rows(lines)):
             row["result"] = found.get((page["game"], who or "", stat), "void")
+        for row in olds(page):
+            row["result"] = found.get((page["game"], row["player"], row["stat"]), "void")
         for row in (r for lines in (page, *page.get("versions", [])) for r in lines.get("first", [])):
             if (page["game"], "", first.STAT) in found:          # who started is known, so anyone missing didn't
                 row["result"] = found.get((page["game"], row["player"], first.STAT), "void")
@@ -238,7 +296,7 @@ def settle(pages, found, now):
 def forget(page):
     """Drops each book's own prices. The lines, the fair chances and the price of our bet stay. Returns True when there were any."""
     found = False
-    for row in (x for lines in (page, *page.get("versions", [])) for x in every(lines)):
+    for row in (x for lines in (page, *page.get("versions", [])) for x in (*every(lines), *olds(lines))):
         for book in row["books"].values():
             for k in ("open", "close"):
                 found |= len(book[k]) > 4
@@ -328,6 +386,18 @@ def once(league, module, prices, out, now, results=True, root=ROOT):
         free = [p for p in open_ if stamp(p["kickoff"]) > now and p["market"] and not on_sale(p, Path(prices) / league / f"{p['espn']}.json")]
         for fresh in attempt(module.rework, [], league, datetime.fromtimestamp(now, timezone.utc), free) if free else []:
             if rework(pages[fresh["game"]], fresh):
+                changed.add(fresh["game"])
+    if hasattr(module, "rework_props"):
+        some = {}
+        for p in open_:
+            file = Path(prices) / league / f"{p['espn']}.json"
+            if stamp(p["kickoff"]) > now and any(not r["books"] for r in p["props"]) and on_sale(p, file):
+                try:
+                    some[p["game"]] = listed(json.loads(file.read_text(encoding="utf-8"))) if file.exists() else set()
+                except (AttributeError, TypeError, ValueError):          # what can't be read may have any of them
+                    continue
+        for fresh in attempt(module.rework_props, [], league, datetime.fromtimestamp(now, timezone.utc), [pages[g] for g in some]) if some else []:
+            if swap(pages[fresh["game"]], fresh, some[fresh["game"]]):
                 changed.add(fresh["game"])
     over = [p for p in open_ if OVER < now - stamp(p["kickoff"]) < GIVE_UP]
     over += [p for p in pages.values() if p.get("graded") and now - stamp(p["kickoff"]) < getattr(module, "RECHECK", 0) and now - stamp(p["graded"]) >= AGAIN]

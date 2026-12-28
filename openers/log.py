@@ -51,9 +51,9 @@ def opened(page, at, log, code):
         over = row["books"][b[0]]["open"][2]
         fair = over if b[1] == "over" else 1 - over
         if page["league"] == "nba" and b[9] is not None and b[9] >= OPENER_EDGE:
-            found.append(entry("A", page, row, b, fair, page["ours"].get("props_model"), code))
+            found.append(entry("A", page, row, b, fair, row.get("model") or page["ours"].get("props_model"), code))
         if page["league"] == "nfl" and row["stat"] in UNDER_STATS and b[1] == "under" and b[4] >= UNDER_CHANCE:
-            found.append(entry("C", page, row, b, fair, page["ours"].get("props_model"), code))
+            found.append(entry("C", page, row, b, fair, row.get("model") or page["ours"].get("props_model"), code))
     return one_each(found, log, (lambda x: x["corrected_edge"]) if page["league"] == "nba" else lambda x: x["chance"] - x["fair"])
 
 

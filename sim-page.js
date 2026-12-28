@@ -1366,13 +1366,14 @@ const SimPage = (() => {
     const table = `<table class="smPlays opBooks"><caption class="smSr">${esc(`${name}, ${under}: each book`)}</caption><thead><tr><th scope="col">${money ? "Book" : `Book · ${esc(opSide(r, side))}`}</th><th scope="col">Opened</th><th scope="col">${started ? "Closed" : "Now"}</th></tr></thead><tbody>${r.books.sort((a, b) => Math.abs(b.diff ?? 0) - Math.abs(a.diff ?? 0)).map(b => `<tr><th scope="row">${esc(bookTitle(b.book))}${b.early ? "<small>up before ours</small>" : ""}</th><td>${each(b.open)}</td><td>${each(b.close)}</td></tr>`).join("")}</tbody></table>`;
     const bet = r.bet ? `<p class="smNote">Tracked bet: ${esc(opSide(r, r.bet[1]))} ${r.stat === "ML" ? "" : esc(opLine(r, r.bet[1], r.bet[2]))} at ${odds(r.bet[3])}, ${esc(bookTitle(r.bet[0]))}.${r.bet[9] == null ? "" : ` Corrected edge ${signedPct(r.bet[9])}, raw ${signedPct(r.bet[7])}.`}</p>` : "";
     const done = r.result == null ? "" : `<p class="smNote">Result: <b>${esc(r.result === "void" ? "didn't play" : r.stat === "SPREAD" || r.stat === "ML" ? r.result === 0 ? "tie" : `${opTeam(g, r.result > 0 ? "over" : "under")} by ${Math.abs(r.result)}` : r.result)}</b></p>`;
-    return `<details class="opRow" data-fold="op-${esc(`${g.game}-${r.player || ""}-${r.stat}`)}"><summary><span class="opName"><b>${esc(name)}</b><small>${esc(under)}${r.market ? "" : ` · ${esc(at)}`}${reworkedOf(g).length ? " · updated after news" : ""}</small></span>${cells}${view === "diff" && Math.abs(r.best.diff) >= .2 ? `<span class="opWarn"><i aria-hidden="true">!</i>Very large gap, check the news</span>` : ""}</summary>${table}<p class="smNote">${hasPrices(r) ? "Book prices are what each book offered." : "Book prices here have the book\'s margin taken out, so the real price is a bit worse."} Ours is our fair price for the same line.</p>${newsNote(r)}${bet}${done}</details>`;
+    return `<details class="opRow" data-fold="op-${esc(`${g.game}-${r.player || ""}-${r.stat}`)}"><summary><span class="opName"><b>${esc(name)}</b><small>${esc(under)}${r.market ? "" : ` · ${esc(at)}`}${reworkedOf(g, r).length ? " · updated after news" : ""}</small></span>${cells}${view === "diff" && Math.abs(r.best.diff) >= .2 ? `<span class="opWarn"><i aria-hidden="true">!</i>Very large gap, check the news</span>` : ""}</summary>${table}<p class="smNote">${hasPrices(r) ? "Book prices are what each book offered." : "Book prices here have the book\'s margin taken out, so the real price is a bit worse."} Ours is our fair price for the same line.</p>${newsNote(r)}${bet}${done}</details>`;
   }
   // Our lines made again because of major news (openers/README.md): the changes that stand, and our first line for this row.
-  const reworkedOf = g => (g.reworked || []).filter(c => !c.undone);
+  // Some changes made only props again that no book had yet, and such a row has a time of its own.
+  const reworkedOf = (g, r) => (g.reworked || []).filter(c => !c.undone && (c.part !== "props" || !r.market && r.at === c.at));
   function newsNote(r) {
-    const changes = reworkedOf(r.g); if (!changes.length) return "";
-    const last = changes.at(-1), first = r.g.versions?.[0], was = r.market ? first?.market?.[r.stat] : first?.props?.find(p => p.player === r.player && p.stat === r.stat);
+    const changes = reworkedOf(r.g, r); if (!changes.length) return "";
+    const last = changes.at(-1), first = r.g.versions?.[0], was = r.was?.[0] || (r.market ? first?.market?.[r.stat] : first?.props?.find(p => p.player === r.player && p.stat === r.stat));
     const why = (last.why || []).map(w => `${w.name} (${w.team}) went from ${w.from} to ${w.to}`).join("; ");
     const line = !was ? "" : r.stat === "ML" ? ` Our first price was ${fairPrice(was.over)}.` : ` Our first line was ${opLine(r, "over", was.line, was.over)}.`;
     return `<p class="smNote"><b>Updated after news</b> ${esc(when(last.at))}${why ? `: ${esc(why)}` : ""}.${esc(line)}</p>`;
@@ -1454,7 +1455,7 @@ const SimPage = (() => {
   async function openersHtml() {
     const league = st.league, view = st.opv || "diff", get = path => openers ? openers(league, path) : Promise.resolve(null);
     const chips = `<div class="smChips" role="group" aria-label="Openers view">${[["diff", "Differences"], ["moves", "Open to close"], ["record", "Record"]].map(([k, t]) => `<button type="button" data-opv="${k}" aria-pressed="${k === view}">${t}</button>`).join("")}</div>`;
-    const top = note => titleHtml(`${league === "nba" ? "NBA" : "NFL"} Openers`, note) + chips, none = `<section class="smCard wide"><p class="smNote">No openers saved yet. ${league === "nba" ? "Our NBA lines show up here once the first ones are saved." : "NFL lines are saved Tuesdays at 10 AM Eastern, so they show up here then."}</p></section>`;
+    const top = note => titleHtml(`${league === "nba" ? "NBA" : "NFL"} Openers`, note) + chips, none = `<section class="smCard wide"><p class="smNote">No openers saved yet. ${league === "nba" ? "Our NBA lines show up here once the first ones are saved." : "NFL lines are saved Mondays at 6 AM Eastern, so they show up here then."}</p></section>`;
     if (view === "record") {
       const [x, ix] = await Promise.all([get("record.json"), get("index.json")]);
       if (!x) return top("How our openers compare, game by game") + none;

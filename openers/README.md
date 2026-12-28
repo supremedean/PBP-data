@@ -8,7 +8,7 @@ The branch is one commit that is replaced each time, because its past would keep
 - `lines.py`: one line of ours and what the books did with it.
 - `record.py`: the daily tracking.
 - `first.py`: the NBA's first basket, tracked apart from the other props.
-- `nba.py` (36 hours before the tip) and `nfl.py` (Tuesdays at 10 am Eastern: props for the week about to start, game lines for the week after, because
+- `nba.py` (36 hours before the tip) and `nfl.py` (Mondays at 6 am Eastern, or Tuesday at 10 am for teams that play Monday night; Tuesday for all until 28 December 2026: props for the week about to start, game lines for the week after, because
   books have the coming week's up by then): where our numbers come from. A league runs once it has a module here.
 - `log.py`: the forward log, groups of bets fixed before the first one ([LOG.md](LOG.md)). `picked.py` is its group E, the saved picks with an edge of 6 points or more.
 - `sample.py`: invented files in the same shape, for building the page.
@@ -54,8 +54,12 @@ Once any book has one line up, nothing changes. If a book turns out to have been
 In the NBA news is major when a player who usually plays 20 minutes is ruled out or comes back (his chance to play moves by half or more; "questionable" alone isn't enough).
 Every look, 5 minutes apart, reads ESPN's injury list and the NBA's report for the games still waiting, besides the news log: the news job can be hours apart at night. A comeback counts only from the log, which waits for a second read.
 "Up" also means DraftKings' line on ESPN, which can come before the `prices` branch has the game.
-`ours.who` has each player's usual minutes and chance to play when our lines were made. In the NFL it is major when the quarterback we had starting
-goes on injured reserve; "out" is about his team's next game only. There `who` holds just the two starters, as [share of snaps, chance to play].
+`ours.who` has each player's usual minutes and chance to play when our lines were made. In the NFL it is the same for the quarterback we have starting and for backs, receivers and
+tight ends who usually play half the snaps. "Out" and "doubtful" are about a team's next game, so for the week after only injured reserve counts. There `who` is [usual share of snaps, chance to play, name, team], by ESPN's player id, while props go by the league's own.
+
+NFL props come when books already have the game's spread up, so there each prop can still be made again until any book has that prop. Such a row has its own `at` and `model`, and `was`: the lines before it,
+the first one whole and followed like the others. A prop he no longer gets is moved to `dropped`, and the entry in `reworked` says `part: "props"` and how many `props` changed. If a book turns out to
+have had the prop before, the older line counts again.
 
 `record.json` has `all` {game, props}, `stats` and `days`, each with the same totals: `lines`, `graded`, `chance_gap` (how far our chance was from the
 books' at the open), `open_to_close` and `ours_to_close` (average distance in points), `moved` and `toward_us` (how often the books' line then moved
