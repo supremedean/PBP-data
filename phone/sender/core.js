@@ -272,26 +272,31 @@ export class Sender {
     const box = mine.some(([, w]) => w.player && (half || over) && told(w)) || isLive && props.length > 0 && now - (seen.boxAt || 0) >= BOX;
     // The last plays can take a moment to reach the box score.
     if (over && box && now - seen.overAt < BOX) return true;
-    if (box && (over || now - (seen.boxAt || 0) >= BOX)) { seen.box = readBox(lg, await this.read1(`https://site.api.espn.com/apis/site/v2/sports/${Alerts.PATHS[lg]}/summary?event=${event.id}`)); seen.boxAt = now; }
+    // A box score that can't be read mustn't stop the plays. The halftime and final lines wait for it, and it is asked for again.
+    let unread = false;
+    if (box && (over || now - (seen.boxAt || 0) >= BOX)) try { seen.box = readBox(lg, await this.read1(`https://site.api.espn.com/apis/site/v2/sports/${Alerts.PATHS[lg]}/summary?event=${event.id}`)); seen.boxAt = now; } catch { unread = true; }
     const stats = w => w.player && seen.box?.get(w.player.id);
     if (isLive) for (const [p, w] of props) if (p.sub && passed(w, stats(w))) await this.deliver(p, own(`line|${w.id}|${event.id}`, `${w.bet.over ? "Won" : "Lost"}: ${w.player.name} ${betText(w)}`, `${stats(w)[w.bet.stat]} now. ${scoreText(game)} (${when}). A stat correction can still change it.`, url, HOUR));
-    if (half || over) await each(told, ws => own(`${half ? "half" : "final"}|${key}`, `${half ? "Halftime" : "Final"}: ${scoreText(game)}`, ws.map(w => line(w, game, stats(w), over)).filter(Boolean).join(". ") || name, url, half ? 20 * MINUTE : 3 * HOUR));
-    return false;
+    if ((half || over) && !unread) await each(told, ws => own(`${half ? "half" : "final"}|${key}`, `${half ? "Halftime" : "Final"}: ${scoreText(game)}`, ws.map(w => line(w, game, stats(w), over)).filter(Boolean).join(". ") || name, url, half ? 20 * MINUTE : 3 * HOUR));
+    return unread && "retry";
   }
   async checkGame(lg, event, phones, mine, feed) {
     const key = lg + event.id, state = event.status?.type?.state, now = this.now();
     let seen = this.games.get(key);
     const first = !seen, fresh = () => ({ ids: new Set(), page: 0, at: now });
     if (state === "pre" || !state) return false;
+    let retry = false;
     if (mine.length && !seen?.ownDone) {
       seen ||= { ...fresh(), unread: true }; seen.game = Alerts.readGame(event); this.games.set(key, seen);
-      if (await this.checkOwn(lg, event, seen, mine)) return true;
-      if (state === "post") seen.ownDone = true;
+      const own = await this.checkOwn(lg, event, seen, mine);
+      if (own === true) return true;
+      retry = own === "retry";
+      if (state === "post" && !retry) seen.ownDone = true;
     }
     const followers = mine.filter(([, w]) => w.what.includes("big") || w.what.includes("score"));
-    if (!phones.length && !followers.length && !feed) return false;
+    if (!phones.length && !followers.length && !feed) return retry;
     // One more look after the final whistle catches a winner at the buzzer.
-    if (state !== "in" && !(state === "post" && seen && !seen.unread && !seen.done)) { if (state === "post" && seen) { seen.done = true; seen.at = now; } return false; }
+    if (state !== "in" && !(state === "post" && seen && !seen.unread && !seen.done)) { if (state === "post" && seen) { seen.done = true; seen.at = now; } return retry; }
     const start = first || seen.unread, last = event.competitions[0].situation?.lastPlay, mark = last ? last.id + last.text : "";
     if (first) seen = fresh();
     seen.game = Alerts.readGame(event);
@@ -317,7 +322,7 @@ export class Sender {
       for (const [phone, w] of followers) if (phone.sub && Alerts.fresh(p.wc, start, w.added, now) && (w.player ? p.who.includes(w.player.id) : w.what.includes("big") && p.big || w.what.includes("score") && p.sc)) await this.deliver(phone, { ...note, kind: "own" });
       if (p.big) for (const phone of phones) if (phone.sub && Alerts.fresh(p.wc, start, phone.since.big, now)) await this.deliver(phone, note);
     }
-    return false;
+    return retry;
   }
   addToFeed(lg, game, p, now) {
     const old = this.read("feed") || [], id = `${lg}|${game.id}|${p.id}`;

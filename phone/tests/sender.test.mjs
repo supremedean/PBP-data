@@ -154,6 +154,15 @@ test("a player's plays, and a play that several alerts ask for comes once", asyn
   assert.deepEqual(w.titles().slice(2), ["41-YD CATCH · GB 28, CHI 0"]);
 });
 
+test("a box score that can't be read doesn't stop the plays, and the final waits for it", async () => {
+  const w = setup(); await w.join({ ...quiet, big: true }); await add(w, { lg: "nfl", team: GB, player: LOVE, bet: { stat: "PASSY", line: 249.5, over: true }, what: [] });
+  w.files[board].events = [live()]; w.files[plays] = { pageCount: 1, items: [play(1, START + MIN)] };
+  await w.look(); assert.deepEqual(w.titles(), ["22-YD TOUCHDOWN · GB 7, CHI 0"]);
+  w.files[board].events = [live({ type: { state: "post", completed: true, shortDetail: "Final" } }, [20, 24])]; await w.look(); await w.look(6 * MIN);
+  assert.ok(!w.titles().some(t => t.startsWith("Final")));
+  w.files[box] = passing(249); await w.look(); assert.equal(w.out.at(-1).body, "Jordan Love over 249.5 passing yards: 249, lost");
+});
+
 test("news about a team or player, only what is new", async () => {
   const w = setup(); await w.join(quiet); await add(w, { lg: "nfl", team: GB, what: ["news"] }, { lg: "nfl", team: GB, player: LOVE, what: ["news"] });
   const item = (id, seen, more) => ({ id, seen: iso(seen), kind: "injury", title: id, teams: ["GB"], players: [], ...more }), url = SITE + "data/news/nfl.json";
