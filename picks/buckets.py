@@ -22,13 +22,13 @@ MARKETS = {"win": "winner"}          # names in the backtests that differ from o
 
 
 def pack(league, source, bets, priced=True, **more):
-    """bets: dicts of game, day, stat, second (whether the pick is the under or the away side), edge, won (None for a push) and returned."""
+    """bets: dicts of game, day, stat, second (whether the pick is the under or the away side), edge, won (None for a push), returned and price (American odds of the pick, or None)."""
     bets = sorted(bets, key=lambda x: (x["day"], x["game"], x["stat"]))
     games, stats = {}, {}
     rows = [[games.setdefault((x["game"], x["day"]), len(games)), stats.setdefault(x["stat"], len(stats)), int(x["second"]), round(100 * x["edge"], 2), None if x["won"] is None else int(x["won"]),
-             None if x["returned"] is None else round(x["returned"], 3)] for x in bets]
+             None if x["returned"] is None else round(x["returned"], 3), None if x["price"] is None else int(x["price"])] for x in bets]
     return {"schema": 1, "league": league, "source": source, "priced": priced, "from": bets[0]["day"] if bets else None, "to": bets[-1]["day"] if bets else None, **({} if source == "live" else {"tuned": TUNED[league]}), **more,
-            "games": [[day, game] for game, day in games], "stats": list(stats), "columns": ["game", "stat", "second", "edge", "won", "returned"], "bets": rows}
+            "games": [[day, game] for game, day in games], "stats": list(stats), "columns": ["game", "stat", "second", "edge", "won", "returned", "price"], "bets": rows}
 
 
 def write(home, league, name, page):
@@ -47,11 +47,15 @@ def live(league, rows, at):
             bare += 1
             continue
         bets.append({"game": x["game"], "day": picks.day_of(x["kickoff"]), "stat": x["stat"] or x["kind"], "second": x["side"] in ("under", "away"), "edge": float(x["sim"]) - picks.implied(float(x["price"])),
-                     "won": None if x["result"] == "push" else x["result"] == "won", "returned": float(x["returned"])})
+                     "won": None if x["result"] == "push" else x["result"] == "won", "returned": float(x["returned"]), "price": float(x["price"])})
     return pack(league, "live", bets, updated=iso(at), unpriced=bare)
 
 
 # ---- replays
+
+def american(text):
+    return 100 if str(text).upper() == "EVEN" else int(text)
+
 
 def side_of(sim, book):
     """Whether the pick is the second side: the one the simulator likes more than the book does, as for a saved pick."""
@@ -66,23 +70,23 @@ def nfl_props(file=picks.ROOT / "data/sim/backtest/props-2026.parquet"):
     bets = []
     for x in pl.read_parquet(file).filter(~pl.col("stat").is_in(PRICED) & pl.col("p_raw").is_not_null() & (pl.col("kickoff") < utc(LIVE))).iter_rows(named=True):
         under, gap = side_of(x["p_raw"], .5), x["value"] - x["last"]
-        bets.append({"game": x["game_id"], "day": picks.day_of(iso(x["kickoff"])), "stat": x["stat"], "second": under, "edge": abs(x["p_raw"] - .5), "won": None if gap == 0 else (gap < 0) == under, "returned": None})
+        bets.append({"game": x["game_id"], "day": picks.day_of(iso(x["kickoff"])), "stat": x["stat"], "second": under, "edge": abs(x["p_raw"] - .5), "won": None if gap == 0 else (gap < 0) == under, "returned": None, "price": None})
     return pack("nfl", "replay", bets, priced=False)
 
 
 def nba_props(replay, book):
-    """replay: `probs`, the chance of each count. book: the last listed line, the book's fair chance of the over and its cut (`vig`, both sides' implied chances added up)."""
+    """replay: `probs`, the chance of each count. book: the last listed line, the book's fair chance of the over and the prices of the over (`p1`) and the under (`p2`), as text."""
     import polars as pl
     c, bets = pl.col, []
-    lines = pl.read_parquet(book).filter(c("bad") == 0).select("game_id", "player", "stat", "line", "book", "vig")
+    lines = pl.read_parquet(book).filter(c("bad") == 0).select("game_id", "player", "stat", "line", "book", c("p1").alias("over"), c("p2").alias("under"))
     for x in pl.read_parquet(replay).filter(c("tip") < utc(LIVE)).join(lines, on=["game_id", "player", "stat"]).iter_rows(named=True):
         over, under = sum(p for k, p in enumerate(x["probs"]) if k > x["line"]), sum(p for k, p in enumerate(x["probs"]) if k < x["line"])
         sim = over / (over + under)
         second, gap = side_of(sim, x["book"]), x["actual"] - x["line"]
         if second:
             sim, x["book"], gap = 1 - sim, 1 - x["book"], -gap
-        cost = x["book"] * x["vig"]
-        bets.append({"game": f"nba-{x['game_id']}", "day": picks.day_of(iso(x["tip"])), "stat": x["stat"], "second": second, "edge": sim - cost, "won": None if gap == 0 else gap > 0, "returned": 0. if gap == 0 else 1 / cost - 1 if gap > 0 else -1.})
+        price = american(x["under" if second else "over"])
+        bets.append({"game": f"nba-{x['game_id']}", "day": picks.day_of(iso(x["tip"])), "stat": x["stat"], "second": second, "edge": sim - picks.implied(price), "won": None if gap == 0 else gap > 0, "returned": 0. if gap == 0 else picks.payout(price) if gap > 0 else -1., "price": price})
     return pack("nba", "replay", bets)
 
 
@@ -92,7 +96,7 @@ def markets(league, rows, days):
     for x in rows:
         if x["sim"] <= x["book"]:          # the other side is the pick
             continue
-        bets.append({"game": x["game"], "day": days[x["game"]], "stat": MARKETS.get(x["market"], x["market"]), "second": x["side"] == 1, "edge": x["sim"] - picks.implied(x["price"]), "won": None if x["got"] == 0 else x["got"] > 0, "returned": x["got"]})
+        bets.append({"game": x["game"], "day": days[x["game"]], "stat": MARKETS.get(x["market"], x["market"]), "second": x["side"] == 1, "edge": x["sim"] - picks.implied(x["price"]), "won": None if x["got"] == 0 else x["got"] > 0, "returned": x["got"], "price": x["price"]})
     return pack(league, "replay", bets)
 
 
