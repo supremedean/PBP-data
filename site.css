@@ -414,3 +414,8 @@
 
 /* Team names on a score card: a finger needs 24px. (accessibility critique, 2026-12-27) */
 .tile .clubAnchor{display:inline-block;padding-block:4px;margin-block:-4px}
+
+/* work.html: scores, play-by-play, teams and players only. */
+[data-work] :is(#phoneTabs [data-go="lines"],#phoneTabs [data-go="record"],#gamesSim,#leagueBtnTennis,#alertsButton,#alertsPanel,#alertStack,#menuAlerts,#menuRecords,#btnImport,#btnIngestion,#homeChanged,#homeProps,#homeResearch,#homeSim,#gameNews,#explorerOddsBox,#winChart,#liveProps,#propTracker,.lcWin,.oddsLine,[data-ptab="trend"],[data-pane="trend"]){display:none!important}
+[data-work] #phoneTabs{grid-template-columns:repeat(2,1fr)}
+[data-work] #headerMenuPanel section:has(#btnImport),[data-work] #headerMenuPanel section:has(#menuRecords){display:none}

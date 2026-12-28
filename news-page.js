@@ -122,13 +122,15 @@ var NewsPage = (() => {
  const headlines = (lg, id, wake) => read(`https://site.api.espn.com/apis/site/v2/sports/${PATHS[lg]}/news?team=${encodeURIComponent(id)}&limit=20`, {}, j => NewsEspn.items(lg, j, clubsById(lg), Date.now()), wake);
  const summary = (lg, id, wake) => read(`https://site.api.espn.com/apis/site/v2/sports/${PATHS[lg]}/summary?event=${encodeURIComponent(id)}`, {}, null, wake);
  const simDir = lg => lg === "nba" ? "data/sim-nba/" : "data/sim/";
+ // work.html shows the news and the facts, never what the simulator makes of them.
+ const work = () => typeof document !== "undefined" && !!document.body?.hasAttribute?.("data-work");
  // The simulator's saved numbers for one coming game: its row, its game file and what changed.
  function sim(lg, espn, wake) {
   const ix = read(simDir(lg) + "index.json", { cache: "no-cache" }, null, wake);
   const row = !ix.data?.sample && ix.data?.games?.find(g => String(g.espn) === String(espn));
   if (!row) return null;
   const file = row.file ? read(simDir(lg) + row.file, { cache: "no-cache" }, null, wake).data : null;
-  const updates = row.updates ? read(simDir(lg) + row.updates, { cache: "no-cache" }, null, wake) : null;
+  const updates = row.updates && !work() ? read(simDir(lg) + row.updates, { cache: "no-cache" }, null, wake) : null;
   return { row, file, doc: updates?.data?.updates?.length ? updates.data : null, waiting: updates?.state === "loading" };
  }
 
@@ -297,7 +299,7 @@ var NewsPage = (() => {
    const sky = m?.weather, indoor = /^(dome|closed)$/i.test(m?.roof || "") || o.summary?.gameInfo?.venue?.indoor;
    const wet = sky?.snow_cm ? `${sky.snow_cm} cm of snow` : sky?.precip_mm ? `${sky.precip_mm} mm of rain` : "";
    const text = sky ? [`${Math.round(sky.temp_c * 1.8 + 32)}°F`, `wind ${Math.round(sky.wind_kmh * .621)} mph`, `gusts ${Math.round(sky.gust_kmh * .621)} mph`, wet].filter(Boolean).join(", ") : sum?.weather?.text;
-   if (!indoor && text) out.push(["Weather", `<p>${esc(text)}</p><p class="npNote">${sky ? `Forecast used by our simulation${sky.at ? `, from ${esc(when(sky.at, c.now))}` : ""}` : sourceLink(sum.weather.link, "ESPN forecast")}</p>`]);
+   if (!indoor && text) out.push(["Weather", `<p>${esc(text)}</p><p class="npNote">${sky ? `${work() ? "Forecast" : "Forecast used by our simulation"}${sky.at ? `, from ${esc(when(sky.at, c.now))}` : ""}` : sourceLink(sum.weather.link, "ESPN forecast")}</p>`]);
   }
   return out.length ? `<div class="npFacts">${out.map(([title, body]) => `<div><h3>${title}</h3>${body}</div>`).join("")}</div>` : "";
  }
@@ -396,7 +398,7 @@ var NewsPage = (() => {
   // A league with no list says so once, not once for each team.
   const noList = NO_LIST.includes(lg) && !view.report?.length;
   const hurt = o.view === "game" || o.view === "sim" || o.view === "team" ? noList ? `<h3>Injuries</h3><p class="npNote">ESPN keeps no injury list for ${NAMES[lg]}, so check the team.</p>` : `<div class="npTeams${teams.length > 1 ? " two" : ""}">${teams.map(t => `<div><h3>${teams.length > 1 ? `${esc(t.abbr)} injuries` : "Injuries"}</h3>${injuries(c, t)}</div>`).join("")}</div>` : "";
-  const html = `<h2>News &amp; Updates</h2>${o.view === "player" ? status(c) : ""}${o.view === "game" || o.view === "sim" ? facts(c) : ""}${hurt}${effect(c)}${scenarios(c)}${chips}
+  const html = `<h2>News &amp; Updates</h2>${o.view === "player" ? status(c) : ""}${o.view === "game" || o.view === "sim" ? facts(c) : ""}${hurt}${work() ? "" : effect(c) + scenarios(c)}${chips}
  ${cut.length ? `<ul class="npList">${cut.map(i => row(i, !!i.change && changed.has(i.change), now)).join("")}</ul>` : `<p class="npNote npEmpty" role="status">${empty}</p>`}
  ${shown.length > ROWS ? `<button type="button" class="moreRows" data-npmore aria-expanded="${s.more}">${s.more ? "Show fewer" : `Show ${shown.length - ROWS} more`}</button>` : ""}
  ${notes.map(n => `<p class="npNote npWarn">${esc(n)}</p>`).join("")}<p class="npFoot">${esc(footer.join(" "))}</p>`;

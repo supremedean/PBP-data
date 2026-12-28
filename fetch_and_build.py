@@ -370,8 +370,12 @@ def build_page():
     with open(TEMPLATE_FILE, "r", encoding="utf-8") as f:
         tpl = f.read()
     months = sorted(n[:-5] for n in os.listdir(os.path.join(DATA_DIR, "history")) if n.endswith(".json"))
+    page = tpl.replace("__PBP_HISTORY_MONTHS__", json.dumps(months))
     with open(OUT_HTML, "w", encoding="utf-8") as f:
-        f.write(tpl.replace("__PBP_HISTORY_MONTHS__", json.dumps(months)))
+        f.write(page)
+    # The work page: same code and data, with a flag that leaves out the simulator and everything about betting.
+    with open(os.path.join(os.path.dirname(OUT_HTML), "work.html"), "w", encoding="utf-8") as f:
+        f.write(page.replace('<body data-game-tab="plays"', '<body data-work data-game-tab="plays"', 1).replace("<title>Play by Play</title>", "<title>Scores</title>", 1))
     print(f"Rebuilt {OUT_HTML} ({os.path.getsize(OUT_HTML)/1024:.1f} KB)")
 
 if __name__ == "__main__":
