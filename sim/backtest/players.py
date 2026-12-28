@@ -14,7 +14,7 @@ import numpy as np
 import polars as pl
 
 from ..calibrate import misses
-from ..engine.cast import SLOTS, box_score, distributions
+from ..engine.cast import CODES, SLOTS, box_score, distributions
 from ..engine.game import Game
 from ..ingest.store import Store
 from ..models.usage import PARTIAL
@@ -70,10 +70,10 @@ def week(job):
         for g in range(n):
             for side in (0, 1):
                 for slot, r in enumerate(cast.players[g][side]):
-                    stat, k = ("rush_yards", known.get(r["gsis_id"], 1)) if slot == 0 else ("long_rec", misses.TIGHT_END if r["group"] == "TE" else 1)
-                    if k != 1:
+                    factors = known.get(r["gsis_id"], {}) if slot == 0 else {"LONGREC": misses.TIGHT_END} if r["group"] == "TE" else {}
+                    for stat, k in factors.items():
                         here = (side, slot, slice(g * sims, (g + 1) * sims))
-                        box[stat][here] = misses.scale(box[stat][here], k)
+                        box[CODES[stat][0]][here] = misses.scale(box[CODES[stat][0]][here], k)
         chances.append(distributions(cast, box, s.named, view.at))
         rows, where = [], []
         for g, j in enumerate(now):
