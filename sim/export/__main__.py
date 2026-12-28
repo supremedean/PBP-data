@@ -148,6 +148,7 @@ def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "si
     if old := changes.outdated("nfl", espn, ROOT / "data" / "sim", p.at):
         who = {x["id"] for x in players if x["team"] in old}
         lines = {k: v for k, v in lines.items() if k[0] not in who}
+    misses.spare(players, lines)
     steps = [(*STEPS.get(s["name"], (s["name"][0].upper() + s["name"][1:], "")), *s["score"], s["players"] and misses.correct(by_player(s["players"], slots, len(players)), players)) for s in p.steps]
     settings = belief.load()
     # The correction was fitted on finished games, so a run dated before the last of them must not use it.

@@ -8,16 +8,23 @@ USUAL = pl.DataFrame({"gsis_id": ["pocket", "runner", "new", "middle"], "history
 
 
 def test_factors_follow_usual_yards_and_need_games():
-    assert misses.quarterbacks(USUAL) == {"pocket": .6, "runner": 1.0, "middle": .9}
+    assert misses.quarterbacks(USUAL) == {"pocket": {"RUSHY": .6, "LONGRUSH": .65}, "runner": {"RUSHY": 1.0, "LONGRUSH": 1.0}, "middle": {"RUSHY": .9, "LONGRUSH": 1.0}}
 
 
 def test_only_starting_quarterbacks_and_tight_ends_are_marked():
     players = [{"id": i, "team": t, "pos": p} for i, t, p in (("pocket", "home", "QB"), ("runner", "home", "QB"), ("x", "home", "TE"), ("y", "home", "WR"), ("new", "away", "QB"))]
     misses.mark(players, USUAL)
-    assert [p.get("factors") for p in players] == [{"RUSHY": .6}, None, {"LONGREC": .92}, None, {"RUSHY": 1.0}]
+    assert [p.get("factors") for p in players] == [{"RUSHY": .6, "LONGRUSH": .65}, None, {"LONGREC": .92}, None, {}]
 
 
-def test_correct_changes_one_stat_a_player():
+def test_a_book_line_on_the_longest_rush_spares_only_that():
+    players = [{"id": i, "team": t, "pos": "QB"} for i, t in (("pocket", "home"), ("middle", "away"))]
+    misses.mark(players, USUAL)
+    misses.spare(players, {("pocket", "LONGRUSH"): {}, ("middle", "RUSHY"): {}})
+    assert [p["factors"] for p in players] == [{"RUSHY": .6}, {"RUSHY": .9, "LONGRUSH": 1.0}]
+
+
+def test_correct_changes_only_the_marked_stats():
     stats = {"RUSHY": np.array([[10, -1, 0], [50, 60, 70]]), "LONGREC": np.array([[0, 0, 0], [0, 10, 40]]), "RUSH": np.ones((2, 3), int)}
     players = [{"factors": {"RUSHY": .6}}, {"factors": {"LONGREC": .92}}]
     out = misses.correct(stats, players)
