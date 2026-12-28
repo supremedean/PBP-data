@@ -130,7 +130,7 @@ const SimEngine = (() => {
         const gone = c.first !== c.now || c.until <= played;
         c.first = c.now; if (gone) c.until = 9999; if (c.second === c.now) c.until = 9999;
       }
-      if (touchdown != null) { this.score[touchdown] -= 6; this.touchdown(touchdown); }
+      if (touchdown != null) { this.score[touchdown] -= 6; this.touchdown(touchdown); this.finish(false, false); }
       else if (running && this.down) {
         // Somewhere between the last whistle and the next snap.
         this.moving = true;
@@ -375,6 +375,6 @@ const SimEngine = (() => {
       this.log(p, end, { gain: flag ? move : gain, who: kick ? team.kicker : kind === SACK ? name(p.passer) : name(p.who), passer: threw ? name(p.passer) : null });
     }
   }
-  return { FORMAT, prepare, source };
+  return { FORMAT, LIVE: 1, prepare, source };
 })();
 if (typeof module !== "undefined") module.exports = SimEngine;

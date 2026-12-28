@@ -4,7 +4,7 @@
 var LiveSim = (() => {
   const Engine = typeof module === "undefined" ? typeof SimEngine === "undefined" ? null : SimEngine : require("./sim-engine.js"), Draw = typeof module === "undefined" ? SimPage : require("./sim-page.js"), Prices = typeof module === "undefined" ? Odds : require("./odds.js");
   // An older script can still be in the visitor's cache just after an update. The page then goes without the card.
-  if (!Engine || !Draw.boxOf) return null;
+  if (!Engine?.LIVE || !Draw.boxOf) return null;
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const GAMES = 2000, SHOW = ["PASSY", "RUSHY", "RECY", "REC", "CMP", "ATT", "PASSTD", "INT", "RUSH"], FEW = 8, LEAST = .3;
   const sum = l => l.reduce((a, b) => a + b, 0), say = v => v > 0 && v < .01 ? "<1%" : v < 1 && v > .99 ? ">99%" : Math.round(v * 100) + "%";
@@ -59,11 +59,15 @@ var LiveSim = (() => {
       state.drives = extra.filter((s, i) => s !== (i + 1 < extra.length ? extra[i + 1] : last.scoringPlay ? -1 : next)).length;
     }
     const text = last.text || "", end = [...plays].reverse().find(p => p.end?.down > 0)?.end, gained = [0, 1].map(s => score[s] - (before ? [before.homeScore, before.awayScore][s] : 0));
-    if (shown === 0 && quarter === 2) Object.assign(state, { quarter: 3, clock: 1800, kick: 1, off: secondHalf, timeouts: [3, 3] });
-    else if (shown === 0 && quarter >= 4) return { why: score[0] === score[1] ? "Overtime hasn't started yet." : "This game is over." };
-    else if (last.scoringPlay && gained.some(v => v > 0)) {
-      const scorer = gained[0] > 0 ? 0 : 1, safety = gained[scorer] === 2 && /safety/i.test(text);
-      if (gained[scorer] === 6 && !/extra point|two-point|conversion/i.test(text)) state.touchdown = scorer;
+    // Six points and no word on the try yet: it is still to come, even with no time left.
+    const scorer = last.scoringPlay && gained.some(v => v > 0) ? gained[0] > 0 ? 0 : 1 : null, pending = scorer != null && gained[scorer] === 6 && !/extra point|two-point|conversion/i.test(text), over = shown === 0 && !pending;
+    // ESPN can name the next period before its first play is in.
+    const waiting = p => quarter === p && last.period.number < p;
+    if (over && quarter === 2 || waiting(3)) Object.assign(state, { quarter: 3, clock: 1800, kick: 1, off: secondHalf, timeouts: [3, 3] });
+    else if (over && quarter >= 4 || waiting(5)) return { why: score[0] === score[1] ? "Overtime hasn't started yet." : "This game is over." };
+    else if (scorer != null) {
+      const safety = gained[scorer] === 2 && /safety/i.test(text);
+      if (pending) state.touchdown = scorer;
       Object.assign(state, { off: safety ? scorer : 1 - scorer, kick: safety ? 2 : 1 });
     } else if (/^kickoff/i.test(last.type?.text || "") && !(end && last.end?.down > 0)) return { why: "Waiting for the kickoff to be spotted." };
     else {

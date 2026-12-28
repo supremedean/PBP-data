@@ -34,6 +34,15 @@ test("halftime starts with the second half kickoff, and a finished game can't be
   assert.match(state([HOME, "Rush", "Kneels.", 4, "0:20", 7, 3, [HOME, 50, 2, 9]], [HOME, "End of Game", "END GAME", 4, "0:00", 7, 3, null]).why, /over/);
 });
 
+test("a new period named before its first play, and a touchdown as time runs out", async () => {
+  const plays = [kickoff, [HOME, "Rush", "D.Swift up the middle.", 2, "0:04", 7, 3, [HOME, 50, 2, 9]]], third = Live.read(summary(plays, [], { period: 3, displayClock: "15:00" })).state;
+  assert.deepEqual([third.quarter, third.clock, third.kick, third.off], [3, 1800, 1, 0]);
+  const late = q => Live.read(summary([kickoff, [HOME, "Rush", "D.Swift up the middle.", q, "0:04", 7, 13, [HOME, 5, 2, 5]], [HOME, "Passing Touchdown", "C.Williams pass for 5 yards, TOUCHDOWN.", q, "0:00", 13, 13, null, { scoringPlay: true }]]));
+  assert.match(Live.read(summary([kickoff, [HOME, "Rush", "Kneels.", 4, "0:04", 7, 7, [HOME, 50, 2, 9]]], [], { period: 5, displayClock: "10:00" })).why, /Overtime/);
+  const end = await Live.play(engine, file.setup, late(4), {}, 300, undefined, seeds.slice(0, 300)); assert.ok(end.win[0] > .9, String(end.win));
+  const half = await Live.play(engine, file.setup, late(2), {}, 300, undefined, seeds.slice(0, 300)); assert.ok(half.win[0] < .8 && half.score[0].mean > 18);
+});
+
 test("timeouts are counted from the plays when ESPN leaves them out, lost challenges included", () => {
   const plays = [[HOME, "Rush", "D.Swift up the middle. Arizona challenged the ruling (short of the line), and the play was Upheld. (Timeout #1.)", 3, "9:00", 0, 0, [HOME, 50, 2, 9]], [HOME, "Timeout", "Timeout #2 by ARZ at 08:30.", 3, "8:30", 0, 0, [HOME, 50, 2, 9]], [HOME, "Timeout", "Timeout #1 by CHI at 08:30.", 3, "8:30", 0, 0, [HOME, 50, 2, 9]]];
   assert.deepEqual(state(...plays).state.timeouts, [2, 1]);
