@@ -473,3 +473,14 @@ test("openers: a price beside each number, the book's own when saved", () => {
   game.props[0].books.betmgm.open.length = 4;
   assert.match(P.openerList([game], "diff", "all", 25, new Set(), now), /<b>1\.5<\/b><small>−194<\/small>[\s\S]*margin taken out/);
 });
+
+test("what's at stake says what each result brings, and only when the file has it", () => {
+  const { pathname } = new URL("data/stakes.json", import.meta.url), all = JSON.parse(readFileSync(pathname, "utf8")), says = k => P.stakesCard(all[k], "");
+  const week17 = says("2026_17_BUF_MIA");
+  assert.match(week17, /A win settles the No\. 1 seed, so regulars could rest next week/);
+  assert.match(week17, /first pick: 100% with a loss, 83% with a win/);
+  assert.ok(!week17.includes("Division<")); // the same whatever happens
+  assert.match(says("2026_18_NYJ_BUF"), /93% chance that the seed is settled before this game/);
+  assert.match(says("settled"), /the No\. 1 seed is settled.*Expect rest\. In this place since 2013, 23 of 26/s);
+  for (const k in all) assert.ok(!/undefined|NaN|null/.test(says(k)), k);
+});

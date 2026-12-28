@@ -22,7 +22,7 @@ from ..ingest.ids import normalize
 from ..ingest.store import Store
 from ..project import project
 from ..timeutil import iso, utc
-from .. import prices
+from .. import prices, stakes
 from . import game, out as missing, profile, replay, rerun, sample, stats
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -155,7 +155,7 @@ def export(store, game_id, at=None, sims=10_000, seed=0, out=ROOT / "data" / "si
     main = game.build(log, sims, players, meta, lines, snaps, steps=steps, trust=settings if utc(settings["last_kickoff"]) < p.at else None)
     folder = f"{g['season']}-wk{g['week']:02d}"
     row, engine, plays = sample.index_row(main, folder), f"{folder}/engine.json", stats.ordered(log)
-    main["absent"], main["profile"] = section(missing, view, g), section(profile, view, g)
+    main["absent"], main["profile"], main["stakes"] = section(missing, view, g), section(profile, view, g), section(stakes, view, g)
     home, betas = replay.fit_win_probability(plays, replay.home_result(p.game.score))
     main["setup"] = rerun.setup(engine, p.game.playoff, p.shifts, [rerun.side(p.cast, s) for s in (0, 1)], betas)
     (out / folder).mkdir(parents=True, exist_ok=True)
