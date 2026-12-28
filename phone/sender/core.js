@@ -95,15 +95,16 @@ export class Sender {
   }
   async pair({ code, sub, settings }) {
     if (!this.code) throw fail(503, "The setup code hasn't been set in Cloudflare yet.");
+    // Everything slow comes first. From the count of wrong codes to the new row nothing may wait, or requests sent all at once would each pass the limits.
+    const token = random(), [given, wanted, hash] = await Promise.all([hex(String(code || "").trim()), hex(this.code.trim()), hex(token)]);
     const now = this.now(), wrong = (this.read("wrong") || []).filter(t => now - t < HOUR);
     if (wrong.length >= WRONG_CODES) throw fail(429, "Too many wrong codes. Try again in an hour.");
-    if (await hex(String(code || "").trim()) !== await hex(this.code.trim())) { this.keep("wrong", [...wrong, now]); throw fail(403, "That code isn't right."); }
+    if (given !== wanted) { this.keep("wrong", [...wrong, now]); throw fail(403, "That code isn't right."); }
     if (!validSub(sub)) throw fail(400, "This browser's push address isn't one we know.");
     // The same phone signing up again replaces its old entry.
     for (const p of this.phones()) if (p.sub?.endpoint === sub.endpoint) this.forget(p);
     if (this.phones().length >= PHONES) throw fail(409, `${PHONES} phones are connected already.`);
-    const token = random();
-    this.sql("INSERT INTO phones (id, token, sub, settings, since, added) VALUES (?, ?, ?, ?, ?, ?)", random(), await hex(token), JSON.stringify(sub), JSON.stringify(clean(settings)), JSON.stringify(Object.fromEntries(KINDS.map(k => [k, now]))), now);
+    this.sql("INSERT INTO phones (id, token, sub, settings, since, added) VALUES (?, ?, ?, ?, ?, ?)", random(), hash, JSON.stringify(sub), JSON.stringify(clean(settings)), JSON.stringify(Object.fromEntries(KINDS.map(k => [k, now]))), now);
     return { token, ...this.state(await this.signedIn(token)) };
   }
   forget(phone) {

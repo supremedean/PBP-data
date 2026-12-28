@@ -5,6 +5,7 @@ Zero third-party dependencies — uses Python 3 standard library only.
 Refreshes NBA, NFL (Weeks 1-18 and playoffs), and CBB scoreboards + DraftKings odds
 (with ESPN core API fallback for live/finished games) and rebuilds index.html.
 """
+import base64
 import csv
 import datetime
 import hashlib
@@ -372,11 +373,22 @@ def content_tag(name):
     with open(os.path.join(os.path.dirname(TEMPLATE_FILE), name), "rb") as f:
         return hashlib.sha1(f.read()).hexdigest()[:8]
 
+def lock_scripts(page):
+    """Tells the browser to run only the site's own script files and the page's own script blocks, so that markup slipped in
+    through a feed (an onerror= on a picture, say) can't run. GitHub Pages can't send headers, so it goes in the page."""
+    hashes = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(code.encode()).digest()).decode()}'"
+                      for code in re.findall(r"<script>(.*?)</script>", page, re.S))
+    mark = '<meta charset="UTF-8" />'
+    if mark not in page:
+        raise SystemExit("template.html: the charset tag changed, so the script policy can't be added")
+    policy = f"script-src 'self' {hashes}; object-src 'none'; base-uri 'none'"
+    return page.replace(mark, f'{mark}\n  <meta http-equiv="Content-Security-Policy" content="{policy}">', 1)
+
 def build_page():
     with open(TEMPLATE_FILE, "r", encoding="utf-8") as f:
         tpl = f.read()
     months = sorted(n[:-5] for n in os.listdir(os.path.join(DATA_DIR, "history")) if n.endswith(".json"))
-    page = tpl.replace("__PBP_HISTORY_MONTHS__", json.dumps(months))
+    page = lock_scripts(tpl.replace("__PBP_HISTORY_MONTHS__", json.dumps(months)))
     # A browser keeps a stylesheet for a while, so a new page could be drawn with old styles. Naming the file by its contents stops that.
     page = re.sub(r'(<link rel="stylesheet" href=")([\w-]+\.css)"', lambda m: f'{m[1]}{m[2]}?v={content_tag(m[2])}"', page)
     with open(OUT_HTML, "w", encoding="utf-8") as f:

@@ -53,6 +53,13 @@ test("a phone needs the setup code, and wrong codes run out", async () => {
   await assert.rejects(setup({ code: "" }).sender.handle("POST", "/pair", "", { code: "", sub }), { status: 503 });
 });
 
+test("wrong codes sent all at once run out too", async () => {
+  const w = setup(), guesses = Array.from({ length: 30 }, () => w.sender.handle("POST", "/pair", "", { code: "wrong", sub }).catch(e => e.status));
+  const got = await Promise.all(guesses);
+  assert.equal(got.filter(s => s === 403).length, 10, "only ten guesses are checked"); assert.equal(got.filter(s => s === 429).length, 20);
+  await assert.rejects(w.sender.handle("POST", "/pair", "", { code: "right", sub }), { status: 429 });
+});
+
 test("a test alert arrives, and its opening is counted once", async () => {
   const w = setup(); await w.join(); await w.sender.handle("POST", "/test", w.token, {});
   assert.deepEqual(w.titles(), ["Test alert"]); await w.sender.handle("POST", "/opened", "", { id: w.out[0].id }); await w.sender.handle("POST", "/opened", "", { id: "guess" });
