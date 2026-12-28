@@ -12,6 +12,7 @@ const RESERVE = 5;                           // of the day's limit, kept for inj
 const OWN = 40;                              // of a visitor's own alerts in a day, apart from the limit on the rest
 const BOX = 2 * MINUTE;                      // how often to read a box score while a prop is open
 const FEED = 30, WATCHED = 6 * HOUR;         // big plays kept for the widget, and how long after its last look we go on collecting them
+const SPARE = 15;                            // reads left over before a game's earlier plays are fetched for the widget
 const PHONES = 5, WRONG_CODES = 10;          // sign-ups, and wrong codes allowed in an hour
 const ET = "America/New_York";
 export const KINDS = ["injury", "top10", "big"];
@@ -66,7 +67,7 @@ const fail = (status, error) => Object.assign(Error(error), { status });
 export class Sender {
   // sql(query, ...values) returns rows. get(url) returns JSON, or throws. push(sub, message, options) returns the push service's status.
   constructor({ sql, get, push, site, code, now = Date.now }) {
-    Object.assign(this, { sql, get, push, site, code, now, boards: new Map(), games: new Map(), tried: new Map(), siteAt: 0 });
+    Object.assign(this, { sql, get, push, site, code, now, boards: new Map(), games: new Map(), tried: new Map(), filled: new Set(), siteAt: 0 });
     sql("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)");
     sql("CREATE TABLE IF NOT EXISTS phones (id TEXT PRIMARY KEY, token TEXT, sub TEXT, settings TEXT, since TEXT, added INTEGER)");
     sql("CREATE TABLE IF NOT EXISTS sent (id TEXT PRIMARY KEY, phone TEXT, k TEXT, kind TEXT, title TEXT, at INTEGER, day TEXT, status TEXT, opened INTEGER, UNIQUE (phone, k))");
@@ -219,6 +220,8 @@ export class Sender {
     // Leagues with someone's own alerts are read first, in case there is more than one look can hold.
     const leagues = [...new Set([...mine.filter(([, w]) => w.what.some(k => k !== "news") || w.bet).map(([, w]) => w.lg), ...on.flatMap(p => p.settings.leagues), ...feeds])];
     for (const lg of leagues) try { await this.checkLeague(lg, on.filter(p => p.settings.leagues.includes(lg)), mine.filter(([, w]) => w.lg === lg), feeds.has(lg)); } catch (e) { trouble.push(`${lg} games: ${e.message}`); }
+    if (!feeds.size) this.filled.clear();
+    else try { await this.fillFeed(feeds); } catch (e) { trouble.push(`widget plays: ${e.message}`); }
     for (const k of this.boards.keys()) if (!leagues.includes(k)) this.boards.delete(k);
     for (const [k, at] of this.tried) if (now - at > DAY) { this.tried.delete(k); this.games.delete(k); }
     this.sql("DELETE FROM sent WHERE at < ?", now - 90 * DAY);
@@ -253,8 +256,29 @@ export class Sender {
     let bad = null, waiting = false;
     // Someone's own games go first, then those not read for longest, in case there are more than one look can hold.
     for (const { e, mine, big } of jobs.sort((a, b) => (b.mine.length > 0) - (a.mine.length > 0) || (this.tried.get(lg + a.e.id) || 0) - (this.tried.get(lg + b.e.id) || 0))) try { waiting = await this.checkGame(lg, e, big ? phones : [], mine, big && feed) || waiting; } catch (err) { bad = err; }
-    this.boards.set(lg, { live: live || (bad || waiting ? 1 : 0), ranked: jobs.filter(j => j.big && state(j.e) === "in").length, next: live || bad || waiting ? 0 : Math.min(now + IDLE, ...starts) });
+    this.boards.set(lg, { events: events.filter(e => Alerts.wanted(lg, e)), live: live || (bad || waiting ? 1 : 0), ranked: jobs.filter(j => j.big && state(j.e) === "in").length, next: live || bad || waiting ? 0 : Math.min(now + IDLE, ...starts) });
     if (bad) throw bad;
+  }
+  // The widget shows the last day, not only what happens while the sender watches, so each game's earlier plays are read once. This
+  // comes after the alerts and leaves them room, and a busy day takes a few looks.
+  async fillFeed(leagues) {
+    const now = this.now();
+    for (const lg of leagues) for (const e of this.boards.get(lg)?.events || []) {
+      const key = lg + e.id, state = e.status?.type?.state;
+      if (Alerts.isSoccer(lg) || this.filled.has(key) || !(state === "in" || state === "post" && now - Date.parse(e.date) < DAY)) continue;
+      if (this.left < SPARE) return;
+      const game = Alerts.readGame(e);
+      try { for (const p of await this.playsOf(lg, { game, page: 1 }, e.id)) if (p.big) this.addToFeed(lg, game, p, now); }
+      catch (err) { if (err.status !== 404) throw err; }
+      this.filled.add(key);
+    }
+  }
+  playsOf(lg, seen, event) {
+    const [sport, league] = Alerts.PATHS[lg].split("/");
+    return Alerts.readPlays(lg, seen, `https://sports.core.api.espn.com/v2/sports/${sport}/leagues/${league}/events/${event}/competitions/${event}`, url => this.read1(url), (l, g, list) => {
+      const big = new Map(Alerts.bigPlays(l, list)), scores = l === "nfl" || l === "cfb" || l === "nhl";
+      return list.map((p, i) => big.has(i) ? { ...p, tag: big.get(i), big: true } : scores && p.sc && !/shootout/i.test(p.tx) ? { ...p, tag: /field goal/i.test(p.tx) ? "FIELD GOAL" : l === "nhl" ? "GOAL" : "SCORE" } : null).filter(Boolean);
+    });
   }
   // Halftime, the end and the rest of what a scoreboard shows, for someone's own alerts. Gives true while a final still waits for its box score.
   async checkOwn(lg, event, seen, mine) {
@@ -304,12 +328,8 @@ export class Sender {
     let plays = [];
     if (Alerts.isSoccer(lg)) plays = Alerts.soccerPlays(seen.game, event.competitions[0].details).map(p => ({ ...p, big: true, sc: !/RED/.test(p.tag), who: [] }));
     else if (start || state === "post" || mark !== seen.mark || now - seen.at > MINUTE) {
-      const [sport, league] = Alerts.PATHS[lg].split("/");
       if (this.left > 0) this.tried.set(key, now);
-      plays = await Alerts.readPlays(lg, seen, `https://sports.core.api.espn.com/v2/sports/${sport}/leagues/${league}/events/${event.id}/competitions/${event.id}`, url => this.read1(url), (l, g, list) => {
-        const big = new Map(Alerts.bigPlays(l, list)), scores = l === "nfl" || l === "cfb" || l === "nhl";
-        return list.map((p, i) => big.has(i) ? { ...p, tag: big.get(i), big: true } : scores && p.sc && !/shootout/i.test(p.tx) ? { ...p, tag: /field goal/i.test(p.tx) ? "FIELD GOAL" : l === "nhl" ? "GOAL" : "SCORE" } : null).filter(Boolean);
-      });
+      plays = await this.playsOf(lg, seen, event.id);
       seen.mark = mark; seen.at = now;
     }
     seen.unread = false; this.games.set(key, seen);

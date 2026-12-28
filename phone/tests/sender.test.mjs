@@ -194,3 +194,16 @@ test("the widget reads big plays with its own key, even with big play alerts off
   w.asked.length = 0; await w.look(7 * 60 * MIN); assert.ok(!w.asked.includes(board), "nobody looks at the widget any more, so nothing is read for it");
   await w.sender.handle("DELETE", "/me", w.token, {}); await assert.rejects(w.sender.handle("GET", "/widget", key, {}), { status: 401 });
 });
+
+test("the widget also gets big plays from before the sender first looked, and from finished games", async () => {
+  const w = setup(); await w.join(quiet); const { key } = await w.sender.handle("POST", "/widget", w.token, {}), first = plays.replace("page=1", "page=2");
+  w.files[board].events = [live()];
+  w.files[plays] = { pageCount: 2, items: [play(0, START - 70 * MIN, { text: "Kickoff", shortText: "Kickoff", scoringPlay: false }), play(1, START - 60 * MIN)] }; w.files[first] = { pageCount: 2, items: [play(2, START - MIN)] };
+  await w.sender.handle("GET", "/widget", key, {}); await w.look();
+  assert.equal((await w.sender.handle("GET", "/widget", key, {})).plays.length, 2); assert.equal(w.out.length, 0, "old plays are never sent");
+  w.asked.length = 0; await w.look(); assert.ok(!w.asked.includes(plays), "earlier pages are read once");
+  const v = setup(); await v.join(quiet); const k = (await v.sender.handle("POST", "/widget", v.token, {})).key;
+  v.files[board].events = [{ ...game("post", "x"), date: iso(START - 200 * MIN) }]; v.files[plays] = { pageCount: 1, items: [play(1, START - 100 * MIN), play(2, START - 90 * MIN)] };
+  await v.sender.handle("GET", "/widget", k, {}); await v.look();
+  assert.equal((await v.sender.handle("GET", "/widget", k, {})).plays.length, 2);
+});
