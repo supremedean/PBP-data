@@ -174,6 +174,26 @@ def _git(root, *args, **more):
     return subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True, text=True, **more).stdout.strip()
 
 
+def tried(what, *args, sleep):
+    """Runs a step that talks to GitHub, three times if it has to. Returns why it failed, or None: a hiccup there must not end a run of hours."""
+    for wait in (5, 20, 0):
+        try:
+            what(*args)
+            return None
+        except subprocess.CalledProcessError as e:
+            why = f"GitHub refused {what.__name__}: {((e.stderr or '').strip().splitlines() or ['no reason given'])[-1]}"
+        if wait:
+            sleep(wait)
+    print(why, flush=True)
+    return why
+
+
+def renew(root):
+    """The newest games, which the simulator may have published since."""
+    _git(root, "fetch", "--depth", "1", "origin", "main")
+    _git(root, "checkout", "FETCH_HEAD", "--", *(f"data/{f}" for f in FOLDERS.values()), "data/schedule.js")
+
+
 def fetch(root, out, branch):
     """Starts from what the site shows now, so one league's failed request doesn't take its prices away."""
     try:
@@ -253,7 +273,7 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
             seen = others_at(usage(out), left, len(asked), now, soon)
             (out / "usage.json").write_text(json.dumps({"at": iso(datetime.fromtimestamp(int(now), timezone.utc)), "left": left, "others_at": seen}), encoding="utf-8")
         if a.branch and (wrote or left is not None):
-            push(a.root, out, a.branch)
+            fault = tried(push, a.root, out, a.branch, sleep=sleep) or fault      # the files stay in `out`, so the next push has them
         wait = pause(a.root, clock())
         if wait and left is not None and left <= TIGHT:
             wait = max(wait, SELDOM)
@@ -269,9 +289,8 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
                 print(f"no good read. {fault}")
             return 0 if good else 1
         sleep(wait)
-        if a.branch:                       # the simulator may have published new games
-            _git(a.root, "fetch", "--depth", "1", "origin", "main")
-            _git(a.root, "checkout", "FETCH_HEAD", "--", *(f"data/{f}" for f in FOLDERS.values()), "data/schedule.js")
+        if a.branch:                       # when this fails, the games already here go on being read
+            tried(renew, a.root, sleep=sleep)
 
 
 if __name__ == "__main__":
