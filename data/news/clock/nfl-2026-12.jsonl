@@ -33,3 +33,4 @@
 {"lg":"nfl","game":"401873153","away":"SF","home":"KC","start":"2026-12-27T21:25:00.000Z","book":"draftkings","via":"espn","after":null,"seen":"2026-12-27T20:41:30.382Z","from":null,"to":[-2.5,47.5],"first":true}
 {"lg":"nfl","game":"401873153","away":"SF","home":"KC","start":"2026-12-27T21:25:00.000Z","book":"draftkings","via":"espn","after":"2026-12-27T20:47:53.430Z","seen":"2026-12-27T20:48:53.533Z","from":[-2.5,47.5],"to":[-1.5,47.5],"first":false}
 {"lg":"nfl","game":"401873154","away":"JAX","home":"DAL","start":"2026-12-28T01:20:00.000Z","book":"draftkings","via":"espn","after":null,"seen":"2026-12-27T22:20:10.990Z","from":null,"to":[-3,56.5],"first":true}
+{"lg":"nfl","game":"401873154","away":"JAX","home":"DAL","start":"2026-12-28T01:20:00.000Z","book":"draftkings","via":"espn","after":"2026-12-28T01:05:08.516Z","seen":"2026-12-28T01:06:09.158Z","from":[-3,56.5],"to":[-3,57.5],"first":false}
