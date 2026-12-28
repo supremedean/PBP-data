@@ -449,3 +449,10 @@
  [data-work] #explorerView .pStats>div>span:first-child:not(.stat){flex:0 0 100%}
 }
 [data-work] .workOnly:not([hidden]){flex-direction:column;align-items:stretch}
+
+/* Work page: search another player without leaving this one. */
+[data-work] #pfJump{flex-direction:column;align-items:stretch}
+#pfJumpList{border-top:1px solid var(--rule);margin:4px 0 0;padding:0;list-style:none}
+#pfJumpList button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;padding:7px 4px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--surface);text-align:left;font-size:16px;font-weight:600}
+#pfJumpList li.quiet{padding:10px 4px}
+[data-work] #pfJump{margin-top:10px}

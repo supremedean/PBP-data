@@ -1,0 +1,27 @@
+name: Page tests
+
+# The pages only run a script whose hash they carry, so a page changed without build_page would be blank.
+# This runs on merged code too, to catch a branch that was tested before main moved.
+
+on:
+  pull_request:
+    paths: ['template.html', 'index.html', 'work.html', 'fetch_and_build.py', 'sim/tests/test_page_policy.py', '.github/workflows/page-tests.yml']
+  push:
+    branches: [main]
+    paths: ['template.html', 'index.html', 'work.html', 'fetch_and_build.py']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pytest
+      - run: python -m pytest -q sim/tests/test_page_policy.py

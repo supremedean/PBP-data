@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-XoNd/HUkS2UovGKaKXO6kEb9taoGXHTTxeyZDSCUK5s='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
   <meta name="theme-color" content="#1b3036">
@@ -89,6 +90,7 @@
     <div class="profileHead" id="playerHead"><div><div id="pfScope"></div><div class="nameLine"><span id="pfBadge"></span><h1 id="pfTitle"></h1></div></div>
       <div class="profileActions"><button type="button" id="pfRefresh">Refresh</button> <button type="button" id="pfLive">Live</button></div>
     </div>
+    <div id="pfJump" class="workOnly"><label class="field"><span>Search another player</span><input id="pfJumpName" type="search" placeholder="Player name" autocomplete="off" maxlength="80"></label><ul id="pfJumpList" aria-label="Matching players" hidden></ul></div>
     <section id="pfMoments" aria-live="polite" hidden></section>
     <!-- One entry per section: a tab here, and data-pane on what it shows. -->
     <nav id="pfTabs" class="pageTabs" role="tablist" aria-label="Player sections"><button type="button" role="tab" data-ptab="over">Overview</button><button type="button" role="tab" data-ptab="trend">Trends</button><button type="button" role="tab" data-ptab="log">Game log</button><button type="button" role="tab" data-ptab="plays">Plays</button></nav>
@@ -1603,6 +1605,7 @@ function pfStart(query, restore=false) {
   const {lg,name,team} = query;
   document.getElementById("returnGame").hidden=!(query.returnGame&&returnFocus);
   pfInput.value=name;pfEl("Team").value="";pfCloseList();
+  pfEl("JumpName").value="";pfEl("JumpList").hidden=true;
   const dir=pfDirectory(lg), key=pfNormalize(name);
   let canonical=Object.keys(dir).find(n=>pfNormalize(n)===key);
   if (!canonical) {
@@ -1623,7 +1626,7 @@ function pfStart(query, restore=false) {
   pfEl("Title").textContent=canonical||name;
   paintProfile(document.getElementById("playerHead"),lg,pfClubs.get(lg+":"+clubs[0])?.color);
   pfEl("Cards").scrollLeft=0;pfEl("Overview").innerHTML="";pfEl("History").hidden=true;
-  setPane(playerRoot,"data-ptab",query.fromPlay?"plays":"over");
+  setPane(playerRoot,"data-ptab",WORK||query.fromPlay?"plays":"over");
   drawPlayerOverview(x);loadPlayerExtras(x);
   const loaded=[...(EMBEDDED_DATA[lg]||[]),...(state.customGames[lg]||[])];
   for (const g of [...pfSchedule(lg),...loaded]) {
@@ -2317,6 +2320,27 @@ pfInput.onkeydown=e=>{
   const el=pfList.children[pfIndex];pfInput.setAttribute("aria-activedescendant",el.id);
   el.scrollIntoView({block:"nearest"});
 };
+
+// The work page's player-to-player search: the reader stays on the tab they were reading.
+let pfJumps=[];
+function pfJumpSuggest(){
+  const list=pfEl("JumpList"),key=pfNormalize(pfEl("JumpName").value),now=pfActive?.query.lg;
+  pfJumps=key.length<2?[]:pfRoster.filter(p=>p.key.includes(key)||p.alias.startsWith(key))
+    .sort((a,b)=>Number(b.lg===now)-Number(a.lg===now)||Number(b.key.startsWith(key))-Number(a.key.startsWith(key))||a.name.localeCompare(b.name)).slice(0,8);
+  list.innerHTML=pfJumps.map((p,i)=>`<li><button type="button" data-jump="${i}"><span>${escapeHtml(p.name)}</span>${pfTags(p.lg,p.team)}</button></li>`).join("")||(key.length<2?"":"<li class=\"quiet\">No match. Try a surname.</li>");
+  list.hidden=key.length<2;
+}
+function pfJumpTo(p){
+  if(!p)return;
+  const tab=document.querySelector('#pfTabs [aria-selected="true"]')?.dataset.ptab||"plays",{lg,name,team}=p;
+  keepRecent({lg,name,team,kind:"",id:"",moment:null});
+  pfEl("JumpName").blur();pfStart({lg,name,team});
+  setPane(playerRoot,"data-ptab",tab);window.scrollTo(0,0);
+  if(tab==="trend"&&pfActive)pfDraw(pfActive);
+}
+pfEl("JumpName").oninput=pfJumpSuggest;
+pfEl("JumpName").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();pfJumpTo(pfJumps[0]);}else if(e.key==="Escape"){e.target.value="";pfJumpSuggest();}};
+pfEl("JumpList").onclick=e=>pfJumpTo(pfJumps[e.target.closest("[data-jump]")?.dataset.jump]);
 
 pfOptions();
 pfEl("Team").onchange=()=>{pfInput.focus();pfSuggest();};
