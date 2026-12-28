@@ -15,6 +15,7 @@ from ..models.usage import CLOSE, ESTABLISHED, SLOTS, share_row
 STEADY = {"targets": 120.0, "carries": 30.0}
 ON_FIELD = 5.08    # backs, receivers and tight ends per snap, 2021 to 2023
 PENALTIES = 1.0175 # official snap counts include plays wiped out by penalties, which the engine does not log as snaps
+LEARN = {"targets": 70.0, "carries": 25.0}  # throws and runs' worth of trust in the expected split once a game is under way, fitted on 2022 and 2023
 WHOLE_GAME = 0.9   # a starting quarterback under this share of the snaps left early
 
 
@@ -86,6 +87,34 @@ class Cast:
         part = np.where(part < WHOLE_GAME, part, 1)
         for j in range(len(on)):
             self.share[side, j, here] = np.where(self.first[side, here] == j, part, 0) + np.where(self.second[side, here] == j, 1 - part, 0)
+
+    def resume(self, g, played, passers, seen):
+        """Puts game `g` in the state it was in after `played` seconds. passers: each side's quarterback by slot, or None if unknown.
+        seen: {"targets": [side, slot], "carries": ...} so far. Shares move from what we expected toward what each player has had."""
+        here = slice(g * self.sims, (g + 1) * self.sims)
+        for side, now in enumerate(passers):
+            # Whoever has had the ball did play today, so versions of the day without him make way for others.
+            on = [j for j, r in enumerate(self.players[g][side]) if r["group"] != "QB" and (seen["targets"][side][j] or seen["carries"][side][j])]
+            fits = np.flatnonzero((self.share[side][on, here] > 0).all(0))
+            if 0 < len(fits) < self.sims:
+                take = np.arange(self.sims)
+                wrong = np.setdiff1d(take, fits)
+                take[wrong] = np.resize(fits, len(wrong))
+                qbs = self.passers[side, g]
+                for x in (self.share, *self.weight.values()):
+                    x[side][qbs:, here] = x[side][qbs:, here][:, take]
+            if now is not None:
+                until, first = self.until[side, here], self.first[side, here]
+                self.until[side, here] = np.where((first == now) & (until > played) & (self.second[side, here] != now), until, 9999)
+                self.first[side, here] = now
+            rows = self.players[g][side]
+            others = np.array([r["group"] != "QB" for r in rows])
+            for k, trust in LEARN.items():
+                part = np.array([r["snap_share"] * r[f"{k}_per_snap"] for r in rows]) * others
+                usual, had = np.maximum(part / part.sum(), 1e-4), np.asarray(seen[k][side])[:len(rows)] * others
+                more = np.where(others, (trust * usual + had) / (trust + had.sum()) / usual, 1)
+                for near in (False, True):
+                    self.weight[k, near][side][:len(rows), here] *= more[:, None]
 
     def passer(self, i, o, qtr, clock):
         played = np.where(qtr <= 2, 1800 - clock, np.where(qtr <= 4, 3600 - clock, 3600))

@@ -137,6 +137,15 @@ The first run of a week writes it and later runs keep it, because the tables har
 A game file without `setup` comes from before this existed, and the page hides the button.
 Player numbers from these games are the simulator's own, before the pull toward the book's line.
 
+### The rest of a live game
+
+`SimEngine.prepare(engine, setup, live)` starts from a game under way instead of the opening kickoff; `live-sim.js` reads that state from ESPN's game summary. `live` is `{start, sides}`:
+
+- `start`: `score` `[home, away]`, `quarter` (5 and up is overtime), `clock` (seconds left in the half), `off` (0 home, 1 away), `down`, `togo`, `yl` (yards to the end zone), `timeouts` `[home, away]`, `secondHalf` (who receives its kickoff), `kick` (1 when `off` receives a kickoff next, 2 when it kicks after a safety), `running` (the clock moves between plays), `touchdown` (the side whose try is still to come), `drives` (finished overtime drives).
+- `sides`: for each team, `qb` (who throws now), `out` (names taken out) and `seen` (`{name: {targets, carries}}` so far). A player's share of the throws moves toward today's as if his usual share were worth 70 team targets, and of the runs as if it were worth 25 carries (`LEARN`, fitted on 2022 and 2023).
+
+`Game(start=)` and `Cast.resume` do the same in Python. The test on past games is `python -m sim.backtest.live`.
+
 ## Track record file
 
 ```

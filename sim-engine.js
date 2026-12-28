@@ -1,6 +1,7 @@
 // Plays one simulated game in the visitor's browser. The same engine as sim/engine/game.py and cast.py, one game at a time,
 // so a change there must be made here too. sim/tests/test_rerun.py compares the two.
 // prepare(engine, setup) takes the files described under "Playing a game again" in sim/export/FORMAT.md.
+// prepare(engine, setup, live) plays the rest of a game under way. See "The rest of a live game" there.
 const SimEngine = (() => {
   const FORMAT = 1;
   const [RUN, PASS, SACK, SCRAMBLE, KNEEL, SPIKE, PUNT, FIELD_GOAL, KICKOFF, FREE_KICK, ONSIDE, PENALTY] = Array(12).keys();
@@ -65,16 +66,16 @@ const SimEngine = (() => {
   const catchCode = (air, room) => 6 * atOrBelow([0, 5, 10, 20], air) + atOrBelow([4, 8, 13, 21, 41], room);
 
   // ---------- files ----------
-  function prepare(engine, setup) {
+  function prepare(engine, setup, live) {
     if (engine.schema !== 1 || engine.format !== FORMAT) throw new Error("This page needs a refresh to play games.");
     const flat = (rows, width) => { const all = []; for (const r of rows) for (let k = r[width]; k > 0; k--) all.push(r); return all; };
     const curve = pairs => { const out = new Int16Array(engine.points); let i = 0; for (let j = 0; j < pairs.length; j += 2) { out.fill(pairs[j], i, i + pairs[j + 1]); i += pairs[j + 1]; } return out; };
     const table = t => { const rows = t.rows.map(curve); return t.at.map(i => rows[i]); }, all = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
     const usage = all(engine.usage, t => table(t).map(row => ({ row, mean: row.reduce((a, b) => a + b, 0) / row.length / 1000 }))), e = engine.events;
-    const names = [], teams = setup.sides.map((s, side) => {
+    const names = [], teams = (live ? setup.sides.map((s, side) => today(s, live.sides[side])) : setup.sides).map((s, side) => {
       const add = name => names.push([name, side ? "away" : "home"]) - 1;
       const players = s.players.map(p => ({ ...p, who: add(p.name), usage: usage[p.group][p.row] })), qbs = players.filter(p => p.group === "QB").length;
-      return { players, qbs, kicker: add(s.kicker), split: Object.fromEntries(["targets", "carries"].map(k => {
+      return { players, qbs, now: s.now, kicker: add(s.kicker), split: Object.fromEntries(["targets", "carries"].map(k => {
         const part = players.map((p, j) => p.share * p[k] * (p.group !== "QB" || j === 0 ? 1 : 0)), sum = part.reduce((a, b) => a + b, 0);
         return [k, part.map(v => Math.max(engine.settings.steady[k] * v / sum, .2))];
       })) };
@@ -84,12 +85,28 @@ const SimEngine = (() => {
     const tables = { curves: all(engine.curves, table), rates: engine.rates, logits: engine.logits, settings: engine.settings, edges: engine.edges,
       events: { kickoff: flat(e.kickoff, 3), free: flat(e.free, 3), onside: flat(e.onside, 3), extra: flat(e.extra, 2), flag: e.flag.map(r => flat(r, 3)), punt } };
     // play(seed) returns the final score and every play, in the form SimPage.decode gives. The same seed gives the same game.
-    return { names, play: seed => new Game(tables, setup, teams, source(seed)).play() };
+    return { names, play: seed => new Game(tables, setup, teams, source(seed), live?.start).play() };
+  }
+
+  // What a game under way changes about a team: who has played, who is out, who is at quarterback, and who has been getting the ball.
+  // `seen` is {name: {targets, carries}}. A player's share of the throws moves from what we expected toward what he has had, as if we had
+  // already watched LEARN throws. Fitted on 2022 and 2023.
+  const LEARN = { targets: 70, carries: 25 };
+  function today({ players, ...rest }, { qb = null, out = [], seen = {} }) {
+    players = players.map(p => ({ ...p, active: out.includes(p.name) ? 0 : seen[p.name] || p.name === qb ? 1 : p.active, seen: !!(seen[p.name]?.targets || seen[p.name]?.carries) }));
+    let now = players.findIndex(p => p.group === "QB" && p.name === qb);
+    // Someone we never listed: an average quarterback.
+    if (qb && now < 0) { now = players.filter(p => p.group === "QB").length; players.splice(now, 0, { ...players[Math.max(now - 1, 0)], name: qb, active: 1, shifts: {} }); }
+    for (const k of ["targets", "carries"]) {
+      const part = players.map(p => p.group === "QB" ? 0 : p.share * p[k]), all = part.reduce((a, b) => a + b, 0), had = players.map(p => p.group === "QB" ? 0 : seen[p.name]?.[k] || 0), n = had.reduce((a, b) => a + b, 0);
+      players = players.map((p, j) => { const x = Math.max(part[j] / all, 1e-4); return p.group === "QB" ? p : { ...p, [k]: Math.max(p[k], 1e-4) * (LEARN[k] * x + had[j]) / (LEARN[k] + n) / x }; });
+    }
+    return { ...rest, players, now: now < 0 ? null : now };
   }
 
   // ---------- one game ----------
   class Game {
-    constructor(t, setup, teams, rand) {
+    constructor(t, setup, teams, rand, start) {
       Object.assign(this, { t, teams, rand, playoff: setup.playoff, win: setup.win, pull: setup.pull });
       // Today's form: how far each offense strays from its expected level, and which version of the weather it gets.
       this.shifts = [{}, {}];
@@ -102,13 +119,34 @@ const SimEngine = (() => {
       this.score = [0, 0]; this.timeouts = [3, 3]; this.quarter = 1; this.clock = 1800;
       this.off = rand() < .5 ? 1 : 0; this.secondHalf = 1 - this.off;
       this.down = this.togo = this.yl = 0; this.kick = 1; this.moving = false; this.drives = 0; this.over = false; this.plays = [];
+      if (start) this.resume(start);
+    }
+
+    // Picks up a game under way. `running` means the clock is moving before the next snap, `touchdown` is a side whose try is still to come.
+    resume({ touchdown, running, ...start }) {
+      Object.assign(this, start, { score: [...start.score], timeouts: [...start.timeouts] });
+      const played = this.quarter <= 2 ? 1800 - this.clock : this.quarter <= 4 ? 3600 - this.clock : 3600;
+      for (const c of this.casts) if (c.now != null) {
+        const gone = c.first !== c.now || c.until <= played;
+        c.first = c.now; if (gone) c.until = 9999; if (c.second === c.now) c.until = 9999;
+      }
+      if (touchdown != null) { this.score[touchdown] -= 6; this.touchdown(touchdown); }
+      else if (running && this.down) {
+        // Somewhere between the last whistle and the next snap.
+        this.moving = true;
+        const ctx = context(this.quarter, this.clock, this.score[this.off] - this.score[1 - this.off], this.yl);
+        this.spend(Math.round(Math.max(this.draw("dt", ctx * 4) - this.draw("dt_live", 0), 0) * this.rand()), 0);
+        if (!this.clock) this.finish(false, false);
+      }
     }
 
     // Who is active, each player's share of the snaps, and how the ball is spread around today.
-    dress({ players, qbs, split }) {
+    dress({ players, qbs, split, now }) {
       const { rand, t: { settings } } = this, on = players.map(p => rand() < p.active), share = players.map((p, j) => {
         if (j < qbs) return on[j] ? 1 : 0;
-        const x = p.usage.row[Math.floor(rand() * p.usage.row.length)] / 1000;
+        let x = 0;
+        // Whoever has had the ball did play today.
+        for (let k = 0; k < (p.seen ? 20 : 1) && !x; k++) x = p.usage.row[Math.floor(rand() * p.usage.row.length)] / 1000;
         return on[j] ? clamp(x + (x > 0 ? p.share - p.usage.mean : 0), 0, 1) : 0;
       });
       // If someone leaves early, the rest play more.
@@ -120,7 +158,7 @@ const SimEngine = (() => {
       });
       // The first healthy quarterback starts. If he leaves early the next one takes over for good.
       const ready = [...Array(qbs).keys()].filter(j => on[j]), first = ready[0] ?? 0, part = players[0].usage.row[Math.floor(rand() * 1000)] / 1000;
-      return { players, qbs, weight, first, second: ready[1] ?? first, until: part < settings.whole_game ? part * 3600 : 9999 };
+      return { players, qbs, now, weight, first, second: ready[1] ?? first, until: part < settings.whole_game ? part * 3600 : 9999 };
     }
 
     // -- helpers --
