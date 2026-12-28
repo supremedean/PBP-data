@@ -152,6 +152,8 @@ var Alerts = (() => {
   }
   async function check() {
     clearTimeout(timer);
+    // The work page stays quiet, even on a device that has alerts turned on for the main site.
+    if (document.body.hasAttribute("data-work")) return;
     if (busy || !settings.leagues.length || document.hidden && !notifies()) return;
     busy = true;
     const done = await Promise.allSettled(settings.leagues.map(checkLeague));

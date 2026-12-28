@@ -1686,7 +1686,7 @@ function openSim(restore = false, hash = "#sim") {
 if (simRoot) {
   setInterval(() => { if (state.view === "sim" && !document.hidden) SimPage.refresh(); }, 60000);
   document.addEventListener("click", e => { const b = e.target.closest?.("[data-sim-game]"); if (b) openSim(false, "#sim/" + encodeURIComponent(b.dataset.simGame) + (b.dataset.simPlayer ? "/player/" + encodeURIComponent(b.dataset.simPlayer) : "")); });
-  simFile("index.json").then(ix => {
+  if (!document.body.hasAttribute("data-work")) simFile("index.json").then(ix => {
     if (ix.sample || !ix.games?.length) return;
     document.body.classList.add("hasSim");
     drawResearchBar();
