@@ -112,7 +112,7 @@ def slim(path, target, sent):
         for ref, file, digest, ticks in rows:
             mine = "FROM tick WHERE selection_id IN (SELECT id FROM selection WHERE event_ref_id=?)"
             held = db.execute(f"SELECT count(*) {mine}", (ref,)).fetchone()[0]
-            if held and held <= ticks and sent.get(file) == digest and (target / file).is_file():
+            if held == ticks and held and sent.get(file) == digest and (target / file).is_file():
                 db.execute(f"DELETE {mine}", (ref,))
         db.execute("VACUUM")
         found = [r[0] for r in db.execute("PRAGMA quick_check")]
@@ -156,7 +156,7 @@ def database(home, target, work, today, sent, gone, limit=LIMIT):
     source = home / "odds.db"
     size = sum(f.stat().st_size for f in (source, home / "odds.db-wal") if f.exists())
     work.mkdir(parents=True, exist_ok=True)
-    if shutil.disk_usage(work).free < size * 2 + SPARE:
+    if shutil.disk_usage(work).free < size * 3 + SPARE:
         raise BackupError("too little free disk on this Mac to make a copy safely")
     with tempfile.TemporaryDirectory(dir=work) as tmp:
         plain, packed = Path(tmp, "odds.db"), Path(tmp, "odds.db.gz")
@@ -249,8 +249,8 @@ def main(argv=None):
     try:
         target = drive(a.drive)
         report = restore_check(target, a.work) if a.command == "restore-check" else run(a.home, target, a.work)
-    except (BackupError, OSError, sqlite3.Error) as e:
-        report = {"ok": False, "errors": [str(e)]}
+    except Exception as e:   # any failure must reach the status file, or last night's "ok" would stand
+        report = {"ok": False, "errors": [str(e) if isinstance(e, (BackupError, OSError, sqlite3.Error)) else f"{type(e).__name__}: {e}"]}
     # The account's address is part of the Drive folder's path, and the status file must not hold it.
     if "ok" in report:
         report["errors"] = [re.sub(r"GoogleDrive-[^/']+", "GoogleDrive", e) for e in report.get("errors", [])]
