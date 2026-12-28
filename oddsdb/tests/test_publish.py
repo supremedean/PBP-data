@@ -154,6 +154,31 @@ def test_a_short_outage_doesnt_end_the_run(root, tmp_path):
     assert len(source.asked) == 5
 
 
+def test_a_git_hiccup_doesnt_end_the_run(root, tmp_path, monkeypatch, capsys):
+    clock, calls, down = [NOW], [], set()
+
+    def git(root, *args, **more):
+        step = next(x for x in args if not x.startswith("--"))
+        calls.append(step)
+        if step in down or "once" in down and step == "fetch":
+            down.discard("once")
+            raise subprocess.CalledProcessError(128, args, stderr="fatal: unable to access\n")
+        return ""
+    monkeypatch.setattr(publish, "_git", git)
+    sleep = lambda s: clock.__setitem__(0, clock[0] + s)
+    source = Source([look(Q("player_pass_yds", "over", -110, 220.5))])
+    run = lambda minutes: publish.main(["--root", str(root), "--out", str(tmp_path / "out"), "--branch", "prices", "--minutes", str(minutes)], lambda: clock[0], sleep, source)
+    down.add("fetch")                                   # the games list can't be renewed: the prices still go out
+    assert run(70) == 0 and calls.count("push") == 3 and "checkout" not in calls and "GitHub refused renew: fatal: unable to access" in capsys.readouterr().out
+    down.clear()
+    calls.clear()
+    monkeypatch.setattr(publish, "fetch", lambda *a: None)
+    down.add("once")                                    # the second try works
+    assert run(40) == 0 and calls.count("fetch") == 2 and calls.count("checkout") == 1 and "refused" not in capsys.readouterr().out
+    down.add("push")                                    # prices that never reach the site end the run red after an hour
+    assert run(300) == 1 and "GitHub refused push" in capsys.readouterr().out
+
+
 def test_without_a_key_nothing_happens(root, tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("PROPLINE_API_KEY", raising=False)
     assert publish.main(["--root", str(root), "--out", str(tmp_path / "out")]) == 1

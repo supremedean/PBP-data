@@ -369,6 +369,10 @@ def main():
     build_page()
 
 
+def content_tag(name):
+    with open(os.path.join(os.path.dirname(TEMPLATE_FILE), name), "rb") as f:
+        return hashlib.sha1(f.read()).hexdigest()[:8]
+
 def lock_scripts(page):
     """Tells the browser to run only the site's own script files and the page's own script blocks, so that markup slipped in
     through a feed (an onerror= on a picture, say) can't run. GitHub Pages can't send headers, so it goes in the page."""
@@ -385,6 +389,8 @@ def build_page():
         tpl = f.read()
     months = sorted(n[:-5] for n in os.listdir(os.path.join(DATA_DIR, "history")) if n.endswith(".json"))
     page = lock_scripts(tpl.replace("__PBP_HISTORY_MONTHS__", json.dumps(months)))
+    # A browser keeps a stylesheet for a while, so a new page could be drawn with old styles. Naming the file by its contents stops that.
+    page = re.sub(r'(<link rel="stylesheet" href=")([\w-]+\.css)"', lambda m: f'{m[1]}{m[2]}?v={content_tag(m[2])}"', page)
     with open(OUT_HTML, "w", encoding="utf-8") as f:
         f.write(page)
     # The work page: same code and data, with a flag that leaves out the simulator and everything about betting.
