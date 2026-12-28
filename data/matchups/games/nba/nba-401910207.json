@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910207","kickoff":"2026-12-29T00:30:00Z","as_of":"2026-12-28T14:31:08Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910207","kickoff":"2026-12-29T00:30:00Z","as_of":"2026-12-28T15:00:35Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3134908","Jakob Poeltl","home","C","BLK",88,0.2007,1.01,1.21,"High",1],
 ["4432586","Nate Bittle","home","C","BLK",88,0.2007,0.73,0.88,"Moderate",0.627],
 ["5093267","Collin Murray-Boyles","home","F","BLK",88,0.2007,1.53,1.84,"High",1],
