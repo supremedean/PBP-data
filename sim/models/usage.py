@@ -244,7 +244,9 @@ class Usage:
         chance = self.before_report(df, view.at, self.active[code])
         # The clock alone doesn't make the list known. ESPN can be minutes late with it, and until a team has its inactives its report counts.
         # On 2026-12-27 a run 90 minutes before kickoff had LeQuint Allen at 77% two days after he was ruled out.
-        named = df.select((pl.col("status") == "INA").any().over("game_id", "team"))["status"].to_numpy()
+        # Any position counts: some teams leave out only linemen and defenders.
+        lists = view.latest("rosters", ["game_id", "gsis_id"]).filter(pl.col("status") == "INA").select("game_id", "team", pl.lit(True).alias("named")).unique()
+        named = df.select("game_id", "team").join(lists, on=["game_id", "team"], how="left", maintain_order="left")["named"].fill_null(False).to_numpy()
         known = (df["kickoff"].dt.epoch("s").to_numpy() - 90 * 60 <= view.at.timestamp()) & (done | named)
         df = df.with_columns(pl.Series("p_active", np.where(known, active.astype(float), chance)))
         df = crowd(df)

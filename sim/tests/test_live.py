@@ -534,17 +534,21 @@ def test_the_report_counts_until_the_team_has_its_inactives(store):
         early.put(name, store.table(name).filter(pl.col("game_id").is_in(past)))
     inputs.carry_rosters(early, at)
     who = early.table("rosters").filter((pl.col("game_id") == g["game_id"]) & (pl.col("status") == "ACT") & (pl.col("position") == "WR")).sort("gsis_id")
-    out, other = who.filter(pl.col("team") == g["home_team"]).head(1), who.filter(pl.col("team") == g["home_team"]).tail(1)
+    out = who.filter(pl.col("team") == g["home_team"]).head(1)
+    guard = early.table("rosters").filter((pl.col("game_id") == g["game_id"]) & (pl.col("team") == g["home_team"]) & (pl.col("status") == "ACT") & (pl.col("position") == "OL")).head(1)
+    assert len(guard) == 1
     known = store.table("injuries").filter(pl.col("as_of") < at - timedelta(days=2))
     note = {**{k: out[k][0] for k in ("season", "week", "game_id", "team", "gsis_id", "position", "full_name")}, "report_status": "Out", "report_primary_injury": "Knee",
             "practice_status": "Did Not Participate In Practice", "as_of_estimated": False, "as_of": at}
     early.put("injuries", pl.concat([known, pl.DataFrame([note], schema=known.schema)]))
     chance = lambda: dict(Usage(early.view(at), 2025, first_season=2023).players.filter(pl.col("game_id") == g["game_id"]).select("gsis_id", "p_active").iter_rows())
     assert chance()[out["gsis_id"][0]] < 0.05
-    # Once the list has another of his teammates and not him, he dresses.
-    early.put("rosters", pl.concat([early.table("rosters"), other.with_columns(pl.lit("INA").alias("status"))]))
-    now = chance()
-    assert now[out["gsis_id"][0]] == 1 and now.get(other["gsis_id"][0], 0) == 0
+    # The list is in once it has any teammate, here a lineman. It doesn't have him, so he dresses. The other team's report still counts.
+    before, rosters = chance(), early.table("rosters")
+    early.put("rosters", pl.concat([rosters, guard.with_columns(pl.lit("INA").alias("status"))]))
+    now, away = chance(), who.filter(pl.col("team") == g["away_team"])["gsis_id"].to_list()
+    assert now[out["gsis_id"][0]] == 1
+    assert [now[p] for p in away] == [before[p] for p in away] and max(now[p] for p in away) < 1
 
 
 def test_an_old_out_counts_when_he_is_not_back_by_the_next_game(store):
