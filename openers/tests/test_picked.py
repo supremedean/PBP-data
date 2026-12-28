@@ -75,6 +75,15 @@ def test_a_pick_that_changed_after_the_last_look_has_no_close(tmp_path):
     assert bets[0]["side"] == "under" and bets[0]["units"] == -1 and bets[0]["close"] is None
 
 
+def test_a_price_without_the_other_side_still_goes_in(tmp_path):
+    one = pick("7", .65)
+    one[COLUMNS.index("book")] = None
+    write(tmp_path, [one])
+    finish(tmp_path, {"7": 12})
+    bets = []
+    assert picked.graded("nba", tmp_path, bets, {}, None) and bets[0]["fair"] is None and bets[0]["units"] == .909
+
+
 def test_games_from_before_the_start_stay_out(tmp_path):
     early = utc(picked.START).timestamp() - 60
     write(tmp_path, [pick("7", .65)], early)
@@ -107,6 +116,8 @@ def test_a_look_is_judged_once_on_the_games_that_filled_it():
     [first] = picked.looks(lots(1500, win, .02))
     assert (first["at"], first["bets"], first["games"], first["answer"]) == (1000, 1000, 100, "pays")
     assert picked.looks(lots(2500, win, .02))[0] == first and len(picked.looks(lots(2500, win, .02))) == 2
+    late = [{**x, "game": "late", "kickoff": "2026-12-28T20:00:00Z"} for x in lots(10, lambda i: -1.0, .02)]
+    assert picked.looks(lots(1500, win, .02) + late) == [first]          # graded last, though it started first
     assert picked.looks(lots(1000, win, None))[0]["answer"] == "not settled"          # no closing prices
     assert picked.looks(lots(1000, lambda i: -win(i), .02))[0]["answer"] == "loses"
     assert picked.looks(lots(1000, lambda i: 1.0 if i // 10 % 2 else -1.0, .02))[0]["answer"] == "not settled"

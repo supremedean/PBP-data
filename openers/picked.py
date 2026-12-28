@@ -72,7 +72,7 @@ def graded(league, root, bets, held, code):
         shown = win / (win + lose)
         b = ["saved", x["side"], float(x["line"]), int(price), sim, round((1 - max(0.0, 1 - win - lose)) * (sim / implied(price) - 1), 4), x["as_of"], edge(sim, price), round(shown, 4), round(shown - implied(price), 4)]
         row = {"player": player, "name": x["name"], "team": x["team"], "stat": stat}
-        bets.append(log.entry("E", page, row, b, float(x["book"]), x["model"], code) | {"close": held.get(game, {}).get(name(x)), "result": result, "units": units})
+        bets.append(log.entry("E", page, row, b, float(x["book"] or 0), x["model"], code) | {"fair": float(x["book"]) if x["book"] else None, "close": held.get(game, {}).get(name(x)), "result": result, "units": units})
         changed = True
     for game in heads:
         changed |= held.pop(game, None) is not None
@@ -80,9 +80,9 @@ def graded(league, root, bets, held, code):
 
 
 def looks(bets):
-    """What each look said, from exactly the games that had filled it, so a look never changes when more bets come in."""
+    """What each look said, from exactly the games that had filled it. They count in the order they were written down, so a game graded late can't change an earlier look."""
     done, out, some = {}, [], []
-    for x in sorted(bets, key=lambda x: (x["kickoff"], x["game"])):
+    for x in bets:
         if isinstance(x["result"], (int, float)):
             done.setdefault(x["game"], []).append(x)
     for game in done.values():
