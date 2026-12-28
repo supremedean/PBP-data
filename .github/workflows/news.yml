@@ -1,11 +1,11 @@
 name: Update news and availability
 
 # Writes only data/news, see news/CONTRACT.md. To stop it, set LIVE to false in news/collect.mjs,
-# or at once without a code change set the repository variable NEWS_LIVE to "false".
+# or without a code change set the repository variable NEWS_LIVE to "false" and cancel the run under Actions.
 
 on:
   schedule:
-    # Every quarter hour. A start that finds an NFL or NBA game within six hours stays and reads every 5 or 10 minutes.
+    # Round the clock: a job reads every 5 or 10 minutes for 320 minutes, then starts the next. These starts only wait behind it, in case that chain breaks.
     - cron: '4,19,34,49 * * * *'
   workflow_dispatch:
     inputs:
