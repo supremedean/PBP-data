@@ -176,7 +176,10 @@ test("when to commit, how long to sleep, and the size of a file", () => {
   const sched = at => ({ nfl: { games: at }, nba: { games: [] } });
   assert.equal(nap(sched(games), NOW), 5 * MIN);
   assert.equal(nap(sched(games), NOW - 120 * MIN), 10 * MIN);
-  assert.equal(nap(sched(games), NOW - 600 * MIN), 0);
+  // Round the clock: far from any game, after the last one, and with no games at all.
+  assert.equal(nap(sched(games), NOW - 600 * MIN), 10 * MIN);
+  assert.equal(nap(sched(games), NOW + 200 * MIN), 10 * MIN);
+  assert.equal(nap(sched([]), NOW), 10 * MIN);
   assert.equal(pressing("nfl", [{ team: "CHI" }, { team: "DAL" }], games, NOW).length, 1);
   assert.equal(pressing("nhl", [{ team: "CHI" }], games, NOW).length, 0);
   assert.equal(due([], new Date(NOW - 10 * MIN).toISOString(), NOW), false);

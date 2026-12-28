@@ -1,6 +1,6 @@
 // Collects news and player availability for every league on the site. news/CONTRACT.md describes the files.
 //   node news/collect.mjs                         one read into data/news
-//   node news/collect.mjs --minutes 290 --publish stays while NFL or NBA games are close and pushes, in Actions only
+//   node news/collect.mjs --minutes 290 --publish stays that long, pushes, and starts the job that follows it, in Actions only
 //   --out DIR writes somewhere else. ESPN_API, CLUB_URL, REPORT_URL, PBP_DATA and NOW are for tests.
 import fs from "node:fs";
 import path from "node:path";
@@ -316,10 +316,10 @@ export function usage(out, now, add, extra = {}) {
 
 // ---- publishing, in Actions only
 
+// Round the clock at Dean's ask: coaches say after a game, or in the morning, who sits out the next one.
 export function nap(sched, now) {
   const starts = ["nfl", "nba"].flatMap(lg => coming(sched[lg].games, now).map(g => Date.parse(g.startUtc) - now));
-  const next = Math.min(Infinity, ...starts);
-  return next <= 90 * MIN ? 5 * MIN : next <= 6 * HOUR ? 10 * MIN : 0;
+  return Math.min(Infinity, ...starts) <= 90 * MIN ? 5 * MIN : 10 * MIN;
 }
 export const due = (urgent, last, now) => urgent.length > 0 || !last || now - Date.parse(last) >= 28 * MIN;
 
@@ -428,6 +428,11 @@ async function main(argv) {
   const last = {};
   let pending = [], urgent = [], lines = 0;
   const code = () => { try { return git("rev-parse", "HEAD:news"); } catch { return ""; } }, began = publishing ? code() : "";
+  // The fresh job waits in the queue until this one has ended.
+  const handOver = why => {
+    try { run("gh", ["workflow", "run", "news.yml", "--ref", "main", "-f", "publish=true"], { timeout: 60000 }); console.log(`${why}, so a fresh job takes over`); return true; }
+    catch (err) { console.log(`could not start a fresh job: ${err.message.split("\n")[0]}`); return false; }
+  };
   for (;;) {
     const now = clock(), r = await read(out, now, last);
     pending.push(...r.changes);
@@ -439,14 +444,13 @@ async function main(argv) {
       } catch (err) { console.log(err.message); if (!minutes) throw err; }
     }
     // Publishing brings in the newest main. When this code changed there, a fresh job takes over with everything saved.
-    if (publishing && minutes && !pending.length && !lines && code() !== began) {
-      try { run("gh", ["workflow", "run", "news.yml", "--ref", "main", "-f", "publish=true"], { timeout: 60000 }); console.log("the code changed, so a fresh job takes over"); return; }
-      catch (err) { console.log(`could not start a fresh job: ${err.message.split("\n")[0]}`); }
-    }
+    if (publishing && minutes && !pending.length && !lines && code() !== began && handOver("the code changed")) return;
     const wait = minutes ? nap(r.sched, clock()) : 0;
     if (!wait || Date.now() + wait > end) {
-      // Line moves can't be read again later, so they are saved before the job ends.
-      if (publishing && lines) try { await publish(pending, now); } catch (err) { console.log(err.message); }
+      // Line moves can't be read again later, and a change would get a later time, so both are saved before the job ends.
+      if (publishing && (lines || pending.length)) try { await publish(pending, now); } catch (err) { console.log(err.message); }
+      // GitHub drops most scheduled starts, so none is waited for.
+      if (publishing && minutes) handOver("time is up");
       return;
     }
     lines += await pause(wait, r.sched, last, out);
