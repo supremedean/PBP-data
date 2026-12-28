@@ -38,7 +38,7 @@ No AI is used. ESPN's lists are structured, and rules sort the headlines. `ai` i
 
 `dayOnly` is true on roster moves, whose source gives a date and no time. Items made from a change also hold its `from` and `to`.
 
-**State**: `{name, team, pos, status, level, injury, back, at, seen, by, url, club: {status, practice, at} or null, conflict: bool, confirmed: bool, gone: time of a first miss, if any}`
+**State**: `{name, team, pos, status, level, injury, back, at, seen, by, url, club: {status, practice, at} or null, conflict: bool, confirmed: bool, gone: time of a first miss, if any, rostered: when his team's roster last had him, only for a player no longer on ESPN's page}`
 - `status` is ESPN's word. `level` is ours: `questionable`, `doubtful`, `out` or `reserve` (`Day-To-Day` and `Questionable` are `questionable`; `Injured Reserve` is `reserve`; `Suspension` is `out`). Nobody with `Active` or `Probable` is listed.
 - `at` is the source's time, `seen` when we first read this status, `by` the reporter or outlet named (or "ESPN's injury list"), `back` the expected return date.
 - `note` (NBA only, when ESPN's comment names a game): `{to, day, from, seen}`. ESPN's status can stay at Out while the comment has the team's report for tonight. `to` is the level it gives for the game on `day` (Eastern), `from` what we took him for before. When the NBA's report has someone out whom ESPN lists as out too, the note is the report's, with `by` and `url`. It isn't in `changes` or the log, but it starts reruns like one (`noted` in `news/changes.py`).
@@ -49,7 +49,7 @@ Changes come only from structured lists. **A headline, a report or a rumor never
 
 Rules that keep bad reads out:
 1. A read with fewer than 60% of the players of the last good one (when that had 20 or more) is refused as `suspect`; the old players stay, the source is not ok.
-2. A player who disappears from the list becomes `active` only when he is missing from two good reads at least 5 minutes apart (`gone` on his state holds the first time). An explicit `Active` counts at once.
+2. A player who disappears from the list becomes `active` only when he is missing from two good reads at least 5 minutes apart (`gone` on his state holds the first time). An explicit `Active` counts at once. ESPN's NFL page has only each team's 25 newest entries, so a player older than a full list stays. Once a day his team's roster is read, and if he was traded or released he is dropped without a change.
 3. A failed source keeps its old rows and its old `at`. Nothing is guessed.
 4. The first read of a league makes no changes, since nothing is known about before.
 
