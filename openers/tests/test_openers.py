@@ -493,6 +493,93 @@ def test_what_counts_as_major_in_the_nba(monkeypatch, minutes, then, today, spre
     assert nba.rework(now, [p]) == []
 
 
+def listed(status, since=60):
+    """One entry of nba.feed.injuries: what ESPN's list says."""
+    return (status, "Rest", None, None, datetime.fromtimestamp(NOW - since, timezone.utc), None)
+
+
+def night(monkeypatch, hurt, log=(), spread=None, who=None):
+    """nba.rework at NOW for a game tomorrow. `hurt` is today's list, which also decides who can play."""
+    from datetime import timedelta
+
+    from openers import nba
+    now = datetime.fromtimestamp(NOW, timezone.utc)
+    p = {**run.merge(None, page()), "game": "nba-1"}
+    p["ours"]["who"] = who or {"7": [30, 1.], "8": [30, 1.], "9": [12, 1.]}
+    game = {"game_id": 1, "tip": now + timedelta(hours=30), "home_id": 1, "away_id": 2, "spread": spread}
+    out = {str(k) for k, v in hurt.items() if v[0] == "Out"}
+    monkeypatch.setattr(nba.changes, "read", lambda *a: list(log))
+    monkeypatch.setattr(nba.feed, "upcoming", lambda *a: [game])
+    monkeypatch.setattr(nba.feed, "injuries", lambda: hurt)
+    monkeypatch.setattr(nba, "chances", lambda g, t, hurt: {x: 0. if x in out else 1. for x in p["ours"]["who"]} if t == 1 else {})
+    monkeypatch.setattr(nba, "build", lambda games, coming, at: [{"game": f"nba-{g['game_id']}"} for g in games])
+    return nba.rework(now, [p])
+
+
+def test_a_regular_ruled_out_counts_before_the_news_log_has_him(monkeypatch):
+    """2026-12-28: Golden State's coach said who would sit out the next day, and the news job hadn't run for three hours."""
+    [got] = night(monkeypatch, {7: listed("Out"), 9: listed("Out")})
+    assert got["why"] == [{"player": "7", "name": "A Player", "team": "AA", "from": "active", "to": "out", "seen": iso(NOW), "by": "ESPN's injury list", "url": None}]
+
+
+def test_news_we_already_had_or_that_is_not_major_changes_nothing(monkeypatch):
+    assert night(monkeypatch, {7: listed("Out")}, who={"7": [30, 0.]}) == []
+    assert night(monkeypatch, {7: listed("Questionable"), 9: listed("Out")}) == []
+    assert night(monkeypatch, {7: listed("Out")}, spread=-4.5) == []          # DraftKings is up on ESPN
+    assert night(monkeypatch, {}, who={"7": [30, 0.]}) == []          # gone from one read of the list isn't back: the log waits for a second
+
+
+def test_the_reason_is_what_the_list_says_now(monkeypatch):
+    """An older change in the log said Curry was cleared, but he was ruled out after it."""
+    old = {"player": "7", "name": "A Player", "team": "AA", "from": "questionable", "to": "active", "seen": iso(NOW - 60), "by": "the NBA's injury report", "url": "x"}
+    [got] = night(monkeypatch, {7: listed("Out")}, [old])
+    assert [(w["from"], w["to"], w["by"], w["url"]) for w in got["why"]] == [("active", "out", "ESPN's injury list", None)]
+    new = {**old, "from": "active", "to": "out", "url": "y"}
+    [got] = night(monkeypatch, {7: listed("Out")}, [new])
+    assert got["why"][0]["url"] == "y"
+
+
+def test_news_right_after_a_rework_makes_the_lines_again_and_the_first_ones_stay(tmp_path, monkeypatch):
+    fresh = []
+    look, saved, asked = news(tmp_path, monkeypatch, fresh)
+    look(NOW)
+    first = saved()
+    for minutes in (10, 15):          # two pieces of news, five minutes apart
+        fresh[:] = [newer(NOW + minutes * 60)]
+        assert look(NOW + minutes * 60) == 1
+    p = saved()
+    assert p["ours"]["at"] == iso(NOW + 900) and [v["ours"]["at"] for v in p["versions"]] == [first["ours"]["at"], iso(NOW + 600)] and len(p["reworked"]) == 2
+    fresh[:] = [newer(NOW + 1200)]
+    look(NOW + 1200, prices(NOW + 1190, [["x", 9.5, -110, -110]]))          # the first book is up at this look, so the third comes too late
+    p = saved()
+    assert p["ours"]["at"] == iso(NOW + 900) and [v["ours"]["at"] for v in p["versions"]] == [first["ours"]["at"]]
+
+
+def test_a_reworked_game_is_followed_to_the_start(tmp_path, monkeypatch):
+    """The older lines have no league or kickoff of their own, and that ended every look at such a game once one of their props had a bet."""
+    fresh = []
+    look, saved, _ = news(tmp_path, monkeypatch, fresh)
+    look(NOW)
+    fresh.append(newer(NOW + 600))
+    look(NOW + 600)
+    fresh.clear()
+    start = NOW + 30 * 3600
+    for t, line in ((NOW + 1200, 7.5), (start - 600, 11.5)):
+        look(t, prices(t - 10, [["x", line, -110, -110], ["y", line, -110, -110], ["z", line, -110, -110]]))
+    p = saved()
+    old = p["versions"][0]["props"][0]
+    assert not run.TROUBLE and old["bet"] and p["looked"] == iso(start - 610)
+    assert [x["books"]["x"][k][1] for x in (p["props"][0], old) for k in ("open", "close")] == [7.5, 11.5, 7.5, 11.5] and "worth" in old
+
+
+def test_a_game_that_cannot_be_looked_at_ends_the_run_red(tmp_path, monkeypatch):
+    look, saved, _ = news(tmp_path, monkeypatch, [])
+    look(NOW, {"at": iso(NOW - 10), "kickoff": iso(NOW + 30 * 3600), "game": {"TOTAL": [["x", 9.5]]}, "players": {}})
+    assert run.TROUBLE == {("nba", "G")}
+    look(NOW + 600, prices(NOW + 590, [["x", 9.5, -110, -110]]))
+    assert not run.TROUBLE
+
+
 def basket(who, over=.12, starts=.95):
     return {"player": who, "name": who, "team": "AA", "over": over, "starts": starts}
 

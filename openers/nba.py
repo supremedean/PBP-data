@@ -28,6 +28,7 @@ MODEL = "2026-12-27"
 REGULAR, SHIFT = 20, .5         # news is major when someone with this many usual minutes is this much more, or less, likely to play
 WAIT = timedelta(hours=12)      # how long a finished game waits for its plays, which say who made the first basket
 RECHECK = 3 * 86400             # the league corrects box scores in the days after a game
+LEVELS = ((.85, "active"), (.5, "questionable"), (.1, "doubtful"), (0, "out"))        # what a chance to play is called
 PART = 12                       # who is written down with a game, in usual minutes
 
 
@@ -109,25 +110,50 @@ def major(page, found, today):
     return [c for c in found if who.get(c["player"], [0])[0] >= REGULAR and c["player"] in today and abs(today[c["player"]] - who[c["player"]][1]) >= SHIFT]
 
 
+def ruled_out(page, hurt):
+    """Regulars we had playing whom ESPN's list or the NBA's report now has out or doubtful, before the news log has them.
+
+    Only this way around: someone missing from one read of the list isn't back yet, and the log waits for a second one."""
+    day = utc(page["kickoff"]).astimezone(feed.EASTERN).date().isoformat()
+    status = lambda p: (feed.word(hurt[p], day)[0] or "Available").lower() if p in hurt else "available"
+    return [p for p, (usual, chance) in (page["ours"].get("who") or {}).items() if usual >= REGULAR and chance >= SHIFT and status(int(p)) not in ("available", "active", "probable", "questionable", "day-to-day")]
+
+
+def reason(page, player, chance, logged, hurt, now):
+    """What changed for one player, as the page tells it: from the news log if that agrees with today's list, else from the list itself."""
+    level = lambda x: next(name for least, name in LEVELS if x >= least)
+    if logged and logged["to"] == level(chance):
+        return {k: logged.get(k) for k in ("player", "name", "team", "from", "to", "seen", "by", "url")}
+    named = logged or next((r for r in page["props"] if r["player"] == player), {})
+    day = utc(page["kickoff"]).astimezone(feed.EASTERN).date().isoformat()
+    league = int(player) in hurt and feed.word(hurt[int(player)], day)[3]
+    return {"player": player, "name": named.get("name"), "team": named.get("team"), "from": level(page["ours"]["who"][player][1]), "to": level(chance), "seen": iso(now),
+            "by": "the NBA's injury report" if league else "ESPN's injury list", "url": None}
+
+
 def rework(now, pages):
-    """Games where a regular was ruled out or came back since our lines were made. `pages` have no book's line on PropLine; ESPN is asked for DraftKings' too."""
+    """Games where a regular was ruled out or came back since our lines were made. `pages` have no book's line on PropLine; ESPN is asked for DraftKings' too.
+
+    The injury list is read at every look, because the news job can be hours apart at night, when coaches say who sits out the next day."""
     since = lambda p: utc(p["ours"]["at"])
     known = changes.read("nba", min(map(since, pages)), now)
-    told = {}
+    told, hurt = {}, feed.injuries()
     for p in pages:
         teams = {p["home"]["abbr"], p["away"]["abbr"]}
-        # First by the saved minutes alone, so that most looks ask ESPN nothing.
-        if found := [c for c in changes.net([c for c in known if c["team"] in teams and utc(c["seen"]) > since(p)]) if (p["ours"].get("who") or {}).get(c["player"], [0])[0] >= REGULAR]:
+        # First by the saved minutes alone, so that most looks ask ESPN for the injury list and nothing else.
+        found = [c for c in changes.net([c for c in known if c["team"] in teams and utc(c["seen"]) > since(p)]) if (p["ours"].get("who") or {}).get(c["player"], [0])[0] >= REGULAR]
+        found += [{"player": x} for x in ruled_out(p, hurt) if x not in {c["player"] for c in found}]
+        if found:
             told[p["espn"]] = (p, found)
     if not told:
         return []
     coming, why = feed.upcoming(now, 2), {}
     games = [g for g in coming if str(g["game_id"]) in told and g["spread"] is None and g["tip"] - now > LATEST]
-    hurt = feed.injuries() if games else {}
     for g in games:
         p, found = told[str(g["game_id"])]
-        if big := major(p, found, chances(g, g["home_id"], hurt) | chances(g, g["away_id"], hurt)):
-            why[p["game"]] = [{k: c.get(k) for k in ("player", "name", "team", "from", "to", "seen", "by", "url")} for c in big]
+        today = chances(g, g["home_id"], hurt) | chances(g, g["away_id"], hurt)
+        if big := major(p, found, today):
+            why[p["game"]] = [reason(p, c["player"], today[c["player"]], c if "to" in c else None, hurt, now) for c in big]
     games = [g for g in games if f"nba-{g['game_id']}" in why]
     return [{**x, "why": why[x["game"]]} for x in build(games, coming, now)] if games else []
 

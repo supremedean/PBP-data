@@ -52,6 +52,8 @@ are always the ones that count. `versions` holds the first ones, whole (`ours`, 
 seen, by, url}], and the game lines `before` and `after` as [our line, our chance]. `index.json` has the time of the last change as `reworked`, or null.
 Once any book has one line up, nothing changes. If a book turns out to have been up before a change, that change is taken back and marked `undone: true`, and the older lines count.
 In the NBA news is major when a player who usually plays 20 minutes is ruled out or comes back (his chance to play moves by half or more; "questionable" alone isn't enough).
+Every look, 5 minutes apart, reads ESPN's injury list and the NBA's report for the games still waiting, besides the news log: the news job can be hours apart at night. A comeback counts only from the log, which waits for a second read.
+"Up" also means DraftKings' line on ESPN, which can come before the `prices` branch has the game.
 `ours.who` has each player's usual minutes and chance to play when our lines were made. In the NFL it is major when the quarterback we had starting
 goes on injured reserve; "out" is about his team's next game only. There `who` holds just the two starters, as [share of snaps, chance to play].
 
