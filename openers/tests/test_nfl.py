@@ -9,6 +9,7 @@ U = timezone.utc
 TUE = datetime(2026, 12, 29, 15, 0, tzinfo=U)       # 10 am Eastern
 THU17, SUN17 = datetime(2027, 1, 1, 1, 15, tzinfo=U), datetime(2027, 1, 3, 18, tzinfo=U)
 WK18, WK19 = datetime(2027, 1, 10, 5, tzinfo=U), datetime(2027, 1, 16, 21, tzinfo=U)
+MON = datetime(2026, 12, 28, 11, 0, tzinfo=U)       # 6 am Eastern
 GAMES = {"a": THU17, "b": SUN17, "c": WK18, "d": WK19}
 
 
@@ -18,10 +19,21 @@ def test_tuesday_makes_this_weeks_props_and_next_weeks_market():
 
 
 def test_only_around_tuesday():
-    assert nfl.due(TUE.replace(hour=14), GAMES) == {}                       # last Tuesday is too long ago
+    assert nfl.due(MON.replace(hour=10), GAMES) == {}                       # last Tuesday is too long ago
     assert "a" in nfl.due(TUE.replace(day=30), GAMES)                       # a late start catches up
     assert nfl.due(TUE.replace(day=31, hour=16), GAMES) == {}
     assert nfl.tuesday(datetime(2026, 9, 15, 14, tzinfo=U)) == datetime(2026, 9, 15, 14, tzinfo=U)      # summer time
+
+
+def test_monday_makes_the_same_games_but_those_of_teams_that_play_that_night():
+    assert nfl.due(MON, GAMES) == nfl.due(TUE, GAMES)
+    tonight = datetime(2026, 12, 29, 1, 15, tzinfo=U)
+    games = [("t", tonight, ("DET", "NYG")), ("a", THU17, ("CIN", "BAL")), ("b", SUN17, ("DAL", "NYG")), ("c", WK18, ("GB", "DET"))]
+    wait = nfl.waiting(MON, games)
+    assert {"b", "c"} <= wait and "a" not in wait and nfl.waiting(TUE, games) == set()
+    assert nfl.due(MON, {**GAMES, "t": tonight}, None, wait) == {"a": ["market", "props"]}          # nothing on the game of that night itself
+    assert nfl.due(TUE, GAMES, {"a": {"market", "props"}}, nfl.waiting(TUE, games)) == {"b": ["market", "props"], "c": ["market"]}
+    assert nfl.waiting(MON, [x for x in games if x[0] != "t"]) == set()
 
 
 def test_started_games_are_left_out():
@@ -67,14 +79,15 @@ def test_props_count_only_games_he_plays_and_skip_unlikely_ones():
 
 def test_a_saved_part_is_not_made_again(monkeypatch):
     monkeypatch.setattr(nfl, "coming", lambda *a: GAMES)
+    monkeypatch.setattr(nfl, "slate", lambda *a: [])
     monkeypatch.setattr(nfl, "build", lambda at: pytest.fail("built for nothing"))
     row = {"line": 1}
     have = {k: {"espn": k, "market": {"TOTAL": row}, "props": [row] if k != "c" else []} for k in "abc"}
     assert nfl.make(TUE, have) == []
 
 
-def saved(who="7", **more):
-    ours = {"at": "2026-12-29T15:05:00Z", "props_at": None, "who": {who: [1.0, 1.0]}}
+def saved(who="7", chance=1.0, **more):
+    ours = {"at": "2026-12-29T15:05:00Z", "props_at": None, "who": {who: [1.0, chance, "A B", "MIN"]}}
     return {"espn": "c", "kickoff": "2027-01-10T18:00:00Z", "ours": ours, "market": {"TOTAL": {"line": 1}}, "props": [], **more}
 
 
@@ -82,15 +95,18 @@ def saved(who="7", **more):
 def news(monkeypatch):
     import sim.export.__main__ as export
     from news import changes
-    calls, found = [], []
+    calls, found, after, page, coming = [], [], {}, {}, {"MIN": "b"}
     monkeypatch.setattr(changes, "read", lambda league, after, until: [c for c in found if after < nfl.utc(c["seen"]) <= until])
     monkeypatch.setattr(export, "site_game", lambda espn: {"odds": {}})
-    monkeypatch.setattr(nfl, "simulate", lambda jobs, now, sims, gone: calls.append((jobs, gone)) or [{"espn": e, "ours": {}} for e in jobs])
+    monkeypatch.setattr(nfl, "simulate", lambda jobs, now, sims, gone: calls.append((jobs, gone)) or [{"espn": e, "ours": {"who": after}} for e in jobs])
+    monkeypatch.setattr(nfl, "listed", lambda: dict(page))
+    monkeypatch.setattr(nfl, "next_games", lambda now: dict(coming))
     monkeypatch.setattr(nfl, "DONE", set())
     monkeypatch.setattr(nfl, "TRIED", {})
 
-    def add(to, player="7", seen="2026-12-30T20:00:00Z"):
-        found.append({"player": player, "name": "A B", "team": "MIN", "from": "active", "to": to, "seen": seen, "by": "ESPN's injury list", "url": None})
+    def add(to, player="7", seen="2026-12-30T20:00:00Z", frm="active"):
+        found.append({"player": player, "name": "A B", "team": "MIN", "from": frm, "to": to, "seen": seen, "by": "ESPN's injury list", "url": None})
+    add.after, add.page, add.next = after, page, coming
     return add, calls
 
 
@@ -110,6 +126,45 @@ def test_other_news_changes_nothing(news, to, player, seen):
     add, calls = news
     add(to, player, seen)
     assert nfl.rework(LATER, [saved()]) == [] and not calls
+
+
+PROPS = [{"player": "00-7", "name": "A B", "team": "MIN", "stat": "RECY", "line": 50.5}]
+
+
+def test_someone_ruled_out_of_the_next_game_counts_there_only(news):
+    add, calls = news
+    add("out")
+    add.next["MIN"] = "c"
+    page, = nfl.rework_props(LATER, [saved(props=PROPS)])
+    assert page["why"][0]["to"] == "out" and calls == [({"c": ["props"]}, set())]
+
+
+def test_espns_list_counts_before_the_news_log_has_him(news):
+    add, calls = news
+    add.next["MIN"] = "c"
+    add.page["7"] = ("out", nfl.utc("2026-12-29T15:04:00Z"))          # in our lines already
+    assert nfl.rework_props(LATER, [saved(props=PROPS)]) == []
+    add.page["7"] = ("out", nfl.utc("2026-12-30T20:00:00Z"))
+    page, = nfl.rework_props(LATER, [saved(props=PROPS)])
+    assert (page["why"][0]["name"], page["why"][0]["by"]) == ("A B", "ESPN's injury list")
+    assert nfl.rework_props(LATER, [saved(chance=0., props=PROPS)]) == [] and len(calls) == 1
+
+
+def test_someone_who_comes_back_counts_and_the_model_has_the_last_word(news):
+    add, calls = news
+    add.next["MIN"] = "c"
+    add("active", frm="out")
+    assert nfl.rework_props(LATER, [saved(chance=0., props=PROPS)]) == [] and len(calls) == 1          # still 0 in the model
+    nfl.DONE.clear()
+    add.after["7"] = [1.0, .9]
+    assert len(nfl.rework_props(LATER, [saved(chance=0., props=PROPS)])) == 1
+    assert nfl.rework_props(LATER, [saved(props=PROPS)]) == []          # we had him playing all along
+
+
+def test_regulars_are_written_down_with_their_chance():
+    row = lambda i, g, usual, on: {"gsis_id": i, "group": g, "share_usual": usual, "snap_share": usual, "p_active": on, "full_name": i.upper()}
+    q = row("q", "QB", 1., 1.)
+    assert nfl.regulars([q, row("w", "WR", .8, 1.)], [q, row("w", "WR", .8, 1.), row("out", "RB", .6, 0.), row("few", "TE", .3, 1.), row("new", "WR", None, 1.)], "MIN") == {"q": [1., 1., "Q", "MIN"], "w": [.8, 1., "W", "MIN"], "out": [.6, 0., "OUT", "MIN"]}
 
 
 def test_back_off_reserve_before_we_look_changes_nothing(news):

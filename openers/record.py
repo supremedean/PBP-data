@@ -162,7 +162,7 @@ def ledger(pages, log=()):
             b, y = r.get("bet"), r.get("result")
             if b and y is not None and not any(x.get("early") for x in r["books"].values()):
                 out.setdefault(day(page)[:7], []).append([day(page), page["game"], who, r.get("name"), stat, b[1], b[2], b[0], b[3], b[4], b[5], b[7], y, 0.0 if y == "void" else round(units(b, stat, y), 3), b[8], b[9],
-                                                            b[6], page["ours"].get("props_model" if who else "model"), fair_open(r), *worth(r), group.get((page["game"], who, stat, b[6]))])
+                                                            b[6], r.get("model") or page["ours"].get("props_model" if who else "model"), fair_open(r), *worth(r), group.get((page["game"], who, stat, b[6]))])
     return out
 
 
@@ -182,9 +182,8 @@ def reworked(pages):
     """Our lines after major news against the ones they replaced, on lines both had. None before the first."""
     now, before, games = [], [], set()
     for page in pages:
-        if not page.get("versions"):
-            continue
-        old = {(who, stat): r for who, stat, r in rows(page["versions"][0])}
+        old = {(who, stat): r for who, stat, r in rows(page["versions"][0])} if page.get("versions") else {}
+        old |= {(r["player"], r["stat"]): r["was"][0] for r in page["props"] if r.get("was") and (r["player"], r["stat"]) not in old}
         for who, stat, r in rows(page):
             o = old.get((who, stat))
             if o and r.get("open") and o.get("open") and not any(b.get("early") for x in (r, o) for b in x["books"].values()):

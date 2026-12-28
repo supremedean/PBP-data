@@ -471,6 +471,73 @@ def test_only_the_parts_that_were_made_again_change():
     assert run.rework(p, x) and p["market"]["TOTAL"]["line"] == 5.5 and p["props"][0]["line"] == 9.5 and p["ours"]["props_at"] == iso(NOW - 3600) and p["ours"]["at"] == iso(NOW)
 
 
+def props_again(at, *rows, **more):
+    """News on a game that is up: these props made again."""
+    row = lambda who, stat, line, **x: {"player": who, "name": who, "team": "AA", "stat": stat, "line": line, "over": .5, "avg": line, "ladder": [[k + 3, p] for k, p in LADDER], **x}
+    return {**page(), "why": WHY, "ours": {"model": "n", "props_at": iso(at), "props_early": False, "who": {"7": [30, 0]}, "props": [row(*r, **more) for r in rows]}}
+
+
+def three():
+    p = page()
+    p["ours"]["props"] += [{**p["ours"]["props"][0], "stat": "REB"}, {**p["ours"]["props"][0], "player": "8"}]
+    return run.merge(None, p)
+
+
+def test_a_prop_can_change_until_a_book_has_it_and_the_first_line_stays():
+    p = three()
+    run.watch(p, prices(NOW - 60, [["x", 9.5, -110, -110]]), NOW)          # points are up, rebounds aren't
+    points = json.loads(json.dumps(p["props"][0]))
+    assert run.swap(p, props_again(NOW, ("7", "PTS", 12.5), ("7", "REB", 12.5), ("9", "PTS", 4.5)), {("7", "PTS")})
+    assert p["props"][0] == points and [(r["player"], r["stat"], r["line"]) for r in p["props"]] == [("7", "PTS", 9.5), ("7", "REB", 12.5), ("9", "PTS", 4.5)]
+    assert p["props"][1]["was"][0]["line"] == 9.5 and p["dropped"][0]["player"] == "8" and p["ours"]["props_at"] == iso(NOW - 3600) and p["market"]["TOTAL"]["line"] == 9.5
+    look = {**prices(NOW + 600, [["x", 9.5, -110, -110]]), "players": {"7": {"REB": [["x", 9.5, -110, -110]]}}}
+    assert run.watch(p, look, NOW + 610)
+    new, old = p["props"][1], p["props"][1]["was"][0]
+    assert "early" not in new["books"]["x"] and new["open"][3] == .65 and old["open"][3] == .5 and new["bet"] and not old["bet"]
+    run.settle([p], {("G", "", "TOTAL"): 12, ("G", "7", "REB"): 13, ("G", "7", "PTS"): 13}, NOW + 40 * 3600)
+    r = record.build([p])["reworked"]
+    assert r["games"] == 1 and (r["after"]["props"]["miss"]["ours"], r["before"]["props"]["miss"]["ours"]) == (.5, 3.5)
+    assert next(b for b in record.ledger([p])[record.day(p)[:7]] if b[4] == "REB")[17] == "n"
+    assert run.forget(p) and len(old["books"]["x"]["open"]) == 4
+
+
+def test_a_prop_a_book_already_had_goes_back_to_the_line_before():
+    p = three()
+    assert run.swap(p, props_again(NOW, ("7", "PTS", 12.5), ("7", "REB", 12.5)), set())
+    assert run.swap(p, props_again(NOW + 1800, ("7", "PTS", 13.5), ("7", "REB", 13.5)), set()) and [x["line"] for x in p["props"][0]["was"]] == [9.5, 12.5]
+    look = {**prices(NOW + 900, [["x", 9.5, -110, -110]])}
+    look["players"]["8"] = {"PTS": [["x", 9.5, -110, -110]]}
+    run.watch(p, look, NOW + 2000)          # after the first change and before the second
+    assert (p["props"][0]["line"], p["props"][1]["line"]) == (12.5, 13.5) and "early" not in p["props"][0]["books"]["x"] and p["props"][0]["was"][0]["line"] == 9.5
+    assert len(p["dropped"]) == 1          # his came after we took it off
+    look["at"] = iso(NOW - 60)
+    q = three()
+    run.swap(q, props_again(NOW, ("7", "PTS", 12.5)), set())
+    run.watch(q, look, NOW + 10)
+    assert {(r["player"], r["stat"]): r["line"] for r in q["props"]} == {("7", "PTS"): 9.5, ("8", "PTS"): 9.5} and "was" not in q["props"][0] and q["props"][0]["bet"] is None
+
+
+def test_props_seen_at_a_book_while_making_them_stay():
+    p = three()
+    before = json.dumps(p)
+    assert not run.swap(p, props_again(NOW, ("7", "PTS", 12.5), ("7", "REB", 12.5), ("8", "PTS", 12.5), early=True), set()) and json.dumps(p) == before
+
+
+def test_a_look_asks_only_about_games_that_are_up_with_props_left(tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "TROUBLE", set())
+    League.pages, League.final, asked = [page()], {}, []
+    source = tmp_path / "prices/nba"
+    source.mkdir(parents=True)
+    again = lambda now, pages: asked.append(len(pages)) or [props_again(NOW, ("7", "PTS", 12.5))]
+    again.__name__ = "rework_props"
+    module = type("P", (), {"make": League.make, "results": League.results, "rework_props": staticmethod(again)})
+    look = lambda t, props: ((source / "1.json").write_text(json.dumps(prices(t - 10, props, game={"ML": [["x", None, -110, -110]]}))), run.once("nba", module, tmp_path / "prices", tmp_path / "out", t))
+    look(NOW, [])
+    look(NOW + 600, [["x", 9.5, -110, -110]])
+    p = json.loads((tmp_path / "out/nba/games/G.json").read_text())
+    assert not run.TROUBLE and p["props"][0]["line"] == 12.5 and p["props"][0]["was"][0]["line"] == 9.5 and asked == [1]
+
+
 @pytest.mark.parametrize("minutes,then,today,spread,want", [(30, 1, 0, None, True), (30, .6, 0, None, True), (30, 0, .6, None, True), (30, 1, .6, None, False), (30, 1, 1, None, False),
                                                             (15, 1, 0, None, False), (30, 1, 0, -4.5, False)])
 def test_what_counts_as_major_in_the_nba(monkeypatch, minutes, then, today, spread, want):

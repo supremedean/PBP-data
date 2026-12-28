@@ -1,11 +1,12 @@
 """Our own NFL lines, made before the books have a say.
 
-Every Tuesday at 10 am Eastern, when Monday's game is in the data:
+Every Monday at 6 am Eastern, and on Tuesday at 10 am for games of teams that play on Monday night:
 
     market   spread, total and win chances of the games of the week after the coming one. DraftKings has the coming week up by then
     props    a line on every player stat for the coming week's games
 
-Until a book has a game up, it is made again when the quarterback we had starting goes on injured reserve (`rework`).
+Major news makes lines again: a regular is ruled out or comes back. Until a book has a game up that is the whole game (`rework`). The coming week's
+games are always up by then, so there each prop can still change until a book has that prop (`rework_props`).
 
 A game that got no market a week earlier, such as a playoff game, gets both at once. Nothing from a book goes in: the engine is held at our
 own team ratings instead of the betting line, no prop line is read, and the correction that pulls chances toward the book's line is off.
@@ -26,6 +27,7 @@ from sim.timeutil import EASTERN, UTC, iso, utc
 
 ROOT = Path(__file__).resolve().parents[1]
 TUESDAY, START = 1, time(10, 0)
+SOONER = timedelta(hours=28)        # Monday 6 am, an hour after nflverse has Sunday's plays. In week 17 of 2026 books had the first props but Thursday's up at about that time
 LATE = timedelta(days=2)            # a start this late still counts as Tuesday's
 WEEK = timedelta(days=7)
 SIMS = 10_000
@@ -35,9 +37,11 @@ FLOOR = {"PASSY": 80, "CMP": 8, "ATT": 12, "PASSTD": .5, "INT": .3, "PASSRUSHY":
 ADDED = {"PASSRUSHY": ("PASSY", "RUSHY"), "RUSHRECY": ("RUSHY", "RECY")}
 PASSER = {"PASSY", "CMP", "ATT", "PASSTD", "INT", "PASSRUSHY"}
 RUNGS = 30
+UNDER_WAY = timedelta(hours=4)
 AGAIN = timedelta(hours=1)          # before trying a failed game again
 GRADE_EVERY = 12 * 3600            # `results` downloads the season and rebuilds the store
 MAYBE = .5                          # nobody gets a line who is less likely than this to play
+REGULAR, SHIFT = .5, .5             # news is major when someone with this share of the snaps is this much more, or less, likely to play
 
 
 def tuesday(now):
@@ -48,20 +52,33 @@ def tuesday(now):
     return start if start <= now else datetime.combine(day - WEEK, START, EASTERN).astimezone(UTC)
 
 
-def coming(path=ROOT / "data" / "schedule.js"):
-    """Every game on the site's schedule that hasn't started. Without a set time the kickoff is ESPN's placeholder."""
+def slate(path=ROOT / "data" / "schedule.js"):
+    """Every game on the site's schedule."""
     raw = Path(path).read_text(encoding="utf-8")
-    weeks = json.loads(raw[raw.index("push(") + 5:raw.rindex(")")])["nflWeeks"]
-    return {str(g["id"]): utc(g["startUtc"]) for week in weeks.values() for g in week if g["statusName"] == "STATUS_SCHEDULED"}
+    return [g for week in json.loads(raw[raw.index("push(") + 5:raw.rindex(")")])["nflWeeks"].values() for g in week]
 
 
-def due(now, games, saved=None):
-    """{ESPN id: parts to make now}. saved is {ESPN id: parts we already have}."""
-    start, out = tuesday(now), {}
+def coming(path=ROOT / "data" / "schedule.js"):
+    """Every game that hasn't started. Without a set time the kickoff is ESPN's placeholder."""
+    return {str(g["id"]): utc(g["startUtc"]) for g in slate(path) if g["statusName"] == "STATUS_SCHEDULED"}
+
+
+def waiting(now, games):
+    """The games that can't be made on Monday, because one of the teams still plays that day. games: every game as [ESPN id, kickoff, teams]."""
+    start = tuesday(now + SOONER)
+    if now >= start:
+        return set()
+    busy = {t for _, kickoff, teams in games if start - SOONER <= kickoff < start for t in teams}
+    return {espn for espn, _, teams in games if busy & set(teams)}
+
+
+def due(now, games, saved=None, wait=()):
+    """{ESPN id: parts to make now}. saved is {ESPN id: parts we already have}, wait are games to leave for Tuesday."""
+    start, out = tuesday(now + SOONER), {}
     if now - start > LATE:
         return out
     for espn, kickoff in games.items():
-        if now < kickoff < start + 2 * WEEK:
+        if max(now, start) < kickoff < start + 2 * WEEK and espn not in wait:
             parts = ("market", "props") if kickoff < start + WEEK else ("market",)
             if new := [p for p in parts if p not in (saved or {}).get(espn, ())]:
                 out[espn] = new
@@ -121,8 +138,16 @@ def start_worker(at, season):
     SHARED.update(store=store, at=at, models=Models(store.view(at), season))
 
 
+def regulars(cast, everyone, team):
+    """{player: [usual share of the snaps, chance to play, name, team]}: the quarterback we have starting, and whoever usually plays half the snaps, those already out included."""
+    starter = next(r for r in cast if r["group"] == "QB")
+    entry = lambda r, share: [round(float(r[share]), 2), round(float(r["p_active"]), 2), r["full_name"], team]
+    return {starter["gsis_id"]: entry(starter, "snap_share")} | {r["gsis_id"]: entry(r, "share_usual") for r in everyone if r["group"] in ("RB", "WR", "TE") and (r["share_usual"] or 0) >= REGULAR}
+
+
 def one(task):
     """(ESPN id, page) for one game, or (ESPN id, None) when it can't be simulated."""
+    from polars import col as c
     from sim.backtest.players import averages, finished
     from sim.calibrate import misses
     from sim.export import stats
@@ -139,10 +164,9 @@ def one(task):
         for w in ("home", "away"):
             if not any(x["team"] == w and x["pos"] == "QB" for x in players):
                 raise ValueError(f"no quarterback for {g[f'{w}_team']}")
-        ours = {"model": code, "who": {}}
+        ours, abbr = {"model": code, "who": {}}, {w: site[w]["abbr"] if site else g[f"{w}_team"] for w in ("home", "away")}
         for s, w in enumerate(("home", "away")):
-            starter = next(r for r in p.cast.players[0][s] if r["group"] == "QB")
-            ours["who"][starter["gsis_id"]] = [round(float(starter["snap_share"]), 2), round(float(starter["p_active"]), 2)]
+            ours["who"] |= regulars(p.cast.players[0][s], p.usage.players.filter((c("game_id") == game_id) & (c("team") == g[f"{w}_team"])).iter_rows(named=True), abbr[w])
         if "market" in parts:
             # Our numbers are done by now. A book's is only looked at to say that it was up first.
             ours |= {"at": iso(p.at), "market": market(p.game.score), "early": bool(((site or {}).get("odds") or {}).get("details"))}
@@ -151,7 +175,6 @@ def one(task):
             snaps = np.zeros((len(players), sims), int)
             for s, j in zip(*np.nonzero(slots >= 0)):
                 snaps[slots[s, j]] = p.box["snaps"][s, j]
-            abbr = {w: site[w]["abbr"] if site else g[f"{w}_team"] for w in ("home", "away")}
             up, _ = book_lines(espn, players, {"home": g["home_team"], "away": g["away_team"]}, p.at)
             misses.mark(players, averages(finished(None, SHARED["store"].view(p.at)), g["season"]))
             made = misses.correct(stats.player_stats(log, sims, len(players)), players)
@@ -197,12 +220,13 @@ TRIED = {}      # {ESPN id: when it last failed}, so a game that can't be made d
 def make(now, have=None, sims=SIMS):
     """The pages due now. have is {game: saved page}. A page's `ours` holds only the parts made now: market with `at`, props with `props_at`."""
     saved = {str(p["espn"]): {k for k in ("market", "props") if p.get(k)} for p in (have or {}).values()}
-    jobs = {e: parts for e, parts in due(now, coming(), saved).items() if e not in TRIED or now - TRIED[e] >= AGAIN}
+    wait = waiting(now, [(str(g["id"]), utc(g["startUtc"]), (g["home"]["abbr"], g["away"]["abbr"])) for g in slate()])
+    jobs = {e: parts for e, parts in due(now, coming(), saved, wait).items() if e not in TRIED or now - TRIED[e] >= AGAIN}
     return simulate(jobs, now, sims) if jobs else []
 
 
 def simulate(jobs, now, sims=SIMS, gone=()):
-    """Pages for {ESPN id: parts}, from fresh data. The starters in `ours.who` go by their ESPN ids, as the news does."""
+    """Pages for {ESPN id: parts}, from fresh data. The players in `ours.who` go by their ESPN ids, as the news does."""
     import polars as pl
     from sim.ingest.store import Store
     from sim.live import plan_season
@@ -224,34 +248,84 @@ def simulate(jobs, now, sims=SIMS, gone=()):
     return pages
 
 
-DONE = set()    # {(ESPN game id, player, when it was seen)} already acted on, because a page may still be turned down when a book was up
+DONE = set()    # {(ESPN game id, player, status)} already acted on, because a page may still be turned down when a book was up
+SAID = {"Out": "out", "Doubtful": "doubtful", "Injured Reserve": "reserve"}
+AWAY = {*SAID.values()}
+
+
+def listed():
+    """{ESPN id: (status, when)} of everyone ESPN's injury page has out, doubtful or on injured reserve now. The news log can be hours behind it."""
+    from sim.ingest import live
+    return {str(who): (SAID[status], at) for who, (status, _, at, *_) in (live.fresh_news() or {}).items() if status in SAID}
+
+
+def made(page):
+    """When our newest lines of this game were made."""
+    return max(utc(x) for x in (page["ours"].get("at"), page["ours"].get("props_at"), *(r["at"] for r in page.get("reworked", []))) if x)
+
+
+def major(page, known, now_listed, nearest, now):
+    """The news since our lines were made that takes away a regular we had playing, or brings back one we didn't.
+
+    "Out" is about a team's next game, so further ahead only injured reserve counts."""
+    who, at = page["ours"]["who"], made(page)
+    first = lambda team: nearest.get(team) == str(page["espn"])
+    turned = lambda player, to: who[player][1] >= SHIFT if to in AWAY else who[player][1] < SHIFT
+    found = {c["player"]: c for c in changes_net([c for c in known if utc(c["seen"]) > at]) if c["player"] in who and (c["to"] == "reserve" or first(c["team"]) and {c["from"], c["to"]} & AWAY) and turned(c["player"], c["to"])}
+    for player in who.keys() & now_listed.keys() - found.keys():
+        to, when = now_listed[player]
+        name, team = who[player][2:4] if len(who[player]) > 3 else (None, None)
+        if at < when <= now and turned(player, to) and (to == "reserve" or first(team)):
+            found[player] = {"player": player, "name": name, "team": team, "from": "active", "to": to, "seen": iso(now), "by": "ESPN's injury list", "url": None}
+    return list(found.values())
+
+
+def changes_net(found):
+    from news import changes
+    return changes.net(found)
+
+
+def again(now, pages, parts, free, sims):
+    """The games among `pages` with major news, made again. parts: which of market and props to make. free: only games DraftKings doesn't have on ESPN either."""
+    from news import changes
+    from sim.export.__main__ import site_game
+    pages = [p for p in pages if p["ours"].get("who") and utc(p["kickoff"]) > now]
+    if not pages:
+        return []
+    known, lists, nearest, why, jobs = changes.read("nfl", min(map(made, pages)), now), listed(), next_games(now), {}, {}
+    for p in pages:
+        espn = str(p["espn"])
+        found = major(p, known, lists, nearest, now)
+        if all((espn, c["player"], c["to"]) in DONE for c in found) or espn in TRIED and now - TRIED[espn] < AGAIN or free and ((site_game(espn) or {}).get("odds") or {}).get("details"):
+            continue
+        why[espn] = [{k: c.get(k) for k in ("player", "name", "team", "from", "to", "seen", "by", "url")} for c in found]
+        jobs[espn] = [k for k in parts if p.get(k)]
+    if not jobs:
+        return []
+    before, out = {str(p["espn"]): p["ours"]["who"] for p in pages}, []
+    for page in simulate(jobs, now, sims, {c["player"] for found in why.values() for c in found if c["to"] == "reserve"}):
+        espn, today = str(page["espn"]), page["ours"].get("who") or {}
+        DONE.update((espn, c["player"], c["to"]) for c in why[espn])
+        # The model has the last word on whether he plays. Someone it no longer lists doesn't.
+        if big := [c for c in why[espn] if abs(today.get(c["player"], [0, 0])[1] - before[espn][c["player"]][1]) >= SHIFT]:
+            out.append({**page, "why": big})
+    return out
 
 
 def rework(now, pages, sims=SIMS):
-    """Games made again because the quarterback we had starting is now on injured reserve. Each page has `why`, the news behind it.
+    """Whole games made again. No book has anything on `pages`."""
+    return again(now, pages, ("market", "props"), True, sims)
 
-    Only injured reserve is sure to reach a game two weeks out. "Out" is about a team's next game, and says little about the one after."""
-    from news import changes
-    from sim.export.__main__ import site_game
-    made = lambda p: max(utc(p["ours"][k]) for k in ("at", "props_at") if p["ours"].get(k))
-    pages = [p for p in pages if p["ours"].get("who")]
-    if not pages:
-        return []
-    known, why, jobs = changes.read("nfl", min(map(made, pages)), now), {}, {}
-    for p in pages:
-        espn = str(p["espn"])
-        found = [c for c in changes.net([c for c in known if utc(c["seen"]) > made(p)]) if c["to"] == "reserve" and c["player"] in p["ours"]["who"]]
-        new = [c for c in found if (espn, c["player"], c["seen"]) not in DONE]
-        # DraftKings' line on ESPN is a book that is up too.
-        if not new or utc(p["kickoff"]) <= now or espn in TRIED and now - TRIED[espn] < AGAIN or ((site_game(espn) or {}).get("odds") or {}).get("details"):
-            continue
-        why[espn] = [{k: c.get(k) for k in ("player", "name", "team", "from", "to", "seen", "by", "url")} for c in found]
-        jobs[espn] = [k for k in ("market", "props") if p.get(k)]
-    if not jobs:
-        return []
-    out = simulate(jobs, now, sims, {c["player"] for found in why.values() for c in found})
-    DONE.update((p["espn"], c["player"], c["seen"]) for p in out for c in why[p["espn"]])
-    return [{**p, "why": why[p["espn"]]} for p in out]
+
+def rework_props(now, pages, sims=SIMS):
+    """Props made again for games that are up, where some props aren't yet."""
+    return again(now, pages, ("props",), False, sims)
+
+
+def next_games(now, path=ROOT / "data" / "schedule.js"):
+    """{team: ESPN id of its next game}. A game under way still counts, because its injuries are news about that one."""
+    games = [g for g in slate(path) if utc(g["startUtc"]) > now - UNDER_WAY]
+    return {g[side]["abbr"]: str(g["id"]) for g in sorted(games, key=lambda g: g["startUtc"], reverse=True) for side in ("home", "away")}
 
 
 def kickoffs(pages, path=ROOT / "data" / "schedule.js"):
