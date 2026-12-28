@@ -5,11 +5,14 @@ Zero third-party dependencies — uses Python 3 standard library only.
 Refreshes NBA, NFL (Weeks 1-18 and playoffs), and CBB scoreboards + DraftKings odds
 (with ESPN core API fallback for live/finished games) and rebuilds index.html.
 """
+import base64
 import csv
 import datetime
+import hashlib
 import io
 import json
 import os
+import re
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -366,11 +369,22 @@ def main():
     build_page()
 
 
+def lock_scripts(page):
+    """Tells the browser to run only the site's own script files and the page's own script blocks, so that markup slipped in
+    through a feed (an onerror= on a picture, say) can't run. GitHub Pages can't send headers, so it goes in the page."""
+    hashes = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(code.encode()).digest()).decode()}'"
+                      for code in re.findall(r"<script>(.*?)</script>", page, re.S))
+    mark = '<meta charset="UTF-8" />'
+    if mark not in page:
+        raise SystemExit("template.html: the charset tag changed, so the script policy can't be added")
+    policy = f"script-src 'self' {hashes}; object-src 'none'; base-uri 'none'"
+    return page.replace(mark, f'{mark}\n  <meta http-equiv="Content-Security-Policy" content="{policy}">', 1)
+
 def build_page():
     with open(TEMPLATE_FILE, "r", encoding="utf-8") as f:
         tpl = f.read()
     months = sorted(n[:-5] for n in os.listdir(os.path.join(DATA_DIR, "history")) if n.endswith(".json"))
-    page = tpl.replace("__PBP_HISTORY_MONTHS__", json.dumps(months))
+    page = lock_scripts(tpl.replace("__PBP_HISTORY_MONTHS__", json.dumps(months)))
     with open(OUT_HTML, "w", encoding="utf-8") as f:
         f.write(page)
     # The work page: same code and data, with a flag that leaves out the simulator and everything about betting.
