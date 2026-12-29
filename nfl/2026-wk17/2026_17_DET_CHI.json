@@ -1,7 +1,37 @@
 {"schema":1,"league":"nfl","game":"2026_17_DET_CHI","espn":"401873169","season":2026,"week":17,"kickoff":"2027-01-03T21:25:00Z","columns":["player","name","stat","line","over","mean","books","same","apart","flags"],"flagged":[],
-"paired":{"sim_at":"2026-12-29T02:01:50Z","at":"2026-12-29T02:05:30Z","saved":"2026-12-29T02:08:20Z","shapes":"2026-12-26","yes":[["00-0036963","Amon-Ra St. Brown",0.5238,1,null,"TD"],["00-0036754","Brock Wright",0.0909,1,null,"TD"],["00-0039918","Caleb Williams",0.1818,1,null,"TD"],["00-0040126","Colston Loveland",0.2857,1,null,"TD"],["00-0036275","D'Andre Swift",0.6923,1,null,"TD"],["00-0040669","Isaac TeSlaa",0.2,1,null,"TD"],["00-0037197","Isiah Pacheco",0.1429,1,null,"TD"],["00-0038896","Jacob Saylors",0.1176,1,null,"TD"],["00-0040277","Jahdae Walker",0.0625,1,null,"TD"],["00-0039139","Jahmyr Gibbs",0.7183,1,null,"TD"],["00-0037240","Jameson Williams",0.5,1,null,"TD"],["00-0033106","Jared Goff",0.0833,1,null,"TD"],["00-0032464","Kalif Raymond",0.1923,1,null,"TD"],["00-0040735","Luther Burden III",0.3226,1,null,"TD"],["00-0039843","Qadir Ismail",0.0345,1,null,"TD"],["00-0039919","Rome Odunze",0.3125,1,null,"TD"],["00-0039021","Roschon Johnson",0.2941,1,null,"TD"],["00-0036020","Salvon Ahmed",0.0556,1,null,"TD"],["00-0039065","Sam LaPorta",0.3333,1,null,"TD"],["00-0041558","Sam Roush",0.1111,1,null,"TD"],["00-0039364","Sione Vaki",0.1429,1,null,"TD"],["00-0037524","Tay Martin",0.0625,1,null,"TD"],["00-0034270","Tyler Conklin",0.05,1,null,"TD"],["00-0041051","Zavion Thomas",0.1333,1,null,"TD"]],"rows":[
-
+"paired":{"sim_at":"2026-12-29T12:35:03Z","at":"2026-12-29T12:38:39Z","saved":"2026-12-29T12:43:12Z","shapes":"2026-12-26","yes":[["00-0036963","Amon-Ra St. Brown",0.5087,4,0.5,"TD"],["00-0036754","Brock Wright",0.0603,4,0.0523,"TD"],["00-0039918","Caleb Williams",0.292,4,0.2714,"TD"],["00-0040126","Colston Loveland",0.3704,4,0.3513,"TD"],["00-0036275","D'Andre Swift",0.6347,4,0.5888,"TD"],["00-0041170","Hayden Large",0.0277,3,0.024,"TD"],["00-0040669","Isaac TeSlaa",0.1644,3,null,"TD"],["00-0037197","Isiah Pacheco",0.0912,3,null,"TD"],["00-0038896","Jacob Saylors",0.0334,4,0.024,"TD"],["00-0040277","Jahdae Walker",0.0384,4,0.0414,"TD"],["00-0039139","Jahmyr Gibbs",0.6824,4,0.6287,"TD"],["00-0037240","Jameson Williams",0.3621,4,0.3349,"TD"],["00-0033106","Jared Goff",0.0756,4,0.0787,"TD"],["00-0032464","Kalif Raymond",0.2517,4,0.2323,"TD"],["00-0040735","Luther Burden III",0.4082,4,0.376,"TD"],["00-0039843","Qadir Ismail",0.053,4,0.0523,"TD"],["00-0039919","Rome Odunze",0.4496,4,0.4193,"TD"],["00-0039021","Roschon Johnson",0.0893,4,0.0937,"TD"],["00-0036020","Salvon Ahmed",0.2223,4,0.2059,"TD"],["00-0039065","Sam LaPorta",0.3347,4,0.3161,"TD"],["00-0041558","Sam Roush",0.1525,4,0.1477,"TD"],["00-0039364","Sione Vaki",0.0933,4,0.0937,"TD"],["00-0037524","Tay Martin",0.0179,4,0.0131,"TD"],["00-0034270","Tyler Conklin",0.0453,4,0.0414,"TD"],["00-0041051","Zavion Thomas",0.0931,4,0.0937,"TD"]],"rows":[
+["00-0039918","Caleb Williams","INT",0.5,0.4718,0.656,1,1,null,[]],
+["00-0039918","Caleb Williams","PASSTD",1.5,0.6027,2.032,2,2,0.0041,[]],
+["00-0039918","Caleb Williams","PASSY",250.5,0.5026,258.503,2,1,0.0105,[]],
+["00-0039918","Caleb Williams","ATT",32.5,0.5061,33.168,1,1,null,[]],
+["00-0039918","Caleb Williams","CMP",21.5,0.4621,21.314,1,1,null,[]],
+["00-0039918","Caleb Williams","RUSH",4.5,0.4677,4.879,1,1,null,[]],
+["00-0039918","Caleb Williams","RUSHY",21.5,0.5,28.808,2,2,0.0,[]],
+["00-0036275","D'Andre Swift","RUSH",17.5,0.5241,18.552,1,1,null,[]],
+["00-0036275","D'Andre Swift","RUSHY",71.5,0.5,79.131,2,2,0.0,[]],
+["00-0033106","Jared Goff","INT",0.5,0.4718,0.656,1,1,null,[]],
+["00-0033106","Jared Goff","PASSTD",1.5,0.5413,1.814,2,2,0.0135,[]],
+["00-0033106","Jared Goff","PASSY",253.5,0.513,263.5,2,1,0.052,[]],
+["00-0033106","Jared Goff","ATT",32.5,0.5282,33.632,1,1,null,[]],
+["00-0033106","Jared Goff","CMP",22.5,0.4718,22.447,1,1,null,[]],
+["00-0033106","Jared Goff","RUSHY",2.5,0.4791,7.787,2,2,0.0023,[]],
+["00-0036020","Salvon Ahmed","RUSHY",19.5,0.5,26.765,2,2,0.0,[]]
 ]},
-"last":{"sim_at":"2026-12-29T02:01:50Z","at":"2026-12-29T08:07:15Z","saved":"2026-12-29T08:11:10Z","shapes":"2026-12-26","yes":[["00-0036963","Amon-Ra St. Brown",0.5122,1,null,"TD"],["00-0036754","Brock Wright",0.0909,1,null,"TD"],["00-0039918","Caleb Williams",0.1739,1,null,"TD"],["00-0040126","Colston Loveland",0.2703,1,null,"TD"],["00-0036275","D'Andre Swift",0.6923,1,null,"TD"],["00-0040669","Isaac TeSlaa",0.2,1,null,"TD"],["00-0037197","Isiah Pacheco",0.1429,1,null,"TD"],["00-0038896","Jacob Saylors",0.1481,1,null,"TD"],["00-0040277","Jahdae Walker",0.0556,1,null,"TD"],["00-0039139","Jahmyr Gibbs",0.7183,1,null,"TD"],["00-0037240","Jameson Williams",0.5,1,null,"TD"],["00-0033106","Jared Goff",0.0833,1,null,"TD"],["00-0032464","Kalif Raymond",0.2,1,null,"TD"],["00-0040735","Luther Burden III",0.3226,1,null,"TD"],["00-0039843","Qadir Ismail",0.0323,1,null,"TD"],["00-0039919","Rome Odunze",0.3125,1,null,"TD"],["00-0039021","Roschon Johnson",0.303,1,null,"TD"],["00-0036020","Salvon Ahmed",0.05,1,null,"TD"],["00-0039065","Sam LaPorta",0.3448,1,null,"TD"],["00-0041558","Sam Roush",0.1176,1,null,"TD"],["00-0039364","Sione Vaki",0.1333,1,null,"TD"],["00-0037524","Tay Martin",0.0625,1,null,"TD"],["00-0034270","Tyler Conklin",0.0556,1,null,"TD"],["00-0041051","Zavion Thomas",0.1333,1,null,"TD"]],"rows":[
-
+"last":{"sim_at":"2026-12-29T12:35:03Z","at":"2026-12-29T12:38:39Z","saved":"2026-12-29T12:43:12Z","shapes":"2026-12-26","yes":[["00-0036963","Amon-Ra St. Brown",0.5087,4,0.5,"TD"],["00-0036754","Brock Wright",0.0603,4,0.0523,"TD"],["00-0039918","Caleb Williams",0.292,4,0.2714,"TD"],["00-0040126","Colston Loveland",0.3704,4,0.3513,"TD"],["00-0036275","D'Andre Swift",0.6347,4,0.5888,"TD"],["00-0041170","Hayden Large",0.0277,3,0.024,"TD"],["00-0040669","Isaac TeSlaa",0.1644,3,null,"TD"],["00-0037197","Isiah Pacheco",0.0912,3,null,"TD"],["00-0038896","Jacob Saylors",0.0334,4,0.024,"TD"],["00-0040277","Jahdae Walker",0.0384,4,0.0414,"TD"],["00-0039139","Jahmyr Gibbs",0.6824,4,0.6287,"TD"],["00-0037240","Jameson Williams",0.3621,4,0.3349,"TD"],["00-0033106","Jared Goff",0.0756,4,0.0787,"TD"],["00-0032464","Kalif Raymond",0.2517,4,0.2323,"TD"],["00-0040735","Luther Burden III",0.4082,4,0.376,"TD"],["00-0039843","Qadir Ismail",0.053,4,0.0523,"TD"],["00-0039919","Rome Odunze",0.4496,4,0.4193,"TD"],["00-0039021","Roschon Johnson",0.0893,4,0.0937,"TD"],["00-0036020","Salvon Ahmed",0.2223,4,0.2059,"TD"],["00-0039065","Sam LaPorta",0.3347,4,0.3161,"TD"],["00-0041558","Sam Roush",0.1525,4,0.1477,"TD"],["00-0039364","Sione Vaki",0.0933,4,0.0937,"TD"],["00-0037524","Tay Martin",0.0179,4,0.0131,"TD"],["00-0034270","Tyler Conklin",0.0453,4,0.0414,"TD"],["00-0041051","Zavion Thomas",0.0931,4,0.0937,"TD"]],"rows":[
+["00-0039918","Caleb Williams","INT",0.5,0.4718,0.656,1,1,null,[]],
+["00-0039918","Caleb Williams","PASSTD",1.5,0.6027,2.032,2,2,0.0041,[]],
+["00-0039918","Caleb Williams","PASSY",250.5,0.5026,258.503,2,1,0.0105,[]],
+["00-0039918","Caleb Williams","ATT",32.5,0.5061,33.168,1,1,null,[]],
+["00-0039918","Caleb Williams","CMP",21.5,0.4621,21.314,1,1,null,[]],
+["00-0039918","Caleb Williams","RUSH",4.5,0.4677,4.879,1,1,null,[]],
+["00-0039918","Caleb Williams","RUSHY",21.5,0.5,28.808,2,2,0.0,[]],
+["00-0036275","D'Andre Swift","RUSH",17.5,0.5241,18.552,1,1,null,[]],
+["00-0036275","D'Andre Swift","RUSHY",71.5,0.5,79.131,2,2,0.0,[]],
+["00-0033106","Jared Goff","INT",0.5,0.4718,0.656,1,1,null,[]],
+["00-0033106","Jared Goff","PASSTD",1.5,0.5413,1.814,2,2,0.0135,[]],
+["00-0033106","Jared Goff","PASSY",253.5,0.513,263.5,2,1,0.052,[]],
+["00-0033106","Jared Goff","ATT",32.5,0.5282,33.632,1,1,null,[]],
+["00-0033106","Jared Goff","CMP",22.5,0.4718,22.447,1,1,null,[]],
+["00-0033106","Jared Goff","RUSHY",2.5,0.4791,7.787,2,2,0.0023,[]],
+["00-0036020","Salvon Ahmed","RUSHY",19.5,0.5,26.765,2,2,0.0,[]]
 ]}}
