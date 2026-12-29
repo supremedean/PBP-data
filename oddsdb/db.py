@@ -163,7 +163,7 @@ def record(db, look, match, **poll):
     count = {"rows": 0, "changed": 0, "gone": 0}
     with transaction(db):
         ref = event_ref(db, look, match)
-        if db.execute("SELECT event_id FROM event_ref WHERE id=?", (ref,)).fetchone()[0] is None:
+        if db.execute("SELECT event_id FROM event_ref WHERE id=?", (ref,)).fetchone()[0] is None and look.league not in registry.NO_ROSTERS:
             issue(db, "game", f"{look.source} {look.league}: {look.away} at {look.home}", look.seen_at)
         src, books, markets, players, seen, refused = source_id(db, look.source), {}, {}, {}, {}, set()
         for q in look.quotes:

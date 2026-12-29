@@ -13,6 +13,8 @@ from pathlib import Path
 from sim.ingest.ids import normalize
 from sim.timeutil import utc
 
+from . import registry
+
 ROOT = Path(__file__).resolve().parents[1]
 NEAR = 12 * 3600
 # Names a source writes that the rosters don't. Add one only after checking who it is. The NFL's were checked in nflverse's list of players.
@@ -23,7 +25,12 @@ ALIASES = {("nba", "Airious Bailey"): "Ace Bailey", ("nba", "Carlton Carrington"
 NOT_A_PLAYER = re.compile(r"(D/ST| Defense)$|^No .*Touchdown Scorer$|^Add outcomes$")
 SIM = "data/sim"                 # the simulator's NFL games, whose rosters are newer than core.js
 SIM_BEFORE, SIM_AFTER = 2 * 86400, 10 * 86400
-TEAMS = {"Los Angeles Clippers": "LA Clippers"}  # a source's name to the site's
+TEAMS = {"Los Angeles Clippers": "LA Clippers",  # a source's name to the site's; the rest are colleges
+         "Appalachian St.": "App State Mountaineers", "IU Indy": "IU Indianapolis Jaguars", "LIU Sharks": "Long Island University Sharks",
+         "Louisiana-Monroe": "UL Monroe Warhawks", "ULM Warhawks": "UL Monroe Warhawks", "Miami-Florida Hurricanes": "Miami Hurricanes",
+         "North Carolina State Wolfpack": "NC State Wolfpack", "Penn Quakers": "Pennsylvania Quakers", "Seattle Redhawks": "Seattle U Redhawks",
+         "Tennessee-Martin": "UT Martin Skyhawks", "Texas-Rio Grande Valley Vaqueros": "UT Rio Grande Valley Vaqueros",
+         "UMass Minutemen": "Massachusetts Minutemen", "USC Upstate": "South Carolina Upstate Spartans", "University at Albany": "UAlbany Great Danes"}
 
 
 def first_last(name):
@@ -38,10 +45,10 @@ def short(a, b):
 
 
 def season_of(league, start_at):
-    """The year a season starts in: NFL from June on, NBA from July on."""
+    """The year a season starts in: NFL from June on, the others from July on."""
     from datetime import datetime, timezone
     t = datetime.fromtimestamp(start_at, timezone.utc)
-    return t.year if t.month >= {"nfl": 6, "nba": 7}[league] else t.year - 1
+    return t.year if t.month >= (6 if league == "nfl" else 7) else t.year - 1
 
 
 def pushed(path):
@@ -78,7 +85,7 @@ def site(root=ROOT):
     """(games, players) from the site's files: [(league, espn id, home name, away name, home abbr, away abbr, start, status)], {(league, team abbr): {(espn id or None, name)}}."""
     schedule, core = pushed(root / "data" / "schedule.js"), pushed(root / "data" / "core.js")
     games = [(lg, str(g["id"]), g["home"]["name"], g["away"]["name"], g["home"]["abbr"], g["away"]["abbr"], int(utc(g["startUtc"]).timestamp()), g["statusName"])
-             for lg, key in (("nfl", "nflWeeks"), ("nba", "nbaDays")) for group in schedule.get(key, {}).values() for g in group]
+             for lg, key in (("nfl", "nflWeeks"), ("nba", "nbaDays"), ("nhl", "nhlDays"), ("ncaab", "cbbDays")) for group in schedule.get(key, {}).values() for g in group]
     players = {}
     add = lambda lg, team, espn, name: players.setdefault((lg, team), set()).add((espn, name))
     for team, names in core.get("nbaRosters", {}).items():
@@ -118,7 +125,13 @@ class Matcher:
     def event(self, league, home, away, start_at):
         home, away = TEAMS.get(home, home), TEAMS.get(away, away)
         near = [(abs(s - start_at), e) for s, e in self.events.get((league, normalize(home), normalize(away)), []) if abs(s - start_at) <= NEAR]
-        return min(near)[1] if near else None
+        if near or league != "ncaab":
+            return min(near)[1] if near else None
+        # A college often comes without its nickname, "Arizona St." for Arizona State Sun Devils. Both teams have to fit, and only one game.
+        h, a = normalize(home), normalize(away)
+        found = {e for (lg, x, y), games in self.events.items() if lg == league and h and a and x.startswith(h) and y.startswith(a)
+                 for s, e in games if abs(s - start_at) <= NEAR}
+        return found.pop() if len(found) == 1 else None
 
     def _player(self, event_id, name):
         """(player id or None, how)."""
@@ -180,18 +193,21 @@ class Matcher:
         return row["id"]
 
     def again(self):
-        """Tries everyone unmatched once more, also in games that are over and get no more looks. Returns how many were settled."""
-        settled = 0
-        for ref_id, name in self.db.execute("SELECT n.event_ref_id, n.name FROM player_ref n JOIN event_ref r ON r.id = n.event_ref_id WHERE n.player_id IS NULL AND r.event_id IS NOT NULL").fetchall():
+        """Tries everyone unmatched once more, also in games that are over and get no more looks. Returns how many were settled.
+
+        A league without rosters is left out: nobody there can be settled, and its names run to tens of thousands."""
+        settled, leagues = 0, sorted({lg for lg, _ in self.parts})
+        for ref_id, name in self.db.execute("SELECT n.event_ref_id, n.name FROM player_ref n JOIN event_ref r ON r.id = n.event_ref_id WHERE n.player_id IS NULL AND r.event_id IS NOT NULL "
+                                             f"AND r.league IN ({','.join('?' * len(leagues))})", leagues).fetchall():
             row = self.player_ref(ref_id, name, None)
             settled += self.db.execute("SELECT player_id IS NOT NULL FROM player_ref WHERE id=?", (row,)).fetchone()[0]
         return settled
 
 
 def review(db):
-    """Every player still waiting for a match, with how many prices depend on it."""
+    """Every player still waiting for a match, with how many prices depend on it. Only leagues the site has rosters for."""
     return [r for r in map(dict, db.execute("""SELECT n.id, r.league, r.away || ' at ' || r.home AS game, n.name, n.how, count(s.id) AS selections FROM player_ref n
-        JOIN event_ref r ON r.id = n.event_ref_id LEFT JOIN selection s ON s.player_ref_id = n.id WHERE n.player_id IS NULL GROUP BY n.id ORDER BY selections DESC""")) if not NOT_A_PLAYER.search(r["name"])]
+        JOIN event_ref r ON r.id = n.event_ref_id LEFT JOIN selection s ON s.player_ref_id = n.id WHERE n.player_id IS NULL GROUP BY n.id ORDER BY selections DESC""")) if r["league"] not in registry.NO_ROSTERS and not NOT_A_PLAYER.search(r["name"])]
 
 
 def resolve(db, ref_id, player_id):

@@ -20,7 +20,7 @@ Written by `python -m oddsdb.registry`. Edit `oddsdb/registry.py`, not this file
 | `TD` | Anytime TD | player | `player_anytime_td`, `player_2plus_td`, `player_3plus_td` | `player_anytime_td` |
 | `FGM` | FG Made | player | `player_field_goals_made` | `player_field_goals` |
 | `KPTS` | Kicking Points | player | `player_kicking_points` | `player_kicking_points` |
-| `PTS` | Points | player | `player_points` | `player_points` |
+| `PTS` | Points | player | `player_points`, `player_points_1plus`, `player_points_2plus`, `player_points_3plus` | `player_points` |
 | `REB` | Rebounds | player | `player_rebounds` | `player_rebounds` |
 | `AST` | Assists | player | `player_assists` | `player_assists` |
 | `3PM` | Threes | player | `player_threes` | `player_threes` |
@@ -57,8 +57,15 @@ Written by `python -m oddsdb.registry`. Edit `oddsdb/registry.py`, not this file
 | `FTA` | Free Throws Attempted | player | `player_free_throws_attempted` | `player_frees_attempts` |
 | `TEAM_TOTAL` | Team Total | team | `team_totals` | `team_totals` |
 | `ML3` | Moneyline (3-way) | game | not offered | not offered |
+| `GOAL` | Anytime Goalscorer | player | `player_goals`, `player_goals_2plus`, `player_goals_3plus` | not offered |
+| `FIRST_GOAL` | First Goalscorer | player | `player_first_goal` | not offered |
+| `SOG` | Shots on Goal | player | `player_shots_on_goal` | not offered |
+| `SAVES` | Saves | player | `goalie_saves` | not offered |
+| `SHOTBLK` | Blocked Shots | player | `player_blocked_shots` | not offered |
+| `PPP` | Power Play Points | player | `player_power_play_points` | not offered |
+| `TOTAL_SOG` | Total Shots on Goal | game | `total_shots_on_goal` | not offered |
 
-The Odds API: alternates end in `_alternate` (players) or start with `alternate_` (games). `_h1`, `_h2` and `_q1` to `_q4` are halves and quarters.
+The Odds API: alternates end in `_alternate` (players) or start with `alternate_` (games). `_h1`, `_h2` and `_q1` to `_q4` are halves and quarters, `_p1` to `_p3` hockey periods.
 PropLine sends one key and marks each row with `line_type`, `period` and `team`. We store it under the same style of name, plus `_milestone` for N+ rungs.
 Books at PropLine: `draftkings` is DraftKings, `fanduel` is FanDuel, `fanatics` is Fanatics, `betmgm` is BetMGM, `betrivers` is BetRivers, `hardrock` is Hard Rock Bet, `bovada` is Bovada, `pinnacle` is Pinnacle, `thescorebet` is theScore Bet (Ontario).
 Books at The Odds API: `draftkings` is DraftKings, `fanduel` is FanDuel, `betmgm` is BetMGM, `williamhill_us` is Caesars, `pinnacle` is Pinnacle, `fanatics` is Fanatics.

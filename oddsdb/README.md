@@ -88,7 +88,13 @@ A new `config.json` names PropLine and no fallback. A config without `source` ke
 
 ### PropLine's day
 
-One request brings every game of a league with every market group. At the target frequencies (each minute in the last hour, 5 minutes to 6 hours, 15 minutes to a day, then hourly) the usual calendar needs at most 287 requests a day for the NFL and 360 for the NBA, 647 together. That is under the 950 left after a reserve of 50. The count is ours or the server's, whichever leaves less. When it runs short, gaps widen, furthest games first. At the reserve it stops until 00:00 UTC. A `Retry-After` from the server is obeyed.
+One request brings every game of a league with every market group. At the target frequencies (each minute in the last hour, 5 minutes to 6 hours, 15 minutes to a day, then hourly) the usual calendar needs at most 287 requests a day for the NFL and 360 for the NBA, 647 together, and 25 each for the two light leagues. That is under the 950 left after a reserve of 50. The count is ours or the server's, whichever leaves less. When it runs short, gaps widen, furthest games first. At the reserve it stops until 00:00 UTC. A `Retry-After` from the server is obeyed.
+
+### Light leagues: NHL and men's college basketball
+
+`light` leagues are read once an hour, plus once in the last ten minutes before each start, about 25 to 35 requests a day each. They only get what the NFL's and NBA's plan for the day and the site's own updater (`others`, 180 a day) leave. When that is short their hourly looks spread out, then stop, and last looks go on while anything is left. The NFL's and NBA's looks are the same with or without them. Played through with the real schedules, both leagues run in full on most days, get 8 and 15 looks on January 17, and none on January 3.
+
+Games are matched to the site's, colleges also without their nickname. The site has no rosters for these leagues, so player names are kept as the books write them, wait for nobody, and can be matched later. Unmatched games there raise no alarm either. The market names were checked on a real answer of 2026-12-29.
 
 ### The first real answer
 
@@ -133,6 +139,7 @@ Set `"fallback": "the-odds-api"` to have it run while PropLine has been failing 
 - Fanatics' defensive interception prices don't say what they are for, so they are left as issues.
 - Players missing from the site's rosters and the simulator's NFL games stay unmatched, with their prices kept, and are tried again whenever those files change. Team defenses and "no scorer" have no player and aren't counted as waiting.
 - PropLine's theScore prices are its Ontario book's.
+- NHL and college player names are not tied to players yet, so one player can appear under two spellings.
 - N+ rungs are stored as overs at N-0.5. Sacks come in halves, so their rungs are left as issues.
 - PropLine says it has no uptime promise.
 - The installer passed a syntax check but has not run on a Mac.

@@ -48,13 +48,15 @@ def report(conn, home, config, now=None):
     ids = {g["id"] for g in games}
     out["upcoming"] = len(games)
 
+    main = {g["id"] for g in games if not schedule.light(config, g["league"])}      # a light league's many games would hide a book that has gone quiet
     have_book, have_market = {}, {}
     for r in _rows(conn, """SELECT DISTINCT s.event_ref_id AS id, b.key AS book, m.key AS market FROM selection s JOIN book b ON b.id = s.book_id
             JOIN raw_market w ON w.id = s.raw_market_id JOIN market m ON m.id = w.market_id JOIN event_ref r ON r.id = s.event_ref_id WHERE s.status = 0 AND r.start_at > ?""", now):
         if r["id"] in ids:
-            have_book.setdefault(r["book"], set()).add(r["id"])
+            if r["id"] in main:
+                have_book.setdefault(r["book"], set()).add(r["id"])
             have_market.setdefault(r["market"], set()).add(r["id"])
-    out["books"] = {b: round(len(have_book.get(b, ())) / len(games), 3) if games else None for b in sorted({*config["books"], *have_book})}
+    out["books"] = {b: round(len(have_book.get(b, ())) / len(main), 3) if main else None for b in sorted({*config["books"], *have_book})}
     out["markets"] = {m: round(len(v) / len(games), 3) for m, v in sorted(have_market.items())}
 
     factors, stale, other = state.get("factors", {}), [], schedule.fallback(config)
@@ -62,18 +64,21 @@ def report(conn, home, config, now=None):
         used = config if g["source"] == config["source"] else other
         if used is None:                             # a source the config no longer names
             continue
-        for name, group in used["groups"].items():
+        if g["league"] not in used["leagues"]:
+            continue
+        for name, group in schedule.groups_on(used, g["league"]).items():
             found = schedule.band(g["start_at"] - now, group)
-            if not found or g["league"] not in used["leagues"]:
+            factor = factors.get("light" if schedule.light(used, g["league"]) else str(found and found[0] or 0), 1)
+            if not found or factor is None:          # None: a light league with no requests left for its hourly looks
                 continue
-            expected = found[1] * factors.get(str(found[0] or 0), 1)
+            expected = found[1] * factor
             last = collect.last_good(conn, g["id"], registry.groups(used["source"])[name][g["league"]], used["books"])
             if last is None or now - last > 2 * expected + 120:
                 stale.append({"game": f"{g['away']} at {g['home']}", "group": name, "age": None if last is None else now - last, "expected": round(expected)})
     out["stale"] = stale
 
     out["unmatched_players"] = match.review(conn)
-    out["unmatched_games"] = [f"{g['away']} at {g['home']}" for g in games if g["event_id"] is None]
+    out["unmatched_games"] = [f"{g['away']} at {g['home']}" for g in games if g["event_id"] is None and g["league"] not in registry.NO_ROSTERS]
     out["issues"] = {r["kind"]: {"open": r["n"], "times": r["times"]} for r in _rows(conn, "SELECT kind, count(*) AS n, sum(times) AS times FROM issue WHERE done=0 GROUP BY kind")}
 
     chance = "CASE WHEN {0} > 0 THEN 100.0 / (100 + {0}) ELSE {0} / ({0} - 100.0) END"

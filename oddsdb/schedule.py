@@ -44,7 +44,10 @@ PRESETS = {
 
 
 # PropLine's free plan: `size` requests each UTC day.
-DAILY = {"propline": {"source": "propline", "size": 1000, "reserve": 50, "leagues": ["nfl", "nba"], "groups": {g: _group(TARGET) for g in ORDER}}}
+# `light` leagues get LIGHT looks and only from what the others leave, after `others`, what the site's own price updater uses in a day.
+DAILY = {"propline": {"source": "propline", "size": 1000, "reserve": 50, "leagues": ["nfl", "nba", "nhl", "ncaab"], "light": ["nhl", "ncaab"], "others": 180,
+                      "groups": {g: _group(TARGET) for g in ORDER}}}
+LIGHT = _group([[None, HOUR]])                  # hourly, and once in the last ten minutes before each start
 
 
 def preset(name):
@@ -81,6 +84,15 @@ def fallback(config):
     out = load({"source": name, "preset": config.get("fallback_preset") or ("propline" if name == "propline" else "free"), "live": config.get("live")})
     out["leagues"] = [x for x in out["leagues"] if x in config["leagues"]]
     return out
+
+
+def light(config, league):
+    return league in config.get("light", ())
+
+
+def groups_on(config, league):
+    """{name: group} of the groups that are on, with this league's own times."""
+    return {name: LIGHT if light(config, league) else g for name, g in config["groups"].items() if g.get("on", True)}
 
 
 def markets(group, league, source="the-odds-api"):
@@ -141,8 +153,10 @@ def calendar(league):
     """A typical month's distinct start times, in seconds from its first midnight UTC, with a week after it."""
     out = []
     for day in range(MONTH // DAY + 7):
-        if league == "nba":
+        if league in ("nba", "nhl"):
             hours = (24, 24.5, 25, 26, 27)
+        elif league == "ncaab":                   # a Saturday's afternoon and night
+            hours = range(17, 29)
         else:                                     # Sunday, Monday and Thursday nights
             hours = {0: (18, 21.4, 25.3), 1: (25.25,), 4: (25.25,)}.get(day % 7, ())
         out += [int(day * DAY + h * HOUR) for h in hours]
@@ -282,10 +296,10 @@ def league_looks(groups, starts, t, end):
 
 def day_requests(config):
     """{league: the most requests any UTC day of the usual calendar needs}."""
-    groups, out = [g for g in config["groups"].values() if g.get("on", True)], {}
+    out = {}
     for league in config["leagues"]:
         days = {}
-        for t, _ in league_looks(groups, calendar(league), 0, MONTH):
+        for t, _ in league_looks(list(groups_on(config, league).values()), calendar(league), 0, MONTH):
             days[t // DAY] = days.get(t // DAY, 0) + 1
         out[league] = max(days.values(), default=0)
     return out
@@ -296,23 +310,37 @@ class DayBudget:
 
     `spare` is what is left above the reserve. One request per start time still to come today is kept for its last look. When the day's plan
     costs more than what is spare, gaps are widened starting with the furthest band.
+
+    Light leagues only get `room`: what is left once the others' plan and the site's updater are paid. When it is short their hourly looks are
+    spread out (`light_factor`), then stop (None), and the last looks go on until the room is gone.
     """
     def __init__(self, config, spare, now, starts):
         """`starts` is {league: start times of the games listed}."""
         self.spare, end = max(0, spare), day_start(now) + DAY
         groups = [g for g in config["groups"].values() if g.get("on", True)]
+        extra, starts = [t for lg, t in starts.items() if light(config, lg)], {lg: t for lg, t in starts.items() if not light(config, lg)}
         self.keep = sum(len({s for s in times if now < s < end}) for times in starts.values()) if any(g.get("last") for g in groups) else 0
         planned = {}
         for times in starts.values():
             for _, w in league_looks(groups, times, now, end):
                 planned[w] = planned.get(w, 0) + 1
         self.factors = stretch(planned, sum(planned.values()) - self.spare)
+        self.room = self.spare - sum(planned.values()) - config.get("others", 0) * (end - now) / DAY
+        count = lambda gap: sum(len(league_looks([{**LIGHT, "bands": [[None, gap]]}], times, now, end)) for times in extra) if groups else 0
+        wanted, last = count(HOUR), count(2 * DAY)
+        self.light_factor = 1 if self.room >= wanted else min(MAX_STRETCH, max(1, (wanted - last) / (self.room - last))) if self.room > last else None
 
     def factor(self, within):
         return self.factors.get(within, 1)
 
-    def allow(self, last_look=False):
+    def allow(self, last_look=False, light=False):
+        if light:
+            return min(self.room, self.spare) >= 1 and (last_look or self.light_factor is not None)
         return self.spare >= 1 + (0 if last_look else self.keep)
+
+    def spend(self, light=False):
+        self.spare -= 1
+        self.room -= light
 
 
 def table():

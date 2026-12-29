@@ -8,7 +8,7 @@ style as The Odds API's: `alternate_totals`, `player_points_alternate`, `player_
 
 Checked on one real answer per league (2026-12-26). The books write the same thing in different ways, so `_plain` puts them into one shape first:
 a scorer is Yes with a player, or just the player's name, or Over 0.5; a team can be "ATL Hawks", where `side` says which one it is; Bovada adds
-the team to a name, "Aaron Nesmith (IND)". Rungs carry no `point`. What can't be read becomes an issue.
+the team to a name, "Aaron Nesmith (IND)". Hockey and college basketball were checked the same way on 2026-12-29. Rungs carry no `point`. What can't be read becomes an issue.
 """
 import gzip
 import json
@@ -23,11 +23,12 @@ from . import common
 from .common import Error, Meta, when
 
 API = "https://api.prop-line.com/v1/sports/"
-SPORTS = {"nfl": "football_nfl", "nba": "basketball_nba"}
+SPORTS = {"nfl": "football_nfl", "nba": "basketball_nba", "nhl": "hockey_nhl", "ncaab": "basketball_ncaab"}
 NAME = "propline"
-_PERIOD = re.compile(r"_(q[1-4]|h[12])$")
+_PERIOD = re.compile(r"_(q[1-4]|h[12]|p[1-3])$")
 _RUNG = re.compile(r"(\d{1,3}(?:,\d{3})+|\d+)\+(?!\S)")
 _TEAM = re.compile(r"\s*\([A-Z]{2,4}\)$")
+_LAST_FIRST = re.compile(r"([^,]+), (?!(?:Jr|Sr|II|III|IV|V)\b)([^,]+)")
 _HALVES = ("SACK",)          # counted in halves, so "N+" isn't the same as over N-0.5
 
 
@@ -64,8 +65,10 @@ def _plain(key, known, m, o, home, away):
     name, who = str(o.get("name")), str(o.get("description") or "")
     if key in ("h2h", "spreads"):
         return {**o, "name": {"home": home, "away": away}.get(o.get("side"), name)}
-    if not key.startswith(("player_", "team_first_")):
+    if not key.startswith(("player_", "team_first_", "goalie_")):
         return o
+    if backwards := _LAST_FIRST.fullmatch(who):              # Fanatics writes college players "Hubbard, Josh"
+        who = f"{backwards[2]} {backwards[1]}"
     if who in ("Yes", "No"):                                 # Hard Rock's first basket names the player only in the row's title
         who = str(m.get("description") or "").partition(" - ")[0] if " - " in str(m.get("description")) else ""
     yes = key in registry.RUNGS or known and known[0] in registry.YES_ONLY
@@ -73,6 +76,8 @@ def _plain(key, known, m, o, home, away):
         name, who = "Yes", name
     elif known and known[0] in registry.YES_ONLY and o.get("point") == 0.5 and name in ("Over", "Under"):
         return {**o, "name": "Yes" if name == "Over" else "No", "description": _TEAM.sub("", who), "point": None}
+    elif known and known[0] == "AST" and not known[2] and name in ("Yes", "No") and o.get("point") is None:
+        return {**o, "name": "Over" if name == "Yes" else "Under", "description": _TEAM.sub("", who), "point": 0.5}    # BetRivers' hockey assists: at least one
     return {**o, "name": name, "description": _TEAM.sub("", who)}
 
 
