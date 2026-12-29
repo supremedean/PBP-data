@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910211","kickoff":"2026-12-30T00:00:00Z","as_of":"2026-12-29T17:51:44Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910211","kickoff":"2026-12-30T00:00:00Z","as_of":"2026-12-29T18:02:38Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["2490149","CJ McCollum","home","G","3PM",20,-0.0553,1.56,1.47,"Moderate",0.586],
 ["4278039","Nickeil Alexander-Walker","home","G","3PM",20,-0.0553,3.22,3.04,"High",1],
 ["4397020","Luguentz Dort","home","G","3PM",20,-0.0553,2.23,2.11,"High",1],
