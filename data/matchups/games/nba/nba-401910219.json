@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910219","kickoff":"2026-12-30T03:30:00Z","as_of":"2026-12-29T22:42:26Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910219","kickoff":"2026-12-30T03:30:00Z","as_of":"2026-12-29T22:53:39Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3945274","Luka Doncic","home","G","REB",10,-0.049,5.69,5.41,"High",0.851],
 ["4066457","Austin Reaves","home","G","REB",12,-0.0447,4.06,3.88,"High",1],
 ["4278580","Sandro Mamukelashvili","home","F","REB",14,-0.0422,3.04,2.91,"High",0.912],
