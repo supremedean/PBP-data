@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910211","kickoff":"2026-12-30T00:00:00Z","as_of":"2026-12-29T01:38:41Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910211","kickoff":"2026-12-30T00:00:00Z","as_of":"2026-12-29T01:49:59Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4278039","Nickeil Alexander-Walker","home","G","3PM",20,-0.0553,3.23,3.05,"High",1],
 ["4397020","Luguentz Dort","home","G","3PM",20,-0.0553,2.07,1.96,"High",1],
 ["4431680","Onyeka Okongwu","home","F","3PM",20,-0.0553,2.09,1.97,"High",1],
