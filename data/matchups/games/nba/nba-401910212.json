@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910212","kickoff":"2026-12-30T00:00:00Z","as_of":"2026-12-29T01:49:59Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910212","kickoff":"2026-12-30T00:00:00Z","as_of":"2026-12-29T02:00:37Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4432165","Jalen Suggs","away","G","REB",6,-0.0581,5.42,5.11,"High",1],
 ["4066320","Desmond Bane","away","G","REB",6,-0.0578,3.9,3.67,"High",1],
 ["4712849","Anthony Black","away","G","REB",7,-0.0577,5.09,4.8,"High",1],
