@@ -89,3 +89,17 @@ season,week,game,player,name,stat,book,side,line,chance,gain,moved,actual,won
 2027,10,nba-401910206,4277811,Collin Sexton,REB,bovada,under,2.5,0.6466,0.0777,1,1.0,1
 2027,10,nba-401910206,4433137,Ziaire Williams,PTS,bovada,under,8.5,0.596,0.0728,1,10.0,0
 2027,10,nba-401910206,4433137,Ziaire Williams,P+R,bovada,under,11.5,0.6129,0.1032,1,14.0,0
+2027,10,nba-401910207,3134908,Jakob Poeltl,AST,betrivers,over,1.5,0.5101,0.0304,0,4.0,1
+2027,10,nba-401910207,5144091,Jeremiah Fears,3PM,fanduel,over,1.5,0.3458,0.0374,0,0.0,0
+2027,10,nba-401910207,5061589,Yves Missi,REB,bovada,under,5.5,0.5814,0.0869,1,2.0,1
+2027,10,nba-401910207,5061589,Yves Missi,REB,draftkings,under,5.5,0.5814,0.0826,1,2.0,1
+2027,10,nba-401910207,5061589,Yves Missi,REB,fanatics,over,4.5,0.6185,0.0766,1,2.0,0
+2027,10,nba-401910207,5061589,Yves Missi,P+R,bovada,under,10.5,0.5619,0.0727,1,4.0,1
+2027,10,nba-401910207,5061589,Yves Missi,P+R,draftkings,under,10.5,0.5619,0.0636,1,4.0,1
+2027,10,nba-401910208,3078576,Derrick White,3PM,betmgm,over,2.5,0.4409,0.036,0,2.0,0
+2027,10,nba-401910208,3078576,Derrick White,PTS,betrivers,under,14.5,0.5061,0.0527,0,12.0,1
+2027,10,nba-401910208,3078576,Derrick White,PRA,betrivers,under,24.5,0.5596,0.0683,1,22.0,1
+2027,10,nba-401910208,4351852,Mitchell Robinson,PTS,betrivers,over,4.5,0.571,0.0998,1,10.0,1
+2027,10,nba-401910209,3907497,Dejounte Murray,3PM,fanduel,under,0.5,0.3654,0.0451,0,3.0,0
+2027,10,nba-401910209,3907497,Dejounte Murray,3PM,pinnacle,under,0.5,0.3654,0.0305,0,3.0,0
+2027,10,nba-401910209,3907497,Dejounte Murray,AST,betrivers,under,3.5,0.4849,0.0378,0,6.0,0
