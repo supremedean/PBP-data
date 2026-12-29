@@ -1,0 +1,7 @@
+{"schema":1,"league":"nba","game":"nba-401910216","espn":"401910216","season":2027,"week":11,"kickoff":"2026-12-30T01:00:00Z","columns":["player","name","stat","line","over","mean","books","same","apart","flags"],"flagged":[],
+"paired":{"sim_at":"2026-12-29T00:00:55Z","at":"2026-12-29T00:04:45Z","saved":"2026-12-29T00:07:22Z","shapes":"2026-12-26","yes":[["4397475","AJ Green",0.0833,1,null,"FIRST_BASKET"],["2991350","Alex Caruso",0.0833,1,null,"FIRST_BASKET"],["4222252","Isaiah Hartenstein",0.1053,1,null,"FIRST_BASKET"],["4683778","Jared McCain",0.1176,1,null,"FIRST_BASKET"],["5105623","Kel'el Ware",0.1429,1,null,"FIRST_BASKET"],["3133626","Kenrich Williams",0.1,1,null,"FIRST_BASKET"],["4591725","Ryan Rollins",0.1429,1,null,"FIRST_BASKET"],["4278073","Shai Gilgeous-Alexander",0.1667,1,null,"FIRST_BASKET"],["4395725","Tyler Herro",0.1538,1,null,"FIRST_BASKET"]],"rows":[
+
+]},
+"last":{"sim_at":"2026-12-29T00:00:55Z","at":"2026-12-29T00:04:45Z","saved":"2026-12-29T00:07:22Z","shapes":"2026-12-26","yes":[["4397475","AJ Green",0.0833,1,null,"FIRST_BASKET"],["2991350","Alex Caruso",0.0833,1,null,"FIRST_BASKET"],["4222252","Isaiah Hartenstein",0.1053,1,null,"FIRST_BASKET"],["4683778","Jared McCain",0.1176,1,null,"FIRST_BASKET"],["5105623","Kel'el Ware",0.1429,1,null,"FIRST_BASKET"],["3133626","Kenrich Williams",0.1,1,null,"FIRST_BASKET"],["4591725","Ryan Rollins",0.1429,1,null,"FIRST_BASKET"],["4278073","Shai Gilgeous-Alexander",0.1667,1,null,"FIRST_BASKET"],["4395725","Tyler Herro",0.1538,1,null,"FIRST_BASKET"]],"rows":[
+
+]}}
