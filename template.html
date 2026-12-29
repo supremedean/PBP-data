@@ -1630,6 +1630,12 @@ async function pfLoad(x) {
   }
   const [logs]=await Promise.all([loadPlayLogs(x.lg),["nba","nfl","nhl"].includes(x.lg)?loadHistory():null]);
   if(x!==pfActive)return;
+  if(isSchool(x.lg)&&x.clubs.length){
+    x.remaining=1; pfDraw(x);
+    await readBoxes(x.lg,finishedGames(x.lg,x.clubs[0],schoolGames(x)).map(r=>r.g.id),()=>x===pfActive);
+    if(x!==pfActive)return;
+    drawPlayerOverview(x);
+  }
   const queue=[];
   for (const g of [...x.games.values()].sort((a,b)=>Date.parse(b.startUtc)-Date.parse(a.startUtc))) {
     if (Date.parse(g.startUtc)>Date.now() && !g.local) continue;
@@ -3227,10 +3233,11 @@ const playerRoot=document.getElementById("playerView");
 document.getElementById("pfTabs").onclick=e=>{const t=e.target.closest("[data-ptab]")?.dataset.ptab;if(t){setPane(playerRoot,"data-ptab",t);window.scrollTo(0,0);if(t==="trend"&&pfActive)pfDraw(pfActive);}};
 const logColumns={nba:["MIN","PTS","REB","AST","3PM","STL","BLK","TOV"],pass:["CMP","ATT","PASSY","PASSTD","INT","RUSHY"],run:["RUSH","RUSHY","RUSHTD","REC","RECY"],catch:["REC","RECY","RECTD","RUSHY"],skate:["MIN","G","A","PTS","SOG","HIT","BLK"],goal:["MIN","SV","GA"]};
 const columnNames={...footballShort,REC:"Rec"};
-function savedLog(x){return x.clubs[0]?playerLog(x.lg,x.name,x.clubs[0]):[];}
+function schoolGames(x){return [...x.games.values()].sort((a,b)=>Date.parse(b.startUtc)-Date.parse(a.startUtc));}
+function savedLog(x){return !x.clubs[0]?[]:isSchool(x.lg)?schoolLog(x.lg,x.name,x.clubs[0],schoolGames(x)):playerLog(x.lg,x.name,x.clubs[0]);}
 function logKind(lg,log){
  const mean=k=>log.reduce((n,e)=>n+statOf(e.line,k),0)/log.length;
- if(lg==="nba")return "nba";
+ if(lg==="nba"||lg==="cbb")return "nba";
  if(lg==="nhl")return mean("SV")>3?"goal":"skate";
  return mean("ATT")>4?"pass":mean("RUSHY")>mean("RECY")?"run":"catch";
 }
@@ -3281,7 +3288,7 @@ function drawPlayerOverview(x){
  if(log.length){
   const kind=logKind(x.lg,log),cols=logColumns[kind],vs=next?log.filter(i=>i.opp===(next.home.abbr===club?next.away.abbr:next.home.abbr)):[],opp=next&&(next.home.abbr===club?next.away.abbr:next.home.abbr);
   const rows=[["Season",log],["Last 10",log.slice(0,10)],["Last 5",log.slice(0,5)],["Home",log.filter(i=>i.home)],["Away",log.filter(i=>!i.home)],...(vs.length?[["vs "+opp,vs]]:[])];
-  html+=`<section class="panel"><h2>Averages</h2><div class="scrollX"><table><thead><tr><th></th><th>GP</th>${cols.map(k=>`<th>${e(columnNames[k]||k)}</th>`).join("")}</tr></thead><tbody>${rows.map(([n,l])=>`<tr><th>${e(n)}</th><td>${l.length}</td>${cols.map(k=>`<td>${meanText(l,k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${(()=>{const gone=finishedGames(x.lg,club).filter(r=>!EMBEDDED_DATA.teamLines[r.g.id]).length;return gone?`<p class="quiet">${gone} earlier team ${gone===1?"game isn't":"games aren't"} saved yet, so these averages are partial.</p>`:"";})()}</section>`;
+  html+=`<section class="panel"><h2>Averages</h2><div class="scrollX"><table><thead><tr><th></th><th>GP</th>${cols.map(k=>`<th>${e(columnNames[k]||k)}</th>`).join("")}</tr></thead><tbody>${rows.map(([n,l])=>`<tr><th>${e(n)}</th><td>${l.length}</td>${cols.map(k=>`<td>${meanText(l,k)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${(()=>{const gone=finishedGames(x.lg,club,isSchool(x.lg)?schoolGames(x):undefined).filter(r=>!EMBEDDED_DATA.teamLines?.[r.g.id]&&!Object.keys(teamCache.get(String(r.g.id))?.box?.[club]||{}).length).length;return gone?`<p class="quiet">${gone} earlier team ${gone===1?"game isn't":"games aren't"} saved yet, so these averages are partial.</p>`:"";})()}</section>`;
   drawHistory(x,log,cols);
  }else pfEl("History").hidden=true;
  if(over.made!==html||!over.firstChild){over.made=html;over.innerHTML=html;}
@@ -3706,7 +3713,7 @@ async function previewGame(lg,g,restore=false){
  await loadHistory();if(preview!==x)return;
  // Fill in recent box scores that the saved data doesn't have yet.
  const need=[];
- for(const t of [g.away,g.home])for(const r of finishedGames(lg,t.abbr).slice(0,5))if(!EMBEDDED_DATA.teamLines?.[r.g.id]&&!teamCache.has(r.g.id)&&!need.includes(r.g.id))need.push(r.g.id);
+ for(const t of [g.away,g.home])for(const r of finishedGames(lg,t.abbr).slice(0,isSchool(lg)?undefined:5))if(!EMBEDDED_DATA.teamLines?.[r.g.id]&&!teamCache.has(r.g.id)&&!need.includes(r.g.id))need.push(r.g.id);
  drawPreview();
  const basket=lg==="nba"||lg==="cbb";
  const work=async()=>{while(need.length&&preview===x){const id=need.shift();try{const data=await get(id),box=teamLines(data,basket,lg),splits=rosterSplits(data,lg,box);if(basket)rosterMinutes(data,lg,box,splits);teamCache.set(id,{box,splits});}catch{}}};
@@ -4021,8 +4028,35 @@ function overChance(lg,stat,average,value,share,line){
  return over+under>0?over/(over+under):null;
 }
 const playerLogs=new Map();
+// College box scores aren't saved with the site, so a school's finished games are read from ESPN when its pages need them.
+const isSchool=lg=>lg==="cfb"||lg==="cbb";
+const boxReads=new Map();
+function readBox(lg,id){
+ if(teamCache.has(id)||EMBEDDED_DATA.teamLines?.[id])return Promise.resolve();
+ if(!boxReads.has(id))boxReads.set(id,(async()=>{
+  const res=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[lg][1]+"/summary?event="+encodeURIComponent(id),{signal:AbortSignal.timeout(10000)});
+  if(!res.ok)throw Error("Unavailable");
+  const data=await res.json(),basket=lg==="nba"||lg==="cbb",box=teamLines(data,basket,lg),splits=rosterSplits(data,lg,box);
+  if(basket)rosterMinutes(data,lg,box,splits);
+  teamCache.set(id,{box,splits});
+ })().catch(()=>{}).finally(()=>boxReads.delete(id)));
+ return boxReads.get(id);
+}
+async function readBoxes(lg,ids,wanted=()=>true){
+ const need=[...new Set(ids.map(String))];
+ const work=async()=>{while(need.length&&wanted())await readBox(lg,need.shift());};
+ await Promise.all([work(),work(),work(),work()]);
+}
+function schoolLog(lg,name,team,games){
+ const key=pfNormalize(name);
+ return finishedGames(lg,team,games).flatMap(({g,opp,home})=>{
+  const read=teamCache.get(String(g.id)),found=Object.keys(read?.box?.[team]||{}).find(n=>pfNormalize(n)===key);
+  return found?[{g,opp:opp.abbr,home,line:read.box[team][found],split:read.splits?.[team]?.[found]}]:[];
+ });
+}
 // Newest first. NFL names repeat across teams, so those stay with one club.
 function playerLog(lg,name,team){
+ if(isSchool(lg))return schoolLog(lg,name,team);
  if(!historyLoaded||!["nba","nfl","nhl"].includes(lg))return [];
  if(!playerLogs.has(lg)){
   const index=new Map();
