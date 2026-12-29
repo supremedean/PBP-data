@@ -25,9 +25,9 @@ def event(*markets, book="draftkings"):
     return {"id": 7, "commence_time": START, "home_team": "Home Team", "away_team": "Away Team", "bookmakers": [{"key": book, "markets": list(markets)}]}
 
 
-def read(*markets, asked=ASKED, book="draftkings"):
+def read(*markets, asked=ASKED, book="draftkings", league="nfl"):
     problems = []
-    look = parse(event(*markets, book=book), "nfl", asked, ["draftkings"], 100, problems)
+    look = parse(event(*markets, book=book), league, asked, ["draftkings"], 100, problems)
     return {(q.raw_market, q.side, q.line, q.player or q.team): q for q in look.quotes}, problems
 
 
@@ -70,7 +70,7 @@ def test_unavailable_outcomes_and_unknown_shapes():
 
 
 def test_names_and_groups():
-    assert raw_name("totals", "alternate", "h1", "Home Team") == "alternate_team_totals_h1" and raw_name("h2h", "main", "p1", None) is None
+    assert raw_name("totals", "alternate", "h1", "Home Team") == "alternate_team_totals_h1" and raw_name("h2h", "main", "p4", None) is None
     assert {source_key(n) for n in ("alternate_team_totals_q4", "player_points_milestone_q1", "totals_h1")} == {"totals", "player_points"}
     for league, names in registry.SOURCES["propline"].items():
         grouped = [n for g in registry.PROPLINE_GROUPS.values() for n in g[league]]
@@ -151,3 +151,48 @@ def test_a_rung_offered_twice_keeps_the_better_price():
     rung = lambda price: market("player_receptions", [outcome("5+ Receptions", price, description="A Man")], "milestone")
     look = parse(event(rung(-110), rung(105), rung(-105)), "nfl", ASKED, ["draftkings"], 100, problems)
     assert [q.price for q in look.quotes] == [105] and not problems
+
+
+def asked(league):
+    return [m for g in registry.PROPLINE_GROUPS.values() for m in g[league]]
+
+
+def test_hockey_shapes():
+    """Shapes from the real answer of 2026-12-29, with made-up names and prices."""
+    got, problems = read(
+        market("h2h", [{**outcome("HOM Team", -120), "side": "home"}], period="p1"),
+        market("totals", [outcome("Over", -105, 0.5)], "alternate", period="p3", team="Away Team"),
+        market("player_goals", [outcome("A Man (HO)", 150, description="A Man (HO)"), outcome("Yes", 160, description="B Man"), outcome("Over", 170, 0.5, "C Man")]),
+        market("player_goals", [outcome("D Man", 700, description="D Man")], period="p1"),
+        market("player_goals", [outcome("2+ Goals", 900, description="A Man")], "milestone"),
+        market("player_goals_2plus", [outcome("A Man", 950, description="A Man"), outcome("Yes", 960, description="B Man")], "milestone"),
+        market("player_points_1plus", [outcome("Yes", -140, description="A Man")], "milestone"),
+        market("player_points", [outcome("To Score 1+ Points", -145, description="A Man (HO)")], "milestone"),
+        market("player_first_goal", [outcome("A Man", 1200, description="A Man")]),
+        market("player_assists", [outcome("Yes", 130, description="A Man"), outcome("Over", 135, 0.5, "B Man")]),
+        market("goalie_saves", [outcome("Over", -110, 24.5, "G Man (HO)")]),
+        market("goalie_saves", [outcome("20+ Saves", -400, description="G Man")], "milestone"),
+        market("total_shots_on_goal", [outcome("Over", -115, 52.5, "Over"), outcome("Under", -105, 52.5, "")]),
+        asked=asked("nhl"), league="nhl")
+    assert not problems and {k: q.price for k, q in got.items()} == {
+        ("h2h_p1", "home", None, None): -120, ("alternate_team_totals_p3", "over", 0.5, "away"): -105,
+        ("player_goals", "yes", None, "A Man"): 150, ("player_goals", "yes", None, "B Man"): 160, ("player_goals", "yes", None, "C Man"): 170,
+        ("player_goals_p1", "yes", None, "D Man"): 700, ("player_goals_milestone", "over", 1.5, "A Man"): 900,
+        ("player_goals_2plus", "over", 1.5, "A Man"): 950, ("player_goals_2plus", "over", 1.5, "B Man"): 960,
+        ("player_points_1plus", "over", 0.5, "A Man"): -140, ("player_points_milestone", "over", 0.5, "A Man"): -145,
+        ("player_first_goal", "yes", None, "A Man"): 1200, ("player_assists", "over", 0.5, "A Man"): 130, ("player_assists", "over", 0.5, "B Man"): 135,
+        ("goalie_saves", "over", 24.5, "G Man"): -110, ("goalie_saves_milestone", "over", 19.5, "G Man"): -400,
+        ("total_shots_on_goal", "over", 52.5, None): -115, ("total_shots_on_goal", "under", 52.5, None): -105}
+    assert registry.lookup("propline", "nhl", "player_goals_2plus") == ("GOAL", "game", True) and registry.subject_kind("TOTAL_SOG") == "game"
+    assert registry.lookup("propline", "nhl", "player_points_3plus_p2") == ("PTS", "2P", True) and registry.lookup("propline", "nhl", "h2h_q1") is None
+
+
+def test_college_basketball_names_given_backwards():
+    got, problems = read(
+        market("player_points", [outcome("Over", -110, 12.5, "Grace, King"), outcome("Over", -120, 9.5, "Ty Man, Jr.")]),
+        market("player_points", [outcome("10+ Points", -200, description="Van Man, Thomas")], "milestone"),
+        asked=asked("ncaab"), league="ncaab")
+    assert not problems and {k[3] for k in got} == {"King Grace", "Ty Man, Jr.", "Thomas Van Man"}
+    assert registry.lookup("propline", "ncaab", "player_first_basket") is None and registry.lookup("propline", "ncaab", "spreads_h2") == ("SPREAD", "2H", False)
+    old, _ = read(market("player_assists", [outcome("Yes", 130, description="A Man")]), asked=asked("nba"), league="nba")
+    assert set(old) == {("player_assists", "yes", None, "A Man")}                        # only hockey's Yes is known to mean one or more

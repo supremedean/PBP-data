@@ -38,6 +38,7 @@ SITE_FILES = ("data/schedule.js", "data/core.js", "data/props.json")
 KEYS = {"propline": ("PROPLINE_API_KEY", "playbyplay-propline", PropLine), "the-odds-api": ("ODDS_API_KEY", "playbyplay-odds-api", TheOddsAPI)}
 FALLBACK_AFTER = 900        # how long the source must be failing before a named fallback is used
 IDLE = 3600                 # PropLine: how often to look for games when none are listed
+LIGHT_IDLE = 6 * 3600       # the same for a light league (schedule.LIGHT)
 LIVE_FOR = 4 * 3600         # how long after the start a game is still looked at, when `live` is set
 # Settings the collector reads beyond the preset's (schedule.load). A new config.json holds these, switched off.
 DEFAULTS = {"enabled": False, "notify": True, "min_free_gb": 5, "raw_days": 3, "volume": None, "site": None, "site_url": None,
@@ -426,21 +427,27 @@ class Collector:
         self.spent.discard(name)
         coming = {lg: [e for e in self.listed.get((name, lg), []) if e["start_at"] > now and now >= self.backoff.until((name, "game", e["ref"]), now)]
                   for lg in config["leagues"]}
-        budget = schedule.DayBudget(config, spare, now, {lg: [e["start_at"] for e in events] for lg, events in coming.items()})
+        known = {}
+        for r in self.db.execute("SELECT DISTINCT league, start_at FROM event WHERE start_at > ? AND start_at < ?", (now, now + 2 * schedule.DAY)):
+            known.setdefault(r["league"], []).append(r["start_at"])
+        budget = schedule.DayBudget(config, spare, now, {lg: [e["start_at"] for e in events] for lg, events in coming.items()}, known)
         self.factors = {str(w or 0): round(f, 2) for w, f in budget.factors.items()}
+        if any(schedule.light(config, lg) for lg in config["leagues"]):
+            self.factors["light"] = budget.light_factor and round(budget.light_factor, 2)
         refs = dict(self.db.execute("SELECT r.ref, r.id FROM event_ref r JOIN source s ON s.id = r.source_id WHERE s.key=?", (name,)).fetchall())
-        on = [g for g in config["groups"].values() if g.get("on", True)]
         for league, events in coming.items():
             if now < self.backoff.until((name, league, "odds"), now):
                 continue
             markets, at_listed = self.slate_markets(config, league), self.listed_at.get((name, league))
             due, final, start = False, False, float("inf")
-            if at_listed is None or not events and not 0 <= now - at_listed < IDLE:
+            light, on = schedule.light(config, league), schedule.groups_on(config, league).values()
+            factor = (lambda _: budget.light_factor or 1) if light else budget.factor
+            if at_listed is None or not events and not 0 <= now - at_listed < (LIGHT_IDLE if light else IDLE):
                 due = True
             for e in events:
                 last = last_good(self.db, refs.get(e["ref"]), markets, config["books"])
                 for group in on:
-                    at = schedule.next_due(last, e["start_at"], group, now, budget.factor)
+                    at = schedule.next_due(last, e["start_at"], group, now, factor)
                     if at is None:
                         continue
                     if at > now:
@@ -448,9 +455,9 @@ class Collector:
                         continue
                     due, start = True, min(start, e["start_at"])
                     final = final or bool(group.get("last")) and e["start_at"] - now <= schedule.LAST and (last is None or last < e["start_at"] - schedule.LAST)
-            if due and budget.allow(final):
-                budget.spare -= 1
-                out.append((start, (name, league, "odds"), lambda lg=league: self.buy_slate(adapter, lg)))
+            if due and budget.allow(final, light):
+                budget.spend(light)
+                out.append((float("inf") if light else start, (name, league, "odds"), lambda lg=league: self.buy_slate(adapter, lg)))
         return out, soonest
 
     def buy_lines(self, adapter, league, events):

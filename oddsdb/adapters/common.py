@@ -52,14 +52,14 @@ def quote(source, league, book, market, o, home, away, updated):
         if side and (key != "SPREAD" or line is not None):
             return make(side)
     else:
-        side = name.lower() if name in (("Over", "Under") if key in ("TOTAL", "TEAM_TOTAL") else ("Over", "Under", "Yes", "No")) else None
-        if side and key == "TOTAL" and line is not None:
+        side = name.lower() if name in (("Over", "Under") if key in (*registry.TOTALS, "TEAM_TOTAL") else ("Over", "Under", "Yes", "No")) else None
+        if side and key in registry.TOTALS and line is not None:
             return make(side)
         if side and key == "TEAM_TOTAL":
             team = "home" if who == home else "away" if who == away else None
             if team and line is not None:
                 return make(side, team=team)
-        elif side and key != "TOTAL":
+        elif side and key not in registry.TOTALS:
             return make(side, player=who)
     return None, f"outcome name={name!r} description={who!r} point={line!r}"
 

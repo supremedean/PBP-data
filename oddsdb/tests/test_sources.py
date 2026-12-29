@@ -6,7 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from oddsdb import collect, health, registry, schedule
+from oddsdb import collect, health, match, registry, schedule
+from oddsdb import db as odds
 from oddsdb.adapters.propline import PropLine
 from oddsdb.adapters.the_odds_api import TheOddsAPI
 
@@ -50,7 +51,7 @@ def world(tmp_path):
 def test_target_frequencies_fit_the_day():
     config = schedule.preset("propline")
     by = schedule.day_requests(config)
-    assert by == {"nfl": 287, "nba": 360}
+    assert by == {"nfl": 287, "nba": 360, "nhl": 25, "ncaab": 25}
     assert sum(by.values()) <= config["size"] - config["reserve"] and not config["enabled"]
 
 
@@ -173,3 +174,49 @@ def test_only_named_sources_keys_are_looked_for(tmp_path, monkeypatch, capsys):
     collect.main(["--once", "--home", str(home)], env=env)
     collect.main(["--once", "--home", str(home)], env={**env, "PROPLINE_API_KEY": PL_KEY})
     assert made == [["the-odds-api"], ["propline", "the-odds-api"]]
+
+
+def test_light_leagues_only_get_what_the_others_leave():
+    config, now = {**schedule.preset("propline"), "others": 0}, schedule.day_start(NOW)
+    main, extra = {"nfl": [now + 20 * 3600]}, {"nhl": [now + 23 * 3600], "ncaab": [now + 18 * 3600 + 1800]}
+    alone = schedule.DayBudget(config, 900, now, main)
+    need = 900 - alone.room
+    for spare in (900, need + 60, need + 20, need + 1, need, 10, 0):
+        budget, before = schedule.DayBudget(config, spare, now, {**main, **extra}), schedule.DayBudget(config, spare, now, main)
+        assert (budget.factors, budget.keep, budget.allow(), budget.allow(True)) == (before.factors, before.keep, before.allow(), before.allow(True))
+    at = lambda spare: schedule.DayBudget(config, spare, now, {**main, **extra})
+    assert at(900).light_factor == 1 and 1 < at(need + 20).light_factor <= schedule.MAX_STRETCH
+    unlisted = schedule.DayBudget(config, need + 60, now, extra, main)                 # our schedule knows the game, the source doesn't list it yet
+    assert unlisted.room == at(need + 60).room < schedule.DayBudget(config, need + 60, now, extra).room
+    few = at(need + 1)
+    assert few.light_factor is None and few.allow(True, light=True) and not few.allow(light=True)
+    few.spend(light=True)
+    assert not few.allow(True, light=True) and not at(need).allow(True, light=True)
+
+
+def test_hockey_and_college_games_are_saved_without_calling_for_a_match(world):
+    world.slate.games = {"p1": NOW + 9 * 3600}
+    c = world.make(leagues=["nhl"])
+    c.step()
+    run(c, world, 9 * 3600 - 60)
+    assert 9 <= len(world.slate.asked) <= 11 and NOW + 9 * 3600 - 600 <= world.slate.asked[-1] and c.factors["light"] == 1
+    assert rows(c, "SELECT count(*) FROM tick")[0][0] == 1 and rows(c, "SELECT event_id FROM event_ref") == [(None,)]
+    r = health.report(c.db, world.home, c.config, world.clock.t)
+    assert not r["stale"] and not r["unmatched_games"] and not rows(c, "SELECT 1 FROM issue WHERE kind='game'")
+
+
+def test_college_games_match_without_the_nickname(tmp_path):
+    db = odds.connect(tmp_path / "odds.db")
+    game = lambda espn, home, away, start=NOW: ("ncaab", espn, home, away, home[:3], away[:3], start, "STATUS_SCHEDULED")
+    m = match.Matcher(db, [game("1", "Arizona State Sun Devils", "Drake Bulldogs"), game("2", "Arizona Wildcats", "Duke Blue Devils"),
+                           game("3", "UMass Lowell River Hawks", "Massachusetts Minutemen")], {})
+    espn = lambda home, away, at=NOW: (i := m.event("ncaab", home, away, at)) and db.execute("SELECT espn_id FROM event WHERE id=?", (i,)).fetchone()[0]
+    assert espn("Arizona St.", "Drake") == "1" and espn("Arizona", "Duke Blue Devils") == "2" and espn("UMass Lowell", "UMass Minutemen") == "3"
+    assert espn("Drake", "Arizona St.") is None and espn("Arizona St.", "Drake", NOW + 86400) is None and espn("Arizona", "") is None
+    for short, full in (("Utah", "Utah State Aggies"), ("Texas", "Texas Tech Red Raiders"), ("Penn", "Pennsylvania Quakers"), ("Miami", "Miami (OH) RedHawks"),
+                        ("North Carolina", "North Carolina A&T Aggies"), ("Texas", "Texas A&M-San Antonio Jaguars"),
+                        ("Bryant", "Bryant & Stratton (OH) Bobcats"), ("Purdue", "Purdue Fort Wayne Mastodons")):
+        assert not match.same_college(short, full)
+    assert match.same_college("St. John's", "St. John's Red Storm") and match.same_college("American", "American University Eagles")
+    assert m.event("nhl", "Arizona St.", "Drake", NOW) is None
+    assert match.season_of("ncaab", NOW) == match.season_of("nhl", NOW) == match.season_of("nba", NOW)
