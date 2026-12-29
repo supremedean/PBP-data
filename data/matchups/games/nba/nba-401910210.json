@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910210","kickoff":"2026-12-29T03:30:00Z","as_of":"2026-12-29T00:16:42Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910210","kickoff":"2026-12-29T03:30:00Z","as_of":"2026-12-29T00:30:38Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3936299","Jamal Murray","home","G","PRA",13,-0.0485,34.54,32.87,"High",1],
 ["3112335","Nikola Jokic","home","C","PTS",14,-0.0476,23.29,22.18,"High",1],
 ["3138196","Cameron Johnson","home","F","PTS",14,-0.0476,13.45,12.81,"High",1],
@@ -26,7 +26,7 @@
 ["3936299","Jamal Murray","home","G","3PM",20,-0.0545,3.05,2.88,"High",1],
 ["4431767","Christian Braun","home","G","3PM",20,-0.0545,1.23,1.16,"High",1],
 ["4432181","Julian Strawther","home","G","3PM",20,-0.0545,1.77,1.67,"High",0.999],
-["4277848","Marvin Bagley III","home","F","PRA",20,-0.037,12.23,11.78,"High",0.954],
+["4277848","Marvin Bagley III","home","F","PRA",20,-0.037,12.23,11.78,"High",0.956],
 ["3032976","Rudy Gobert","away","C","BLK",28,-0.084,1.35,1.24,"High",1],
 ["3136196","Trey Lyles","away","F","BLK",28,-0.084,0.53,0.49,"High",1],
 ["4431671","Jaden McDaniels","away","F","BLK",28,-0.084,0.9,0.82,"High",1],
@@ -40,7 +40,7 @@
 ["4397002","Ayo Dosunmu","away","G","AST",68,0.0379,4.29,4.45,"High",1],
 ["4431671","Jaden McDaniels","away","F","AST",68,0.0379,3.65,3.79,"High",1],
 ["4432816","LaMelo Ball","away","G","AST",68,0.0379,7.39,7.67,"High",1],
-["4592979","Zyon Pullin","away","G","AST",68,0.0379,2.53,2.63,"High",0.993],
+["4592979","Zyon Pullin","away","G","AST",68,0.0379,2.53,2.63,"High",0.992],
 ["3936299","Jamal Murray","home","G","REB",34,-0.0164,4.39,4.32,"High",1],
 ["4432181","Julian Strawther","home","G","REB",36,-0.0137,3.38,3.33,"High",0.999],
 ["3112335","Nikola Jokic","home","C","REB",37,-0.0134,10.63,10.49,"High",1],
@@ -54,7 +54,7 @@
 ["4432816","LaMelo Ball","away","G","PTS",39,-0.0127,23.88,23.58,"High",1],
 ["2991139","Kris Dunn","home","G","REB",40,-0.0102,3.49,3.45,"High",1],
 ["3936099","Derrick Jones Jr.","home","F","REB",41,-0.0094,4.79,4.74,"High",1],
-["4277848","Marvin Bagley III","home","F","REB",44,-0.0063,3.91,3.89,"High",0.954],
+["4277848","Marvin Bagley III","home","F","REB",44,-0.0063,3.91,3.89,"High",0.956],
 ["3032976","Rudy Gobert","away","C","REB",54,0.0038,11.45,11.49,"High",1],
 ["4397002","Ayo Dosunmu","away","G","PRA",47,-0.0039,28.33,28.22,"High",1],
 ["4431671","Jaden McDaniels","away","F","PRA",47,-0.0034,27.89,27.79,"High",1],
@@ -65,6 +65,6 @@
 ["3934673","Donte DiVincenzo","away","G","PRA",49,-0.0015,16.59,16.56,"High",1],
 ["3032976","Rudy Gobert","away","C","PRA",49,-0.0013,26.95,26.92,"High",1],
 ["4432816","LaMelo Ball","away","G","REB",49,-0.0011,4.99,4.98,"High",1],
-["4592979","Zyon Pullin","away","G","PRA",49,-0.0011,12.18,12.17,"High",0.993],
+["4592979","Zyon Pullin","away","G","PRA",49,-0.0011,12.18,12.17,"High",0.992],
 ["4397002","Ayo Dosunmu","away","G","REB",49,-0.0008,4.38,4.38,"High",1]
 ]}
