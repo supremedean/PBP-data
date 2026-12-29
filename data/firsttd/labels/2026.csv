@@ -234,6 +234,7 @@ game_id,season,week,espn,unit,kind,direct,td_team,td_player_id,td_player_name,qt
 2026_16_LAC_MIA,2026,16,401873150,offense,rush,true,MIA,00-0040198,O.Gordon,2,10:34,1258,19,2026-12-27T18:49:26.193Z,,true,,agreed
 2026_16_LA_SEA,2026,16,401873143,offense,rush,true,LA,00-0039738,B.Corum,1,08:07,358,1,2026-12-26T01:25:37.557Z,,true,,agreed
 2026_16_NE_NYJ,2026,16,401873151,offense,pass,true,NYJ,00-0039451,I.Williams,1,07:28,380,22,2026-12-27T18:15:14.840Z,,true,,agreed
+2026_16_NYG_DET,2026,16,401873155,offense,pass,true,DET,00-0039139,J.Gibbs,2,11:23,1181,4,2026-12-29T02:01:40.197Z,,true,,agreed
 2026_16_SF_KC,2026,16,401873153,offense,pass,true,KC,00-0039067,R.Rice,3,09:17,2185,4,2026-12-27T23:00:27.900Z,,true,,agreed
 2026_16_TB_ATL,2026,16,401873146,offense,pass,true,TB,00-0040129,E.Egbuka,1,07:22,343,4,2026-12-27T18:12:19.857Z,,true,,agreed
 2026_16_TEN_LV,2026,16,401873152,offense,rush,true,LV,00-0040122,A.Jeanty,2,11:39,1089,7,2026-12-27T21:48:03Z,,true,,agreed
