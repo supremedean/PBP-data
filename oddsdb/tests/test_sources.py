@@ -186,6 +186,8 @@ def test_light_leagues_only_get_what_the_others_leave():
         assert (budget.factors, budget.keep, budget.allow(), budget.allow(True)) == (before.factors, before.keep, before.allow(), before.allow(True))
     at = lambda spare: schedule.DayBudget(config, spare, now, {**main, **extra})
     assert at(900).light_factor == 1 and 1 < at(need + 20).light_factor <= schedule.MAX_STRETCH
+    unlisted = schedule.DayBudget(config, need + 60, now, extra, main)                 # our schedule knows the game, the source doesn't list it yet
+    assert unlisted.room == at(need + 60).room < schedule.DayBudget(config, need + 60, now, extra).room
     few = at(need + 1)
     assert few.light_factor is None and few.allow(True, light=True) and not few.allow(light=True)
     few.spend(light=True)
@@ -211,5 +213,10 @@ def test_college_games_match_without_the_nickname(tmp_path):
     espn = lambda home, away, at=NOW: (i := m.event("ncaab", home, away, at)) and db.execute("SELECT espn_id FROM event WHERE id=?", (i,)).fetchone()[0]
     assert espn("Arizona St.", "Drake") == "1" and espn("Arizona", "Duke Blue Devils") == "2" and espn("UMass Lowell", "UMass Minutemen") == "3"
     assert espn("Drake", "Arizona St.") is None and espn("Arizona St.", "Drake", NOW + 86400) is None and espn("Arizona", "") is None
+    for short, full in (("Utah", "Utah State Aggies"), ("Texas", "Texas Tech Red Raiders"), ("Penn", "Pennsylvania Quakers"), ("Miami", "Miami (OH) RedHawks"),
+                        ("North Carolina", "North Carolina A&T Aggies"), ("Texas", "Texas A&M-San Antonio Jaguars"),
+                        ("Bryant", "Bryant & Stratton (OH) Bobcats"), ("Purdue", "Purdue Fort Wayne Mastodons")):
+        assert not match.same_college(short, full)
+    assert match.same_college("St. John's", "St. John's Red Storm") and match.same_college("American", "American University Eagles")
     assert m.event("nhl", "Arizona St.", "Drake", NOW) is None
     assert match.season_of("ncaab", NOW) == match.season_of("nhl", NOW) == match.season_of("nba", NOW)

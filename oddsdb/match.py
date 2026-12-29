@@ -23,6 +23,8 @@ ALIASES = {("nba", "Airious Bailey"): "Ace Bailey", ("nba", "Carlton Carrington"
            ("nfl", "Easton Mascarenas"): "Easton Mascarenas-Arnold", ("nfl", "Jeremiah Love"): "Jeremiyah Love", ("nfl", "Zonovan Knight"): "Bam Knight"}
 # What books put where a player's name goes: a defense, nobody at all, and a heading that PropLine passes on.
 NOT_A_PLAYER = re.compile(r"(D/ST| Defense)$|^No .*Touchdown Scorer$|^Add outcomes$")
+# Words that make the name before them another school. So does anything in brackets, as in Miami (OH).
+SCHOOL = {"", "international", "gulf", "atlantic", "fort", "panhandle", "union", "pine", "state", "st", "tech", "am", "at", "southern", "central", "northern", "eastern", "western", "christian", "valley", "upstate", "poly", "baptist"}
 SIM = "data/sim"                 # the simulator's NFL games, whose rosters are newer than core.js
 SIM_BEFORE, SIM_AFTER = 2 * 86400, 10 * 86400
 TEAMS = {"Los Angeles Clippers": "LA Clippers",  # a source's name to the site's; the rest are colleges
@@ -42,6 +44,13 @@ def first_last(name):
 def short(a, b):
     """Whether two (first, last) names differ only by a shorter first name of three letters or more."""
     return bool(a[0] and b[0]) and a[1] == b[1] and min(len(a[0]), len(b[0])) >= 3 and (a[0].startswith(b[0]) or b[0].startswith(a[0]))
+
+
+def same_college(short, full):
+    """Whether `full` is `short` and a nickname. Whole words only, and never another school that starts the same, as Arizona State does Arizona."""
+    a, b = ([re.sub("[^a-z]", "", unicodedata.normalize("NFKD", w).encode("ascii", "ignore").decode().lower()) for w in name.replace("-", " ").split()] for name in (short, full))
+    return bool(a) and len(a) <= len(b) and all(x == y or (x, y) == ("st", "state") for x, y in zip(a, b)) and (len(a) == len(b) or b[len(a)] not in SCHOOL and
+            not full.replace("-", " ").split()[len(a)].startswith("("))
 
 
 def season_of(league, start_at):
@@ -110,12 +119,14 @@ def site(root=ROOT):
 class Matcher:
     def __init__(self, db, games, players):
         """games and players as `site()` gives them."""
-        self.db, self.teams, self.events = db, {}, {}
+        self.db, self.teams, self.events, self.colleges = db, {}, {}, []
         for lg, espn, home, away, h, a, start, state in games:
             row = db.execute("INSERT INTO event(league, season, espn_id, home, away, start_at, status) VALUES(?,?,?,?,?,?,?) ON CONFLICT(league, espn_id) DO UPDATE SET start_at=excluded.start_at, status=excluded.status RETURNING id",
                              (lg, season_of(lg, start), espn, h, a, start, state.replace("STATUS_", "").lower())).fetchone()[0]
             self.events.setdefault((lg, normalize(home), normalize(away)), []).append((start, row))
             self.teams[row] = (h, a)
+            if lg == "ncaab":
+                self.colleges.append((start, row, home, away))
         self.names, self.parts = {}, {}
         for (lg, team), people in players.items():
             for espn, name in people:
@@ -128,9 +139,7 @@ class Matcher:
         if near or league != "ncaab":
             return min(near)[1] if near else None
         # A college often comes without its nickname, "Arizona St." for Arizona State Sun Devils. Both teams have to fit, and only one game.
-        h, a = normalize(home), normalize(away)
-        found = {e for (lg, x, y), games in self.events.items() if lg == league and h and a and x.startswith(h) and y.startswith(a)
-                 for s, e in games if abs(s - start_at) <= NEAR}
+        found = {e for s, e, h, a in self.colleges if abs(s - start_at) <= NEAR and same_college(home, h) and same_college(away, a)}
         return found.pop() if len(found) == 1 else None
 
     def _player(self, event_id, name):

@@ -60,7 +60,7 @@ def unavailable(outcome, market):
     return seen is not None and last is not None and seen < last
 
 
-def _plain(key, known, m, o, home, away):
+def _plain(league, key, known, m, o, home, away):
     """The outcome in the one shape common.quote reads."""
     name, who = str(o.get("name")), str(o.get("description") or "")
     if key in ("h2h", "spreads"):
@@ -76,7 +76,7 @@ def _plain(key, known, m, o, home, away):
         name, who = "Yes", name
     elif known and known[0] in registry.YES_ONLY and o.get("point") == 0.5 and name in ("Over", "Under"):
         return {**o, "name": "Yes" if name == "Over" else "No", "description": _TEAM.sub("", who), "point": None}
-    elif known and known[0] == "AST" and not known[2] and name in ("Yes", "No") and o.get("point") is None:
+    elif league == "nhl" and known and known[0] == "AST" and not known[2] and name in ("Yes", "No") and o.get("point") is None:
         return {**o, "name": "Over" if name == "Yes" else "Under", "description": _TEAM.sub("", who), "point": 0.5}    # BetRivers' hockey assists: at least one
     return {**o, "name": name, "description": _TEAM.sub("", who)}
 
@@ -120,7 +120,7 @@ def parse(event, league, asked, books, seen_at, problems):
                     continue
                 if known and known[0] == "TEAM_TOTAL":
                     o = {**o, "description": team}
-                o = _plain(key, known, m, o, look.home, look.away)
+                o = _plain(league, key, known, m, o, look.home, look.away)
                 read = _rung(key, known, line_type, o)
                 if read is None:
                     problems.append(f"{league} {raw} {book}: can't read the count from name={o.get('name')!r} point={o.get('point')!r}")

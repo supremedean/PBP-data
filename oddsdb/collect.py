@@ -427,7 +427,10 @@ class Collector:
         self.spent.discard(name)
         coming = {lg: [e for e in self.listed.get((name, lg), []) if e["start_at"] > now and now >= self.backoff.until((name, "game", e["ref"]), now)]
                   for lg in config["leagues"]}
-        budget = schedule.DayBudget(config, spare, now, {lg: [e["start_at"] for e in events] for lg, events in coming.items()})
+        known = {}
+        for r in self.db.execute("SELECT DISTINCT league, start_at FROM event WHERE start_at > ? AND start_at < ?", (now, now + 2 * schedule.DAY)):
+            known.setdefault(r["league"], []).append(r["start_at"])
+        budget = schedule.DayBudget(config, spare, now, {lg: [e["start_at"] for e in events] for lg, events in coming.items()}, known)
         self.factors = {str(w or 0): round(f, 2) for w, f in budget.factors.items()}
         if any(schedule.light(config, lg) for lg in config["leagues"]):
             self.factors["light"] = budget.light_factor and round(budget.light_factor, 2)

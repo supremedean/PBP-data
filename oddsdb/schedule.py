@@ -314,8 +314,8 @@ class DayBudget:
     Light leagues only get `room`: what is left once the others' plan and the site's updater are paid. When it is short their hourly looks are
     spread out (`light_factor`), then stop (None), and the last looks go on until the room is gone.
     """
-    def __init__(self, config, spare, now, starts):
-        """`starts` is {league: start times of the games listed}."""
+    def __init__(self, config, spare, now, starts, known=()):
+        """`starts` is {league: start times of the games listed}; `known` the same from our own schedule, in case some aren't listed yet."""
         self.spare, end = max(0, spare), day_start(now) + DAY
         groups = [g for g in config["groups"].values() if g.get("on", True)]
         extra, starts = [t for lg, t in starts.items() if light(config, lg)], {lg: t for lg, t in starts.items() if not light(config, lg)}
@@ -325,7 +325,8 @@ class DayBudget:
             for _, w in league_looks(groups, times, now, end):
                 planned[w] = planned.get(w, 0) + 1
         self.factors = stretch(planned, sum(planned.values()) - self.spare)
-        self.room = self.spare - sum(planned.values()) - config.get("others", 0) * (end - now) / DAY
+        full = {lg: [*starts.get(lg, ()), *dict(known).get(lg, ())] for lg in config["leagues"] if not light(config, lg)}
+        self.room = self.spare - sum(len(league_looks(groups, times, now, end)) for times in full.values()) - config.get("others", 0) * (end - now) / DAY
         count = lambda gap: sum(len(league_looks([{**LIGHT, "bands": [[None, gap]]}], times, now, end)) for times in extra) if groups else 0
         wanted, last = count(HOUR), count(2 * DAY)
         self.light_factor = 1 if self.room >= wanted else min(MAX_STRETCH, max(1, (wanted - last) / (self.room - last))) if self.room > last else None

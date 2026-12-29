@@ -92,7 +92,7 @@ One request brings every game of a league with every market group. At the target
 
 ### Light leagues: NHL and men's college basketball
 
-`light` leagues are read once an hour, plus once in the last ten minutes before each start, about 25 to 35 requests a day each. They only get what the NFL's and NBA's plan for the day and the site's own updater (`others`, 180 a day) leave. When that is short their hourly looks spread out, then stop, and last looks go on while anything is left. The NFL's and NBA's looks are the same with or without them. Played through with the real schedules, both leagues run in full on most days, get 8 and 15 looks on January 17, and none on January 3.
+`light` leagues are read once an hour, plus once in the last ten minutes before each start, about 25 to 35 requests a day each. They only get what the NFL's and NBA's plan for the day, with games our own schedule knows and PropLine has not listed yet, and the site's own updater (`others`, 180 a day) leave. When that is short their hourly looks spread out, then stop, and last looks go on while anything is left. The NFL's and NBA's looks are the same with or without them. Played through with the real schedules, both leagues run in full on most days, get 8 and 15 looks on January 17, and none on January 3.
 
 Games are matched to the site's, colleges also without their nickname. The site has no rosters for these leagues, so player names are kept as the books write them, wait for nobody, and can be matched later. Unmatched games there raise no alarm either. The market names were checked on a real answer of 2026-12-29.
 

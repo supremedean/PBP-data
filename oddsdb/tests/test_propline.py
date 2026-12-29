@@ -194,3 +194,5 @@ def test_college_basketball_names_given_backwards():
         asked=asked("ncaab"), league="ncaab")
     assert not problems and {k[3] for k in got} == {"King Grace", "Ty Man, Jr.", "Thomas Van Man"}
     assert registry.lookup("propline", "ncaab", "player_first_basket") is None and registry.lookup("propline", "ncaab", "spreads_h2") == ("SPREAD", "2H", False)
+    old, _ = read(market("player_assists", [outcome("Yes", 130, description="A Man")]), asked=asked("nba"), league="nba")
+    assert set(old) == {("player_assists", "yes", None, "A Man")}                        # only hockey's Yes is known to mean one or more
