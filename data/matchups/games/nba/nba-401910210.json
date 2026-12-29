@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910210","kickoff":"2026-12-29T03:30:00Z","as_of":"2026-12-28T23:52:40Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910210","kickoff":"2026-12-29T03:30:00Z","as_of":"2026-12-29T00:01:23Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3936299","Jamal Murray","home","G","PRA",13,-0.0485,34.54,32.87,"High",1],
 ["3112335","Nikola Jokic","home","C","PTS",14,-0.0476,23.29,22.18,"High",1],
 ["3138196","Cameron Johnson","home","F","PTS",14,-0.0476,13.45,12.81,"High",1],
