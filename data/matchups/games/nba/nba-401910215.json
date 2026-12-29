@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910215","kickoff":"2026-12-30T01:00:00Z","as_of":"2026-12-29T04:01:45Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910215","kickoff":"2026-12-30T01:00:00Z","as_of":"2026-12-29T14:00:33Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["2991070","Jerami Grant","home","F","BLK",3,-0.2341,0.56,0.43,"High",0.995],
 ["4432810","Isaiah Stewart","home","F","BLK",3,-0.2341,1.01,0.77,"High",0.987],
 ["4600663","Zach Edey","home","C","BLK",3,-0.2341,1.16,0.89,"High",1],
@@ -16,8 +16,9 @@
 ["4592479","Julian Champagnie","away","F","PRA",10,-0.0552,18.15,17.15,"High",1],
 ["4845367","Stephon Castle","away","G","PRA",10,-0.0551,29.85,28.21,"High",1],
 ["6440","Tobias Harris","away","F","PRA",10,-0.0548,19.65,18.57,"High",0.999],
-["5104157","Victor Wembanyama","away","F","PRA",10,-0.0541,45.26,42.81,"Moderate",0.544],
+["5104157","Victor Wembanyama","away","F","PRA",10,-0.0542,45.26,42.81,"Moderate",0.544],
 ["2991070","Jerami Grant","home","F","PRA",11,-0.0533,14.15,13.4,"High",0.995],
+["5061568","Carter Bryant","away","F","PRA",11,-0.052,12.42,11.77,"High",0.997],
 ["4395630","Devin Vassell","away","G","REB",11,-0.0478,3.83,3.65,"High",1],
 ["4592479","Julian Champagnie","away","F","REB",11,-0.0469,4.86,4.63,"High",1],
 ["5037871","Dylan Harper","away","G","REB",11,-0.0465,4.72,4.5,"High",1],
@@ -27,7 +28,6 @@
 ["5037871","Dylan Harper","away","G","PTS",12,-0.0528,19.06,18.05,"High",1],
 ["5104157","Victor Wembanyama","away","F","PTS",12,-0.0528,31.02,29.38,"Moderate",0.544],
 ["6440","Tobias Harris","away","F","PTS",12,-0.0528,12.85,12.17,"High",0.999],
-["5061568","Carter Bryant","away","F","PRA",12,-0.0518,12.42,11.78,"High",0.997],
 ["4433083","Cam Spencer","home","G","PRA",12,-0.0516,26.55,25.18,"High",1],
 ["4431785","Scotty Pippen Jr.","home","G","PRA",12,-0.0505,14.97,14.21,"High",0.989],
 ["6440","Tobias Harris","away","F","REB",12,-0.0459,4.74,4.52,"High",0.999],
@@ -45,7 +45,7 @@
 ["4903027","Cedric Coward","home","F","3PM",17,-0.0611,2.52,2.37,"High",1],
 ["5041935","Cameron Boozer","home","F","3PM",17,-0.0611,1.56,1.46,"High",0.999],
 ["5112087","Jaylen Wells","home","F","3PM",17,-0.0611,1.58,1.48,"High",1],
-["5061568","Carter Bryant","away","F","REB",17,-0.0368,3.47,3.34,"High",0.997],
+["5061568","Carter Bryant","away","F","REB",17,-0.0374,3.47,3.34,"High",0.997],
 ["3064560","Luke Kornet","away","C","BLK",80,0.1337,0.61,0.69,"High",0.986],
 ["4592479","Julian Champagnie","away","F","BLK",80,0.1337,0.54,0.61,"High",1],
 ["5104157","Victor Wembanyama","away","F","BLK",80,0.1337,3.17,3.59,"Moderate",0.544],
