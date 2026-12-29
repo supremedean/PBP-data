@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910215","kickoff":"2026-12-30T01:00:00Z","as_of":"2026-12-29T02:41:06Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910215","kickoff":"2026-12-30T01:00:00Z","as_of":"2026-12-29T03:08:27Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["2991070","Jerami Grant","home","F","BLK",3,-0.2341,0.56,0.43,"High",0.995],
 ["4432810","Isaiah Stewart","home","F","BLK",3,-0.2341,1.01,0.77,"High",0.987],
 ["4600663","Zach Edey","home","C","BLK",3,-0.2341,1.16,0.89,"High",1],
