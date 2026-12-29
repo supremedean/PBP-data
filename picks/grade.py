@@ -61,6 +61,10 @@ def nfl_truth(games):
     for g, who, stat, value in actuals(store, seasons).filter(c("game_id").is_in(list(ready))).select("game_id", "gsis_id", "stat", "value").iter_rows():
         stats[g][who, stat] = value
         played[g].add(who)
+    # No book has a line on targets, so the backtests leave them out, but the matchup lists rank them. Someone who played without one has 0.
+    targets = {(g, who): n for g, who, n in store.table("player_week").filter(c("game_id").is_in(list(ready))).select("game_id", "gsis_id", "targets").iter_rows()}
+    for g in ready:
+        stats[g] |= {(who, "TGT"): targets.get((g, who)) or 0 for who in played[g]}
     plays = pl.concat([nflverse.read("pbp", s, COLUMNS) for s in seasons]).filter(c("game_id").is_in(list(ready)))
     first = {r["game_id"]: r["td_player_id"] for r in first_touchdowns(plays).iter_rows(named=True)}
     espn = {g["espn"]: g["game"] for g in games}
