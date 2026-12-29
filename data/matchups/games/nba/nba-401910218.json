@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910218","kickoff":"2026-12-30T03:00:00Z","as_of":"2026-12-29T22:31:54Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910218","kickoff":"2026-12-30T03:00:00Z","as_of":"2026-12-29T22:42:26Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["5142620","Darius Acuff Jr.","home","G","REB",75,0.0273,3.49,3.59,"High",1],
 ["3064440","Zach LaVine","home","G","REB",75,0.027,3.5,3.59,"High",1],
 ["4065732","De'Andre Hunter","home","F","REB",74,0.0261,5.17,5.31,"High",1],
