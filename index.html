@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-71BZVZO0Ihjm6zUWDfSek57A3V4wczS4Q9P6dJvVp/M='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-LjVcCZ9pIsGnyRNsDb6sAKhCIqvehLTpaN0cnZ+CmHc='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
   <meta name="theme-color" content="#1b3036">
@@ -350,7 +350,6 @@ const state = {
   soccerLeague: "All",
   soccerSearch: "",
   soccerDate: null,
-  soccerDateLoading: false,
   cfbWeek: "Bowls",
   cfbConf: "All",
   cfbLoadingId: null,
@@ -1789,7 +1788,22 @@ function nearestGroup(groups,now=Date.now()){
 function soccerDefault(){
  const days={};
  for(const m of EMBEDDED_DATA.soccer||[])if(m.startUtc)(days[getEtIsoDate(m.startUtc)]??=[]).push(m);
- return nearestGroup(days)||getTodayEtIso();
+ return days[getTodayEtIso()]||soccerStale(getTodayEtIso())?getTodayEtIso():nearestGroup(days);
+}
+// Nothing adds soccer matches to the saved data, so every day from the last saved one is read from ESPN when it's shown.
+let soccerSaved=null;
+const soccerRead=new Map(),soccerListed=new Map(),soccerBusy=new Set();
+const isoShift=(iso,n)=>new Date(Date.parse(iso+"T12:00Z")+n*86400000).toISOString().slice(0,10);
+function soccerSavedUntil(){return soccerSaved??=(EMBEDDED_DATA.soccer||[]).reduce((last,m)=>{const d=getEtIsoDate(m.startUtc);return d>last?d:last;},"")||getTodayEtIso();}
+function soccerStale(date){return date>=soccerSavedUntil()||(EMBEDDED_DATA.soccer||[]).some(m=>getEtIsoDate(m.startUtc)===date&&!/FINAL|FULL_TIME|POSTPONED|CANCEL/.test(m.statusName));}
+// listOnly: just the matches and scores, without each one's goals (the home page shows no goals).
+function loadSoccerIfStale(date,listOnly=false){if(date&&soccerStale(date)&&Date.now()-((listOnly?soccerListed:soccerRead).get(date)||0)>300000)fetchSoccerDayFromEspn(date,listOnly);}
+// The days on the soccer strip: the saved ones, then each day since (three weeks at most) through three days ahead.
+function soccerDays(){
+ const days=new Set((EMBEDDED_DATA.soccer||[]).map(m=>getEtIsoDate(m.startUtc)).filter(Boolean)),today=getTodayEtIso(),saved=soccerSavedUntil(),from=isoShift(today,-21);
+ for(let d=saved>from?saved:from;d<=isoShift(today,3);d=isoShift(d,1))days.add(d);
+ if(/^\d{4}-\d\d-\d\d$/.test(state.soccerDate||""))days.add(state.soccerDate);
+ return [...days].sort();
 }
 function overtime(g,lg){
  const status=[g.statusText,g.statusName,g.note].join(" ").replaceAll("_"," ");
@@ -5570,7 +5584,7 @@ async function refreshCurrentScoreboardFromEspn() {
   } catch (e) { /* ignore transient offline error */ }
 }
 
-async function updateSoccerMatch(byId, code, label, ev) {
+async function updateSoccerMatch(byId, code, label, ev, listOnly = false) {
   const comp = (ev.competitions && ev.competitions[0]) || {};
   const st = (ev.status && ev.status.type) || {};
   let home = null, away = null;
@@ -5594,7 +5608,7 @@ async function updateSoccerMatch(byId, code, label, ev) {
     prev.statusName === st.name && prev.home.id === home.id && prev.away.id === away.id &&
     prev.home.score === home.score && prev.away.score === away.score;
   let summaryVerified = Boolean(unchanged);
-  if (!unchanged && st.name !== "STATUS_SCHEDULED" && st.name !== "STATUS_POSTPONED") {
+  if (!listOnly && !unchanged && st.name !== "STATUS_SCHEDULED" && st.name !== "STATUS_POSTPONED") {
     try {
       const sr = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/summary?event=${ev.id}`, { cache: "no-store" });
       if (sr.ok) {
@@ -5636,23 +5650,7 @@ async function updateSoccerMatch(byId, code, label, ev) {
 }
 
 async function refreshSoccerLiveFromEspn() {
-  const leagues = ALL_SOCCER_LEAGUES;
-  const d = new Date();
-  const ymd = d.getFullYear().toString() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
-  const existing = Array.isArray(EMBEDDED_DATA.soccer) ? EMBEDDED_DATA.soccer : [];
-  const byId = new Map(existing.map(m => [String(m.id), m]));
-  for (const [code, label] of leagues) {
-    try {
-      const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${ymd}`, { cache: "no-store" });
-      if (!r.ok) continue;
-      const sb = await r.json();
-      for (const ev of (sb.events || [])) {
-        if (!await updateSoccerMatch(byId, code, label, ev)) continue;
-      }
-    } catch (e) {}
-  }
-  EMBEDDED_DATA.soccer = Array.from(byId.values()).sort((a, b) => (b.startUtc || "").localeCompare(a.startUtc || ""));
-  if (state.league === "soccer") renderSoccer();
+  await fetchSoccerDayFromEspn(getTodayEtIso());
 }
 
 // Refresh the open live game without moving the reader's place.
@@ -5852,52 +5850,50 @@ function formatShortIsoDate(iso) {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", weekday: "short", timeZone: "UTC" }).format(dt);
 }
 
-async function fetchSoccerDayFromEspn(isoDate) {
-  const ymd = isoDate.replace(/-/g, "");
-  state.soccerDateLoading = true;
-  renderSoccer();
-  const leagues = ALL_SOCCER_LEAGUES;
-  const existing = Array.isArray(EMBEDDED_DATA.soccer) ? EMBEDDED_DATA.soccer : [];
-  const byId = new Map(existing.map(m => [String(m.id), m]));
-  let added = 0;
-  const sbResults = await Promise.all(leagues.map(async ([code, label]) => {
-    try {
-      const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${ymd}`, { cache: "no-store" });
-      if (!r.ok) return { code, label, events: [] };
-      const sb = await r.json();
-      return { code, label, events: sb.events || [] };
-    } catch (e) { return { code, label, events: [] }; }
-  }));
-  for (const { code, label, events } of sbResults) {
-    try {
-      const sb = { events };
-      for (const ev of (sb.events || [])) {
-        if (!await updateSoccerMatch(byId, code, label, ev)) continue;
-        added++;
-      }
-    } catch (e) {}
+async function fetchSoccerDayFromEspn(isoDate, listOnly = false) {
+  if (soccerBusy.has(isoDate)) return;
+  soccerSavedUntil();
+  soccerBusy.add(isoDate);
+  const redraw = () => {
+    if (state.view === "scoreboard" && state.league === "soccer") renderSoccer();
+    else if (state.view === "home") renderHome();
+  };
+  if (state.view === "scoreboard" && state.league === "soccer") renderSoccer();
+  try {
+    const ymd = isoDate.replace(/-/g, "");
+    const byId = new Map((EMBEDDED_DATA.soccer || []).map(m => [String(m.id), m])), read = new Set();
+    await Promise.all(ALL_SOCCER_LEAGUES.map(async ([code, label]) => {
+      try {
+        const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${ymd}`, { cache: "no-store", signal: AbortSignal.timeout(9000) });
+        if (!r.ok) return;
+        await Promise.all(((await r.json()).events || []).map(async ev => {
+          if (await updateSoccerMatch(byId, code, label, ev, listOnly)) read.add(String(ev.id));
+        }));
+      } catch (e) {}
+    }));
+    // Another day may have been read meanwhile, so only this day's matches are written back.
+    const all = new Map((EMBEDDED_DATA.soccer || []).map(m => [String(m.id), m]));
+    for (const id of read) all.set(id, byId.get(id));
+    EMBEDDED_DATA.soccer = Array.from(all.values()).sort((a, b) => (b.startUtc || "").localeCompare(a.startUtc || ""));
+  } finally {
+    soccerListed.set(isoDate, Date.now());
+    if (!listOnly) soccerRead.set(isoDate, Date.now());
+    soccerBusy.delete(isoDate);
+    redraw();
   }
-  EMBEDDED_DATA.soccer = Array.from(byId.values()).sort((a, b) => (b.startUtc || "").localeCompare(a.startUtc || ""));
-  if(added)state.soccerDate = isoDate;
-  state.soccerDateLoading = false;
-  replaceAppHistory();
-  renderSoccer();
-  if (!added) showToast(`No major-league matches found on ${formatShortIsoDate(isoDate)}`);
 }
 
 function renderSoccer() {
   const all = Array.isArray(EMBEDDED_DATA.soccer) ? EMBEDDED_DATA.soccer : [], e = escapeHtml;
   const pillsEl = document.getElementById("soccerLeaguePills"), contentEl = document.getElementById("soccerContent"), stripEl = document.getElementById("soccerDateStrip");
-  const allDates = [...new Set(all.map(m => getEtIsoDate(m.startUtc)).filter(Boolean))].sort();
-  if (!state.soccerDate || !allDates.includes(state.soccerDate)) {
-    state.soccerDate = allDates.length?(allDates.includes(soccerDefault())?soccerDefault():allDates[0]):"";
-  }
+  if (!state.soccerDate) state.soccerDate = soccerDefault() || getTodayEtIso();
+  const allDates = soccerDays();
   const selDate = state.soccerDate;
   document.getElementById("soccerDatePicker").value=selDate;
   document.getElementById("soccerHeading").textContent=selDate?"Soccer, "+formatShortIsoDate(selDate):"Soccer";
   _soccerPrev.disabled=allDates.indexOf(selDate)<=0;
   _soccerNext.disabled=allDates.indexOf(selDate)>=allDates.length-1;
-  stripEl.innerHTML = dayItems(allDates, d => all.filter(m => getEtIsoDate(m.startUtc) === d).length, d => `data-soccer-date="${d}"`).map((x, i) => `<button type="button" ${x.attr} aria-pressed="${allDates[i] === selDate}"${x.today ? ' data-today=""' : ""}><b>${x.top}</b><small>${x.sub}</small></button>`).join("");
+  stripEl.innerHTML = dayItems(allDates, d => all.filter(m => getEtIsoDate(m.startUtc) === d).length, d => `data-soccer-date="${d}"`).map((x, i) => `<button type="button" ${x.attr} aria-pressed="${allDates[i] === selDate}"${x.today ? ' data-today=""' : ""}><b>${x.top}</b><small>${x.sub.endsWith(", 0") && soccerStale(allDates[i]) && !soccerRead.has(allDates[i]) ? x.sub.slice(0, -3) : x.sub}</small></button>`).join("");
   stripEl.onclick = ev => { const d = ev.target.closest("[data-soccer-date]")?.dataset.soccerDate; if (d) { state.soccerDate = d; replaceAppHistory(); renderSoccer(); } };
   centerPill(stripEl.querySelector("[aria-pressed=true]"));
 
@@ -5908,7 +5904,8 @@ function renderSoccer() {
   pillsEl.onclick = ev => { const b = ev.target.closest("[data-soccer-lg]"); if (b) { state.soccerLeague = b.dataset.soccerLg; renderSoccer(); } };
 
   drawSoccerNews(all);
-  if (state.soccerDateLoading) {
+  loadSoccerIfStale(selDate);
+  if (soccerBusy.has(selDate) && !dayMatches.length) {
     contentEl.innerHTML = `<p class="empty" role="status">Loading goals and assists from ESPN for ${e(formatShortIsoDate(selDate))}…</p>`;
     return;
   }
@@ -5954,9 +5951,9 @@ if (_soccerNext) _soccerNext.addEventListener("click", () => shiftSoccerDate(1))
 if (_soccerPicker) _soccerPicker.addEventListener("change", (e) => {
   const val = e.target.value;
   if (!val) return;
-  if(!EMBEDDED_DATA.soccer.some(g=>getEtIsoDate(g.startUtc)===val)){fetchSoccerDayFromEspn(val);return}
   state.soccerDate = val;
   replaceAppHistory();
+  if(!soccerStale(val)&&!EMBEDDED_DATA.soccer.some(g=>getEtIsoDate(g.startUtc)===val)){fetchSoccerDayFromEspn(val);return}
   renderSoccer();
 });
 
@@ -6531,6 +6528,8 @@ function renderHome() {
   const nowIso = getEtIsoDate(new Date().toISOString());
   const [y, m, d] = nowIso.split("-").map(Number);
   const yestIso = new Date(Date.UTC(y, m - 1, d - 1, 12, 0, 0)).toISOString().slice(0, 10);
+  loadSoccerIfStale(nowIso, true);
+  loadSoccerIfStale(yestIso, true);
 
   const sub = document.getElementById("homeDateSubtitle");
 
