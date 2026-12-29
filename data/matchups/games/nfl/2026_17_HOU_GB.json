@@ -1,0 +1,22 @@
+{"schema":1,"league":"nfl","game":"2026_17_HOU_GB","kickoff":"2027-01-05T01:15:00Z","as_of":"2026-12-29T13:02:17Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0036264","Jordan Love","home","QB","CMP",20,-0.0403,21.47,20.6,"Moderate",0.95],
+["00-0038124","Christian Watson","home","WR","TGT",25,-0.0312,8.32,8.06,"Moderate",0.939],
+["00-0040583","Woody Marks","away","RB","TGT",30,-0.0255,3.62,3.53,"Moderate",0.941],
+["00-0039849","Marvin Harrison Jr.","away","WR","TGT",69,0.0236,5.05,5.17,"Moderate",0.938],
+["00-0038705","Emari Demercado","away","RB","RUSHY",67,0.0637,30.66,32.61,"High",0.86],
+["00-0038705","Emari Demercado","away","RB","RUSH",67,0.0315,7.62,7.86,"Low",0.86],
+["00-0036264","Jordan Love","home","QB","ATT",33,-0.0206,34.51,33.8,"Moderate",0.95],
+["00-0035700","Josh Jacobs","home","RB","RUSH",66,0.0301,17.46,17.99,"Low",0.943],
+["00-0040667","Matthew Golden","home","WR","TGT",34,-0.0198,7.97,7.82,"Moderate",0.94],
+["00-0038618","Xavier Hutchinson","away","WR","TGT",34,-0.0191,4.92,4.83,"Moderate",0.933],
+["00-0035700","Josh Jacobs","home","RB","RUSHY",64,0.0538,70.97,74.79,"High",0.943],
+["00-0040583","Woody Marks","away","RB","RUSHY",64,0.0528,60.45,63.64,"High",0.941],
+["00-0040583","Woody Marks","away","RB","RUSH",64,0.0264,15.2,15.6,"Low",0.941],
+["00-0040009","Savion Williams","home","WR","TGT",36,-0.0166,4.77,4.69,"Moderate",0.922],
+["00-0036554","Nico Collins","away","WR","TGT",38,-0.0149,7.44,7.33,"Moderate",0.951],
+["00-0035700","Josh Jacobs","home","RB","TGT",40,-0.0122,3.72,3.67,"Moderate",0.943],
+["00-0033858","Jonnu Smith","home","TE","TGT",43,-0.0084,4.0,3.97,"Moderate",0.909],
+["00-0034383","Dalton Schultz","away","TE","TGT",44,-0.0074,4.28,4.25,"Moderate",0.949],
+["00-0039163","C.J. Stroud","away","QB","ATT",45,-0.0058,33.24,33.05,"Moderate",0.95],
+["00-0039163","C.J. Stroud","away","QB","CMP",46,-0.0053,20.59,20.48,"Moderate",0.95]
+]}
