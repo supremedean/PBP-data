@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-jGkrufXD0/XJd8mRh8r4RewqLbaZd5xLyLMFOqlWZQM='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-71BZVZO0Ihjm6zUWDfSek57A3V4wczS4Q9P6dJvVp/M='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
   <meta name="theme-color" content="#1b3036">
@@ -1566,7 +1566,7 @@ async function pfGetSeason(x){
   if(!latest||!ids.size)return;
   const date=new Date(latest),year=date.getUTCFullYear()+(date.getUTCMonth()>=7?1:0);
   for(const id of ids){
-    if(x!==pfActive && x!==activeTeam)return;
+    if(x!==pfActive && x!==activeTeam && x.owner!==preview)return;
     const key=id+"/"+year;
     try{
       if(!pfSchoolSchedules.has(key)){
@@ -1850,7 +1850,10 @@ function startedGame(g){
  return Date.parse(g.startUtc)<=Date.now() && !/SCHEDULED|POSTPONED|CANCELED|CANCELLED/.test(g.statusName||"");
 }
 function recentTeamGames(lg,team){
- return pfSchedule(lg).filter(g=>startedGame(g)&&[g.away.abbr,g.home.abbr].includes(team)).sort((a,b)=>Date.parse(b.startUtc)-Date.parse(a.startUtc));
+ const mine=g=>[g.away.abbr,g.home.abbr].includes(team),games=pfSchedule(lg).filter(g=>startedGame(g)&&mine(g));
+ // The site's college basketball list only covers recent weeks, so add the season ESPN has already given us.
+ if(lg==="cbb"){const have=new Set(games.map(g=>String(g.id)));for(const list of pfSchoolSchedules.values())for(const g of list)if(g.statusName==="STATUS_FINAL"&&mine(g)&&!have.has(g.id)){have.add(g.id);games.push(g);}}
+ return games.sort((a,b)=>Date.parse(b.startUtc)-Date.parse(a.startUtc));
 }
 function teamChoices(key,limit){
  const results=[];
@@ -3712,6 +3715,8 @@ async function previewGame(lg,g,restore=false){
   x.injuries=report;x.reportRead=true;x.summary=data;
  }catch{x.failed=true;}
  await loadHistory();if(preview!==x)return;
+ if(lg==="cbb")await pfGetSeason({games:new Map([g,...recentTeamGames(lg,g.away.abbr),...recentTeamGames(lg,g.home.abbr)].map(t=>[String(t.id),t])),clubs:[g.away.abbr,g.home.abbr],controller:new AbortController(),owner:x});
+ if(preview!==x)return;
  // Fill in recent box scores that the saved data doesn't have yet.
  const need=[];
  for(const t of [g.away,g.home])for(const r of finishedGames(lg,t.abbr).slice(0,isSchool(lg)?undefined:5))if(!EMBEDDED_DATA.teamLines?.[r.g.id]&&!teamCache.has(r.g.id)&&!need.includes(r.g.id))need.push(r.g.id);
