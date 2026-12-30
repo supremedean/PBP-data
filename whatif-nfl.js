@@ -6,7 +6,7 @@
 //   roles(match, players)                    { id: { snaps, targets, carries } } after those choices, in percent
 //   play(match, { players, lines }, tell)    players: { id: { play: "in" | "out", snaps, targets, carries } }, lines: { spread, total }, spread as the home team's line
 const WhatifNfl = (() => {
-  const GAMES = 3000, AIM = 1200, ROUNDS = 3, BINS = 12, RESPONSE = .5;
+  const GAMES = 3000, AIM = 1200, ROUNDS = 3, BINS = 12, RESPONSE = .5, BACKUP = .15;
   const STATS = ["PASSY", "CMP", "ATT", "PASSTD", "INT", "RUSHY", "RUSH", "LONGRUSH", "RECY", "REC", "TGT", "LONGREC", "TD", "FGM", "KPTS"];
   const OF = { QB: ["PASSY", "CMP", "ATT", "PASSTD", "INT", "RUSHY", "RUSH", "LONGRUSH", "TD"], RB: ["RUSHY", "RUSH", "LONGRUSH", "RECY", "REC", "TGT", "LONGREC", "TD"], WR: ["RECY", "REC", "TGT", "LONGREC", "RUSHY", "RUSH", "TD"], TE: ["RECY", "REC", "TGT", "LONGREC", "TD"], K: ["FGM", "KPTS"] };
   // Shares of the throws and runs are of the team's, in games he plays.
@@ -37,6 +37,9 @@ const WhatifNfl = (() => {
 
   // A team's players after the choices: who sits, who surely plays, what that does to everyone else's work, and then what was typed in.
   function squad(team, choices = {}) {
+    // Picking a quarterback means he starts: whoever is ahead of him sits, unless he was picked too.
+    const line = team.players.filter(p => p.group === "QB"), picked = line.findLastIndex(p => choices[p.id]?.play === "in");
+    choices = { ...choices, ...Object.fromEntries(line.slice(0, Math.max(picked, 0)).filter(p => choices[p.id]?.play !== "in").map(p => [p.id, { play: "out" }])) };
     const of = p => choices[p.id] || {}, moves = team.players.map(p => team.moves[p.id]?.[of(p).play]).filter(Boolean);
     let players = team.players.map(p => {
       const play = of(p).play, active = play === "in" ? 1 : play === "out" ? 0 : p.active, move = [0, 1, 2].map(k => sum(moves.map(m => m[p.id]?.[k] || 0)));
@@ -82,7 +85,8 @@ const WhatifNfl = (() => {
     const file = await get("whatif-players.json");
     if (file.schema !== 1 || !file.teams[home] || !file.teams[away] || home === away) throw new Error("Pick two different teams.");
     const engine = await get(file.engine), match = { file, engine, home, away, neutral, as_of: file.as_of, teams: [home, away].map(team => ({ team })) }, now = roles(match);
-    for (const t of match.teams) t.players = file.teams[t.team].players.map(p => ({ id: p.id, name: p.name, pos: p.pos, chance: p.active, note: p.status || "", dials: now[p.id] }));
+    // A backup quarterback only plays when everyone ahead of him is out.
+    for (const t of match.teams) { let free = 1; t.players = file.teams[t.team].players.map(p => { const chance = p.group === "QB" ? free * p.active : p.active; if (p.group === "QB") free *= 1 - p.active; return { id: p.id, name: p.name, pos: p.pos, chance, note: p.status || "", dials: now[p.id] }; }); }
     return match;
   }
 
@@ -135,7 +139,8 @@ const WhatifNfl = (() => {
       people.forEach((p, j) => { if (p.group === "K" ? p.id : g.played[p.side][p.slot]) for (const k in seen[j]) seen[j][k].push(Math.round((box[j][k] || 0) * (p.factors?.[k] ?? 1))); });
     });
     const dials = Object.assign({}, ...squads.map(rolesOf)), mean = v => sum(v) / v.length, margin = score[0].map((h, i) => h - score[1][i]), total = score[0].map((h, i) => h + score[1][i]);
-    return { games: n, score, margin, total, win: mean(margin.map(m => m > 0 ? 1 : m === 0 ? .5 : 0)), players: people.flatMap((p, j) => { const got = Object.values(seen[j])[0].length; return got < n * .02 ? [] : [{ id: p.id, name: p.name, pos: p.pos, side: p.side, plays: got / n, stats: seen[j], dials: dials[p.id] || {} }]; }) };
+    // A line that was typed in is shown as typed, not as the last decimal of the games.
+    return { games: n, score, margin: given(lines.spread) ? -lines.spread : margin, total: given(lines.total) ? +lines.total : total, win: mean(margin.map(m => m > 0 ? 1 : m === 0 ? .5 : 0)), players: people.flatMap((p, j) => { const got = Object.values(seen[j])[0].length; return got < n * (p.group === "QB" ? BACKUP : .02) ? [] : [{ id: p.id, name: p.name, pos: p.pos, side: p.side, plays: got / n, stats: seen[j], dials: dials[p.id] || {} }]; }) };
   }
 
   return { league: "nfl", GAMES, STATS, DIALS, NOTE, teams, load, roles, play, shifts, squad, count };

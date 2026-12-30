@@ -55,10 +55,18 @@ test("a run counts each player's games", async () => {
 
 test("a typed game line is what the score comes out at", async () => {
   const g = await W.load(get, "H", "A"), own = await W.play(g), both = await W.play(g, { lines: { spread: -6.5, total: 50 } }), one = await W.play(g, { lines: { total: 50 } });
-  assert.ok(Math.abs(mean(both.margin) - 6.5) < .4 && Math.abs(mean(both.total) - 50) < .4); assert.ok(Math.abs(mean(one.margin) - mean(own.margin)) < .4);
+  const total = v => mean(v.score[0]) + mean(v.score[1]); assert.ok(Math.abs(mean(both.score[0]) - mean(both.score[1]) - 6.5) < .4 && Math.abs(total(both) - 50) < .4); assert.equal(both.margin, 6.5); assert.equal(both.total, 50); assert.ok(Math.abs(mean(one.margin) - mean(own.margin)) < .4);
 });
 
 test("a reader who leaves stops the games", async () => {
   await assert.rejects(W.play(await W.load(get, "H", "A"), {}, () => { throw new Error("left"); }), /left/);
   await assert.rejects(W.load(get, "H", "H"), /two different/);
+});
+
+test("a backup quarterback who is picked starts", async () => {
+  const t = { ...file.teams.H, players: [{ ...file.teams.H.players[0], id: "q1", group: "QB", pos: "QB", active: .9 }, { ...file.teams.H.players[0], id: "q2", group: "QB", pos: "QB", active: .8 }] };
+  const lead = c => W.squad(t, c).players.filter(p => p.active > 0).map(p => p.id);
+  assert.deepEqual(lead({ q2: { play: "in" } }), ["q2"]); assert.deepEqual(lead({ q1: { play: "in" } }), ["q1", "q2"]); assert.deepEqual(lead({ q1: { play: "in" }, q2: { play: "in" } }), ["q1", "q2"]);
+  const two = { ...file, engine: "week/engine.json", teams: { ...file.teams, H: t } }, m = await W.load(async p => p === "whatif-players.json" ? two : engine, "H", "A");
+  assert.ok(Math.abs(m.teams[0].players[1].chance - .08) < 1e-9);
 });
