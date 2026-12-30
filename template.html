@@ -4989,8 +4989,8 @@ function renderPhone(){
 // ---------- SECTIONS ----------
 // Four sections hold every page. The bar at the bottom of a phone and the one in the header are the same element.
 const SECTIONS={home:"games",scoreboard:"games",explorer:"games",preview:"games",player:"players",team:"games",tennis:"games",sim:"lines",research:"lines",firsttd:"lines",search:"players"};
-// The simulator's pages sit in three sections: its games under Simulator, its saved results in Record, its lists in Lines.
-const sectionNow=()=>{const top=state.view==="sim"&&typeof SimPage!=="undefined"&&SimPage.top();return top==="games"?"sim":top==="record"?"record":SECTIONS[state.view];};
+// The simulator's pages sit in three sections: its games and What if under Simulator, its saved results in Record, its lists in Lines.
+const sectionNow=()=>{const top=state.view==="sim"&&typeof SimPage!=="undefined"&&SimPage.top();return top==="games"||top==="whatif"?"sim":top==="record"?"record":SECTIONS[state.view];};
 const VIEWS={home:"homeView",scoreboard:"scoreboardView",explorer:"explorerView",preview:"previewView",player:"playerView",team:"teamView",tennis:"tennisView",sim:"simView",research:"researchView",firsttd:"firsttdView",search:"searchView"};
 const DETAIL=["explorer","preview","player","team"];
 const researchRoot=document.getElementById("researchView"),firsttdRoot=document.getElementById("firsttdView");

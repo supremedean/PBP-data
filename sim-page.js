@@ -506,7 +506,7 @@ const SimPage = (() => {
   }
   // The betting lists share a row of tabs. The games list and the track record have their own place in the site's tab bar.
   const onBoard = () => st.top === "plays" && !st.day;
-  const topBar = () => `<div class="smTop"><div>${["games", "record"].includes(st.top) ? "" : `<div class="smTabs main" role="group" aria-label="Lines">${[["plays", "Board"], ["openers", "Openers"], ["matchups", "Matchups"], ["lists", "Leaders"], ...(st.league === "nfl" || onBoard() || whatifFor("nba") ? [["whatif", "What if"]] : [])].map(([k, t]) => `<button type="button" data-top="${k}" ${(st.top === "plays" && !onBoard() ? "lists" : st.top) === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`}${onBoard() ? "" : `<div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.league === k}">${t}</button>`).join("")}</div>`}</div></div>`;
+  const topBar = () => `<div class="smTop"><div>${["games", "record", "whatif"].includes(st.top) ? "" : `<div class="smTabs main" role="group" aria-label="Lines">${[["plays", "Board"], ["openers", "Openers"], ["matchups", "Matchups"], ["lists", "Leaders"]].map(([k, t]) => `<button type="button" data-top="${k}" ${(st.top === "plays" && !onBoard() ? "lists" : st.top) === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`}${onBoard() ? "" : `<div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.top !== "whatif" && st.league === k}">${t}</button>`).join("")}${["games", "whatif"].includes(st.top) ? `<button type="button" data-top="whatif" aria-pressed="${st.top === "whatif"}">What if</button>` : ""}</div>`}</div></div>`;
   // The saved row of a game, also when it has left the main list.
   async function findRow(ix, id) {
     const here = ix.games.find(g => g.game === id), key = here ? null : Object.keys(ix.past || {}).find(k => ix.past[k].includes(id));
@@ -1541,8 +1541,9 @@ const SimPage = (() => {
     });
   }
   async function whatifHtml() {
-    if (whatifFor(st.league)) return `${titleHtml("What if", `Build your own openers for any ${st.league.toUpperCase()} game`)}<div data-whatif></div>`;
-    const top = titleHtml("What if", "Any two NFL teams, as they stand today");
+    const pick = whatifFor("nba") ? `<label class="smPick wiLeague">League <select data-wleague>${["nfl", "nba"].map(k => `<option value="${k}" ${k === st.league ? "selected" : ""}>${k.toUpperCase()}</option>`).join("")}</select></label>` : "";
+    if (whatifFor(st.league)) return `${titleHtml("What if", `Build your own openers for any ${st.league.toUpperCase()} game`)}${pick}<div data-whatif></div>`;
+    const top = titleHtml("What if", "Any two NFL teams, as they stand today") + pick;
     if (st.league !== "nfl") return `${top}<p class="smNote">This is NFL only for now.</p>`;
     let file;
     try { file = await get("whatif.json"); } catch { return `${top}<section class="smCard"><p class="smNote" role="status">The numbers aren't up yet. They come with a simulator run, so check back later.</p></section>`; }
@@ -1659,7 +1660,7 @@ const SimPage = (() => {
     if (!b) { const tr = e.target.closest("tr[data-open]"); if (tr && root.contains(tr)) go({ row: st.row === tr.dataset.open ? null : tr.dataset.open }, false); return; }
     if (!root.contains(b)) return;
     const d = b.dataset;
-    if (d.league) go({ league: d.league, wa: null, wh: null, wn: false, game: null, player: null, tab: "game", record: "all", prop: "all", day: null, slot: null, where: "all", team: "all", sure: "all", opn: 25 });
+    if (d.league) go({ ...(st.top === "whatif" ? { top: "games" } : {}), league: d.league, wa: null, wh: null, wn: false, game: null, player: null, tab: "game", record: "all", prop: "all", day: null, slot: null, where: "all", team: "all", sure: "all", opn: 25 });
     else if (d.slot || d.step) go({ slot: d.slot || d.step }, false);
     else if (d.hub) shared?.(d.hub);
     else if (d.top) go({ top: d.top, ...(d.top === "whatif" && !whatifFor(st.league) ? { league: "nfl" } : {}), game: null, player: null, tab: "game", day: null, at: 0, sim: 0 });
@@ -1701,6 +1702,7 @@ const SimPage = (() => {
     else if ("target" in d) go({ target: t.value }, false);
     else if ("record" in d) go({ record: t.value }, false);
     else if ("club" in d) go(d.club === "away" ? { wa: t.value, wh: t.value === st.wh ? st.wa : st.wh } : { wh: t.value, wa: t.value === st.wa ? st.wh : st.wa }, false);
+    else if ("wleague" in d) go({ league: t.value, wa: null, wh: null, wn: false });
     else if ("choose" in d) go({ [d.choose]: t.value }, false);
     else if ("speed" in d) { st.speed = +t.value; if (timer) run(); }
     else if (t.id === "smLine") { const v = parseFloat(t.value); go({ line: Number.isFinite(v) && v >= 0 ? Math.round(v * 2) / 2 : null }, false); }
