@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910220","kickoff":"2026-12-31T00:00:00Z","as_of":"2026-12-30T20:05:06Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910220","kickoff":"2026-12-31T00:00:00Z","as_of":"2026-12-30T20:36:23Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4278104","Michael Porter Jr.","away","F","AST",11,-0.093,2.18,1.98,"High",0.844],
 ["4395628","Zion Williamson","away","F","AST",11,-0.093,3.38,3.07,"High",1],
 ["4437244","Jalen Green","away","G","AST",11,-0.093,3.13,2.84,"High",1],
