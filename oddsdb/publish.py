@@ -13,6 +13,9 @@ usage.json at the top holds {"at", "left"}: the requests PropLine said are left 
 The game's own markets are in "game", with the same rows: TOTAL is book, line, over, under. SPREAD is book, the home team's line, home price,
 away price, and ML is book, null, home price, away price. A price nobody shows is null, and a game without props has empty "players".
 
+"links" is {book: its page for this game}. "slips" holds the same shape as the rows' places, {"players": {id: {stat: {book: [over, under]}}},
+"game": {stat: {book: [first, second]}}}, with links that put that pick on the book's bet slip (FanDuel and DraftKings).
+
 "more", when present, holds the extra books and pick apps in the same rows, apart from the rest; see feeds/CONTRACT.md.
 """
 import argparse
@@ -94,8 +97,9 @@ def _rows(found, books=registry.BOOKS):
 
 
 def _page(look, game, books):
-    """(game rows, player rows, books seen) for the books in `books`."""
+    """(game rows, player rows, books seen, bet slip links) for the books in `books`."""
     people, shown, props, lines = People(game["players"]), {p["id"]: set(p["stats"]) for p in game["players"]}, {}, {}
+    slips = {}
     for q in look.quotes:
         known = registry.lookup(look.source, look.league, q.raw_market)
         if not known or known[1] != "game" or known[2] or q.price is None or q.book not in books or q.side not in SIDES:
@@ -104,6 +108,8 @@ def _page(look, game, books):
         if known[0] in GAME:
             line = -q.line if q.side == "away" and q.line else q.line      # a spread is kept from the home team's side
             lines.setdefault((known[0], q.book), {}).setdefault(line, [None, None])[side] = q.price
+            if q.slip:
+                slips.setdefault((known[0], q.book, line), [None, None])[side] = q.slip
             continue
         if not q.player:
             continue
@@ -112,19 +118,36 @@ def _page(look, game, books):
             continue
         line = 0.5 if q.side in ("yes", "no") and known[0] == "TD" else q.line
         props.setdefault(((who, known[0]), q.book), {}).setdefault(line, [None, None])[side] = q.price
+        if q.slip:
+            slips.setdefault(((who, known[0]), q.book, line), [None, None])[side] = q.slip
     players = {}
     for (who, stat), found in _rows(props, books).items():
         players.setdefault(who, {})[stat] = found
     used = {book for _, book in (*props, *lines)}
-    return _rows(lines, books), players, {b: name for b, name in books.items() if b in used}
+    rows = _rows(lines, books)
+    taps = {"game": {}, "players": {}}                        # slip links for the very line each row shows
+    for stat, found in rows.items():
+        for book, line, *_ in found:
+            if (stat, book, line) in slips:
+                taps["game"].setdefault(stat, {})[book] = slips[stat, book, line]
+    for who, stats in players.items():
+        for stat, found in stats.items():
+            for book, line, *_ in found:
+                if ((who, stat), book, line) in slips:
+                    taps["players"].setdefault(who, {}).setdefault(stat, {})[book] = slips[(who, stat), book, line]
+    return rows, players, {b: name for b, name in books.items() if b in used}, taps
 
 
 def game_file(look, row, game):
     """What the site needs from one game's prices. The extra books and pick apps go under "more", apart from the rest."""
-    lines, players, books = _page(look, game, registry.BOOKS)
+    lines, players, books, slips = _page(look, game, registry.BOOKS)
     at = datetime.fromtimestamp(look.seen_at, timezone.utc)
     page = {"v": 1, "at": iso(at), "kickoff": row["kickoff"], "books": books, "game": lines, "players": players}
-    lines, players, books = _page(look, game, {**registry.MORE_BOOKS, **registry.PICK_APPS})
+    if links := {b: url for b, url in look.links.items() if b in books}:
+        page["links"] = links
+    if slips["game"] or slips["players"]:
+        page["slips"] = slips
+    lines, players, books, _ = _page(look, game, {**registry.MORE_BOOKS, **registry.PICK_APPS})
     for rows in (*lines.values(), *(r for stats in players.values() for r in stats.values())):
         for r in rows:
             if r[0] in registry.PICK_APPS and r[0] not in registry.PRICED_APPS:
@@ -158,7 +181,7 @@ def read(root, out, source, now, asked=None):
         if asked is not None:
             asked.append(league)
         try:
-            looks, meta = source.odds(league, markets, list(names))
+            looks, meta = source.odds(league, markets, list(names), **({"links": True} if source.name == "propline" else {}))
         except Error as e:
             left = e.meta.left if e.meta.left is not None else left
             fault = f"{league}: {e}"
