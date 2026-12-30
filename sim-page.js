@@ -500,7 +500,7 @@ const SimPage = (() => {
   }
   // The betting lists share a row of tabs. The games list and the track record have their own place in the site's tab bar.
   const onBoard = () => st.top === "plays" && !st.day;
-  const topBar = () => `<div class="smTop"><div>${["games", "record"].includes(st.top) ? "" : `<div class="smTabs main" role="group" aria-label="Lines">${[["plays", "Board"], ["openers", "Openers"], ["matchups", "Matchups"], ["lists", "Leaders"], ...(st.league === "nfl" || onBoard() ? [["whatif", "What if"]] : [])].map(([k, t]) => `<button type="button" data-top="${k}" ${(st.top === "plays" && !onBoard() ? "lists" : st.top) === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`}${onBoard() ? "" : `<div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.league === k}">${t}</button>`).join("")}</div>`}</div></div>`;
+  const topBar = () => `<div class="smTop"><div>${["games", "record"].includes(st.top) ? "" : `<div class="smTabs main" role="group" aria-label="Lines">${[["plays", "Board"], ["openers", "Openers"], ["matchups", "Matchups"], ["lists", "Leaders"], ...(st.league === "nfl" || onBoard() || whatifFor("nba") ? [["whatif", "What if"]] : [])].map(([k, t]) => `<button type="button" data-top="${k}" ${(st.top === "plays" && !onBoard() ? "lists" : st.top) === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`}${onBoard() ? "" : `<div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.league === k}">${t}</button>`).join("")}</div>`}</div></div>`;
   // The saved row of a game, also when it has left the main list.
   async function findRow(ix, id) {
     const here = ix.games.find(g => g.game === id), key = here ? null : Object.keys(ix.past || {}).find(k => ix.past[k].includes(id));
@@ -1516,7 +1516,26 @@ const SimPage = (() => {
     const t = 1 / (1 + .3275911 * Math.abs(z)), erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-z * z);
     return { home: x, away: y, margin: Math.sign(x - y) * Math.round(Math.abs(x - y) * 2) / 2, total: Math.round((x + y) * 2) / 2, win: (1 + (z < 0 ? -erf : erf)) / 2 };
   }
+  // The page where players can be ruled in or out (whatif-page.js), for a league whose own script is loaded.
+  const whatifFor = league => typeof WhatifPage === "undefined" ? null : league === "nba" ? typeof WhatifNba === "undefined" ? null : WhatifNba : null;
+  function mountWhatif(el) {
+    const league = st.league, code = abbr => league === "nfl" ? ({ LAR: "LA", WSH: "WAS" })[abbr] || abbr : abbr;
+    // The games still to come, with each team's days of rest and the line on the site's schedule.
+    const games = () => {
+      const all = schedule(league), last = (abbr, at) => Math.max(...all.filter(g => [g.home.abbr, g.away.abbr].includes(abbr)).map(g => Date.parse(g.startUtc)).filter(t => t < at));
+      return all.filter(g => Date.parse(g.startUtc) > Date.now()).map(g => {
+        const start = Date.parse(g.startUtc), home = g.odds && typeof fmtSpreadPair === "function" ? fmtSpreadPair(g).home : null, total = Number(g.odds?.ou);
+        return { id: String(g.id), start, away: code(g.away.abbr), home: code(g.home.abbr), neutral: !!g.neutral, get rest() { return [g.home, g.away].map(t => Math.min(9, (start - last(t.abbr, start)) / 864e5)); },
+          book: { spread: home === "PK" ? 0 : home && home !== "—" ? Number(home) : null, total: total > 0 ? total : null } };
+      });
+    };
+    return WhatifPage.mount(el, {
+      engine: whatifFor(league), get, pair: [st.wa, st.wh], neutral: st.wn, games, fairPrice, pct, badge, small, when,
+      changed: (wa, wh, wn, first) => { const before = hash(); Object.assign(st, { wa, wh, wn }); if (!first && hash() !== before) changed?.(hash()); },
+    });
+  }
   async function whatifHtml() {
+    if (whatifFor(st.league)) return `${titleHtml("What if", `Build your own openers for any ${st.league.toUpperCase()} game`)}<div data-whatif></div>`;
     const top = titleHtml("What if", "Any two NFL teams, as they stand today");
     if (st.league !== "nfl") return `${top}<p class="smNote">This is NFL only for now.</p>`;
     let file;
@@ -1546,12 +1565,13 @@ const SimPage = (() => {
   // #sim, #sim/2026-wk17 (a week), #sim/plays, #sim/plays/2026-12-25 (a day), #sim/record, #sim/<game>/<tab> and #sim/<game>/player/<id>/<stat>
   // NBA pages have #sim/nba, #sim/nba/2026-12-26 (a day), #sim/nba/plays and #sim/nba/record. An NBA game's id starts with nba-, so its links look like the NFL's.
   function hash() { const e = encodeURIComponent, home = st.league === "nba" ? "#sim/nba" : "#sim"; return st.top === "lists" ? `${home}/${st.day ? "plays/" + st.day : "lists"}` : st.top === "openers" ? `${home}/openers${st.opv && st.opv !== "diff" ? "/" + st.opv : ""}` : st.top === "whatif" ? `${home}/whatif${st.wa && st.wh ? `/${st.wa}/${st.wh}${st.wn ? "/neutral" : ""}` : ""}` : st.top !== "games" ? `${home}/${st.top}${["plays", "matchups"].includes(st.top) && st.day ? "/" + st.day : ""}` : !st.game ? st.slot && st.slot !== nowSlot ? `${home}/${st.slot}` : home : st.player ? `#sim/${e(st.game)}/player/${e(st.player)}${st.stat ? "/" + st.stat : ""}` : `#sim/${e(st.game)}/${st.tab}`; }
+  const isClub = (league, c) => league === "nba" ? /^[A-Z]{2,4}$/.test(c || "") : !!NFL_CLUBS[c];
   function readHash(h) {
     const p = String(h || "").split("/").slice(1).map(v => { try { return decodeURIComponent(v); } catch { return ""; } });
     const league = /^nba(-|$)/.test(p[0] || "") ? "nba" : "nfl";
     if (p[0] === "nba") p.shift();
     if (p[0] === "record" || p[0] === "lists") return { league, top: p[0] };
-    if (p[0] === "whatif") return { league, top: p[0], wa: NFL_CLUBS[p[1]] ? p[1] : null, wh: NFL_CLUBS[p[2]] ? p[2] : null, wn: p[3] === "neutral" };
+    if (p[0] === "whatif") return { league, top: p[0], wa: isClub(league, p[1]) ? p[1] : null, wh: isClub(league, p[2]) ? p[2] : null, wn: p[3] === "neutral" };
     if (p[0] === "openers") return { league, top: p[0], opv: ["moves", "record"].includes(p[1]) ? p[1] : "diff" };
     if (p[0] === "plays") return { league, top: p[0], day: /^\d{4}-\d\d-\d\d$/.test(p[1] || "") ? p[1] : null };
     if (p[0] === "matchups") return { league, top: p[0], day: SLOT.test(p[1] || "") ? p[1] : null };
@@ -1607,6 +1627,8 @@ const SimPage = (() => {
     if (focus) root.querySelector(`[data-${focus[0]}="${CSS.escape(focus[1])}"]`)?.focus({ preventScroll: true });
     const edges = root.querySelector("[data-edges]");
     if (edges) globalThis.EdgesPage?.mount(edges, edges.dataset.edges, get);
+    const what = root.querySelector("[data-whatif]");
+    if (what) mountWhatif(what);
     say(root.querySelector("[data-say]")?.dataset.say);
     const slot = shown && root.querySelector("[data-news]");
     if (slot) news?.(slot, shown);
@@ -1631,10 +1653,10 @@ const SimPage = (() => {
     if (!b) { const tr = e.target.closest("tr[data-open]"); if (tr && root.contains(tr)) go({ row: st.row === tr.dataset.open ? null : tr.dataset.open }, false); return; }
     if (!root.contains(b)) return;
     const d = b.dataset;
-    if (d.league) go({ league: d.league, game: null, player: null, tab: "game", record: "all", prop: "all", day: null, slot: null, where: "all", team: "all", sure: "all", opn: 25 });
+    if (d.league) go({ league: d.league, wa: null, wh: null, wn: false, game: null, player: null, tab: "game", record: "all", prop: "all", day: null, slot: null, where: "all", team: "all", sure: "all", opn: 25 });
     else if (d.slot || d.step) go({ slot: d.slot || d.step }, false);
     else if (d.hub) shared?.(d.hub);
-    else if (d.top) go({ top: d.top, ...(d.top === "whatif" ? { league: "nfl" } : {}), game: null, player: null, tab: "game", day: null, at: 0, sim: 0 });
+    else if (d.top) go({ top: d.top, ...(d.top === "whatif" && !whatifFor(st.league) ? { league: "nfl" } : {}), game: null, player: null, tab: "game", day: null, at: 0, sim: 0 });
     else if (d.preset) go({ preset: d.preset, row: null, bn: 40 }, false);
     else if (d.bl) go({ bl: d.bl, league: d.bl === "nba" ? "nba" : "nfl", prop: "all", only: "all", row: null, bn: 40 }, false);
     else if (d.board) go({ bn: +d.board }, false);
@@ -1718,7 +1740,7 @@ const simRoot = typeof document !== "undefined" && document.getElementById("simV
 function simRenew() {
   const key = "simRenewed";
   try { if (Date.now() - Number(sessionStorage.getItem(key) || 0) < 6e5) return false; sessionStorage.setItem(key, String(Date.now())); } catch { return false; }
-  Promise.allSettled([location.pathname, "hold.js", "sim-page.js", "sim-page.css", "sim-engine.js", "nba-engine.js", "live-page.js", "live-sim.js", "firsttd-page.js"].map(f => fetch(f, { cache: "reload" }).then(r => r.arrayBuffer()))).then(() => location.reload());
+  Promise.allSettled([location.pathname, "hold.js", "sim-page.js", "sim-page.css", "sim-engine.js", "nba-engine.js", "whatif-nba.js", "whatif-page.js", "live-page.js", "live-sim.js", "firsttd-page.js"].map(f => fetch(f, { cache: "reload" }).then(r => r.arrayBuffer()))).then(() => location.reload());
   return true;
 }
 // Our saved openers and what the books did with them, on a branch of their own (openers/). Null when a file isn't there.

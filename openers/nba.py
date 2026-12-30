@@ -166,13 +166,7 @@ def build(games, coming, now):
     known, box = features.load(seasons)
     extra = feed.finished(now, set(known.filter(known["season"] == ingest.CURRENT)["game_id"].to_list()))
     state, _ = features.latest(seasons, extra)
-    ratings, rows = rating.Ratings(), {}
-    for r in box.iter_rows(named=True):
-        rows.setdefault((r["game_id"], r["team_id"]), []).append(r)
-    past = [(g, [(t, rows[g["game_id"], t]) for t in (g["home_id"], g["away_id"])]) for g in known.iter_rows(named=True)]
-    seen = {g["game_id"] for g, _ in past}
-    for g, sides in sorted(past + [x for x in extra if x[0]["game_id"] not in seen], key=lambda x: (x[0]["tip"], x[0]["game_id"])):
-        rating.follow(ratings, g, sides)
+    ratings = rating.past(known, box, extra)
     try:
         ingest.download([ingest.CURRENT], names=("pbp",))
         starts = first.current(ingest.CURRENT)
