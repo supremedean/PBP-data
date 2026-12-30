@@ -1,5 +1,5 @@
-{"schema":1,"lg":"cbb","updated":"2026-12-30T14:00:09.861Z",
-"sources":{"news":{"ok":true,"at":"2026-12-30T14:00:09.861Z","tried":"2026-12-30T14:00:09.861Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
+{"schema":1,"lg":"cbb","updated":"2026-12-30T14:30:37.521Z",
+"sources":{"news":{"ok":true,"at":"2026-12-30T14:30:37.521Z","tried":"2026-12-30T14:30:37.521Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
 "items":[
 {"tags":[],"teams":["UNCW","CAM"],"players":[],"game":"401905215","change":null,"id":"e50918681","kind":"news","title":"Campbell visits UNC Wilmington after Elliott's 20-point showing","at":"2026-12-30T09:45:53.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/ncb/preview?gameId=401905215"},"seen":"2026-12-30T09:55:13.634Z","breaking":false},
 {"tags":[],"teams":["SHSU","MOST"],"players":[],"game":"401905606","change":null,"id":"e50918680","kind":"news","title":"Dann leads Sam Houston against Missouri State after 23-point game","at":"2026-12-30T09:45:49.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/ncb/preview?gameId=401905606"},"seen":"2026-12-30T09:55:13.634Z","breaking":false},
