@@ -6,10 +6,10 @@
   const root = lg => "data/sim" + (lg === "nba" ? "-nba" : "");
   const files = new Map();
   // Kept a minute, so an open page picks up a report soon after it's written.
-  function read(path) {
+  function read(path, as = "json") {
     const hit = files.get(path);
     if (hit && Date.now() - hit.at < 60000) return hit.file;
-    const file = fetch(path, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null);
+    const file = fetch(path, { cache: "no-cache" }).then(r => r.ok ? r[as]() : null).catch(() => null);
     files.set(path, { at: Date.now(), file });
     return file;
   }
@@ -21,6 +21,17 @@
     return `${+day.slice(0, 4) + (+day.slice(5, 7) >= 8 ? 1 : 0)}-wk${String(week).padStart(2, "0")}`;
   }
   const rows = file => (file?.rows || []).map(r => Object.fromEntries(file.columns.map((c, i) => [c, r[i]])));
+  // The official results file (picks/grade.py). A stat ESPN corrects after the report was written is right there, and a later row
+  // for the same bet replaces an earlier one.
+  function official(csv, game) {
+    const table = String(csv || "").split(/\r?\n/).filter(Boolean).map(line => [...line.matchAll(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)].map(m => m[1].replace(/^"|"$/g, "").replace(/""/g, '"')));
+    const [head, ...body] = table, out = new Map();
+    for (const r of body) {
+      const x = Object.fromEntries(head.map((c, i) => [c, r[i]]));
+      if (x.game === game && x.result) out.set(x.id, { result: x.result, got: x.actual === "" ? null : +x.actual });
+    }
+    return out;
+  }
 
   // What a prop ended on: the report's number, or the box score's for sums it leaves out. Null when he didn't play.
   function actual(report, p) {
@@ -40,16 +51,17 @@
   }
 
   // Saved picks and report, as the two lists the card shows. Null when nothing was saved for the game.
-  function build(picks, report) {
+  function build(picks, report, graded = new Map()) {
     const all = rows(picks), chance = x => x.win / (x.win + x.lose);
     const bet = k => report?.bets.find(b => b.kind === k);
     const lines = ["spread", "total", "winner"].map(k => all.find(x => x.kind === k)).filter(Boolean)
-      .map(x => likelier(picks, { kind: x.kind, team: x.team, side: x.side, line: x.line, price: x.price, other: x.other, chance: chance(x), result: bet(x.kind)?.result || null }));
+      .map(x => likelier(picks, { kind: x.kind, team: x.team, side: x.side, line: x.line, price: x.price, other: x.other, chance: chance(x), result: graded.get(x.id || x.kind)?.result || bet(x.kind)?.result || null }));
+    const ending = x => graded.has(x.id) ? graded.get(x.id) : report ? { got: actual(report, x), result: settle(actual(report, x), x) } : { got: null, result: null };
     let top = all.filter(x => x.kind === "prop" && x.rank).sort((a, b) => a.rank - b.rank).slice(0, 10)
-      .map(x => ({ name: x.name, team: x.team, stat: x.stat, side: x.side, line: x.line, price: x.price, chance: x.sim, got: report ? actual(report, x) : null, result: report ? settle(actual(report, x), x) : null }));
+      .map(x => ({ name: x.name, team: x.team, stat: x.stat, side: x.side, line: x.line, price: x.price, chance: x.sim, ...ending(x) }));
     // Games from before the lists were saved have only the report's five.
     if (!top.length && report) top = report.leans.map(x => ({ name: x.name, team: report[x.team].abbr, stat: x.stat, side: x.side, line: x.line, price: x.price, chance: x.chance, got: x.actual, result: x.result }));
-    return lines.length || top.length ? { lines, top, done: !!report } : null;
+    return lines.length || top.length ? { lines, top, done: !!report || graded.size > 0 } : null;
   }
 
   async function load(lg, espn) {
@@ -58,8 +70,9 @@
     const report = done ? await read(root(lg) + "/" + done.file) : null;
     const game = report ? report : find(await read(root(lg) + "/index.json"));
     if (!game) return null;
-    const picks = await read(`data/picks/${lg}/${folder(lg, game.game, game.kickoff)}/${game.game}.json`);
-    return picks ? build(picks, report) : null;
+    const where = folder(lg, game.game, game.kickoff), picks = await read(`data/picks/${lg}/${where}/${game.game}.json`);
+    if (!picks) return null;
+    return build(picks, report, report ? official(await read(`data/picks/${lg}/results/${where}.csv`, "text"), game.game) : new Map());
   }
 
   const e = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -90,6 +103,6 @@
       <p class="pvNote">The percent is our simulation's chance. Props are ranked by how far it is from the book's line, and these leans haven't been shown to make money.</p>`;
   }
 
-  global.PicksCard = { load, build, html, summary, folder, settle, actual };
+  global.PicksCard = { load, build, official, html, summary, folder, settle, actual };
   if (typeof module !== "undefined") module.exports = global.PicksCard;
 })(typeof window !== "undefined" ? window : globalThis);

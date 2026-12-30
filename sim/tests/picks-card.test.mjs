@@ -38,3 +38,10 @@ test("a game line shows the side we made likelier", () => {
   const d = P.build({ columns: cols, home: "DET", away: "NYG", rows: [["winner", "NYG", "away", null, 277, -350, .29, .71]] }, { bets: [{ kind: "winner", result: "lost" }], leans: [], players: [], box: { home: [], away: [] } });
   assert.deepEqual([d.lines[0].team, d.lines[0].price, d.lines[0].result, Math.round(d.lines[0].chance * 100)], ["DET", -350, "won", 71]);
 });
+
+test("the official result replaces the report's, and the last row counts", () => {
+  const csv = 'game,id,kind,actual,result,note\ng,b,prop,9,lost,\ng,b,prop,10,won,"correction, late"\nother,a,prop,1,lost,\ng,spread,spread,3,won,\n';
+  const graded = P.official(csv, "g");
+  const d = P.build({ columns, home: "DEN", away: "WSH", rows: picks.rows }, report, graded);
+  assert.deepEqual([d.top[0].got, d.top[0].result, d.top[1].result, d.lines[0].result], [10, "won", "won", "won"]);
+});
