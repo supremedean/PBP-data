@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-WIJBh4p8cmSKfNZNVG89TR9TY43ZlxbJ4bF+iU6fcq4='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-8ZEKRgnqcVmgk22xWlwtxDq8pNHnmomJjRMYTvxOjRU='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
   <meta name="theme-color" content="#1b3036">
@@ -1193,7 +1193,9 @@ function pfPattern(name) {
   const words = name.trim().replace(/,?\s+(?:jr|sr|ii|iii|iv|v)\.?$/i,"").split(/\s+|\.\s*/).filter(Boolean);
   const quote = s => s.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g,"\\$&").replace(/['’]/g,"['’]?").replace(/-/g,"[- ]?");
   const full = words.map(quote).join("[. ]+");
-  const short = words.length>1 ? "|" + quote(words[0][0]) + (words[0].length>2?"(?:"+quote(words[0][1])+")?":"") + "(?:\\.\\s*|\\s+)" + (words.at(-2)==="St"?"St[. ]+":"") + quote(words.at(-1)) : "";
+  let surname = words.length-1;
+  while (surname>1 && /^(?:st|van|vander|von|de|del|der|den|la|le)$/i.test(words[surname-1])) surname--;
+  const short = words.length>1 ? "|" + quote(words[0][0]) + (words[0].length>2?"(?:"+quote(words[0][1])+")?":"") + "(?:\\.\\s*|\\s+)" + words.slice(surname).map(quote).join("[. ]+") : "";
   return new RegExp("(?<![\\p{L}\\d])(?:"+full+short+")(?![\\p{L}\\d])","iu");
 }
 function pfStop() {
@@ -1725,8 +1727,9 @@ function pfDraw(x) {
   }
   const log=pfEl("Log");
   const enabled=!!current && !!pfMarkets[x.lg];
-  pfEl("Stats").hidden=!enabled;pfEl("Totals").hidden=!enabled;
+  pfEl("Stats").hidden=!(enabled||saved&&pfMarkets[x.lg]);pfEl("Totals").hidden=!enabled;
   if (!current) {
+    if(saved&&pfMarkets[x.lg])pfPanel(x,hits);
     log.innerHTML='<div class="pf-line">'+(x.remaining?"Looking for recorded events…":"No matching events in checked logs. Try a full name, an initial and surname, or choose a team.")+'</div>';
     return;
   }
@@ -2498,7 +2501,7 @@ function pfPanel(x,hits,current){
       }
     }
   }
-  x.currentId=current.g.id;
+  x.currentId=current?.g.id;
   const order=pfRank(x,hits),select=pfEl("Market");
   if(x.order!==order.join()){
     const previous=select.value;
@@ -2506,10 +2509,11 @@ function pfPanel(x,hits,current){
     if(x.marketChosen)select.value=previous;
     x.order=order.join();
   }
-  const g=current.g,stat=pfAggregate(x,current);
-  pfEl("Game").textContent=g.away.abbr+" @ "+g.home.abbr+" · "+(Number.isFinite(Date.parse(g.startUtc))?fmtDateAuto.format(new Date(g.startUtc)):"Game")+(pfEl("Period").value==="all"?"":" · "+pfEl("Period").selectedOptions[0].textContent);
+  // The trend chart comes from saved box scores, so it is drawn even when no play names him (current is empty then).
+  const g=current?.g,stat=current?pfAggregate(x,current):null;
+  if(current){pfEl("Game").textContent=g.away.abbr+" @ "+g.home.abbr+" · "+(Number.isFinite(Date.parse(g.startUtc))?fmtDateAuto.format(new Date(g.startUtc)):"Game")+(pfEl("Period").value==="all"?"":" · "+pfEl("Period").selectedOptions[0].textContent);
   pfEl("Totals").innerHTML=["",...order].map(k=>[k,stat.totals[k]]).map(([k,v])=>
-    `<button data-stat="${k}" title="${k==="PRA"?"Points + Rebounds + Assists":pfMarkets[x.lg][k]||"All Plays"}" aria-pressed="${x.filter===k}">${pfMarkets[x.lg][k]||"All Plays"}<b>${k?(v??"—"):stat.events.length}</b></button>`).join("");
+    `<button data-stat="${k}" title="${k==="PRA"?"Points + Rebounds + Assists":pfMarkets[x.lg][k]||"All Plays"}" aria-pressed="${x.filter===k}">${pfMarkets[x.lg][k]||"All Plays"}<b>${k?(v??"—"):stat.events.length}</b></button>`).join("");}
   // Choose full-game appearances before applying a period or stat filter.
   const span=pfEl("Window").value,venue=pfEl("Venue").value;
   const savedHits=savedAppearances(x);
@@ -2520,9 +2524,9 @@ function pfPanel(x,hits,current){
   pfEl("Coverage").textContent=(incomplete?"Partial coverage · Some games are loading or unavailable. ":"")+
     (span==="season"?"All available completed appearances this season. ":"Prior completed games with a player mention. ")+"No events in the selected period count as zero. Halves exclude overtime. Full-game basketball totals use ESPN box scores when available. Splits and running totals come from plays and may differ after corrections.";
   if(savedHits)pfEl("Coverage").textContent="From saved box scores. "+(pfEl("Period").value==="all"?"Full games include overtime.":"Quarters and halves come from the play-by-play and exclude overtime.");
-  else if(x.lg==="nhl")pfEl("Coverage").textContent=(incomplete?"Partial coverage · ":"")+"Full Games use available box scores. Shootout attempts are excluded. Period stats use play records."+(current.unknownGA?" Goalie attribution unavailable for this game's goals.":"");
+  else if(x.lg==="nhl")pfEl("Coverage").textContent=(incomplete?"Partial coverage · ":"")+"Full Games use available box scores. Shootout attempts are excluded. Period stats use play records."+(current?.unknownGA?" Goalie attribution unavailable for this game's goals.":"");
   pfTrendDraw(x);
-  return stat.events.filter(e=>!x.filter||x.filter in e.delta);
+  return stat?stat.events.filter(e=>!x.filter||x.filter in e.delta):[];
 }
 pfEl("Venue").onchange=pfEl("Window").onchange=()=>pfDraw(pfActive);
 pfEl("Period").onchange=()=>pfDraw(pfActive);
