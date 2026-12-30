@@ -4,10 +4,10 @@ from datetime import date
 import openpyxl
 import pytest
 
-from oddsdb import db as odds
+from oddsdb import aside, db as odds
 from oddsdb import match as matching
 from oddsdb.quote import Look, Quote
-from sheets import files, rows, run, sync
+from sheets import files, pickem, rows, run, sync
 
 START = 1_800_000_000                    # 2027-01-15 3 AM Eastern
 T = START - 86_400
@@ -178,3 +178,44 @@ def test_weeks_start_on_tuesday_and_bets_read_naturally():
     assert run.week("2026-12-28") == "2026-12-22" and run.week("2026-12-29") == "2026-12-29"
     assert files.title("SPREAD", -2.5, "home", "DAL", "PHX") == "DAL -2.5" and files.title("ML", None, "away", "DAL", "PHX") == "PHX" and files.title("PTS", 20.5, "under", "", "") == "Under 20.5"
     assert files.edges("nba", [], date(2027, 1, 1))[:2] == b"PK"
+
+
+def test_our_openers_beside_the_pickem_lines(home, tmp_path):
+    path = home / "tracker/openers/nba/games/nba-1.json"
+    page = json.loads(path.read_text())
+    page["ours"]["props_at"] = "2027-01-13T00:00:00Z"
+    page["props"][0]["ladder"] = [[18.5, .6], [19.5, .5], [20.5, .4], [21.5, .3]]
+    page["props"].append(page["props"][0] | {"player": "11", "name": "Bo Back"})
+    put(path, page)
+    folder = aside.folder(home, "prizepicks", "nba")
+    put(folder / "other.jsonl", "{}")
+    up = lambda at, lines: aside.save(home, aside.Board("prizepicks", "nba", "g1", "Alpha Ants", "Beta Bees", START, lines), at)
+    assert up(T, {("PTS", "Ann Archer Jr."): 20.5, ("PTS", "Bo Back"): 40.5, ("TOV", "Ann Archer"): 2.5}) == 3
+    assert up(T + 60, {("PTS", "Ann Archer Jr."): 20.5, ("PTS", "Bo Back"): 40.5, ("TOV", "Ann Archer"): 2.5}) == 0
+    assert up(T + 120, {("PTS", "Ann Archer Jr."): 20, ("PTS", "Bo Back"): 40.5}) == 2 and up(T + 180, {}) == 0 and up(START, {("PTS", "Bo Back"): 1.5}) == 0
+    with open(folder / "g1.jsonl", "a") as f:
+        f.write('{"at": 1, "se')                       # the power went out here
+    assert up(T + 240, {("PTS", "Ann Archer Jr."): 19.5, ("PTS", "Bo Back"): 40.5}) == 1
+    settle(home)
+    game, found = one(home)
+    row = found["Ann Archer", "PTS"]
+    assert row["pickem"] == {"first": [T, 20.5], "last": [T + 240, 19.5], "up": True, "chance": .4, "before": True} and game["pickem_alone"] == 1
+    assert set(row["books"]) == {"draftkings", "fanduel"} and found["Bo Back", "PTS"]["pickem"]["chance"] is None
+    assert (pickem.side(row), pickem.result(row), pickem.moved(row)) == ("Less", "Won", "Yes")
+    made = {f.name: f for f in run.make(home, tmp_path / "sheets", START)}
+    book = openpyxl.load_workbook(made["NBA openers vs PrizePicks 2027-01.xlsx"])
+    assert book.sheetnames == ["Record", "Fri Jan 15"] and book.active.title == "Fri Jan 15"
+    line = dict(zip([c.value for c in book["Fri Jan 15"][1]], [c.value for c in book["Fri Jan 15"][2]]))
+    assert (line["Player"], line["Our line"], line["PrizePicks first line"], line["Ours minus theirs"], line["PrizePicks last line"], line["Result"]) == ("Ann Archer", 19.5, 20.5, -1, 19.5, "Won")
+    assert [c.value for c in book["Record"][4]] == ["2027-01-15", 2, 11, 2, 1, 0, 1, 1, None, 1] or [c.value for c in book["Record"][4]] == ["2027-01-15", 2, 11, 2, 1, 0, 1, 1, 0, 1]
+    for name, file in made.items():
+        if "PrizePicks" not in name:
+            text = file.read_text(encoding="utf-8-sig") if name.endswith("csv") else str([[c.value for c in r] for ws in openpyxl.load_workbook(file) for r in ws])
+            assert "PrizePicks" not in text and "40.5" not in text
+
+
+def test_pickem_results():
+    row = lambda first, last, chance, actual: {"actual": actual, "pickem": {"first": [1, first], "last": [2, last], "chance": chance}}
+    assert pickem.result(row(20, 20, .6, 20)) == "Push" and pickem.moved(row(20, 20, .6, 20)) is None
+    assert pickem.result(row(20.5, 19.5, .6, 21)) == "Won" and pickem.moved(row(20.5, 19.5, .6, 21)) == "No"
+    assert pickem.result(row(20.5, 21.5, .6, 20)) == "Lost" and pickem.result(row(20.5, 20.5, .6, None)) is None and pickem.result(row(20.5, 20.5, None, 3)) is None

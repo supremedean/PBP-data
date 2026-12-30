@@ -9,6 +9,7 @@ never go in this repo or on a public branch.
 |---|---|
 | `NBA sim edges 2026-12.xlsx`, `NFL sim edges 2026-12.xlsx` | The current simulator against the book, from `data/picks`. A tab for each day, biggest edge first, and a Record tab |
 | `NBA all props, week of 2026-12-22.xlsx`, same for NFL | One row per player prop, a tab for each day: our opener, every book's first and last price, the simulator, the price-only run, the result and profit. Game lines have tabs of their own. Weeks start on Tuesday |
+| `NBA openers vs PrizePicks 2026-12.xlsx` | Our NBA opening projections beside PrizePicks' standard lines, a tab for each day, the biggest differences first, and a Record tab. `pickem.py` makes it from the files of `oddsdb/aside.py`. Its lines are for this sheet alone: never the site, the repo or the other sheets' averages |
 | `csv/NBA all props 2026-12.csv` | The same prop and game line rows, a month to a file |
 
 - `sync.py` copies `data/picks` and the `openers` and `price-run` branches into DIR/tracker, only what changed. Nothing is ever deleted there: the

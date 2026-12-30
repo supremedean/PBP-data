@@ -15,6 +15,7 @@ class Meta:
     left: int | None = None
     problems: list = field(default_factory=list)   # what couldn't be understood, never dropped quietly
     raw: bytes = b""
+    aside: list = field(default_factory=list)      # aside.Board of the pick'em apps asked for along with the books
 
 
 class Error(Exception):

@@ -19,7 +19,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import replace
 
-from .. import registry
+from .. import aside as pickem, registry
 from . import common
 from .common import Error, Meta, when
 
@@ -167,6 +167,32 @@ def parse(event, league, asked, books, seen_at, problems):
     return look
 
 
+def boards(event, league, apps):
+    """Takes the pick'em apps out of an event object. Returns their main player lines, [aside.Board].
+
+    PrizePicks' easier and harder lines (goblin, demon) come as alternates and are left out; the main line is marked standard."""
+    theirs = [b for b in event.get("bookmakers") or [] if b.get("key") in apps]
+    if not theirs:
+        return []
+    event["bookmakers"] = [b for b in event["bookmakers"] if b.get("key") not in apps]
+    start, out = when(event.get("commence_time")), []
+    if start is None or not all(event.get(k) for k in ("id", "home_team", "away_team")):
+        return []
+    for b in theirs:
+        board = pickem.Board(b["key"], league, str(event["id"]), event["home_team"], event["away_team"], start)
+        for m in b.get("markets") or []:
+            known = registry.lookup(NAME, league, str(m.get("key")))
+            if not known or known[1] != "game" or known[2] or registry.subject_kind(known[0]) != "player" or m.get("period") or m.get("team"):
+                continue
+            for o in m.get("outcomes") or []:
+                who, line = _TEAM.sub("", str(o.get("description") or "")), o.get("point")
+                if (o.get("line_type") or m.get("line_type") or "main") != "main" or o.get("dfs_odds_type") not in (None, "standard") or unavailable(o, m) or not who or type(line) not in (int, float):
+                    continue
+                board.lines[known[0], who] = line
+        out.append(board)
+    return out
+
+
 def _best_rungs(quotes):
     """FanDuel lists some rungs in two places at two prices. Both can be bet, so the better one is kept."""
     best, out = {}, []
@@ -227,10 +253,10 @@ class PropLine:
             raise Error(failed[0], failed[1], failed[2], meta, failed[3])
         return data, meta
 
-    def odds(self, league, markets, books, links=False):
-        """([Look], Meta): every game the source lists, live ones included."""
+    def odds(self, league, markets, books, aside=(), links=False):
+        """([Look], Meta): every game the source lists, live ones included. Pick'em apps in `aside` come back in Meta.aside, never in a Look."""
         theirs = {ours: raw for raw, ours in registry.SOURCE_BOOKS[NAME].items()}
-        query = {"markets": ",".join(dict.fromkeys(map(source_key, markets))), "bookmakers": ",".join(theirs.get(b, b) for b in books)}
+        query = {"markets": ",".join(dict.fromkeys(map(source_key, markets))), "bookmakers": ",".join([*(theirs.get(b, b) for b in books), *aside])}
         if any(_PERIOD.search(m) for m in markets):
             query["period"] = "all"                          # every period including the full game; left out, the full game only
         if links:                                            # in the same request, on the free plan too
@@ -239,4 +265,9 @@ class PropLine:
         if not isinstance(data, list):
             raise Error("unexpected answer", meta=meta)
         at = int(self.clock())
+        for e in data if aside else ():
+            try:
+                meta.aside += boards(e, league, aside)
+            except Exception as why:                         # the sportsbooks in the same answer still count
+                meta.problems.append(f"{league} {'/'.join(aside)}: {type(why).__name__}")
         return [x for e in data if (x := parse(e, league, markets, books, at, meta.problems))], meta
