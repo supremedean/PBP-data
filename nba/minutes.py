@@ -34,14 +34,19 @@ def flat(info):
     return [[[row[c] for row in t] for t in whole] for c in range(5)]
 
 
-@cache
-def load(path=PATH):
+def unpack(path, facts):
+    """What a fitting script saved: every set of trees as arrays ready for `run`, other entries as they are."""
     with gzip.open(path, "rt") as f:
         d = json.load(f)
-    if tuple(d["facts"]) != FACTS:
+    if tuple(d["facts"]) != tuple(facts):
         raise ValueError(f"{path} was fitted on other facts")
     ready = lambda m: tuple(np.array(a, float if i in (1, 4) else np.int32) for i, a in enumerate(m))
-    return {k: (ready(d[k]), d["models"]) for k in ("usual", "lineup")} | {"depth": d["depth"]}
+    return d | {k: ready(m) for k, m in d.items() if k in d["trees"]}
+
+
+@cache
+def load(path=PATH):
+    return unpack(path, FACTS)
 
 
 def run(trees, x, depth):
@@ -57,6 +62,5 @@ def run(trees, x, depth):
 def usual(feats, named, trees=None):
     """Minutes for each player of one team before the 240 are shared out. `named`: this game's five are known."""
     trees = trees or load()
-    model, count = trees["lineup" if named else "usual"]
     x = np.array([[float(f[k]) for k in FACTS] + ([float(f["first"])] if named else []) for f in feats])
-    return run(model, x, trees["depth"]) / count
+    return run(trees["lineup" if named else "usual"], x, trees["depth"]) / trees["models"]
