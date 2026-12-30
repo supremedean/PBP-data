@@ -255,7 +255,8 @@ def share_row(p, partial):
 class Usage:
     """Fitted on finished games; describes the players of games still to come."""
 
-    def __init__(self, view, season, first_season=2020):
+    def __init__(self, view, season, first_season=2020, plays=None):
+        """plays: {gsis_id: chance to play} to put in place of ours for the games still to come, for "what if he sits"."""
         df = history(player_games(view, first_season))
         done = df["played_game"].to_numpy()
         # Before the inactive list is out, a status only makes playing more or less likely.
@@ -273,6 +274,9 @@ class Usage:
         named = df.select("game_id", "team").join(lists, on=["game_id", "team"], how="left", maintain_order="left")["named"].fill_null(False).to_numpy()
         known = (df["kickoff"].dt.epoch("s").to_numpy() - 90 * 60 <= view.at.timestamp()) & (done | named)
         df = df.with_columns(pl.Series("p_active", np.where(known, active.astype(float), chance)))
+        if plays:
+            asked = pl.col("gsis_id").replace_strict(plays, default=None, return_dtype=pl.Float64)
+            df = df.with_columns(pl.when(~pl.col("played_game")).then(asked).fill_null(pl.col("p_active")).alias("p_active"))
         df = crowd(df)
         self.everyone = df.select("gsis_id", "group").unique("gsis_id", keep="last", maintain_order=True)
         fit = df.filter(pl.col("played_game") & (pl.col("status") == "ACT"))
