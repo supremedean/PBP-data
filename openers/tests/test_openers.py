@@ -142,10 +142,10 @@ def test_a_game_from_opener_to_record(tmp_path):
     source.mkdir(parents=True)
     game = {"SPREAD": [["x", -2.5, -110, -110]], "TOTAL": [["x", 9, -110, -110]], "ML": [["x", None, 100, -120]]}
     (source / "1.json").write_text(json.dumps(prices(NOW - 60, [["x", 7.5, -110, -110]], game=game)))
-    assert run.once("nba", League, tmp_path / "prices", out, NOW) == 1
-    assert run.once("nba", League, tmp_path / "prices", out, NOW + 60) == 0
+    assert run.once("nba", League, tmp_path / "prices", out, NOW, root=tmp_path) == 1
+    assert run.once("nba", League, tmp_path / "prices", out, NOW + 60, root=tmp_path) == 0
     League.final = {("G", "", "SPREAD"): 5, ("G", "", "ML"): 5, ("G", "", "TOTAL"): 12}
-    assert run.once("nba", League, tmp_path / "prices", out, NOW + 34 * 3600) == 2          # the game, and its day's top list
+    assert run.once("nba", League, tmp_path / "prices", out, NOW + 34 * 3600, root=tmp_path) == 2          # the game, and its day's top list
     saved = json.loads((out / "nba/games/G.json").read_text())
     assert saved["props"][0]["result"] == "void" and saved["market"]["SPREAD"]["result"] == 5 and saved["graded"]
     rec = json.loads((out / "nba/record.json").read_text())
@@ -226,12 +226,12 @@ def test_trouble_with_results_costs_neither_new_lines_nor_the_look_at_the_books(
     source.mkdir(parents=True)
     (source / "1.json").write_text(json.dumps(prices(NOW - 60, [["x", 7.5, -110, -110]])))
     trouble = type("Trouble", (), {"make": League.make, "results": staticmethod(broken), "kickoffs": staticmethod(broken)})
-    assert run.once("nba", trouble, tmp_path / "prices", tmp_path / "out", NOW) == 1
+    assert run.once("nba", trouble, tmp_path / "prices", tmp_path / "out", NOW, root=tmp_path) == 1
     saved = json.loads((tmp_path / "out/nba/games/G.json").read_text())
     assert saved["ours"]["at"] == iso(NOW - 3600) and saved["props"][0]["open"][1] == 7.5
     trouble.make = staticmethod(broken)
     (source / "1.json").write_text(json.dumps(prices(NOW + 840, [["x", 7.5, -110, -110], ["y", 8.5, -110, -110]])))
-    assert run.once("nba", trouble, tmp_path / "prices", tmp_path / "out", NOW + 900) == 1
+    assert run.once("nba", trouble, tmp_path / "prices", tmp_path / "out", NOW + 900, root=tmp_path) == 1
 
 
 def test_a_bet_saved_without_an_edge_gets_one(tmp_path):
@@ -727,10 +727,10 @@ def test_a_rework_replaces_the_first_basket_too_and_undo_brings_it_back():
 def test_prices_from_another_source_join_the_same_rows(tmp_path):
     League.pages, League.final = [with_baskets(basket("7"))], {}
     module = type("More", (), {"make": League.make, "results": League.results, "first_prices": staticmethod(lambda pages: {p["game"]: {"draftkings": {"7": 850}} for p in pages})})
-    assert run.once("nba", module, tmp_path / "prices", tmp_path / "out", NOW) == 1
+    assert run.once("nba", module, tmp_path / "prices", tmp_path / "out", NOW, root=tmp_path) == 1
     saved = json.loads((tmp_path / "out/nba/games/G.json").read_text())
     assert saved["first"][0]["books"]["draftkings"]["open"][4] == 850 and saved["first"][0]["bet"][0] == "draftkings"
-    assert run.once("nba", module, tmp_path / "prices", tmp_path / "out", NOW + 600) == 0
+    assert run.once("nba", module, tmp_path / "prices", tmp_path / "out", NOW + 600, root=tmp_path) == 0
     assert json.loads((tmp_path / "out/nba/record.json").read_text())["first_basket"] is None
 
 
