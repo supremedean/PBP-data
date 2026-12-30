@@ -181,6 +181,19 @@ the league's last few hundred games (`State.assisted`; 0.627 is the level that i
 (2.2 standard errors), on the two halves of 2025-26 +0.06% (0.5) and −0.13% (1.2), PRA the same, and the Brier score of assists at DraftKings' close on 2026-27 better by 0.0023 (3.9). About 1.5% of the gap is left. Steals are 6 to 7% too
 high this season for another reason, and are left alone.
 
+**What he has done lately.** The rates trees now also see each man's last 5, 10, 20 and 60 games, and one more set of trees, fitted on points at those rates, moves both shooting percentages (`nba/params/points.json.gz`). Shot attempts
+alone (−1.3% squared error) hardly moved points, because a man who shoots more lately shoots a little worse; that version was dropped, and this one was written down with its marks before its replay. On top of everything above, trees fitted
+only on earlier seasons:
+
+| Season | Games | PRA CRPS | Points | Assists | Threes |
+|---|---|---|---|---|---|
+| 2024-25 (two seasons to fit on, run after the marks were met) | 1,236 | −0.25% (3.5) | −0.19% (2.5) | −0.02% (0.3) | −0.27% (3.1) |
+| 2025-26 | 1,231 | −0.21% (2.9) | −0.23% (2.9) | −0.29% (3.4) | −0.15% (1.8) |
+| 2026-27 | 466 | −0.25% (2.1) | −0.31% (2.4) | −0.18% (1.3) | −0.26% (1.8) |
+
+No type got worse by 2 standard errors. The Brier score at DraftKings' close on 2026-27 went from 0.2511 to 0.2507 (1.3), with starters known from 0.2500 to 0.2494 (2.0, this one against the version before the assists change); DraftKings has 0.2467.
+At DraftKings' openers, with nobody known to be out, 0.2491 to 0.2485 (2.9). Average misses on margins and totals are level.
+
 ## Known gaps
 
 - Steals are about 7% too high in 2026-27 (3% in 2025-26).

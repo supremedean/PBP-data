@@ -6,7 +6,7 @@
     python -m nba.features        # writes nba/cache/rows.parquet, the table the models are fitted on
 """
 import heapq
-from collections import defaultdict
+from collections import defaultdict, deque
 from datetime import timedelta
 
 import numpy as np
@@ -24,6 +24,7 @@ RATE = .5 ** (1 / 30)  # how much a player does per minute fades by half over 30
 SHOOTING = .5 ** (1 / 80)  # how well he shoots says more about him for longer
 NEW_SEASON, NEW_SHOOTING = .6, .8  # weight last season's evidence keeps on opening night
 TEAM = .5 ** (1 / 25)
+WINDOWS = (5, 10, 20, 60)  # his last games, for what he has been doing a minute lately
 ASSISTED = .5 ** (1 / 200)  # the league's share of assisted baskets, in games of the whole league
 PLAYOFFS = 3  # ESPN's season type; the play-in is 5
 
@@ -47,12 +48,18 @@ def load(seasons):
 
 
 class Player:
-    __slots__ = ("fast", "slow", "fw", "sw", "total", "season", "games", "sums", "tally", "shooting", "minutes", "started", "group", "team", "last")
+    __slots__ = ("fast", "slow", "fw", "sw", "total", "season", "games", "sums", "tally", "shooting", "minutes", "started", "group", "team", "last", "past")
 
     def __init__(self, grp):
         self.fast = self.slow = self.fw = self.sw = self.total = self.minutes = 0.
         self.games = self.season = 0
         self.sums, self.tally, self.shooting, self.started, self.group, self.team, self.last = np.zeros(len(STATS)), np.zeros(len(STATS)), np.zeros(6), 0., grp, None, None
+        self.past = deque(maxlen=WINDOWS[-1])  # minutes and box score of each of his last games, playoffs left out
+
+    def windows(self):
+        """Minutes and box score totals over his last 5, 10, 20 and 60 games."""
+        games = np.array(self.past).reshape(-1, len(STATS) + 1)
+        return [games[-w:].sum(0).tolist() for w in WINDOWS]
 
 
 class State:
@@ -119,6 +126,8 @@ class State:
                 p.slow, p.sw = p.slow * SLOW + m / length, p.sw * SLOW + 1
                 p.sums, p.minutes, p.tally = p.sums * RATE + v, p.minutes * RATE + m, p.tally + v
                 p.shooting = p.shooting * SHOOTING + v[:6]
+                if game.get("season_type") != PLAYOFFS:
+                    p.past.append((m, *v))
                 p.started = p.started * FAST + (1 - FAST) * bool(r["starter"])
                 p.total, p.games, p.team, p.last = p.total + m / length, p.games + 1, team, game["tip"]
                 total[:-1] += v
@@ -191,7 +200,8 @@ class State:
                 "gone_same": extra[g], "gone_other": extra.sum() - extra[g], "back_to_back": rest < 1.6, "playoffs": game.get("season_type") == PLAYOFFS,
                 "played": sum(r["player"] in x for x in lately) / max(1, len(lately)), "last_game": lately[-1].get(r["player"], 0.) if lately else 0.,
                 "five": sum(x.get(r["player"], 0.) for x in lately) / max(1, len(lately)),
-                "evidence": p.minutes if p else 0., "tally": (p.tally if p and p.season == game["season"] else np.zeros(len(STATS))).tolist(), "sums": (p.sums if p else np.zeros(len(STATS))).tolist(), "shooting": (p.shooting if p else np.zeros(6)).tolist(), "base": base[g].tolist(), **odds, **role,
+                "evidence": p.minutes if p else 0., "tally": (p.tally if p and p.season == game["season"] else np.zeros(len(STATS))).tolist(), "sums": (p.sums if p else np.zeros(len(STATS))).tolist(), "shooting": (p.shooting if p else np.zeros(6)).tolist(), "base": base[g].tolist(),
+                "windows": p.windows() if p else np.zeros((len(WINDOWS), len(STATS) + 1)).tolist(), **odds, **role,
             })
         self.lineup(team, here, out)
         return out
