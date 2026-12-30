@@ -279,8 +279,9 @@
 .opGrid .w,.opBkNote{display:none}
 @media(min-width:900px){
 #simView .smCard:has(.opGrid){max-width:none}.sim .opBkNote{display:block}.opGrid .n{display:none}.opGrid .w{display:block}
-.opGrid .opHead,.opGrid .opRow summary{grid-template-columns:minmax(170px,1.7fr) 84px 74px repeat(var(--n),minmax(0,1fr));gap:6px;align-items:center;text-align:center}
+.opGrid{min-width:calc(530px + var(--n)*58px)}
+.opGrid .opHead,.opGrid .opRow summary{grid-template-columns:minmax(170px,1.7fr) 88px 52px 82px 72px repeat(var(--n),minmax(52px,1fr));gap:6px;align-items:center;text-align:center}
 .opGrid .opHead>span:first-child,.opGrid .opName{text-align:left}.opGrid .opRow summary>span:not(.opName,.opWarn){text-align:center}
 .opGrid .opBk{padding:3px 0;border:2px solid transparent;border-radius:9px}.opGrid .opBk.best{border-color:var(--accent)}
-.opGrid .opBk b,.opGrid .opBk small{display:block;white-space:nowrap}
+.opGrid .opBk b,.opGrid .opBk small{display:block}.opGrid .opBk b{white-space:nowrap}
 }
