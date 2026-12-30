@@ -1,10 +1,10 @@
-// The "What if" page: pick an upcoming game or any two teams, say who plays, for how long and at what game line, and simulate it to get
+// The "Build a Line" page (#sim/whatif): pick an upcoming game or any two teams, say who plays, for how long and at what game line, and simulate it to get
 // lines of your own. The sums belong to each league's own script (whatif-nba.js). This file only asks for them and draws the answer.
 //
 // A league's script gives: league, GAMES (games in a run), STATS (keys of the player lines), NOTE (its limits, if any),
-//   DIALS: [{ key, label, unit, min, max, step }], the numbers a reader can set for each player, and
+//   DIALS: [{ key, label, unit, min, max, step, pos }], the numbers a reader can set for each player (or for these positions), and
 //   teams(get) -> { as_of, teams: { ABBR: { name, color } } }
-//   load(get, home, away, { neutral, rest: [home days, away days], start }) -> a match with teams: [home, away], each { players: [{ id, name, pos, chance, note }] }
+//   load(get, home, away, { neutral, rest: [home days, away days], start }) -> a match with teams: [home, away], each { players: [{ id, name, pos, chance, note, dials (expected, if known) }] }
 //   play(match, { players: { id: { play: "in" | "out", minutes: 36 } }, lines: { spread (home), total } }, progress) -> { margin (home), total, win (home, if it has its own),
 //     score: [home points of each game, away points], players: [{ id, name, side (0 home), plays (share of games), dials: { minutes: average },
 //     stats: { KEY: [one number for each game played] or { n, mean, spread (variance), line } }] }
@@ -46,12 +46,15 @@ const WhatifPage = (() => {
     return [...seen.values()].filter(r => r.before || r.after).sort((a, b) => b.swap - a.swap || Math.abs(b.change) - Math.abs(a.change) || top(b) - top(a));
   }
 
+  // A league may give the margin and total as one number or as one for each game.
+  const settle = run => { const one = v => Array.isArray(v) ? mean(v) : v; return { ...run, margin: one(run.margin), total: one(run.total) }; };
+
   // ---------- drawing ----------
   const kept = {};   // each league's choices, so leaving the page and coming back keeps them
   const DAY = 864e5;
   // options: engine, get(path), pair [away, home], neutral, games() (upcoming: { id, start, away, home, neutral, rest, book: { spread, total } }),
-  // changed(away, home, neutral, first), and the site's own fairPrice, pct, badge, small, when
-  async function mount(el, { engine, get, pair, neutral, games, changed, fairPrice, pct, badge, small, when }) {
+  // club(code) (the abbreviation, color and name the site uses), changed(away, home, neutral, first), and the site's own fairPrice, pct, badge, small, when
+  async function mount(el, { engine, get, pair, neutral, games, club: known, changed, fairPrice, pct, badge, small, when }) {
     const nba = engine.league === "nba", dials = engine.DIALS || [], store = `whatif-${engine.league}`;
     const s = kept[engine.league] ||= { want: read(), open: new Set(), stat: engine.STATS[0], runs: {} };
     let index, match = null, turn = 0, busy = null, problem = "", before = null, after = null, drawn = {}, whose = "";
@@ -63,7 +66,7 @@ const WhatifPage = (() => {
     el.innerHTML = `<p class="smNote" role="status">Loading the teams…</p>`;
     try { index = await engine.teams(get); } catch { if (alive()) el.innerHTML = `<section class="smCard"><p class="smNote" role="status">The numbers aren't up yet. They come with a simulator run, so check back later.</p></section>`; return; }
     if (!alive()) return;
-    const T = index.teams, codes = Object.keys(T).sort((a, b) => T[a].name.localeCompare(T[b].name)), list = games().filter(g => T[g.away] && T[g.home] && g.start > Date.now() && g.start < Date.now() + 9 * DAY).sort((a, b) => a.start - b.start).slice(0, 80);
+    const T = Object.fromEntries(Object.entries(index.teams).map(([c, t]) => { const k = known(c); return [c, { abbr: k.abbr || c, color: k.color || t.color, name: t.name || k.name || c }]; })), codes = Object.keys(T).sort((a, b) => T[a].name.localeCompare(T[b].name)), list = games().filter(g => T[g.away] && T[g.home] && g.start > Date.now() && g.start < Date.now() + 9 * DAY).sort((a, b) => a.start - b.start).slice(0, 80);
     const game = () => list.find(g => g.id === s.game), ok = p => p && T[p[0]] && T[p[1]] && p[0] !== p[1], choose = g => Object.assign(s, { game: g.id, away: g.away, home: g.home, neutral: !!g.neutral });
     // An address with two teams opens their next game, if they have one coming up.
     if (ok(pair)) { [s.away, s.home] = pair; const g = list.find(g => g.away === s.away && g.home === s.home && !!g.neutral === s.neutral); s.game = s.any ? null : g?.id ?? null; }
@@ -89,32 +92,32 @@ const WhatifPage = (() => {
     }
     const some = c => !!c.lines || !!Object.keys(c.players).length;
     const key = c => JSON.stringify([s.game, s.away, s.home, s.neutral, Object.keys(c.players).sort().map(k => [k, c.players[k]]), c.lines]);
-    const nick = c => T[c].short || T[c].name.split(" ").pop(), club = c => ({ abbr: c, color: T[c].color }), option = (v, text, on) => `<option value="${esc(v)}" ${on ? "selected" : ""}>${esc(text)}</option>`;
+    const nick = c => T[c].name.split(" ").pop(), club = c => T[c], option = (v, text, on) => `<option value="${esc(v)}" ${on ? "selected" : ""}>${esc(text)}</option>`;
     const half = v => Math.sign(v) * Math.round(Math.abs(v) * 2) / 2, spread = v => !half(v) ? "PK" : (half(v) > 0 ? "+" : "−") + Math.abs(half(v));
 
     // ---- the parts
     function setup() {
       const pick = (side, label, now) => `<label>${label}<select data-wi="${side}">${codes.map(c => option(c, T[c].name, c === now)).join("")}</select></label>`, g = game(), place = nba ? "court" : "field";
       const day = v => new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(v);
-      const teams = g ? `<label class="wiGame">Game<select data-wi="game">${list.map(x => option(x.id, `${x.away} at ${x.home} · ${day(x.start)} ET`, x.id === g.id)).join("")}</select></label>`
+      const teams = g ? `<label class="wiGame">Game<select data-wi="game">${list.map(x => option(x.id, `${T[x.away].abbr} at ${T[x.home].abbr} · ${day(x.start)} ET`, x.id === g.id)).join("")}</select></label>`
         : `<div class="wiPick">${pick("away", s.neutral ? "Team 1" : "Away", s.away)}<button type="button" class="wiSwap" data-wi="swap" aria-label="Swap the two teams">⇄</button>${pick("home", s.neutral ? "Team 2" : "Home", s.home)}</div><div class="smSeg wiField" role="group" aria-label="${nba ? "Court" : "Field"}">${[["", `Home ${place}`], ["1", `Neutral ${place}`]].map(([k, t]) => `<button type="button" data-wi="field" data-v="${k}" aria-pressed="${!!k === s.neutral}">${t}</button>`).join("")}</div>`;
       return `${list.length ? `<div class="smSeg wiField" role="group" aria-label="Which game">${[["", "Upcoming game"], ["1", "Any two teams"]].map(([k, t]) => `<button type="button" data-wi="any" data-v="${k}" aria-pressed="${!k === !!g}">${t}</button>`).join("")}</div>` : ""}${teams}`;
     }
     function odds() {
       if (!match) return "";
-      const w = mine(), from = w.lines?.from || "", b = game()?.book, has = b && (Number.isFinite(b.spread) || Number.isFinite(b.total)), own = from === "own" ? w.lines : null;
-      const says = has ? [Number.isFinite(b.spread) && `${b.spread > 0 ? s.away : s.home} ${spread(-Math.abs(b.spread))}`, Number.isFinite(b.total) && `total ${b.total}`].filter(Boolean).join(", ") : "";
-      return `<div class="wiOdds"><label>Game lines<select data-wi="lines">${option("", "Model's own", !from)}${has ? option("book", `The book's (${says})`, from === "book") : ""}${option("own", "Your own", !!own)}</select></label>${own ? `<label>Favorite<select data-wi="fav">${option("home", T[s.home].name, !own.away)}${option("away", T[s.away].name, !!own.away)}</select></label><label>By<input data-wi="by" type="number" inputmode="decimal" min="0" max="40" step="0.5" placeholder="Model" value="${own.spread == null ? "" : Math.abs(own.spread)}"></label><label>Total<input data-wi="total" type="number" inputmode="decimal" min="${nba ? 150 : 20}" max="${nba ? 300 : 90}" step="0.5" placeholder="Model" value="${own.total ?? ""}"></label>` : ""}</div>`;
+      const w = mine(), from = w.lines?.from || "", b = game()?.book, has = b && (Number.isFinite(b.spread) || Number.isFinite(b.total)), own = from === "own" ? w.lines : null, hint = f => before ? Math.abs(half(f(before))) : "Model";
+      const says = has ? [Number.isFinite(b.spread) && `${T[b.spread > 0 ? s.away : s.home].abbr} ${spread(-Math.abs(b.spread))}`, Number.isFinite(b.total) && `total ${b.total}`].filter(Boolean).join(", ") : "";
+      return `<div class="wiOdds"><label>Game lines<select data-wi="lines">${option("", "Model's own", !from)}${has ? option("book", `The book's (${says})`, from === "book") : ""}${option("own", "Your own", !!own)}</select></label>${own ? `<label>Favorite<select data-wi="fav">${option("home", T[s.home].name, !own.away)}${option("away", T[s.away].name, !!own.away)}</select></label><label>By<input data-wi="by" type="number" inputmode="decimal" min="0" max="40" step="0.5" placeholder="${hint(v => v.margin)}" value="${own.spread == null ? "" : Math.abs(own.spread)}"></label><label>Total<input data-wi="total" type="number" inputmode="decimal" min="${nba ? 150 : 20}" max="${nba ? 300 : 90}" step="0.5" placeholder="${hint(v => v.total)}" value="${own.total ?? ""}"></label>` : ""}</div>`;
     }
     const usual = () => new Map((before?.players || []).map(p => [p.id, p]));
     const count = (j, c) => { const n = players(j).filter(p => c.players[p.id]).length, out = players(j).filter(p => !(p.chance > 0)).length; return n ? `${n} changed` : out ? `${out} expected out` : "Everyone expected to play"; };
-    const expects = (p, d, u) => u.get(p.id)?.dials?.[d.key] != null ? String(Math.round(u.get(p.id).dials[d.key])) : "–";
+    const expects = (p, d, u) => { const v = (u.get(p.id)?.dials || p.dials)?.[d.key]; return v == null ? "–" : String(Math.round(v)); }, fields = p => dials.filter(d => !d.pos || d.pos.includes(p.pos));
     function who() {
       if (!match) return "";
       const c = choices(), w = mine(), u = usual();
       const row = p => { const says = p.chance >= 1 ? "plays" : p.chance <= 0 ? "out" : `${pct(p.chance)} to play`, x = w.players[p.id] || {};
-        return `<li class="${c.players[p.id] ? "on" : ""}" data-man="${esc(p.id)}"><label for="wi-${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc([p.pos, p.note].filter(Boolean).join(" · "))}</small></label><select id="wi-${esc(p.id)}" data-wi="player" data-id="${esc(p.id)}">${option("", `As expected (${says})`, !x.play)}${option("in", "Plays", x.play === "in")}${option("out", "Out", x.play === "out")}</select><span class="wiDials">${dials.map(d => `<label>${esc(d.label)}<input type="number" inputmode="decimal" data-wi="dial" data-id="${esc(p.id)}" data-key="${esc(d.key)}" min="${d.min}" max="${d.max}" step="${d.step || 1}" placeholder="${expects(p, d, u)}" value="${x[d.key] ?? ""}" ${x.play === "out" ? "disabled" : ""}></label>`).join("")}</span></li>`; };
-      const team = (j, k) => `<details data-wi-fold="${k}" ${s.open.has(k) ? "open" : ""}><summary>${badge(club(k))}<span><b>${esc(T[k].name)}</b><small data-count="${j}">${count(j, c)}</small></span></summary><ul class="wiWho">${players(j).map(row).join("")}</ul></details>`;
+        return `<li class="${c.players[p.id] ? "on" : ""}" data-man="${esc(p.id)}"><label for="wi-${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc([p.pos, p.note].filter(Boolean).join(" · "))}</small></label><select id="wi-${esc(p.id)}" data-wi="player" data-id="${esc(p.id)}">${option("", `Expected: ${says}`, !x.play)}${option("in", "Plays", x.play === "in")}${option("out", "Out", x.play === "out")}</select><span class="wiDials">${fields(p).map(d => `<label>${esc(d.label)}${d.unit ? ` (${esc(d.unit)})` : ""}<input type="number" inputmode="decimal" data-wi="dial" data-id="${esc(p.id)}" data-key="${esc(d.key)}" min="${d.min}" max="${d.max}" step="${d.step || 1}" placeholder="${expects(p, d, u)}" value="${x[d.key] ?? ""}" ${x.play === "out" ? "disabled" : ""}></label>`).join("")}</span></li>`; };
+      const team = (j, k) => `<details data-wi-fold="${k}" ${s.open.has(k) ? "open" : ""}><summary>${badge(club(k))}<span><b>${esc(T[k].name)}</b><small data-count="${j}">${count(j, c)}</small></span></summary><ul class="wiWho${dials.length > 1 ? " many" : ""}">${players(j).map(row).join("")}</ul></details>`;
       return `<h2>Who plays</h2>${team(1, s.away)}${team(0, s.home)}`;
     }
     function press() {
@@ -134,17 +137,17 @@ const WhatifPage = (() => {
       return `<section class="smCard wi"><table class="wiLines"><thead><tr><th scope="col">${after ? "Your version" : "Model lines"}</th><th scope="col">Spread</th><th scope="col">Total</th><th scope="col">Moneyline</th></tr></thead><tbody>${row(s.away, 1)}${row(s.home, 0)}</tbody></table>${after ? `<p class="smNote">${esc(said(after.want))}</p>` : ""}</section>`;
     }
     function said(c) {
-      const join = v => new Intl.ListFormat("en").format(v), men = [0, 1].flatMap(players).filter(p => c.players[p.id]), of = f => men.filter(p => f(c.players[p.id])).map(p => p.name), a = of(x => x.play === "in"), b = of(x => x.play === "out");
-      const set = men.flatMap(p => dials.filter(d => c.players[p.id][d.key] != null).map(d => `${p.name} at ${c.players[p.id][d.key]}${d.unit || " " + d.label.toLowerCase()}`));
-      return `Changed: ${[a.length && `${join(a)} ${a.length > 1 ? "play" : "plays"}`, b.length && `${join(b)} ${b.length > 1 ? "are" : "is"} out`, ...set, c.lines && `game lines set (${[c.lines.spread != null && `${s.home} ${spread(c.lines.spread)}`, c.lines.total != null && `total ${c.lines.total}`].filter(Boolean).join(", ")})`].filter(Boolean).join("; ")}.`;
+      const join = v => new Intl.ListFormat("en").format(v), men = [0, 1].flatMap(players).filter(p => c.players[p.id]), of = f => men.filter(p => f(c.players[p.id])).map(p => p.name), a = of(x => x.play === "in" && !dials.some(d => x[d.key] != null)), b = of(x => x.play === "out");
+      const set = men.flatMap(p => dials.filter(d => c.players[p.id][d.key] != null).map(d => `${p.name} at ${c.players[p.id][d.key]}${d.unit ? `${d.unit} of ${d.label.replace(/^Share of /, "").toLowerCase()}` : " " + d.label.toLowerCase()}`));
+      return `Changed: ${[a.length && `${join(a)} ${a.length > 1 ? "play" : "plays"}`, b.length && `${join(b)} ${b.length > 1 ? "are" : "is"} out`, ...set, c.lines && `game lines set (${[c.lines.spread != null && `${T[s.home].abbr} ${spread(c.lines.spread)}`, c.lines.total != null && `total ${c.lines.total}`].filter(Boolean).join(", ")})`].filter(Boolean).join("; ")}.`;
     }
     function props() {
       if (!before) return "";
       const all = rows(before, after?.run, s.stat), shown = s.all ? all : all.slice(0, SHOWN);
       const cell = v => v ? `<b>${v.line}</b><small>avg ${v.mean.toFixed(1)}</small>` : "Out";
-      const change = r => !r.before ? "Now in" : !r.after ? "Now out" : !r.change ? `<small>About the same</small>` : `<b class="${r.change > 0 ? "wiUp" : "wiDown"}">${r.change > 0 ? "+" : "−"}${Math.abs(r.change).toFixed(1)}</b>`;
+      const change = r => !r.before ? "Now in" : !r.after ? "Now out" : !r.change ? `<small>About the same</small>` : `<b>${r.change > 0 ? "+" : "−"}${Math.abs(r.change).toFixed(1)}</b>`;
       return `<section class="smCard wi"><h2>Player lines</h2><div class="smChips" role="group" aria-label="Stat">${engine.STATS.map(k => `<button type="button" data-wi="stat" data-v="${k}" aria-pressed="${k === s.stat}">${esc(small(k))}</button>`).join("")}</div>
-<table class="wiLines wiProps"><thead><tr><th scope="col">Player</th><th scope="col">${after ? "Model" : "Model line"}</th>${after ? `<th scope="col">Yours</th><th scope="col">Change</th>` : ""}</tr></thead><tbody>${shown.map(r => `<tr><th scope="row">${esc(r.name)}<small>${esc(r.side ? s.away : s.home)}</small></th><td>${cell(r.before)}</td>${after ? `<td>${cell(r.after)}</td><td>${change(r)}</td>` : ""}</tr>`).join("")}</tbody></table>
+<table class="wiLines wiProps"><thead><tr><th scope="col">Player</th><th scope="col">${after ? "Model" : "Model line"}</th>${after ? `<th scope="col">Yours</th><th scope="col">Change</th>` : ""}</tr></thead><tbody>${shown.map(r => `<tr><th scope="row">${esc(r.name)}<small>${esc(T[r.side ? s.away : s.home].abbr)}</small></th><td>${cell(r.before)}</td>${after ? `<td>${cell(r.after)}</td><td>${change(r)}</td>` : ""}</tr>`).join("")}</tbody></table>
 ${all.length > shown.length ? `<button type="button" class="smBack" data-wi="all">Show all ${all.length} players</button>` : ""}<p class="smNote">A line is for the games a player is in.${after ? " Change is the move in the average. “About the same” means the gap could be luck." : ""}</p></section>`;
     }
     const end = () => `Your version is only for you: it isn't saved with the model's openers or graded, and it isn't a pick. ${engine.NOTE ? esc(engine.NOTE) + " " : ""}Each version is ${engine.GAMES.toLocaleString("en-US")} simulated games. The moneyline is a fair price with no bookmaker's cut. As of ${esc(when(index.as_of))}.`;
@@ -166,7 +169,7 @@ ${all.length > shown.length ? `<button type="button" class="smBack" data-wi="all
       for (const li of el.querySelectorAll("[data-man]")) {
         const p = men.get(li.dataset.man), x = w.players[p.id] || {};
         li.classList.toggle("on", !!c.players[p.id]); li.querySelector("select").value = x.play || "";
-        li.querySelectorAll("input").forEach((i, k) => { i.placeholder = expects(p, dials[k], u); i.disabled = x.play === "out"; if (i !== document.activeElement) i.value = x[dials[k].key] ?? ""; });
+        li.querySelectorAll("input").forEach(i => { i.placeholder = expects(p, dials.find(d => d.key === i.dataset.key), u); i.disabled = x.play === "out"; if (i !== document.activeElement) i.value = x[i.dataset.key] ?? ""; });
       }
       for (const j of [0, 1]) el.querySelector(`[data-count="${j}"]`).textContent = count(j, c);
       drawn.who = who();
@@ -175,7 +178,7 @@ ${all.length > shown.length ? `<button type="button" class="smBack" data-wi="all
     // ---- the work
     // While a run goes on, only its button changes.
     const progress = mine => v => { if (mine !== turn || !alive()) throw STOPPED; busy = v; const b = el.querySelector('[data-wi="go"]'); if (b) b.textContent = `Simulating… ${Math.round(v * 100)}%`; };
-    async function run(c, mine) { const k = key(c); return s.runs[k] ||= await engine.play(match, c, progress(mine)); }
+    async function run(c, mine) { const k = key(c); return s.runs[k] ||= settle(await engine.play(match, c, progress(mine))); }
     async function work(job, top) {
       const mine = ++turn;
       busy = 0; problem = ""; draw();
@@ -227,7 +230,7 @@ ${all.length > shown.length ? `<button type="button" class="smBack" data-wi="all
       const w = mine(), man = () => w.players[id] ||= {}, put = (o, k, v) => { if (v == null || v === "") delete o[k]; else o[k] = v; };
       if (wi === "player") put(man(), "play", t.value);
       else if (wi === "dial") put(man(), dial, number(t));
-      else if (wi === "lines") { const m = before; w.lines = !t.value ? null : t.value === "book" ? { from: "book" } : { from: "own", away: m ? m.margin < 0 : false, spread: m ? -half(m.margin) : null, total: m ? half(m.total) : null }; }
+      else if (wi === "lines") w.lines = !t.value ? null : t.value === "book" ? { from: "book" } : { from: "own", away: !!before && before.margin < 0, spread: null, total: null };
       else if (wi === "fav") { w.lines.away = t.value === "away"; if (w.lines.spread != null) w.lines.spread = Math.abs(w.lines.spread) * (w.lines.away ? 1 : -1); }
       else if (wi === "by") { const v = number(t); w.lines.spread = v == null ? null : v * (w.lines.away ? 1 : -1); }
       else if (wi === "total") w.lines.total = number(t);

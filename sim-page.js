@@ -506,7 +506,7 @@ const SimPage = (() => {
   }
   // The betting lists share a row of tabs. The games list and the track record have their own place in the site's tab bar.
   const onBoard = () => st.top === "plays" && !st.day;
-  const topBar = () => `<div class="smTop"><div>${["games", "record", "whatif"].includes(st.top) ? "" : `<div class="smTabs main" role="group" aria-label="Lines">${[["plays", "Board"], ["openers", "Openers"], ["matchups", "Matchups"], ["lists", "Leaders"]].map(([k, t]) => `<button type="button" data-top="${k}" ${(st.top === "plays" && !onBoard() ? "lists" : st.top) === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`}${onBoard() ? "" : `<div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.top !== "whatif" && st.league === k}">${t}</button>`).join("")}${["games", "whatif"].includes(st.top) ? `<button type="button" data-top="whatif" aria-pressed="${st.top === "whatif"}">What if</button>` : ""}</div>`}</div></div>`;
+  const topBar = () => `<div class="smTop"><div>${["games", "record", "whatif"].includes(st.top) ? "" : `<div class="smTabs main" role="group" aria-label="Lines">${[["plays", "Board"], ["openers", "Openers"], ["matchups", "Matchups"], ["lists", "Leaders"]].map(([k, t]) => `<button type="button" data-top="${k}" ${(st.top === "plays" && !onBoard() ? "lists" : st.top) === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`}${onBoard() ? "" : `<div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.top !== "whatif" && st.league === k}">${t}</button>`).join("")}${["games", "whatif"].includes(st.top) && whatifFor(st.league) ? `<button type="button" data-top="whatif" aria-pressed="${st.top === "whatif"}">Build a Line</button>` : ""}</div>`}</div></div>`;
   // The saved row of a game, also when it has left the main list.
   async function findRow(ix, id) {
     const here = ix.games.find(g => g.game === id), key = here ? null : Object.keys(ix.past || {}).find(k => ix.past[k].includes(id));
@@ -1513,17 +1513,8 @@ const SimPage = (() => {
   }
 
   // ---------- what if: any two teams ----------
-  // data/sim/whatif.json (sim/whatif.py) holds one number for each offense and defense, and these sums give any pair.
-  // Its team codes are nflverse's, which the site writes as LAR and WSH.
-  function whatif(file, away, home, neutral = false) {
-    const h = file.teams[home], a = file.teams[away], edge = neutral ? 0 : file.home / 2;
-    const x = file.base + h.off + a.def + edge, y = file.base + a.off + h.def - edge, z = (x - y) / file.spread / Math.SQRT2;
-    // The normal curve (Abramowitz and Stegun's approximation of erf).
-    const t = 1 / (1 + .3275911 * Math.abs(z)), erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-z * z);
-    return { home: x, away: y, margin: Math.sign(x - y) * Math.round(Math.abs(x - y) * 2) / 2, total: Math.round((x + y) * 2) / 2, win: (1 + (z < 0 ? -erf : erf)) / 2 };
-  }
   // The page where players can be ruled in or out (whatif-page.js), for a league whose own script is loaded.
-  const whatifFor = league => typeof WhatifPage === "undefined" ? null : league === "nba" ? typeof WhatifNba === "undefined" ? null : WhatifNba : null;
+  const whatifFor = league => typeof WhatifPage === "undefined" ? null : league === "nba" ? typeof WhatifNba === "undefined" ? null : WhatifNba : typeof WhatifNfl === "undefined" ? null : WhatifNfl;
   function mountWhatif(el) {
     const league = st.league, code = abbr => league === "nfl" ? ({ LAR: "LA", WSH: "WAS" })[abbr] || abbr : abbr;
     // The games still to come, with each team's days of rest and the line on the site's schedule.
@@ -1535,37 +1526,17 @@ const SimPage = (() => {
           book: { spread: home === "PK" ? 0 : home && home !== "—" ? Number(home) : null, total: total > 0 ? total : null } };
       });
     };
+    const colors = {}, club = c => ({ abbr: league === "nfl" ? ({ LA: "LAR", WAS: "WSH" })[c] || c : c, color: colors[c], ...(league === "nfl" ? { name: NFL_CLUBS[c] } : {}) });
+    for (const g of schedule(league)) for (const t of [g.away, g.home]) colors[code(t.abbr)] = t.color;
     return WhatifPage.mount(el, {
-      engine: whatifFor(league), get, pair: [st.wa, st.wh], neutral: st.wn, games, fairPrice, pct, badge, small, when,
+      engine: whatifFor(league), get, pair: [st.wa, st.wh], neutral: st.wn, games, club, fairPrice, pct, badge, small, when,
       changed: (wa, wh, wn, first) => { const before = hash(); Object.assign(st, { wa, wh, wn }); if (!first && hash() !== before) changed?.(hash()); },
     });
   }
-  async function whatifHtml() {
-    const pick = whatifFor("nba") ? `<label class="smPick wiLeague">League <select data-wleague>${["nfl", "nba"].map(k => `<option value="${k}" ${k === st.league ? "selected" : ""}>${k.toUpperCase()}</option>`).join("")}</select></label>` : "";
-    if (whatifFor(st.league)) return `${titleHtml("What if", `Build your own openers for any ${st.league.toUpperCase()} game`)}${pick}<div data-whatif></div>`;
-    const top = titleHtml("What if", "Any two NFL teams, as they stand today") + pick;
-    if (st.league !== "nfl") return `${top}<p class="smNote">This is NFL only for now.</p>`;
-    let file;
-    try { file = await get("whatif.json"); } catch { return `${top}<section class="smCard"><p class="smNote" role="status">The numbers aren't up yet. They come with a simulator run, so check back later.</p></section>`; }
-    // The site's schedule supplies each team's color, and the first game still to come is the first pair shown.
-    const games = schedule("nfl"), colors = {}, code = abbr => ({ LAR: "LA", WSH: "WAS" })[abbr] || abbr;
-    for (const g of games) for (const t of [g.away, g.home]) colors[code(t.abbr)] = t.color;
-    const next = games.filter(g => Date.parse(g.startUtc) > Date.now() && NFL_CLUBS[code(g.home.abbr)] && NFL_CLUBS[code(g.away.abbr)]).sort((a, b) => Date.parse(a.startUtc) - Date.parse(b.startUtc))[0];
-    if (!file.teams[st.wa] || !file.teams[st.wh] || st.wa === st.wh) [st.wa, st.wh] = next ? [code(next.away.abbr), code(next.home.abbr)] : ["NYG", "NE"];
-    const A = st.wa, H = st.wh, r = whatif(file, A, H, st.wn), short = c => ({ LA: "LAR", WAS: "WSH" })[c] || c, club = c => ({ abbr: short(c), color: colors[c] });
-    const list = Object.keys(file.teams).sort((a, b) => NFL_CLUBS[a].localeCompare(NFL_CLUBS[b]));
-    const choose = (side, label, now) => `<label>${label}<select data-club="${side}">${list.map(c => `<option value="${c}" ${c === now ? "selected" : ""}>${esc(NFL_CLUBS[c])}</option>`).join("")}</select></label>`;
-    const field = `<div class="smSeg wiField" role="group" aria-label="Field">${[["home", "Home field"], ["neutral", "Neutral field"]].map(([k, t]) => `<button type="button" data-field="${k}" aria-pressed="${(k === "neutral") === st.wn}">${t}</button>`).join("")}</div>`;
-    const spread = v => !v ? "PK" : v > 0 ? "+" + v : "−" + -v;
-    const nick = c => NFL_CLUBS[c].split(" ").pop();
-    const row = (c, at, points, line, total, win) => `<tr><th scope="row"><span class="wiTeam">${badge(club(c))}<span>${esc(nick(c))}<small>${at} · ${points.toFixed(1)} points</small></span></span></th><td><b>${spread(line)}</b></td><td><b>${total} ${r.total}</b></td><td><b>${fairPrice(win)}</b><small>${pct(win)}</small></td></tr>`;
-    const signed = v => (v > 0 ? "+" : "−") + Math.abs(v).toFixed(1);
-    // Offense: more is better. Defense: it is points given up, so more is worse.
-    const injury = c => { const [off, def] = file.teams[c].today, bits = [Math.abs(off) >= .5 && `scores ${Math.abs(off).toFixed(1)} ${off > 0 ? "more" : "fewer"}`, Math.abs(def) >= .5 && `gives up ${Math.abs(def).toFixed(1)} ${def > 0 ? "more" : "fewer"}`].filter(Boolean); return `<li><b>${esc(nick(c))}:</b> ${bits.length ? `${bits.join(" and ")} points than usual` : "close to their usual level"}</li>`; };
-    return `${top}<section class="smCard wi"><div class="wiPick">${choose("away", st.wn ? "Team 1" : "Away", A)}<button type="button" class="wiSwap" data-swap aria-label="Swap the two teams">⇄</button>${choose("home", st.wn ? "Team 2" : "Home", H)}</div>${field}
-<table class="wiLines"><thead><tr><th scope="col">Model lines</th><th scope="col">Spread</th><th scope="col">Total</th><th scope="col">Moneyline</th></tr></thead><tbody>${row(A, st.wn ? "Neutral" : "Away", r.away, r.margin, "O", 1 - r.win)}${row(H, st.wn ? "Neutral" : "Home", r.home, -r.margin, "U", r.win)}</tbody></table></section>
-<section class="smCard wi"><h2>Who’s expected to play</h2><ul class="wiHurt">${injury(A)}${injury(H)}</ul></section>
-<p class="smNote">These leave out weather, rest and betting lines, and are too cautious on big favorites, so they aren’t picks. The moneyline is a fair price with no bookmaker’s cut. As of ${esc(when(file.as_of))}.</p>`;
+  function whatifHtml() {
+    const top = titleHtml("Build a Line", `Your own openers for any ${st.league.toUpperCase()} game`);
+    if (!whatifFor(st.league)) return `${top}<p class="smNote" role="status">This page couldn't load. Reload it and try again.</p>`;
+    return `${top}<label class="smPick wiLeague">League <select data-wleague>${["nfl", "nba"].map(k => `<option value="${k}" ${k === st.league ? "selected" : ""}>${k.toUpperCase()}</option>`).join("")}</select></label><div data-whatif></div>`;
   }
 
   // ---------- routing ----------
@@ -1601,7 +1572,7 @@ const SimPage = (() => {
     try {
       if (st.top === "record") { const [x, saved] = await Promise.all([get("record.json"), get(picksFile("record.json")).catch(() => null)]); sample = x.sample; body = titleHtml(`${st.league === "nba" ? "NBA" : "NFL"} Track Record`, "How the simulator's saved picks and projections have done") + `<div class="egHost" data-edges="${st.league}"></div>` + savedHtml(saved) + recordHtml(x); }
       else if (st.top === "openers") body = await openersHtml();
-      else if (st.top === "whatif") body = await whatifHtml();
+      else if (st.top === "whatif") body = whatifHtml();
       else if (onBoard()) ({ html: body, sample } = await boardHtml());
       else if (st.top === "plays" || st.top === "lists") { const ix = await get("index.json"); sample = ix.sample; body = await playsHtml(ix); }
       else if (st.top === "matchups") { const ix = await get("index.json"); sample = ix.sample; body = await matchupsPage(ix); }
@@ -1663,7 +1634,7 @@ const SimPage = (() => {
     if (d.league) go({ ...(st.top === "whatif" ? { top: "games" } : {}), league: d.league, wa: null, wh: null, wn: false, game: null, player: null, tab: "game", record: "all", prop: "all", day: null, slot: null, where: "all", team: "all", sure: "all", opn: 25 });
     else if (d.slot || d.step) go({ slot: d.slot || d.step }, false);
     else if (d.hub) shared?.(d.hub);
-    else if (d.top) go({ top: d.top, ...(d.top === "whatif" && !whatifFor(st.league) ? { league: "nfl" } : {}), game: null, player: null, tab: "game", day: null, at: 0, sim: 0 });
+    else if (d.top) go({ top: d.top, game: null, player: null, tab: "game", day: null, at: 0, sim: 0 });
     else if (d.preset) go({ preset: d.preset, row: null, bn: 40 }, false);
     else if (d.bl) go({ bl: d.bl, league: d.bl === "nba" ? "nba" : "nfl", prop: "all", only: "all", row: null, bn: 40 }, false);
     else if (d.board) go({ bn: +d.board }, false);
@@ -1738,7 +1709,7 @@ const SimPage = (() => {
   }
   const show = h => { st = { ...st, line: null, slot: null, ...readHash(h) }; return draw({ top: true }); };
   const KINDS = { RUN, PASS, SACK, PUNT, FIELD_GOAL, KICKOFF, PENALTY, COMPLETE, INCOMPLETE, INTERCEPTED, FUMBLE_LOST, GOOD, TOUCHDOWN, DEFENSIVE_TOUCHDOWN, THREE, SAFETY };
-  return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopJoin, hoopText, hoopBox, stretches, court, whatif, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, firstCard, edgeResults, tallyBets, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
+  return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopJoin, hoopText, hoopBox, stretches, court, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, firstCard, edgeResults, tallyBets, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 
@@ -1748,7 +1719,7 @@ const simRoot = typeof document !== "undefined" && document.getElementById("simV
 function simRenew() {
   const key = "simRenewed";
   try { if (Date.now() - Number(sessionStorage.getItem(key) || 0) < 6e5) return false; sessionStorage.setItem(key, String(Date.now())); } catch { return false; }
-  Promise.allSettled([location.pathname, "hold.js", "sim-page.js", "sim-page.css", "sim-engine.js", "nba-engine.js", "whatif-nba.js", "whatif-page.js", "live-page.js", "live-sim.js", "firsttd-page.js"].map(f => fetch(f, { cache: "reload" }).then(r => r.arrayBuffer()))).then(() => location.reload());
+  Promise.allSettled([location.pathname, "hold.js", "sim-page.js", "sim-page.css", "sim-engine.js", "nba-engine.js", "whatif-nba.js", "whatif-nfl.js", "whatif-page.js", "live-page.js", "live-sim.js", "firsttd-page.js"].map(f => fetch(f, { cache: "reload" }).then(r => r.arrayBuffer()))).then(() => location.reload());
   return true;
 }
 // Our saved openers and what the books did with them, on a branch of their own (openers/). Null when a file isn't there.

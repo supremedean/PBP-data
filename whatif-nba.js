@@ -186,7 +186,7 @@ const WhatifNba = (() => {
   async function load(get, home, away, { neutral = false, rest } = {}) {
     const index = await teams(get), at = [home, away];
     if (index.format !== FORMAT) throw new Error("This page is out of date. Reload it and try again.");
-    const [h, a, m] = await Promise.all([...at.map(k => get(`whatif/${k}.json`)), model?.id === index.model ? model : get("whatif/model.json").then(ready)]);
+    const [h, a, m] = await Promise.all([...at.map(k => get(`whatif/${k}.json`).then(t => ({ ...t, players: [...t.players].sort((x, y) => y.slow - x.slow) }))), model?.id === index.model ? model : get("whatif/model.json").then(ready)]);
     model = m;
     return { as_of: index.as_of, home: index, clubs: at.map(k => index.teams[k]), teams: [h, a], model: m, neutral, rest: rest || [index.rest, index.rest] };
   }

@@ -29,7 +29,7 @@ def model():
     pack = lambda t: [x.tolist() for x in t]
     m, (volume, points) = minutes.load(), rates.load()
     p = players.params()
-    d = {"format": FORMAT, "engine": engine(p), "rates": list(RATES), "stats": list(STATS), "groups": list(features.GROUPS), "windows": list(features.WINDOWS),
+    d = {"schema": 1, "format": FORMAT, "engine": engine(p), "rates": list(RATES), "stats": list(STATS), "groups": list(features.GROUPS), "windows": list(features.WINDOWS),
          "facts": {"minutes": list(minutes.FACTS), "rates": list(rates.FACTS), "points": list(rates.POINT_FACTS)},
          "minutes": {"trees": pack(m["usual"]), "models": m["models"]},
          "volume": {k: {"trees": pack(volume[k]), "level": volume["level"][k]} for k in volume["trees"]}, "points": {"trees": pack(points["points"]), "level": points["level"]["points"]},
@@ -74,7 +74,7 @@ def team(state, team_id, rows, facts, out, at, worth):
 def build(state, ratings, clubs, at):
     """clubs is [({"id", "abbr", "name", "color"}, rows, facts, out)], the last three as feed.available gives them."""
     base = state.league[0] / np.maximum(state.league[1], 1)[:, None]
-    d = {"format": FORMAT, "as_of": at.strftime("%Y-%m-%dT%H:%M:%SZ"), "rest": REST, "base": short(base, 6), "assisted": short(state.assisted[0] / state.assisted[1], 6) if state.assisted[1] else None,
+    d = {"schema": 1, "format": FORMAT, "as_of": at.strftime("%Y-%m-%dT%H:%M:%SZ"), "rest": REST, "base": short(base, 6), "assisted": short(state.assisted[0] / state.assisted[1], 6) if state.assisted[1] else None,
          "rating": {"average": short(ratings.average, 6), "home": short(ratings.home, 6)}, "teams": {}}
     worth = np.array(strength.params()["worth"])
     for club, rows, facts, out in clubs:
@@ -114,7 +114,7 @@ def save(folder, d, m):
     head = ("id", "name", "color", "scores", "allows")
     write(folder / "whatif" / "index.json", {**d, "model": m["id"], "teams": {k: {x: t[x] for x in head} for k, t in d["teams"].items()}})
     for k, t in d["teams"].items():
-        write(folder / "whatif" / f"{k}.json", {"as_of": d["as_of"], **{x: v for x, v in t.items() if x not in head}})
+        write(folder / "whatif" / f"{k}.json", {"schema": 1, "as_of": d["as_of"], **{x: v for x, v in t.items() if x not in head}})
     (folder / "whatif" / "model.json").write_text(json.dumps(m, separators=(",", ":")), encoding="utf-8")  # about 4 MB, and the same until the model changes
 
 

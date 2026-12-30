@@ -12,7 +12,7 @@ const WhatifNfl = (() => {
   // Shares of the throws and runs are of the team's, in games he plays.
   const DIALS = [{ key: "snaps", label: "Snaps", unit: "%", min: 0, max: 100, pos: ["RB", "WR", "TE"] }, { key: "targets", label: "Share of throws", unit: "%", min: 0, max: 60, pos: ["RB", "WR", "TE"] }, { key: "carries", label: "Share of called runs", unit: "%", min: 0, max: 95, pos: ["RB", "WR", "QB"] }];
   const [RUN, PASS, , SCRAMBLE, KNEEL, SPIKE, , FIELD_GOAL] = Array(8).keys(), COMPLETE = 1, INTERCEPTED = 4, GOOD = 6, TOUCHDOWN = 1, DEFENSIVE_TOUCHDOWN = 2;
-  const NOTE = "Players and team strength are as of today. There is no weather in it, and no betting line unless you type one. When a good team loses its usual quarterback, sportsbooks move the spread about twice as far as we do, so consider typing your own.";
+  const NOTE = "Players and team strength are as of today. There is no weather in it, and no betting line unless you type one. When a good team loses its usual quarterback, sportsbooks move the spread about twice as far as the model does, so consider typing your own.";
   const clamp = (v, a, b) => Math.min(Math.max(v, a), b), sum = v => v.reduce((a, b) => a + b, 0), logit = p => { p = clamp(p, .005, .995); return Math.log(p / (1 - p)); }, back = x => 1 / (1 + Math.exp(-x));
   const given = v => v !== null && v !== undefined && v !== "" && Number.isFinite(+v);
 

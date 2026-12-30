@@ -1,6 +1,6 @@
 """How good tonight's lineup is against the ones a team has been playing, for the spread and total of a game with any players in or out.
 
-    python -m nba.strength        # refits params/strength.json on the seasons before this one (about five minutes)
+    python -m nba.strength        # refits params/strength.json on the seasons before this one (about three minutes)
 
 A team's rating comes from its results, so it knows nothing of who is out tonight, and the simulation sees only part of what a star is worth. Here each
 player has a worth a minute, a weighted sum of his box score rates. The weights and the mix were fitted on past closing lines, so no line of the game itself goes in.
