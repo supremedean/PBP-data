@@ -202,6 +202,8 @@
 @media(max-width:420px){.sim .smBoard{font-size:var(--t1)}.sim .smBoard :is(th,td){padding-left:2px;padding-right:2px}}
 .smSr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sim .smFilters select{flex:none;min-height:var(--tap);width:auto;max-width:46vw}
+.smMenu{margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}.smOptions,.smMenuEnd{display:flex;flex-wrap:wrap;gap:8px}.smMenuEnd{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.sim .smMenu button{min-height:var(--tap);padding:0 14px;border:1px solid var(--line);border-radius:var(--radius);font-size:14px;font-weight:640}.sim .smOptions button{color:var(--muted)}.sim .smOptions button[aria-pressed=true]{color:var(--ink);border-color:currentColor}.smOptions button[aria-pressed=true]::before{content:"✓ "}
 .sim .smProps :is(th,td):first-child{width:40%}
 .sim .smProps .smTake{display:inline-flex;gap:5px;align-items:center;justify-content:flex-end}.smProps .smTake em{font-style:normal;font-weight:800;font-size:13px;padding:2px 5px;border-radius:5px;background:var(--surface-2);color:var(--muted)}.smProps .smTake em.up{color:var(--ink)}
 .sim .smProps .smAll small{display:block}
