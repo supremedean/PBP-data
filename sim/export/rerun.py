@@ -81,17 +81,17 @@ def spread(shifts):
     return out
 
 
-def side(cast, s):
-    """One team's players in the engine's order: quarterbacks first, then everyone else."""
+def side(cast, s, g=0):
+    """One team's players in the engine's order: quarterbacks first, then everyone else. g: which of the cast's games."""
     out = []
-    for j, r in enumerate(cast.players[0][s]):
+    for j, r in enumerate(cast.players[g][s]):
         qb = r["group"] == "QB"
-        own = {name: round(float(cast.shifts[role, name][s, j, 0]), 4) for role in (("qb", "run") if qb else ("rec", "run")) for name in SETTINGS[role]}
+        own = {name: round(float(cast.shifts[role, name][s, j, g]), 4) for role in (("qb", "run") if qb else ("rec", "run")) for name in SETTINGS[role]}
         out.append({"name": r["full_name"], "group": r["group"], "active": round(float(r["p_active"]), 4), "share": round(float(r["snap_share"]), 4),
                     "row": int((r["share_usual"] or 0) >= ESTABLISHED) if qb else int(share_row(r["snap_share"], r["last_partial"])),
                     "targets": round(float(r["targets_per_snap"]), 5), "carries": round(float(r["carries_per_snap"]), 5),
                     "close": [round(float(r["close_targets_factor"]), 3), round(float(r["close_carries_factor"]), 3)], "shifts": own})
-    kicker = cast.kickers[0][s]
+    kicker = cast.kickers[g][s]
     return {"players": out, "kicker": kicker["full_name"] if kicker else "Kicker"}
 
 

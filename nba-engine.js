@@ -5,6 +5,7 @@ const NbaEngine = (() => {
   const FORMAT = 1;
   const [MADE_FG, DEF_REBOUND, LIVE_TURNOVER, DEAD_BALL, SECOND] = Array(5).keys();
   const [TWO, THREE, TRIP, TOV, AST, STL, BLK, ORB, DRB, PF, FG2, FG3, FT, OWN2, OWN3, AND1] = Array(16).keys();
+  const BOX = ["PTS", "REB", "AST", "3PM", "STL", "BLK", "TOV", "FGA", "3PA", "FTA", "ORB", "PF", "SEC"], B = Object.fromEntries(BOX.map((k, i) => [k, i]));
   const SEGMENTS = 24;  // two minutes each
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const logit = p => Math.log(p / (1 - p)), expit = x => 1 / (1 + Math.exp(-x));
@@ -32,8 +33,9 @@ const NbaEngine = (() => {
   }
 
   class Game {
+    // keep: "events" for every play, "box" for each man's totals, nothing for the score alone.
     constructor(setup, table, r, keep) {
-      Object.assign(this, { setup, r, rules: setup.rules, avg: setup.average, length: table.length, events: keep ? [] : null });
+      Object.assign(this, { setup, r, rules: setup.rules, avg: setup.average, length: table.length, events: keep === "events" ? [] : null, box: keep === "box" ? new Float64Array(BOX.length * setup.sides.reduce((n, s) => n + s.players.length, 0)) : null });
       const noise = setup.noise;
       this.sides = setup.sides.map(team => {
         const men = team.players, minutes = drawMinutes(r, men), shift = team.shot + noise.shot * normal(r);
@@ -57,8 +59,16 @@ const NbaEngine = (() => {
       this.segment = -1; this.garbage = false; this.over = false;
     }
     note(side, p, kind, n = 0) {
+      if (this.box) this.count(p.id * BOX.length, kind, n);
       if (!this.events) return;
       this.events.push({ side, who: p.id, kind, n, quarter: this.period, end: Math.ceil(this.clock), win: this.chance() });
+    }
+    count(at, kind, n) {
+      const b = this.box;
+      if (kind === "MAKE" || kind === "MISS") { b[at + B.FGA]++; if (n === 3) b[at + B["3PA"]]++; if (kind === "MAKE") { b[at + B.PTS] += n; if (n === 3) b[at + B["3PM"]]++; } }
+      else if (kind === "FT") { b[at + B.PTS] += n % 10; b[at + B.FTA] += Math.floor(n / 10); }
+      else if (kind === "ORB" || kind === "DRB") { b[at + B.REB]++; if (kind === "ORB") b[at + B.ORB]++; }
+      else b[at + B[kind]]++;
     }
     // The chance of a home win. Overtime counts as the end of regulation with the same time left.
     chance() {
@@ -182,7 +192,11 @@ const NbaEngine = (() => {
       if (r() < (three ? rules.block3 : rules.block) * clamp(total(foes, x => x.rate[BLK]) / avg[BLK], .3, 2.5) ** .85) this.note(dfn, this.pick(foes, x => x.rate[BLK]), "BLK");
       if (this.clock > 0) this.rebound(three ? rules.orb3 : rules.orb);
     }
-    run() { while (!this.over) this.step(); return this; }
+    run() {
+      while (!this.over) this.step();
+      if (this.box) for (const s of this.sides) for (const p of s.players) { this.box[p.id * BOX.length + B.PF] = p.pf; this.box[p.id * BOX.length + B.SEC] = p.sec; }
+      return this;
+    }
   }
 
   function prepare(setup) {
@@ -193,9 +207,11 @@ const NbaEngine = (() => {
     const table = { length: setup.shape.durations.map(row => { let n = 0; const c = row.map(v => n += v); return c.map(v => v / n); }) };
     // play(seed) returns the final score and every event, in the form SimPage.hoopJoin takes. The same seed gives the same game.
     // score(seed) is the same game without the events, for playing many.
-    return { names, play: seed => { const g = new Game(own, table, source(seed), true).run(); return { score: g.score, events: g.events, seconds: g.sides.flatMap(s => s.players.map(p => p.sec)), fouls: g.sides.flatMap(s => s.players.map(p => p.pf)) }; },
-      score: seed => new Game(own, table, source(seed), false).run().score };
+    return { names, play: seed => { const g = new Game(own, table, source(seed), "events").run(); return { score: g.score, events: g.events, seconds: g.sides.flatMap(s => s.players.map(p => p.sec)), fouls: g.sides.flatMap(s => s.players.map(p => p.pf)) }; },
+      score: seed => new Game(own, table, source(seed)).run().score,
+      // box(seed) is the same game again as {score, box}: one row of BOX for each of `names`.
+      box: seed => { const g = new Game(own, table, source(seed), "box").run(); return { score: g.score, box: g.box }; } };
   }
-  return { FORMAT, prepare };
+  return { FORMAT, BOX, prepare };
 })();
 if (typeof module !== "undefined") module.exports = NbaEngine;

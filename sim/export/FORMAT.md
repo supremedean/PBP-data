@@ -207,7 +207,7 @@ Games played this way come from the simulator alone. The pull of player props to
 
 ## What-if matchups (`data/sim/whatif.json`)
 
-Numbers for a game between any two NFL teams today, about 2 kB, made by `sim/whatif.py` after every batch of runs but the ones just before kickoff. The file may be missing.
+Numbers for a game between any two NFL teams today, about 2 kB (the page reads `whatif-players.json` since Build a Line), made by `sim/whatif.py` after every batch of runs but the ones just before kickoff. The file may be missing.
 
 `{schema, as_of, sims, base, home, spread, teams}`. `teams` goes by nflverse's codes (`LA` and `WAS`, where the site writes LAR and WSH), each `{off, def, today}`. `off` is points the team scores over an average one and `def` points it gives up over an average one, today's injuries included. `today` is how much of the two comes from the players expected to play.
 
@@ -216,3 +216,15 @@ Numbers for a game between any two NFL teams today, about 2 kB, made by `sim/wha
 - Home win chance: the normal curve at (home points minus away points) / `spread`. Ties are split, so fair moneylines come straight from it.
 
 There is no weather in it, and no rest, travel or betting line.
+
+`whatif-players.json` is written beside it, for games played in the browser with players in or out (`whatif-nfl.js`). `sim/whatif_players.py` describes it: `engine` (the tables to play with), `drift`, `home` and `quality` for every pair, and per team its shifts, players as in `setup`, and `moves`. The page can't offer these games when the file is missing.
+
+## What if with players, NBA (`data/sim-nba/whatif/`)
+
+Written by `nba/whatif.py` after each NBA run, for the Build a Line page (`whatif-page.js`, address `#sim/nba/whatif`). `whatif-nba.js` works out minutes, rates and the lines
+from these files and `nba-engine.js` plays the games, all in the reader's browser. It is a second copy of `nba/players.py`, `nba/minutes.py`, `nba/rates.py` and
+`nba/strength.py`, so a change there must be made in both; `nba/tests/test_whatif.py` compares them. Nothing a reader builds is saved with the openers or graded.
+
+- `index.json`: `as_of`, `model` (the id of the model file it goes with), `base` (each position's box score a minute), `rating` (points of an average game, home court) and `teams`: `name`, `color`, and points `scores` and `allows` against an average team.
+- `<TEAM>.json`: `players`, everyone on the roster as `features.State.before` sees him, with `chance` to play, `note`, and `worth` (points of margin and of total a minute, `nba/strength.py`). `usual` is the worth of the lineups the team has been playing. `missing`, `absent` and `left` say what the team has lately been without.
+- `model.json`: the trees and settings. About 4 MB (1 MB sent) and the same until the model changes. All three have `format`, which must match `FORMAT` in `whatif-nba.js`.

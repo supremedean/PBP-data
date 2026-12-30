@@ -212,13 +212,21 @@ def injuries(at=None):
     return {p: (None, "", None, None, None, days) for p, days in report.items()} | out
 
 
+def clubs():
+    """Every NBA team: {id, abbr, name, color}."""
+    found = [team_of(x) for x in ask(f"{SITE}teams?limit=40")["sports"][0]["leagues"][0]["teams"]]
+    return sorted((t for t in found if t["id"] in NBA_TEAMS), key=lambda t: t["id"])
+
+
 def squad(team):
     """{player id: (name, position)} on the team today."""
     return {int(a["id"]): (a["displayName"], (a.get("position") or {}).get("abbreviation")) for a in ask(f"{SITE}teams/{team}/roster").get("athletes", [])}
 
 
 def sheet(game, team):
-    """(ids on the game's roster, ids of the five starters or an empty set)."""
+    """(ids on the game's roster, ids of the five starters or an empty set). Both are empty without a game."""
+    if game is None:
+        return set(), set()
     try:
         entries = ask(ROSTER.format(game, team)).get("entries", [])
     except OSError:

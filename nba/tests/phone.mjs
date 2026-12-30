@@ -34,6 +34,12 @@ await Promise.all([320, 390].map(async width => {
   await tap('[data-go="drive1"]'); await tap("[data-drive] >> nth=9"); await fits("replay mid-game");
   await page.locator("[data-seek]").evaluate(e => { e.value = e.max; e.dispatchEvent(new Event("input", { bubbles: true })); }); assert.match(await page.locator("[data-live=score]").innerText(), /Final/); await fits("replay end");
   await tap("[data-random]"); await page.waitForSelector(".sim [data-random][aria-pressed=true]");
+  // Build a Line, on the made-up league: rule the best player out, give another more minutes, set the game lines, and come back to it.
+  await page.goto("about:blank"); await page.goto(url + "#sim/nba/whatif/BBB/AAA"); const ran = () => page.waitForFunction(() => document.querySelector(".wiProps") && !/Simulating/.test(document.querySelector("[data-wi=go]").textContent)); await ran(); await fits("build a line");
+  await tap("[data-wi-fold=AAA] summary"); await page.selectOption('[data-wi=player][data-id="100"]', "out"); await page.fill('[data-wi=dial][data-id="101"]', "40"); await page.selectOption("[data-wi=lines]", "own"); await page.fill("[data-wi=by]", "7"); await page.locator("[data-wi=by]").blur();
+  await tap("[data-wi=go]"); await page.waitForSelector(".wiProps th:nth-child(4)"); await ran(); assert.match(await page.locator("[data-part=lines]").innerText(), /7[^]*Player 1-0 is out/); assert.match(await page.locator(".wiProps").innerText(), /Player 1-0[^]*Now out/); await fits("your own line");
+  for (const s of ["PRA", "S+B"]) { await tap(`[data-wi=stat][data-v="${s}"]`); await fits("your own " + s); }
+  await tap("[data-wi=reset]"); assert.equal(await page.locator(".wiProps th:nth-child(4)").count(), 0); await tap("[data-wi=field][data-v='1']"); await page.waitForFunction(() => /neutral/.test(location.hash)); await ran();
   // The Board, the leaders and the record sit behind the site's own navigation, so open them by address. A changed address alone doesn't move an open page, so load it afresh.
   await page.goto("about:blank"); await page.goto(url + "#sim/nba/plays/2027-01-09"); await page.waitForSelector(".sim .smLeaders"); await fits("leaders");
   await page.goto("about:blank"); await page.goto(url + "#sim/nba/record"); await page.waitForSelector(".sim [data-chart=calibration] svg"); await fits("track record");

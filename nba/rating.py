@@ -67,13 +67,27 @@ def follow(ratings, game, sides):
     ratings.add(game | {"neutral": bool(game.get("neutral_site") or game.get("neutral"))}, *(points(rows) / length for _, rows in sides))
 
 
+def past(games, box, extra=()):
+    """The ratings after every finished game. games and box are what features.load gives, extra the (game, sides) it does not have yet."""
+    rows = defaultdict(list)
+    for r in box.iter_rows(named=True):
+        rows[r["game_id"], r["team_id"]].append(r)
+    done = [(g, [(t, rows[g["game_id"], t]) for t in (g["home_id"], g["away_id"])]) for g in games.iter_rows(named=True)]
+    seen, ratings = {g["game_id"] for g, _ in done}, Ratings()
+    for g, sides in sorted(done + [x for x in extra if x[0]["game_id"] not in seen], key=lambda x: (x[0]["tip"], x[0]["game_id"])):
+        follow(ratings, g, sides)
+    return ratings
+
+
 def _score(job):
     from .project import simulate
     games, p, seed, sims = job
     return simulate(games, p, seed, sims, anchored=False)[0].score.reshape(len(games), sims, 2).mean(1).tolist()
 
 
-def refit(first, last, early, sims=300, workers=4):
+def replay(first, last, early, sims=300, workers=4, state=None, each=None):
+    """What `inputs` gives for each game of the seasons, its result (margin, total) and the game, as known `early` hours before the tip.
+    each(game, sides) is called on the way, when `state` knows just what could be known then."""
     import heapq
     from concurrent.futures import ProcessPoolExecutor
     from datetime import timedelta
@@ -84,7 +98,7 @@ def refit(first, last, early, sims=300, workers=4):
     box = defaultdict(list)
     for r in b.iter_rows(named=True):
         box[r["game_id"], r["team_id"]].append(r)
-    for x in features.walk(range(first - 1, last + 1), early=early):
+    for x in features.walk(range(first - 1, last + 1), state=state, early=early):
         game = x[0]
         while queue and queue[0][0] <= game["tip"] - early:
             follow(ratings, *heapq.heappop(queue)[2:])
@@ -96,6 +110,8 @@ def refit(first, last, early, sims=300, workers=4):
                 for f in feats:
                     f["back_to_back"] = r < 1.6
             games.append(x)
+            if each:
+                each(game, x[1])
             table.append((ratings.expect(*teams, game["neutral_site"]), rest, game["neutral_site"], game["season_type"] == features.PLAYOFFS))
         heapq.heappush(queue, (game["tip"] + features.OVER, game["game_id"], game, [(t, box[game["game_id"], t]) for t in teams]))
     p = players.params()
@@ -103,8 +119,13 @@ def refit(first, last, early, sims=300, workers=4):
         scores = [y for part in ex.map(_score, [(games[i:i + 24], p, i, sims) for i in range(0, len(games), 24)]) for y in part]
     made = [inputs(r, s, *more) for (r, *more), s in zip(table, scores)]
     real = np.array([[x[0]["home_score"] - x[0]["away_score"], x[0]["home_score"] + x[0]["away_score"]] for x in games], float)
+    return made, real, [x[0] for x in games]
+
+
+def refit(first, last, early, **how):
+    made, real, _ = replay(first, last, early, **how)
     fit = [np.linalg.lstsq(np.array([m[k] for m in made]), real[:, k], rcond=None)[0].round(4).tolist() for k in (0, 1)]
-    return {"seasons": [first, last], "games": len(games), "hours": int(early.total_seconds() // 3600), "margin": fit[0], "total": fit[1]}
+    return {"seasons": [first, last], "games": len(made), "hours": early, "margin": fit[0], "total": fit[1]}
 
 
 if __name__ == "__main__":
