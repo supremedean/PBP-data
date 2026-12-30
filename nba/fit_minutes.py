@@ -52,12 +52,17 @@ def fit(x, y, rounds=ROUNDS):
     return minutes.flat([t for m in found for t in m.dump_model()["tree_info"]])
 
 
-def save(path, seasons):
-    x, first, y = table(seasons)
-    out = {"facts": minutes.FACTS, "seasons": list(seasons), "rows": len(y), "models": MODELS, "usual": fit(x, y), "lineup": fit(np.column_stack([x, first]), y)}
-    out["depth"] = max(depth(out["usual"]), depth(out["lineup"]))
+def write(path, out):
+    """`out["trees"]` names the sets of trees in it."""
+    out["depth"] = max(depth(out[k]) for k in out["trees"])
     with open(path, "wb") as f, gzip.GzipFile("", "wb", mtime=0, fileobj=f) as z:
         z.write(json.dumps(out, separators=(",", ":")).encode())
+
+
+def save(path, seasons):
+    x, first, y = table(seasons)
+    out = {"facts": minutes.FACTS, "trees": ["usual", "lineup"], "seasons": list(seasons), "rows": len(y), "models": MODELS, "usual": fit(x, y), "lineup": fit(np.column_stack([x, first]), y)}
+    write(path, out)
     print(f"{len(y)} rows from {seasons[0]} to {seasons[-1]}, {path.stat().st_size / 1e6:.1f} MB")
 
 
