@@ -27,7 +27,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import db as odds
-from . import match, schedule
+from . import aside, match, schedule
 from .adapters.common import Error, Meta
 from .adapters.propline import PropLine
 from .adapters.the_odds_api import TheOddsAPI
@@ -397,7 +397,8 @@ class Collector:
         """One request for everything about a league's games."""
         config = self.config_for(adapter)
         markets, books = self.slate_markets(config, league), config["books"]
-        got = self.request(adapter, (league, "odds"), lambda: adapter.odds(league, markets, books), cost=1)
+        apps = config.get("aside", {}).get(league)
+        got = self.request(adapter, (league, "odds"), lambda: adapter.odds(league, markets, books, **({"aside": apps} if apps else {})), cost=1)
         if not got:
             return
         looks, meta = got
@@ -410,6 +411,15 @@ class Collector:
         if extra:
             odds.log_poll(self.db, adapter.name, seen, True, **extra)
         self.log("slate", source=adapter.name, league=league, games=len(looks), left=meta.left, **totals)
+        if meta.aside:
+            self.save_aside(meta.aside, seen)
+
+    def save_aside(self, boards, at):
+        """The pick'em apps' lines, in files of their own. Never worth stopping the sportsbooks for."""
+        try:
+            self.log("aside", games=len(boards), changed=sum(aside.save(self.home, b, at) for b in boards))
+        except Exception as e:
+            self.log("aside not saved", error=type(e).__name__)
 
     @staticmethod
     def slate_markets(config, league):
