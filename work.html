@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-LjVcCZ9pIsGnyRNsDb6sAKhCIqvehLTpaN0cnZ+CmHc='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-WIJBh4p8cmSKfNZNVG89TR9TY43ZlxbJ4bF+iU6fcq4='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Scores</title>
   <meta name="theme-color" content="#1b3036">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css?v=a5287e47">
-  <link rel="stylesheet" href="site.css?v=17047f64">
+  <link rel="stylesheet" href="site.css?v=250ed963">
   <link rel="stylesheet" href="props-page.css?v=b2d6b15f">
   <link rel="stylesheet" href="firsttd-page.css?v=103877e8">
   <link rel="stylesheet" href="sim-page.css?v=6d060db7">
@@ -175,6 +175,8 @@
       <div id="teamShortcuts"></div>
       <div class="actions"><button id="btnToggleBox" type="button" class="plain">Hide Box Score</button><button id="btnExportCsv" type="button" class="plain">Export Filtered CSV</button></div>
     </section>
+
+    <section id="gamePicks" class="panel pkCard" aria-label="Our leans" hidden><details><summary><h2>Our leans</h2><span id="gamePicksRecord" class="quiet"></span></summary><div id="gamePicksBody"></div></details></section>
 
     <section id="livePlay" class="sim liveCard" aria-label="Live play" hidden></section>
     <section id="liveSim" class="sim liveCard" aria-label="Simulate the rest" hidden></section>
@@ -3663,6 +3665,7 @@ function drawPreview(){
  previewRoot.innerHTML=`<div class="pvHero"><div class="pvTeams">${teams.map((t,i)=>`${i?"<span>at</span>":""}<button type="button" data-side="${i}" style="--club:${/^#[0-9a-f]{6}$/i.test(t.color)?t.color:"#53667e"}">${t.rank?"#"+t.rank+" ":""}${e(t.name||t.abbr)}<small>${e(t.rec||"")}</small></button>`).join("")}</div>
  <p>${e(fc.dateStr)} · ${g.timeTbd?"Time TBD":e(fc.short+" "+fc.tz)}${g.venue?" · "+e(g.venue):""}${g.note?" · "+e(g.note):""}</p>${started?`<button type="button" class="pvLive">Open live play-by-play</button>`:""}</div>
  <div class="pvGrid">
+ ${x.picks?`<section class="pvWide pkCard"><h2>Our leans</h2>${x.held&&!started?`<p class="pvNote">Hidden until we simulate this game again. That usually means news our numbers don't have yet.</p>`:PicksCard.html(x.picks,started)}</section>`:""}
  ${WORK?"":`<section${x.sim&&!started?"":' class="pvWide"'}>${!started&&x.costs&&SimPage.bookLinesHtml(x.costs,g.away.abbr,g.home.abbr)||`<h2>Game odds</h2>${o?buildOdds6BoxHtml(g):`<p class="pvNote">${x.loading?"Checking for odds…":"No odds listed yet."}</p>`}`}</section>`}
  ${x.sim&&!started?`<section>${simOdds(x)}</section>`:""}
  <section class="pvWide np" data-news><h2>News &amp; Updates</h2>${teams.map(t=>{const hurt=x.injuries.filter(n=>n.team===t.abbr);return `<h3>${e(t.abbr)} injuries</h3>${hurt.length?`<ul class="pvList">${hurt.slice(0,14).map(n=>`<li><strong>${e(n.name)} ${n.pos?"· "+e(n.pos):""}</strong><span>${e([n.status,n.injury].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>`:`<p class="pvNote">${x.loading?"Checking ESPN…":"Injury report unavailable right now."}</p>`}`}).join("")}</section>
@@ -3719,6 +3722,7 @@ async function previewGame(lg,g,restore=false){
  Promise.all([g.away,g.home].map(t=>currentRoster(lg,t.id))).then(r=>{if(preview===x){x.rosters=r;drawPreview();}});
  loadChance(lg,g).then(c=>{if(c&&preview===x){x.chance=c;drawPreview();}}).catch(()=>{});
  if(!WORK&&["nfl","nba"].includes(lg))pagesReady.then(()=>previewPrices(x));
+ if(!WORK&&["nfl","nba"].includes(lg))pagesReady.then(()=>window.PicksCard?.load(lg,g.id)).then(d=>{if(d&&preview===x){x.picks=d;drawPreview();}}).catch(()=>{});
  if(!WORK&&lg==="nfl")pagesReady.then(()=>Promise.all([firstTdFor(g.id,g.away.abbr,g.home.abbr).catch(()=>null),simGame(g.id).catch(()=>null),simFile("edges.json").catch(()=>null)])).then(([f,sim,test])=>{if((f||sim)&&preview===x){x.firstTd=f;x.sim=sim;x.simTest=test;drawPreview();checkHold(x);}});
  if(!WORK&&lg==="nba")pagesReady.then(()=>Promise.all([simGame(g.id,lg),simFile("edges.json",lg).catch(()=>null)])).then(([sim,test])=>{if(sim&&preview===x){x.sim=sim;x.simTest=test;drawPreview();checkHold(x);}}).catch(()=>{});
  if(!WORK&&Date.parse(g.startUtc)>Date.now())loadProps(lg,g).then(list=>{if(preview===x){x.props=list;if(!x.loading)drawPreview();}}).catch(()=>{});
@@ -4960,7 +4964,7 @@ document.getElementById("boxScoreBody").addEventListener("click",()=>{
 let phoneFilterKey="all|all||all";
 // Two columns on wide screens. On smaller ones the wrappers disappear and the old order holds.
 {const view=document.getElementById("explorerView"),main=document.createElement("div"),aside=document.createElement("div");main.className="gameMain";aside.className="gameSide";
- for(const id of ["gameSummary","propTracker","nflBigPlaysSection","boxScoreSection","injuryReportSection","gameNews"]){const el=document.getElementById(id);if(el)aside.append(el);}
+ for(const id of ["gameSummary","gamePicks","propTracker","nflBigPlaysSection","boxScoreSection","injuryReportSection","gameNews"]){const el=document.getElementById(id);if(el)aside.append(el);}
  for(const id of ["livePlay","liveSim","liveProps","gameFilters","gameLog"])main.append(document.getElementById(id));
  view.append(aside,main);}
 document.getElementById("boxScoreBody").addEventListener("click",()=>{phoneFilterKey=[state.playerFilter,state.category,state.search,state.quarter].join("|");},true);
@@ -5041,7 +5045,7 @@ function drawShell(){
  document.getElementById("tzBtnFixed").setAttribute("aria-pressed",String(state.tzMode==="fixed_est"));
 }
 // The larger page scripts load after the first screen is up. Anything that needs one waits here.
-const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js",...WORK?[]:["live-sim.js"],"tennis-page.js"];
+const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js",...WORK?[]:["live-sim.js","picks-card.js"],"tennis-page.js"];
 let pagesLoaded=false;
 const pagesReady=Promise.all(PAGE_SCRIPTS.map(src=>new Promise(done=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=s.onerror=done;setTimeout(()=>document.head.append(s),0);}))).then(()=>{pagesLoaded=true;if(state.view==="explorer"||state.view==="preview")render();});
 function withPages(f){if(pagesLoaded){f();return;}pagesReady.then(f);}
@@ -5114,6 +5118,7 @@ function render() {
   renderProps(game,enriched);
   renderPlayerSelect(game, enriched);
   renderExplorerOdds(game);
+  drawGamePicks(game);
   renderBoxScore(game, enriched);
   renderInjuryReport(game);
   drawGameNews(game);
@@ -6237,6 +6242,21 @@ function renderInjuryReport(game) {
 }
 
 const _coreOddsAttempted = new Set();
+// What we leaned to on this game, and how it ended. Main site, NFL and NBA.
+let gamePicksFor="";
+function drawGamePicks(game){
+  const box=document.getElementById("gamePicks"),lg=state.league,key=lg+":"+game?.id;
+  if(gamePicksFor!==key){gamePicksFor=key;box.hidden=true;box.querySelector("details").open=false;}
+  if(WORK||!game?.id||!["nfl","nba"].includes(lg))return;
+  pagesReady.then(()=>window.PicksCard?.load(lg,game.id)).then(d=>{
+    if(gamePicksFor!==key)return;
+    box.hidden=!d;
+    if(!d)return;
+    document.getElementById("gamePicksRecord").textContent=PicksCard.summary(d)||"Spread, total and top props";
+    const body=document.getElementById("gamePicksBody"),html=PicksCard.html(d,true,true);
+    if(body.innerHTML!==html)body.innerHTML=html;
+  }).catch(()=>{});
+}
 function renderExplorerOdds(game) {
   const box = document.getElementById("explorerOddsBox");
   if (!box || !game) return;
