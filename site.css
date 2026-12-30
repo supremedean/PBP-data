@@ -337,6 +337,7 @@
   body{padding-bottom:0}
   .bar{height:60px;padding:0 16px 0 24px;gap:12px}#night,.profileHead,.pvHero{padding-left:max(24px,calc(50vw - 600px));padding-right:max(24px,calc(50vw - 600px))}
   #phoneTabs{position:static;display:flex;align-self:stretch;margin-left:16px;padding:0;border:0}#phoneTabs button{flex-direction:row;gap:8px;height:auto;padding:0 15px;font-size:var(--t3)}#phoneTabs svg{width:19px;height:19px}#phoneTabs [aria-current]{box-shadow:inset 0 -3px 0 #fff}
+  @media(max-width:960px){#phoneTabs{margin-left:0}#phoneTabs button{padding:0 9px}#phoneTabs svg{display:none}}
   #headerMenuPanel{right:max(16px,calc(50vw - 600px));width:330px;max-height:calc(100dvh - 80px);border-radius:0 0 var(--radius) var(--radius)}
   #leagueTabsBar{padding:0 11px}#toast{left:auto;bottom:16px}
   #phoneGame,.pageTabs,.jumps{top:61px}#phoneScore{padding:10px 24px}#phoneSections{padding:0 11px}#phoneSections button{flex:none;padding:0 20px}
