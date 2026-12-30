@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910220","kickoff":"2026-12-31T00:00:00Z","as_of":"2026-12-30T22:53:07Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910220","kickoff":"2026-12-31T00:00:00Z","as_of":"2026-12-30T23:00:57Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4395628","Zion Williamson","away","F","AST",11,-0.093,3.03,2.75,"High",1],
 ["4437244","Jalen Green","away","G","AST",11,-0.093,2.95,2.68,"High",1],
 ["4869780","Derik Queen","away","C","AST",11,-0.093,2.41,2.19,"High",0.997],
