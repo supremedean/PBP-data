@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from oddsdb import collect, health, match, registry, schedule
+from oddsdb import aside, collect, health, match, registry, schedule
 from oddsdb import db as odds
 from oddsdb.adapters.propline import PropLine
 from oddsdb.adapters.the_odds_api import TheOddsAPI
@@ -220,3 +220,31 @@ def test_college_games_match_without_the_nickname(tmp_path):
     assert match.same_college("St. John's", "St. John's Red Storm") and match.same_college("American", "American University Eagles")
     assert m.event("nhl", "Arizona St.", "Drake", NOW) is None
     assert match.season_of("ncaab", NOW) == match.season_of("nhl", NOW) == match.season_of("nba", NOW)
+
+
+def test_a_pickem_app_costs_no_request_and_never_reaches_the_database(world, monkeypatch):
+    plain = world.slate.__class__.__call__
+
+    def with_app(self, request, timeout):
+        answer = plain(self, request, timeout)
+        body = json.loads(answer.read())
+        if "prizepicks" in request.full_url:
+            body[0]["bookmakers"].append({"key": "prizepicks", "markets": [{"key": "player_receptions", "line_type": "main", "outcomes": [outcome("Over", 100, 4.5, "A Man")]}]})
+        return Answer(body, answer.headers)
+
+    monkeypatch.setattr(Slate, "__call__", with_app)
+    c = world.make(aside={"nfl": ["prizepicks"]})
+    c.step()
+    run(c, world, 600)
+    asked, path = len(world.slate.asked), aside.folder(world.home, "prizepicks", "nfl") / "p1.jsonl"
+    assert aside.now_up(aside.read(path)) == {("REC", "A Man"): 4.5} and len(aside.read(path)) == 1
+    assert rows(c, "SELECT DISTINCT book FROM observation") == [("draftkings",)] and rows(c, "SELECT count(*) FROM issue") == [(0,)] and rows(c, "SELECT DISTINCT books FROM ask") == [("draftkings",)]
+    assert "prizepicks" not in health.report(c.db, world.home, c.config, NOW + 600)["books"]
+    monkeypatch.setattr(aside, "save", lambda *a: 1 / 0)
+    run(c, world, 600)
+    assert len(world.slate.asked) > asked and "aside not saved" in (world.home / "logs" / "collect.jsonl").read_text()
+
+
+def test_only_the_nba_asks_for_prizepicks():
+    assert schedule.preset("propline")["aside"] == {"nba": ["prizepicks"]} and "prizepicks" not in {*registry.BOOKS, *registry.SOURCE_BOOKS["propline"]}
+    assert schedule.load({"aside": {}})["aside"] == {}

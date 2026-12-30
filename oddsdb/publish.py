@@ -12,6 +12,8 @@ usage.json at the top holds {"at", "left"}: the requests PropLine said are left 
 
 The game's own markets are in "game", with the same rows: TOTAL is book, line, over, under. SPREAD is book, the home team's line, home price,
 away price, and ML is book, null, home price, away price. A price nobody shows is null, and a game without props has empty "players".
+
+"more", when present, holds the extra books and pick apps in the same rows, apart from the rest; see feeds/CONTRACT.md.
 """
 import argparse
 import json
@@ -81,9 +83,9 @@ class People:
 SIDES = {"over": 0, "yes": 0, "home": 0, "under": 1, "no": 1, "away": 1}
 
 
-def _rows(found):
-    """{key: [[book, line, first price, second price]]} from {(key, book): {line: [first, second]}}, one line for each book, in our order of books."""
-    out, order = {}, list(registry.BOOKS)
+def _rows(found, books=registry.BOOKS):
+    """{key: [[book, line, first price, second price]]} from {(key, book): {line: [first, second]}}, one line for each book, in the order of `books`."""
+    out, order = {}, list(books)
     for (key, book), lines in sorted(found.items(), key=lambda x: order.index(x[0][1])):
         # Two main lines at one book: the one whose two sides are priced most alike is the one it leads with.
         line, (a, b) = min(lines.items(), key=lambda x: (1, 0) if None in x[1] else (0, abs(_even(x[1][0]) - _even(x[1][1]))))
@@ -91,12 +93,12 @@ def _rows(found):
     return out
 
 
-def game_file(look, row, game):
-    """What the site needs from one game's prices."""
+def _page(look, game, books):
+    """(game rows, player rows, books seen) for the books in `books`."""
     people, shown, props, lines = People(game["players"]), {p["id"]: set(p["stats"]) for p in game["players"]}, {}, {}
     for q in look.quotes:
         known = registry.lookup(look.source, look.league, q.raw_market)
-        if not known or known[1] != "game" or known[2] or q.price is None or q.book not in registry.BOOKS or q.side not in SIDES:
+        if not known or known[1] != "game" or known[2] or q.price is None or q.book not in books or q.side not in SIDES:
             continue
         side = SIDES[q.side]
         if known[0] in GAME:
@@ -111,11 +113,25 @@ def game_file(look, row, game):
         line = 0.5 if q.side in ("yes", "no") and known[0] == "TD" else q.line
         props.setdefault(((who, known[0]), q.book), {}).setdefault(line, [None, None])[side] = q.price
     players = {}
-    for (who, stat), found in _rows(props).items():
+    for (who, stat), found in _rows(props, books).items():
         players.setdefault(who, {})[stat] = found
     used = {book for _, book in (*props, *lines)}
+    return _rows(lines, books), players, {b: name for b, name in books.items() if b in used}
+
+
+def game_file(look, row, game):
+    """What the site needs from one game's prices. The extra books and pick apps go under "more", apart from the rest."""
+    lines, players, books = _page(look, game, registry.BOOKS)
     at = datetime.fromtimestamp(look.seen_at, timezone.utc)
-    return {"v": 1, "at": iso(at), "kickoff": row["kickoff"], "books": {b: name for b, name in registry.BOOKS.items() if b in used}, "game": _rows(lines), "players": players}
+    page = {"v": 1, "at": iso(at), "kickoff": row["kickoff"], "books": books, "game": lines, "players": players}
+    lines, players, books = _page(look, game, {**registry.MORE_BOOKS, **registry.PICK_APPS})
+    for rows in (*lines.values(), *(r for stats in players.values() for r in stats.values())):
+        for r in rows:
+            if r[0] in registry.PICK_APPS and r[0] not in registry.PRICED_APPS:
+                r[2:] = None, None                           # its line is real, its "price" isn't
+    if books:
+        page["more"] = {"books": books, "pick_apps": [b for b in books if b in registry.PICK_APPS], "game": lines, "players": players}
+    return page
 
 
 def _even(price):
@@ -129,7 +145,9 @@ def read(root, out, source, now, asked=None):
     fault says which league has no prices and why, or is None: its request failed, or a game is close and no file came out of the answer.
     """
     wrote, left, fault = 0, None, None
-    names = registry.SOURCE_BOOKS[source.name].values()
+    names = [*registry.SOURCE_BOOKS[source.name].values()]
+    if source.name == "propline":                            # named in the same request, so they cost none of their own
+        names += [*registry.MORE_BOOKS, *registry.PICK_APPS]
     for league, folder in FOLDERS.items():
         games = coming(root, league, now)
         if league == "nfl":
@@ -159,7 +177,7 @@ def read(root, out, source, now, asked=None):
         wrote += written
         if not written and any(utc(r["kickoff"]).timestamp() - now <= CLOSE for r, _ in games):
             fault = f"{league}: no prices for a game about to start"
-        print(f"{league}: prices for {written} of {len(games)} games, {left} requests left today", flush=True)
+        print(f"{league}: prices for {written} of {len(games)} games, {left} requests left today, {meta.bytes / 1e6:.2f} MB read", flush=True)
     return wrote, left, fault
 
 

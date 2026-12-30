@@ -48,6 +48,7 @@ reads it: `saved.books()` turns a file into records. Don't write a second file o
 - theScore Bet's prices are its Ontario book's.
 - Opening and closing prices stay out of this file. The odds history thread supplies them from its archive.
 - `at` is when we asked, not when a book last moved its price. A file stays up if a later read fails, so check `at` before calling a price current.
+- `more`, when present, holds books shown beside the rest and never counted with them: `{books, pick_apps, game, players}`, with rows shaped like the main ones. `books` in it are exchanges and smaller sportsbooks. `pick_apps` sell picks, so their line is real but their prices are null, except Underdog's, which includes its payout multiplier. Best price, consensus, fair chance and the models must not read `more`. Kalshi is left out: its terms bar storing its data.
 - A game's file leaves when the game starts. A missing file doesn't mean the books took the game down: PropLine drops a team's next game while that team is playing.
 
 ## Who changes what

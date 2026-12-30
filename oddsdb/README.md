@@ -23,6 +23,7 @@ This file covers the pipeline, storage and operations. [SOURCES.md](SOURCES.md) 
 | `schedule.py` | When to look and what it costs. `python -m oddsdb.schedule` prints The Odds API's credits and PropLine's requests a day |
 | `collect.py` | The service |
 | `health.py` | What is wrong right now. Exit code 1 if anything is |
+| `aside.py` | PrizePicks' standard NBA lines, for one private sheet. Kept in files of their own and never in the database |
 | `archive.py` | Parquet, verification, backup, pruning |
 | `importer.py` | Past data from CSV, JSON, Parquet or The Odds API's history |
 | `probability.py` | Margins, fair chances, consensus, expected value, fitted distributions |
@@ -67,6 +68,7 @@ Whether a bet beat the market shows much sooner in the closing prices than in re
     archive_polls/...                                             its requests, so freshness survives too
     raw/<date>/                                                   answers as received, 3 days, to debug the parser
     extract/<date>/ticks.parquet, polls.parquet                   each finished day's main full game prices and looks, made by the sheets job
+    tracker/prizepicks/nba/<game>.jsonl                           PrizePicks' line changes, kept for good
     config.json, state.json, logs/
 
 Finished games are written to Parquet, read back, compared row by row, copied to `backup`, and only then leave SQLite. Measured on synthetic games: 27 bytes a tick in SQLite, about 6 in Parquet. zstd 3, 9 and 15 are within 2%, so level 9 is used. As a check on real prices, the 12 versions of `data/props.json` saved from December 25 to 26 were replayed through `db.record`: 60,218 prices over 28 games gave 43,852 ticks, 10 bytes each in Parquet, where the forecast's formula says about 12 for games that small. Every archive matched the database, and 409 of 411 player names matched; the other 2 wait for review. Run `python -m oddsdb.size` for the forecast, and again on real data after the first week.
@@ -110,6 +112,7 @@ Set `"fallback": "the-odds-api"` to have it run while PropLine has been failing 
 |---|---|
 | `source`, `fallback`, `fallback_preset` | Where from |
 | `enabled`, `preset`, `groups`, `books` | What to collect |
+| `aside` | Pick'em apps to ask for in the same request, a league at a time. `{}` turns it off |
 | `backup` | A folder on another drive. Without it there is no backup |
 | `volume` | Set it when the database is on an external drive. The service then waits when that drive is missing |
 | `site`, `site_url` | Where the schedule and rosters come from |

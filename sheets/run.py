@@ -8,10 +8,11 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from oddsdb import db as odds
-from oddsdb import extract
+from oddsdb import aside, extract
+from sim.ingest.ids import normalize
 from sim.timeutil import EASTERN, iso, utc
 
-from . import files, rows, sync
+from . import files, pickem, rows, sync
 
 EVERY = 30 * 60
 SETTLED = 10 * 86400            # box scores are corrected for up to eight days, so no game is final sooner
@@ -48,6 +49,14 @@ def _refs(db, league):
         WHERE e.league = ? ORDER BY (SELECT count(*) FROM selection s WHERE s.event_ref_id = r.id)""", (league,))}
 
 
+def _boards(db, home, league):
+    """{ESPN id: file} of the games whose pick'em lines are saved (oddsdb/aside.py)."""
+    if db is None or league not in pickem.APPS:
+        return {}
+    folder = aside.folder(home, pickem.APPS[league][0], league)
+    return {espn: folder / f"{ref}.jsonl" for espn, ref in db.execute("SELECT e.espn_id, r.ref FROM event_ref r JOIN event e ON e.id = r.event_id WHERE e.league = ?", (league,)) if (folder / f"{ref}.jsonl").exists()}
+
+
 class League:
     """One league's saved files, and each game's rows when they are asked for."""
 
@@ -55,7 +64,7 @@ class League:
         self.league, self.home, self.db, self.now, self.synced, self.folder = league, home, db, now, synced, home / "tracker"
         self.known = _known(self.folder, league)
         self.opener, self.picks, self.prices = (_pages(self.folder / name, league, pattern) for name, pattern in (("openers", "games/*.json"), ("picks", "*-wk*/*.json"), ("price-run", "*/*.json")))
-        self.refs = _refs(db, league)
+        self.refs, self.boards = _refs(db, league), _boards(db, home, league)
         self.starts = {espn: self.refs[espn][1] if espn in self.refs else utc((self.opener.get(espn) or self.picks.get(espn) or self.prices[espn])["kickoff"]).timestamp()
                        for espn in {*self.opener, *self.picks, *self.prices, *self.refs}}
 
@@ -68,6 +77,13 @@ class League:
         opener = self.opener.get(espn)
         return self.synced and self.now - self.starts[espn] > SETTLED and all(p["result"] for p in found["picks"]) and (not opener or bool(opener.get("graded")))
 
+    def pickem(self, espn):
+        """(the pick'em lines of a game, {name as any book writes it: ESPN id}), or None."""
+        if espn not in self.boards or espn not in self.opener:
+            return None
+        names = self.db.execute("SELECT n.name, p.espn_id FROM player_ref n JOIN player p ON p.id = n.player_id WHERE n.event_ref_id = ? AND p.espn_id IS NOT NULL", (self.refs[espn][0],))
+        return aside.first_last(aside.read(self.boards[espn]), self.starts[espn]), {normalize(n): str(i) for n, i in names}
+
     def game(self, espn):
         """A game's rows, read back once they are final."""
         start, ref, kept = self.starts[espn], self.refs.get(espn), self.final(espn)
@@ -76,7 +92,7 @@ class League:
         opener, picks = self.opener.get(espn), self.picks.get(espn)
         name = lambda side: next((p[side] if isinstance(p[side], str) else p[side]["abbr"] for p in (picks, opener) if p), ref[2 if side == "home" else 3] if ref else "?")
         found = rows.game(self.league, espn, iso(datetime.fromtimestamp(start, timezone.utc)), name("home"), name("away"),
-                          rows.first_last(rows._saved(self.db, self.home, ref[0], start)) if ref else None, opener, picks, self.prices.get(espn), *self.known)
+                          rows.first_last(rows._saved(self.db, self.home, ref[0], start)) if ref else None, opener, picks, self.prices.get(espn), *self.known, self.pickem(espn))
         if self.over(espn, found):
             sync.write(kept, json.dumps(found, separators=(",", ":"), ensure_ascii=False).encode())
         return found
@@ -106,11 +122,13 @@ def make(home, out, now, synced=True, leagues=("nba", "nfl")):
                 day = datetime.fromtimestamp(start, EASTERN).date().isoformat()
                 for file, build in ((out / f"{name} sim edges {day[:7]}.xlsx", files.edges), (out / f"{name} all props, week of {week(day)}.xlsx", files.props), (out / "csv" / f"{name} all props {day[:7]}.csv", files.season_csv)):
                     groups.setdefault((file, build), []).append(espn)
+                if espn in have.boards and espn in have.opener:
+                    groups.setdefault((out / f"{name} openers vs {pickem.APPS[league][1]} {day[:7]}.xlsx", pickem.compare), []).append(espn)
             for (file, build), games in groups.items():
                 kept = [have.final(g) for g in games]
                 if file.exists() and all(k.exists() and k.stat().st_mtime <= file.stat().st_mtime for k in kept):
                     continue
-                found = [g for g in map(have.game, games) if g["picks" if build is files.edges else "props"]]
+                found = [g for g in map(have.game, games) if (any("pickem" in r for r in g["props"]) if build is pickem.compare else g["picks" if build is files.edges else "props"])]
                 if found:
                     put(file, build(league, found, today))
                     made.append(file)
