@@ -176,8 +176,14 @@ Marks were written first. The trees of each season knew earlier seasons only. Th
   spreads and totals miss by as much as before (14.47 and 18.37 on 466 games of 2026-27; 14.50 and 18.37 before 30 December).
 - All of it knew who sat out. 2026-27 had been looked at before for other changes.
 
+**The league passes more.** On 2026-27 the simulator gave everybody 4.3% too few assists, because assists per basket rose from 0.637 to 0.654 and the engine's share of assisted baskets was fixed. That share now follows
+the league's last few hundred games (`State.assisted`; 0.627 is the level that is right for 2024-25). Marks first, though the levels of the three seasons had been seen. On top of the rates above: assists CRPS on 2026-27 −0.28%
+(2.2 standard errors), on the two halves of 2025-26 +0.06% (0.5) and −0.13% (1.2), PRA the same, and the Brier score of assists at DraftKings' close on 2026-27 better by 0.0023 (3.9). About 1.5% of the gap is left. Steals are 6 to 7% too
+high this season for another reason, and are left alone.
+
 ## Known gaps
 
+- Steals are about 7% too high in 2026-27 (3% in 2025-26).
 - Stars are still about 1 point low and heavy minutes about 2.7 minutes high (the few players simulated at 36 or more).
 - Overtime comes up in 3.8% of games against about 4.7% in regulation ties. The endgame is too simple.
 - Totals spread 18.9 points against a real 17.8.

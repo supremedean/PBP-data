@@ -24,6 +24,7 @@ RATE = .5 ** (1 / 30)  # how much a player does per minute fades by half over 30
 SHOOTING = .5 ** (1 / 80)  # how well he shoots says more about him for longer
 NEW_SEASON, NEW_SHOOTING = .6, .8  # weight last season's evidence keeps on opening night
 TEAM = .5 ** (1 / 25)
+ASSISTED = .5 ** (1 / 200)  # the league's share of assisted baskets, in games of the whole league
 PLAYOFFS = 3  # ESPN's season type; the play-in is 5
 
 
@@ -64,6 +65,7 @@ class State:
         self.made, self.allowed = defaultdict(lambda: [np.zeros(len(STATS) + 1), 0.]), defaultdict(lambda: [np.zeros(len(STATS) + 1), 0.])
         self.league = [np.zeros((3, len(STATS))), np.zeros(3)]
         self.last = {}
+        self.assisted = np.zeros(2)  # assists and baskets in the league's last games, playoffs left out
 
     def regulars(self, team):
         """Average minutes of each player over the team's last five games."""
@@ -126,6 +128,9 @@ class State:
             total /= length
             totals.append(total)
         self.league = [x * .9985 for x in self.league]  # about 460 games
+        if game.get("season_type") != PLAYOFFS:
+            both = totals[0] + totals[1]
+            self.assisted = self.assisted * ASSISTED + [both[S["ast"]], both[S["two_m"]] + both[S["three_m"]]]
         # Possessions each side used: shots that ended one, trips to the line and turnovers.
         poss = [t[S["two_a"]] + t[S["three_a"]] + .44 * t[S["fta"]] + t[S["tov"]] - t[S["orb"]] for t in totals]
         for i, (team, _) in enumerate(sides):
@@ -169,6 +174,7 @@ class State:
         volume = self.volume(team, here)
         usually = np.mean(self.absent[team][-5:], 0) if self.absent[team] else np.zeros(len(STATS))
         role = {"absent": volume.tolist(), "newly_absent": (volume - usually).tolist()}
+        role["assisted"] = float(self.assisted[0] / self.assisted[1]) if self.assisted[1] else None
         odds = {"favored": 0. if line is None else -line if team == game.get("home_id") else line, "gap": 6. if line is None else abs(line)}
         out = []
         for r in rows:

@@ -54,3 +54,17 @@ def test_the_playoffs_keep_the_old_rates(monkeypatch):
     monkeypatch.setattr(players, "multipliers", lambda f, r, *a: called.append(a) or np.ones(np.shape(r)))
     usual, late = (players.teams([({**g, "spread": None, "total": None, "season_type": k}, [(1, rows, s.before(g | {"season_type": k}, 1, rows))] * 2, context)], p)[0] for k in (2, 3))
     assert len(called) == 2 and called[0][1] is None and (usual.threes == 1).all() and (late.threes > 1).all()
+
+
+def test_more_assists_when_the_league_passes_more(monkeypatch):
+    s, g = state()
+    assert s.assisted[1] > 0 and s.before(g, 1, [man(1)])[0]["assisted"] == pytest.approx(s.assisted[0] / s.assisted[1]) and F.State().before(g, 1, [man(1)])[0]["assisted"] is None
+    monkeypatch.setattr(players, "multipliers", lambda f, r, *a: np.ones(np.shape(r)))
+    rows, context = [man(k) for k in range(1, 11)], [(t, EVEN, EVEN) for t in (1, 2)]
+
+    def own(ratio, kind=2):
+        game_ = {**g, "spread": None, "total": None, "season_type": kind}
+        feats = [f | {"assisted": ratio} for f in s.before(game_, 1, rows)]
+        return players.teams([(game_, [(1, rows, feats)] * 2, context)], players.params())[0].rates[0, 0, :5, R["own2"]]
+    assert (1 - own(players.ASSISTED * 1.05)) == pytest.approx((1 - own(players.ASSISTED)) * 1.05) and own(None) == pytest.approx(own(players.ASSISTED))
+    assert own(players.ASSISTED * 1.05, 3) == pytest.approx(own(None))          # not in the playoffs

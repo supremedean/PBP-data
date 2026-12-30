@@ -13,6 +13,7 @@ PATH = Path(__file__).resolve().parent / "params" / "players.json"
 LAST = 13  # players carried per team
 # Minutes of evidence at which a player's own rate counts as much as his position's average.
 PRIOR = {"two": 40, "three": 40, "trip": 60, "tov": 100, "ast": 50, "stl": 200, "blk": 100, "orb": 100, "drb": 80, "pf": 100}
+ASSISTED = .627  # the league's assists per basket at which `own2` and `own3` give the right number (fitted on 2024-25)
 CLOSER = .97  # the trees miss by this much less than the formula `spread` was fitted on
 SHOTS = {"fg2": 60, "fg3": 150, "ft": 20}  # the same for shooting, in attempts
 
@@ -100,6 +101,8 @@ def teams(games, p, effects=True):
             keep, m, play, sd, st, r = side(feats, p)
             if trees:
                 r = r * multipliers(feats, np.array([rates(f) for f in feats]), context[1 - j][2], game["total"])[keep]
+                own = [R["own2"], R["own3"]]  # baskets nobody passed for, which get rarer when the league passes more
+                r[:, own] = np.clip(1 - (1 - r[:, own]) * (feats[0]["assisted"] or ASSISTED) / ASSISTED, 0, 1)
             n = len(keep)
             fit = np.array([1. if feats[k].get("first") else feats[k].get("chance", 1.) for k in keep])  # `play` counts it already
             t.fit[i, j, :n], play = fit, play / np.maximum(fit, 1e-6)
