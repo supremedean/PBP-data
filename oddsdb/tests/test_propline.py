@@ -8,7 +8,7 @@ import pytest
 
 from oddsdb import registry
 from oddsdb.adapters.common import Error
-from oddsdb.adapters.propline import PropLine, parse, raw_name, source_key
+from oddsdb.adapters.propline import PropLine, boards, parse, raw_name, source_key
 
 from .test_the_odds_api import Answer, outcome
 
@@ -196,3 +196,24 @@ def test_college_basketball_names_given_backwards():
     assert registry.lookup("propline", "ncaab", "player_first_basket") is None and registry.lookup("propline", "ncaab", "spreads_h2") == ("SPREAD", "2H", False)
     old, _ = read(market("player_assists", [outcome("Yes", 130, description="A Man")]), asked=asked("nba"), league="nba")
     assert set(old) == {("player_assists", "yes", None, "A Man")}                        # only hockey's Yes is known to mean one or more
+
+
+def test_pickem_lines_stay_apart_from_the_books():
+    pp = lambda name, line, kind="standard", who="A Man", **more: {**outcome(name, 100, line, who), "dfs_odds_type": kind, **more}
+    game = event(market("player_points", [outcome("Over", -110, 20.5, "A Man"), outcome("Under", -110, 20.5, "A Man")]))
+    game["bookmakers"].append({"key": "prizepicks", "markets": [
+        market("player_points", [pp("Over", 21), pp("Under", 21), pp("Over", 9.5, who="B Man (HOM)"), pp("Over", 7.5, who="C Man", suspended_at="2027-01-01T00:00:00Z")]),
+        market("player_points", [pp("Over", 25.5, "demon"), pp("Over", 15.5, "goblin")], "alternate"), market("player_points", [pp("Over", 5.5)], period="q1"),
+        market("player_rebounds", [pp("Over", 3.5, "promo")]), market("spreads", [pp("Home Team", 3.5)]), market("player_dunks", [pp("Over", 1.5)])]})
+    asked = []
+
+    def opener(request, timeout):
+        asked.append(urllib.parse.unquote(request.full_url))
+        return Answer(json.dumps([game, {"id": 8, "bookmakers": [{"key": "prizepicks", "markets": None}]}, {"id": 9, "commence_time": START, "home_team": "X", "away_team": "Y", "bookmakers": [{"key": "prizepicks", "markets": [3]}]}]).encode())
+
+    looks, meta = PropLine(KEY, opener).odds("nba", ["player_points", "player_points_alternate"], ["draftkings"], aside=["prizepicks"])
+    assert [(b.app, b.ref, b.lines) for b in meta.aside] == [("prizepicks", "7", {("PTS", "A Man"): 21, ("PTS", "B Man"): 9.5})]
+    assert {q.book for x in looks for q in x.quotes} == {"draftkings"} and looks[0].books == ["draftkings"] and "bookmakers=draftkings,prizepicks" in asked[0]
+    assert "nba prizepicks: AttributeError" in meta.problems and not any("prizepicks" in p for p in meta.problems if "AttributeError" not in p)
+    PropLine(KEY, lambda request, timeout: asked.append(request.full_url) or Answer(b"[]")).odds("nba", ["player_points"], ["draftkings"])
+    assert "prizepicks" not in asked[1] and boards({"bookmakers": None}, "nba", ["prizepicks"]) == []

@@ -44,8 +44,9 @@ PRESETS = {
 
 
 # PropLine's free plan: `size` requests each UTC day.
+# `aside` names pick'em apps to ask for along with the books, a league at a time (aside.py).
 # `light` leagues get LIGHT looks and only from what the others leave, after `others`, what the site's own price updater uses in a day.
-DAILY = {"propline": {"source": "propline", "size": 1000, "reserve": 50, "leagues": ["nfl", "nba", "nhl", "ncaab"], "light": ["nhl", "ncaab"], "others": 180,
+DAILY = {"propline": {"source": "propline", "size": 1000, "reserve": 50, "leagues": ["nfl", "nba", "nhl", "ncaab"], "light": ["nhl", "ncaab"], "others": 180, "aside": {"nba": ["prizepicks"]},
                       "groups": {g: _group(TARGET) for g in ORDER}}}
 LIGHT = _group([[None, HOUR]])                  # hourly, and once in the last ten minutes before each start
 
