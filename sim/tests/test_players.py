@@ -149,6 +149,17 @@ def test_recent_runs_compare_a_back_with_what_was_expected_of_him():
     assert d["run_miss"].to_list() == [0, 0.25, 0.25, 0, -0.25, -0.25]
 
 
+def test_only_a_usual_lead_back_in_his_first_game_back_gets_the_lift():
+    """Five team games, then two to come. "back" missed the last one, "light" too but rarely runs, "there" played it, "moved" came from another team."""
+    start, rows = datetime(2024, 9, 1, tzinfo=UTC), []
+    for who, runs, teams in (("back", [15, 14, 16, 3, None], "HHHHH"), ("light", [4, 5, 4, 3, None], "HHHHH"), ("there", [12, 11, 14, 12, 13], "HHHHH"), ("moved", [15, 14, 16, 15, None], "AAAAH")):
+        for i in range(7):
+            ran = runs[i] if i < 5 else None
+            rows.append({"game_id": f"g{i}", "team": teams[i] if i < 5 else "H", "gsis_id": who, "group": "RB", "season": 2024, "kickoff": start + timedelta(days=7 * i), "offense_snaps": None if ran is None else 40, "carries": ran, "played_game": i < 5})
+    d = us.lead_back(pl.DataFrame(rows, infer_schema_length=None))
+    assert d.rows() == [("g5", "back", us.BACK_AGAIN)]
+
+
 @pytest.mark.skipif(not (ROOT / "schedule.parquet").exists(), reason="no local store")
 def test_only_backs_missing_a_regular_teammate_get_the_recent_split(monkeypatch):
     store, game = Store(), "2024_15_BUF_DET"

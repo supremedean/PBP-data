@@ -1693,3 +1693,20 @@ Our openers leave out the props of teams in the first two rows, made on the Mond
 - On 64 other pairs simulated 2,500 times each, the numbers were 0.36 points off on the margin, 0.32 on the total and 1.2 points on the chance to win (typical miss, simulation noise included). Without today's players the margin was 1.05 off, 4.0 at worst.
 - For the 14 games of week 17 that had openers, the spread was within 0.9 points of our opener. Totals were within 1.3 except DEN at NE (2.2 higher), because the what-if leaves out weather.
 - It has the same limits as our openers: no betting line in it, and too cautious on big favorites (PHI at SF 11.7 against 17.5 at DraftKings).
+
+## Lead backs in their first game back (30 December 2026)
+
+A usual lead back (10 or more carries a game) got too few runs in his first game back after his team played without him. His last game is often the one he was hurt in, and his backups' newest games are the ones without him. `lead_back` in `sim/models/usage.py` finds these games and multiplies his runs per snap by `BACK_AGAIN` (1.5). Team mates then share out the team's runs as before, so he ends up with about a fifth more. Receivers coming back showed no such miss, and neither did backs after a plain bye week.
+
+Every such game was replayed 2,000 times with and without it, with only what was known before kickoff:
+
+| | Games of these backs | Carries: before, now, real | Rushing yards: before, now, real | CRPS, both together |
+|---|---|---|---|---|
+| 2017 to 2020 | 95 | 7.9, 9.5, 11.9 | 34, 41, 51 | -11.5% (z -4.5) |
+| 2021 to 2026 | 129 | 10.9, 13.0, 12.6 | 46, 55, 56 | -5.4% (z -1.8) |
+| All | 224 | 9.6, 11.5, 12.3 | 41, 49, 54 | -8.4% (z -4.3) |
+
+- Their backups got better too (-3.7%, z -2.9). Pass catchers (-0.05%) and the other team (+0.06%) did not change.
+- The size was fitted on 2021 to 2026 and judged on 2017 to 2020. The miss had been seen in both before the replay, so 2017 to 2020 is not a fully unseen test of whether it exists.
+- 1.25 was replayed as well: -5.7% (z -5.2). It is steadier but leaves more of the miss.
+- The replay covers backs who did play. Whether a back plays is a separate chance and is unchanged.
