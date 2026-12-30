@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910216","kickoff":"2026-12-30T01:00:00Z","as_of":"2026-12-30T00:35:04Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910216","kickoff":"2026-12-30T01:00:00Z","as_of":"2026-12-30T00:39:38Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["2991350","Alex Caruso","home","G","3PM",84,0.0689,1.63,1.74,"High",1],
 ["3133626","Kenrich Williams","home","G","3PM",84,0.0689,1.78,1.9,"High",1],
 ["4278073","Shai Gilgeous-Alexander","home","G","3PM",84,0.0689,1.88,2.01,"High",1],
