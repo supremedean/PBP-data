@@ -618,7 +618,8 @@ def test_whatif_numbers_replace_the_old_ones_only_when_every_team_is_there(tmp_p
     monkeypatch.setattr(live, "DATA", tmp_path)
     monkeypatch.setattr(live, "publish", lambda message, change, paths: (change(), paths)[1])
     teams = {str(i): {} for i in range(32)}
-    monkeypatch.setattr(live, "sh", lambda *command, **k: (tmp_path / "out" / "whatif.json").write_text(json.dumps({"teams": teams})))
-    assert live.refresh_whatif() == ("data/sim/whatif.json",) and len(json.loads((tmp_path / "whatif.json").read_text())["teams"]) == 32
+    both = ("whatif.json", "whatif-players.json")
+    monkeypatch.setattr(live, "sh", lambda *command, **k: [(tmp_path / "out" / f).write_text(json.dumps({"teams": teams})) for f in both])
+    assert live.refresh_whatif() == tuple(f"data/sim/{f}" for f in both) and (tmp_path / both[1]).exists() and len(json.loads((tmp_path / "whatif.json").read_text())["teams"]) == 32
     teams.pop("0")
     assert not live.refresh_whatif() and len(json.loads((tmp_path / "whatif.json").read_text())["teams"]) == 32

@@ -84,7 +84,7 @@ const SimEngine = (() => {
     const punt = e.punt.map(r => flat(r, 3)); for (let i = punt.length - 1, next = punt.findLast(r => r.length).slice(-1); i >= 0; i--) { if (!punt[i].length) punt[i] = next; next = [punt[i][0]]; }
     const tables = { curves: all(engine.curves, table), rates: engine.rates, logits: engine.logits, settings: engine.settings, edges: engine.edges,
       events: { kickoff: flat(e.kickoff, 3), free: flat(e.free, 3), onside: flat(e.onside, 3), extra: flat(e.extra, 2), flag: e.flag.map(r => flat(r, 3)), punt } };
-    // play(seed) returns the final score and every play, in the form SimPage.decode gives. The same seed gives the same game.
+    // play(seed) returns the final score, every play in the form SimPage.decode gives, and who took the field. The same seed gives the same game.
     return { names, play: seed => new Game(tables, setup, teams, source(seed), live?.start).play() };
   }
 
@@ -158,7 +158,8 @@ const SimEngine = (() => {
       });
       // The first healthy quarterback starts. If he leaves early the next one takes over for good.
       const ready = [...Array(qbs).keys()].filter(j => on[j]), first = ready[0] ?? 0, part = players[0].usage.row[Math.floor(rand() * 1000)] / 1000;
-      return { players, qbs, now, weight, first, second: ready[1] ?? first, until: part < settings.whole_game ? part * 3600 : 9999 };
+      const second = ready[1] ?? first, until = part < settings.whole_game ? part * 3600 : 9999;
+      return { players, qbs, now, weight, first, second, until, played: share.map((v, j) => j < qbs ? j === first || j === second && until < 9999 : v > 0) };
     }
 
     // -- helpers --
@@ -240,7 +241,7 @@ const SimEngine = (() => {
 
     play() {
       for (let step = 0; !this.over; step++) { if (step === MAX_STEPS) throw new Error("A simulated game did not finish."); if (this.kick) this.kickoff(); else this.snap(); }
-      return { score: [...this.score], plays: this.plays };
+      return { score: [...this.score], plays: this.plays, played: this.casts.map(c => c.played) };
     }
 
     // -- plays --

@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from . import whatif_players as players
 from .engine.cast import Cast
 from .engine.game import Game
 from .ingest.store import Store
@@ -70,7 +71,7 @@ def prepare(at):
     season = view.latest("schedule", ["game_id"]).filter(pl.col("kickoff") <= at)["season"].max()
     models, games = Models(view, season), next_games(view, season)
     usage, *effects = models.lineups(view)
-    SHARED.update(models=models, usage=Today(usage, games), effects=effects, gone=missing(view, games), teams=sorted(games), games=games)
+    SHARED.update(view=view, season=season, models=models, usage=Today(usage, games), effects=effects, gone=missing(view, games), teams=sorted(games), games=games)
 
 
 def sample(shift, teams):
@@ -82,7 +83,7 @@ def play(task):
     """Simulated points and home wins (a tie counts half) of each pair, with today's players: [(home, away, points, points, wins)]."""
     pairs, sims, seed = task
     m, gone = SHARED["models"], SHARED["gone"]
-    own, _ = anchor(m.league, [matchup(m.effects, *p, False) for p in pairs], [m.strength.expect(*p) for p in pairs], max(sims, SIMS), seed)
+    own, added = anchor(m.league, [matchup(m.effects, *p, False) for p in pairs], [m.strength.expect(*p) for p in pairs], max(sims, SIMS), seed)
     shifts = []
     for (h, a), s in zip(pairs, own):
         out = [{**gone[h][0]}, {**gone[a][0]}]
@@ -96,13 +97,17 @@ def play(task):
     game.play()
     score = game.score.reshape(2, len(pairs), sims)
     wins = ((score[0] > score[1]) + .5 * (score[0] == score[1])).mean(1)
-    return [(h, a, *score[:, j].mean(1), wins[j]) for j, (h, a) in enumerate(pairs)]
+    return [(h, a, *score[:, j].mean(1), wins[j], *added[j]) for j, (h, a) in enumerate(pairs)]
+
+
+def roles(task):
+    return players.run(task, SHARED)
 
 
 def split(rows, teams, expect):
     """What today's players add to each offense, and to the offense each defense faces: least squares on simulated minus rated points."""
     at, x, y = {t: i for i, t in enumerate(teams)}, [], []
-    for h, a, ph, pa, _ in rows:
+    for h, a, ph, pa, *_ in rows:
         for o, d, got, rated in ((h, a, ph, expect(h, a)[0]), (a, h, pa, expect(h, a)[1])):
             line = np.zeros(2 * len(teams))
             line[at[o]] = line[len(teams) + at[d]] = 1
@@ -143,20 +148,26 @@ def table(rows, at):
             "teams": {t: {"off": round(float(off[t] + more[i]), 2), "def": round(float(dfn[t] + gives[i]), 2), "today": [round(float(more[i]), 2), round(float(gives[i]), 2)]} for i, t in enumerate(teams)}}
 
 
-def build(at, rounds=ROUNDS, sims=SIMS, workers=None):
+def build(at, rounds=ROUNDS, sims=SIMS, workers=None, engine=None):
+    """The file, the simulated pairs, and with `engine` (see players.newest_engine) what the page needs to play them with players in or out."""
     os.environ.update(POLARS_MAX_THREADS="1", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
     prepare(at)      # polars can't be used in a forked process, so each worker prepares for itself too
     teams = SHARED["teams"]
     tasks = [(sample(1 + k * 31 // rounds, teams), sims, k) for k in range(rounds)]
     with get_context("spawn").Pool(workers or os.cpu_count(), prepare, (at,)) as pool:
         rows = [r for part in pool.imap(play, tasks) for r in part]
-    return table(rows, at), rows
+        runs = pool.map(roles, players.asks(players.squads(SHARED)), chunksize=1) if engine else None
+    return table(rows, at), rows, players.file(SHARED, rows, runs, engine, iso(at)) if engine else None
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "sim" / "whatif.json")
     a = ap.parse_args()
-    file, _ = build(datetime.now(UTC).replace(microsecond=0))
+    file, _, squads = build(datetime.now(UTC).replace(microsecond=0), engine=players.newest_engine(ROOT / "data" / "sim"))
     a.out.write_text(json.dumps(file, separators=(",", ":")), encoding="utf-8")
     print(f"{a.out.name}: {len(file['teams'])} teams, {a.out.stat().st_size:,} bytes")
+    if squads:
+        out = a.out.with_name("whatif-players.json")
+        players.save(out, squads)
+        print(f"{out.name}: {out.stat().st_size:,} bytes, quality off by {squads['quality']['miss']} points")
