@@ -1541,8 +1541,19 @@ const SimPage = (() => {
     ${latest.length ? `<section class="smCard wide"><h2>Latest tracked bets</h2>${opTable(["Player or game", "Bet", "Units"], latest)}</section>` : ""}`;
   }
   let graded = [];   // the bets behind the record's slider, so moving it needn't draw the page again
+  // Saved openers files already read, kept five minutes so a filter tap redraws at once. A failed read is asked again.
+  const openerFiles = new Map();
+  function openerFile(league, path) {
+    if (!openers) return Promise.resolve(null);
+    const key = `${league}/${path}`, had = openerFiles.get(key);
+    if (had && Date.now() - had.at < 3e5) return had.file;
+    const file = Promise.resolve(openers(league, path)), kept = { at: Date.now(), file }, drop = () => { if (openerFiles.get(key) === kept) openerFiles.delete(key); };
+    openerFiles.set(key, kept);
+    file.then(d => { if (!d) drop(); }, drop);
+    return file;
+  }
   async function openersHtml() {
-    const league = st.league, view = st.opv || "diff", get = path => openers ? openers(league, path) : Promise.resolve(null);
+    const league = st.league, view = st.opv || "diff", get = path => openerFile(league, path);
     const chips = `<div class="smChips" role="group" aria-label="Openers view">${[["diff", "Differences"], ["moves", "Open to close"], ["record", "Record"]].map(([k, t]) => `<button type="button" data-opv="${k}" aria-pressed="${k === view}">${t}</button>`).join("")}</div>`;
     const top = note => titleHtml(`${league === "nba" ? "NBA" : "NFL"} Openers`, note) + chips, none = `<section class="smCard wide"><p class="smNote">No openers saved yet. ${league === "nba" ? "The model's NBA lines show up here once the first ones are saved." : "NFL lines are saved Mondays at 6 AM Eastern, so they show up here then."}</p></section>`;
     if (view === "record") {
@@ -1557,7 +1568,7 @@ const SimPage = (() => {
     const want = st.bl || (league === "nba" ? "nba" : "all"), now = Date.now(), games = [];
     let lost = 0, asked = 0;
     await Promise.all((want === "all" ? ["nfl", "nba"] : [want]).map(async lg => {
-      const read = path => openers ? openers(lg, path) : Promise.resolve(null), ix = await read("index.json");
+      const read = path => openerFile(lg, path), ix = await read("index.json");
       const wanted = (ix?.games || []).filter(g => view === "diff" ? Date.parse(g.kickoff) > now : Date.parse(g.kickoff) > now - 3 * 864e5).slice(0, 24);
       const files = (await Promise.all(wanted.map(g => read(g.file)))).filter(g => g?.home && g.away);
       asked += wanted.length; lost += wanted.length - files.length; games.push(...files.map(g => ({ ...g, lg })));
