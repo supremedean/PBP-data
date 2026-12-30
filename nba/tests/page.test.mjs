@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 
-const P = createRequire(import.meta.url)("../../sim-page.js"), dir = new URL("../cache/sample/", import.meta.url), read = p => JSON.parse(readFileSync(new URL(p, dir), "utf8"));
+const need = createRequire(import.meta.url), P = need("../../sim-page.js"), E = need("../../nba-engine.js"), dir = new URL("../cache/sample/", import.meta.url), read = p => JSON.parse(readFileSync(new URL(p, dir), "utf8"));
 const index = read("index.json"), games = index.games.map(g => read(g.file)), near = (a, b, d = 1e-3) => assert.ok(Math.abs(a - b) <= d, `${a} is not ${b}`);
 
 test("chances on the page match the exporter's", () => {
@@ -48,6 +48,22 @@ test("replays rebuild to the stored score, clock and box", () => {
     const plays = P.hoopPlays(r.sims[0], r.codes, r.kinds);
     for (let i = 0; i < plays.length; i += 7) assert.ok(!/NaN|undefined/.test(P.court(340, plays, i, [g.home, g.away], 500)));
   }
+});
+
+test("a game played in the browser reads like a stored one", () => {
+  for (const d of games) {
+    const g = E.prepare(d.setup), { score, events } = g.play(5), plays = P.hoopJoin(events), name = n => g.names[n][0], box = P.hoopBox(plays);
+    assert.deepEqual(plays.at(-1).score, score); assert.notEqual(score[0], score[1]); assert.deepEqual(g.score(5), score);
+    assert.deepEqual(g.play(5).score, score, "the same seed gives the same game");
+    assert.equal([...box.values()].reduce((a, b) => a + b.PTS, 0), score[0] + score[1]);
+    assert.ok(plays.every((p, i) => p.end >= 0 && p.end <= p.clock && p.win >= 0 && p.win <= 1 && (!i || p.quarter > plays[i - 1].quarter || p.end <= plays[i - 1].end)));
+    for (const p of plays) assert.ok(!/undefined|NaN/.test(P.hoopText(p, name)));
+    for (const s of [0, 1]) for (const p of d.players.filter(p => p.team === (s ? "away" : "home"))) assert.ok(g.names.some(([n, w]) => n === p.name && w === p.team));
+    // Many games land near the full simulation.
+    const many = Array.from({ length: 1500 }, (_, i) => g.score(i)), home = many.filter(([h, a]) => h > a).length / 1500;
+    assert.ok(Math.abs(home - d.win.home) < .07);
+  }
+  assert.throws(() => E.prepare({ ...games[0].setup, format: 99 }), /out of date/);
 });
 
 test("the game page shows edges with a warning that they have lost money", () => {

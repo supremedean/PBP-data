@@ -50,6 +50,7 @@ def chances(curve, left, lead):
 
 
 def build(sim, who, meta, stored=STORED):
+    """(replay file, win chance curve)."""
     e, sims, score = events(sim), len(sim.score), sim.score.astype(int)
     curve = win_curve(e, (score[:, 0] > score[:, 1]).astype(float), sims)
     picked, named = choose(score[:, 0], score[:, 1], stored)
@@ -73,4 +74,4 @@ def build(sim, who, meta, stored=STORED):
         used = np.where(new, np.where(period <= 4, 720, 300), np.r_[0, clock[:-1]]) - clock
         out.append({"home": int(score[s, 0]), "away": int(score[s, 1]), "periods": np.unique(period, return_counts=True)[1].tolist(),
                     "k": pack([at[tuple(c)] for c in code[row].tolist()]), "c": pack(np.minimum(used, len(ALPHABET) - 1)), "a": pack(index[e["side"][row], e["who"][row]]), "w": pack(np.rint(chances(curve, left, lead) * 90).astype(int))})
-    return {"schema": 1, "sample": False, "league": "nba", "game": meta["game"], "as_of": meta["as_of"], "of": sims, "names": [[r["name"], ("home", "away")[j]] for _, j, _, r in who], "kinds": list(KINDS), "codes": codes.tolist(), "featured": named, "sims": out}
+    return {"schema": 1, "sample": False, "league": "nba", "game": meta["game"], "as_of": meta["as_of"], "of": sims, "names": [[r["name"], ("home", "away")[j]] for _, j, _, r in who], "kinds": list(KINDS), "codes": codes.tolist(), "featured": named, "sims": out}, curve

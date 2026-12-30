@@ -20,7 +20,10 @@ await Promise.all([320, 390].map(async width => {
   assert.equal(new URL(page.url()).hash, "#sim/nba");
   await tap("[data-slot='2027-01-09']"); await page.waitForSelector(".sim [data-game^=nba-]"); await fits("games");   // the made-up games' own day
   await tap("[data-game^=nba-]"); await page.waitForSelector(".sim [data-chart=joint] svg"); await fits("game");
-  assert.equal(await page.locator(".sim [data-tab=yours]").count(), 0);
+  await tap('[data-run="1"]'); await page.waitForSelector(".sim [data-live=field] svg"); assert.match(await page.locator("[data-live=score]").innerText(), /Final/); await fits("your own game");
+  assert.match(await page.locator(".sim .smRun").evaluate(e => e.parentElement.innerText), /won, \d+–\d+/); assert.doesNotMatch(await page.locator("#simView").innerText(), /kickoff|snap|weather/i);
+  await tap("[data-play]"); await page.waitForFunction(() => +document.querySelector("[data-seek]").value > 1); await tap("[data-play]"); await fits("watching your own game");
+  await tap('[data-run="1000"]'); await page.waitForSelector(".sim [data-chart=mine] svg"); await fits("your 1,000 games"); await tap("[data-tab=game]");
   await tap("[data-tab=box]"); await page.waitForSelector(".sim [data-player]"); await fits("box"); await tap("[data-mode=range]"); await fits("ranges");
   await tap("[data-player]"); await page.waitForSelector(".sim [data-chart=player] svg"); await fits("player");
   for (const s of await page.locator(".sim [data-pick]").evaluateAll(l => l.map(b => b.dataset.pick))) { await tap(`[data-pick="${s}"]`); await page.waitForSelector(`.sim [data-pick="${s}"][aria-pressed=true]`); await fits("player " + s); }
@@ -31,11 +34,11 @@ await Promise.all([320, 390].map(async width => {
   await tap('[data-go="drive1"]'); await tap("[data-drive] >> nth=9"); await fits("replay mid-game");
   await page.locator("[data-seek]").evaluate(e => { e.value = e.max; e.dispatchEvent(new Event("input", { bubbles: true })); }); assert.match(await page.locator("[data-live=score]").innerText(), /Final/); await fits("replay end");
   await tap("[data-random]"); await page.waitForSelector(".sim [data-random][aria-pressed=true]");
-  await tap("[data-top=games]"); await page.waitForSelector(".sim [data-league=nba][aria-pressed=true]"); await tap("[data-top=plays]"); await page.waitForSelector(".sim .smLeaders"); await fits("best plays"); await tap("[data-prop=PRA]"); await page.waitForSelector(".sim [data-prop=PRA][aria-pressed=true]"); await fits("one prop");
-  await tap("[data-top=record]"); await page.waitForSelector(".sim [data-chart=calibration] svg"); await fits("track record");
+  // The Board, the leaders and the record sit behind the site's own navigation, so open them by address. A changed address alone doesn't move an open page, so load it afresh.
+  await page.goto("about:blank"); await page.goto(url + "#sim/nba/plays/2027-01-09"); await page.waitForSelector(".sim .smLeaders"); await fits("leaders");
+  await page.goto("about:blank"); await page.goto(url + "#sim/nba/record"); await page.waitForSelector(".sim [data-chart=calibration] svg"); await fits("track record");
   await tap("[data-league=nfl]"); await page.waitForFunction(() => location.hash === "#sim/record"); await page.waitForSelector(".sim [data-chart=calibration] svg"); await fits("NFL record");
-  await tap("[data-top=games]"); await page.waitForSelector(".sim [data-game]:not([data-game^=nba-])");
-  await page.goBack(); await page.goBack(); await page.waitForFunction(() => location.hash === "#sim/nba/record"); await page.waitForSelector(".sim [data-league=nba][aria-pressed=true]");
+  await page.goBack(); await page.waitForFunction(() => location.hash === "#sim/nba/record"); await page.waitForSelector(".sim [data-league=nba][aria-pressed=true]");
   assert.deepEqual(errors, []); console.log(`${width}px: every NBA view works`);
 }));
 await browser.close();

@@ -183,7 +183,7 @@ Written by hand with `python -m sim.backtest.edges <score files> --out data/sim/
 `data/sim-nba/` has the same layout, written by `nba/export.py`, and the page tells the two apart by `meta.league` (`"nba"`) and by game ids that start with `nba-`. What differs:
 
 - `kickoff` is the tip. `meta.lineups` (and `lineups` in the list) is true when the run used both announced starting fives. `meta.out[]` adds `injury` and `minutes`, his average over the team's last five games, and `per_game`, his average in the games he played this season (null if none), which a long absence doesn't shrink.
-- No weather, snaps, first touchdowns or `setup`.
+- No weather, snaps or first touchdowns. `setup` has its own layout, see "Playing an NBA game again".
 - Replay files hold 24 sims. `kinds` names the events and `codes[]` is `[side, kind, n]`: n is the points of a basket or a missed shot, and made + 10 x shots for free throws. Per sim, `k` is the code, `c` the seconds since the event before (or the start of the period), `a` the player's place in `names` and `w` the home team's chance of winning after it, in 90ths. The simulator has no shot locations, so the page makes them up and says so.
 - Player stats are MIN, PTS, REB, AST, 3PM, PRA, P+R, P+A, R+A, STL, BLK and TOV. `players[].minutes` is `{projected, recent}`.
 - `line.price` is `[over, under]` in American odds, `line.book_over` the chance in that price without the book's cut, and `line.raw` the simulator's own chance. When only "20 or more" prices exist, the line is the one nearest even and the under price is null. `alts` are `[line, over, push, price of the over]`.
@@ -192,6 +192,18 @@ Written by hand with `python -m sim.backtest.edges <score files> --out data/sim/
 - `past/<espn id>.json` keeps every prop's line, prices, raw chance and shown chance from the last run before the tip, plus `first`, the line and chance when we first published them. `health` keeps the injury reports the runs saw, per listed player and oldest first, one entry per change: `[when, status, injury, expected return, 1 if DraftKings offers his props, 0 if not or null if not known, the chance to play we gave him]`, with `"report"` at the end when the word came from the NBA's own report (`data/news/nba-report.json`). A null status means he left the list. Files from before this was added on 2026-12-26 have none. Game files are deleted after three days; these stay.
 - `past/<espn id>.json` also keeps `inputs`, what a run knew, so that `nba/challenger/shadow.py` can forecast the same game from the same facts. It is a list of at most two entries, the first run that had props and the newest (one when they are the same). Files from before this was added on 2026-12-27 have none. An entry is `{at, lineups, home_by, total, season, season_type, teams, who, means, minutes, props}`. `teams` is `[home, away]` as ESPN ids. `who` is `{"home": [...], "away": [...]}`, one row per player the run took as available, `[player id, name, position, chance to play, 1 if announced as a starter, 0 if not, null before the starters are out]`, in the order the run used them. Those are exactly the players it simulated: everyone on the team who is not in a row was out to it, and a low chance does not take him off. `means` is `{"<player>|<stat>": the simulator's mean when he plays, before the pull to the line}` for the props that had a line, `minutes` is `{"<player>": mean minutes when he plays}`, and `props` is that run's `props` as above. Nothing on the site reads `inputs`.
 - `graded.json` holds sums per graded game, and `record.json` is rebuilt from it and from `nba/params/backtest.json`. `crps` is null there.
+
+## Playing an NBA game again
+
+`setup` in an NBA game file, about 12 kB, holds everything `nba-engine.js` needs to play that game in the visitor's browser, so there is no separate engine file. `nba/rerun.py` writes it from the run itself, after its teams were aimed at the betting line. `nba-engine.js` is a copy of `nba/engine.py`, one game at a time: change both together. `nba/tests/test_rerun.py` compares them.
+
+- `format`: goes up when the page's engine needs something older files don't have.
+- `rules` and `noise`: `RULES` and `Noise` in `nba/engine.py`. `average`: the league average of each rate for five players on court. `pace`: above 1 is faster.
+- `shape`: `durations` (chance of each length in seconds, by how the possession began), `starters` and `bench` (share of each two-minute stretch on court, by target minutes), `blowout` and `margins`.
+- `sides`: home, then away, each `{shot, turnovers, trips, threes, players}`. A player is `{name, minutes, spread, starter, play, fit, rates}`, with `rates` in the order of `RATES`.
+- `win`: the home team's chance of winning at `left` seconds to go is the logistic of `a + b` x its lead.
+
+Games played this way come from the simulator alone. The pull of player props toward the book's lines is not in them, as in the NFL. Files from before this was added on 2026-12-30 have no `setup`, and the page then shows no button.
 
 ## What-if matchups (`data/sim/whatif.json`)
 

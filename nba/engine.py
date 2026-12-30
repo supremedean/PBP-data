@@ -5,6 +5,8 @@ it over, shoots or goes to the line, and a miss is rebounded. Each event is give
 add up to the team's, and overtime, foul-outs and blowouts happen on their own.
 
 `Teams` holds what differs between teams and players; `RULES` holds what is the same for everyone.
+
+nba-engine.js plays the same game in the visitor's browser, so a change here must be made there too. nba/tests/test_rerun.py compares the two.
 """
 from dataclasses import dataclass
 
@@ -93,7 +95,7 @@ def draw_minutes(rng, teams, g, noise=1.):
 class Sim:
     def __init__(self, teams, sims, seed, noise=Noise(), rules=RULES, log=False):
         z = np.load(PATH)
-        self.rules, self.teams, self.rng = RULES | rules, teams, np.random.default_rng(seed)
+        self.rules, self.teams, self.noise, self.rng = RULES | rules, teams, noise, np.random.default_rng(seed)
         self.length = np.cumsum(z["durations"], 1).astype(np.float32)
         self.length /= self.length[:, -1:]
         self.curves, self.blowout = (z["bench"].astype(np.float32), z["starters"].astype(np.float32)), z["blowout"]
