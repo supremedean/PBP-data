@@ -122,6 +122,14 @@ for _suffix, _period in _HOCKEY.items():                     # Hard Rock's "2+ G
 SOURCE_BOOKS["propline"] = {**{b: b for b in ("draftkings", "fanduel", "fanatics", "betmgm", "betrivers", "hardrock", "bovada", "pinnacle")},
                             "thescorebet": "thescore"}
 
+# Shown on the site beside the books above, but kept apart from them: not collected, and left out of best price, consensus and fair
+# chances. Keys are PropLine's own. Pick apps sell picks, not prices. Kalshi is left out: its terms bar storing its data.
+MORE_BOOKS = {"betonlineag": "BetOnline", "lowvig": "LowVig", "ballybet": "Bally Bet", "bookmaker": "BookMaker", "novig": "Novig",
+              "prophetx": "ProphetX", "polymarket": "Polymarket", "polymarket_us": "Polymarket (US)"}
+PICK_APPS = {"underdog": "Underdog", "draftkings_pick6": "DraftKings Pick6", "sleeper": "Sleeper",
+             "dabble": "Dabble", "parlayplay": "ParlayPlay"}              # PrizePicks is left out at Dean's ask (2026-12-30)
+PRICED_APPS = ("underdog",)          # its price includes the pick's payout multiplier; the others' prices mean nothing
+
 # What to ask The Odds API for. A bigger group costs more credits per look.
 GROUPS = {
     "lines": {s: ["h2h", "spreads", "totals"] for s in ("nfl", "nba")},

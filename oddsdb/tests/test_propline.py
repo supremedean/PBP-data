@@ -196,3 +196,9 @@ def test_college_basketball_names_given_backwards():
     assert registry.lookup("propline", "ncaab", "player_first_basket") is None and registry.lookup("propline", "ncaab", "spreads_h2") == ("SPREAD", "2H", False)
     old, _ = read(market("player_assists", [outcome("Yes", 130, description="A Man")]), asked=asked("nba"), league="nba")
     assert set(old) == {("player_assists", "yes", None, "A Man")}                        # only hockey's Yes is known to mean one or more
+
+
+def test_a_pick_apps_easier_and_harder_lines_are_left_out():
+    got, problems = read(market("player_pass_yds", [outcome("Over", 100, 220.5, "A Man"), {**outcome("Over", 100, 180.5, "A Man"), "dfs_odds_type": "goblin"},
+                                                    {**outcome("Over", 100, 260.5, "A Man"), "dfs_odds_type": "demon"}]), book="underdog")
+    assert not problems and [line for _, _, line, _ in got] == [220.5]
