@@ -217,3 +217,9 @@ def test_pickem_lines_stay_apart_from_the_books():
     assert "nba prizepicks: AttributeError" in meta.problems and not any("prizepicks" in p for p in meta.problems if "AttributeError" not in p)
     PropLine(KEY, lambda request, timeout: asked.append(request.full_url) or Answer(b"[]")).odds("nba", ["player_points"], ["draftkings"])
     assert "prizepicks" not in asked[1] and boards({"bookmakers": None}, "nba", ["prizepicks"]) == []
+
+
+def test_a_pick_apps_easier_and_harder_lines_are_left_out():
+    got, problems = read(market("player_pass_yds", [outcome("Over", 100, 220.5, "A Man"), {**outcome("Over", 100, 180.5, "A Man"), "dfs_odds_type": "goblin"},
+                                                    {**outcome("Over", 100, 260.5, "A Man"), "dfs_odds_type": "demon"}]), book="underdog")
+    assert not problems and [line for _, _, line, _ in got] == [220.5]
