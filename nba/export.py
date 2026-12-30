@@ -11,7 +11,7 @@ from sim.calibrate.distribution import Recalibration, from_sims, logit, over, si
 from sim.export import scenarios
 from sim.export.game import SCHEMA, dist, r
 
-from . import double, first, replay
+from . import double, first, replay, rerun
 from .backtest import actual
 from .engine import B
 from .features import STATS
@@ -224,7 +224,9 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
     if available is not None:
         past["inputs"] = [{"at": at, "lineups": named, "home_by": home_by, "total": game["total"], "season": game["season"], "season_type": game.get("season_type"),
                            "teams": [t for t, _, _ in sides], "who": available, "means": means, "minutes": minutes, "props": record}]
-    return main, row, replay.build(sim, who, meta), past
+    games, curve = replay.build(sim, who, meta)
+    main["setup"] = rerun.setup(sim, who, curve)
+    return main, row, games, past
 
 
 def load_trust():

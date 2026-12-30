@@ -278,23 +278,34 @@ const SimPage = (() => {
   }
 
   // ---------- basketball ----------
-  // Unpacks one stored game into plays. A basket and its assist, or a miss with its block and rebound, are one play.
-  function hoopPlays(sim, codes, kinds) {
-    const read = k => [...sim[k]].map(c => CODES.get(c)), [k, c, a, w] = ["k", "c", "a", "w"].map(read), out = [], score = [0, 0];
-    let quarter = 0, left = 0, clock = 0, began = 0, win = null;
-    k.forEach((code, i) => {
-      if (!left) { left = sim.periods[quarter++]; clock = began = quarter > 4 ? 300 : 720; }
-      left--; clock -= c[i];
-      const [side, kind, n] = codes[code], what = kinds[kind], who = a[i], points = what === "MAKE" ? n : what === "FT" ? n % 10 : 0, last = out.at(-1), same = last && last.quarter === quarter && last.end === clock;
+  // One stored game, event by event. The seconds count from the event before, or from the start of the period.
+  function hoopEvents(sim, codes, kinds) {
+    const read = k => [...sim[k]].map(c => CODES.get(c)), [k, c, a, w] = ["k", "c", "a", "w"].map(read);
+    let quarter = 0, left = 0, end = 0;
+    return k.map((code, i) => {
+      if (!left) { left = sim.periods[quarter++]; end = quarter > 4 ? 300 : 720; }
+      left--; end -= c[i];
+      const [side, kind, n] = codes[code];
+      return { side, kind: kinds[kind], n, who: a[i], quarter, end, win: w[i] / 90 };
+    });
+  }
+  // Events into plays. A basket and its assist, or a miss with its block and rebound, are one play. Also takes games played by nba-engine.js.
+  function hoopJoin(events) {
+    const out = [], score = [0, 0];
+    let quarter = 0, began = 0, win = null;
+    for (const e of events) {
+      if (e.quarter !== quarter) { quarter = e.quarter; began = quarter > 4 ? 300 : 720; }
+      const { side, kind: what, n, who, end } = e, points = what === "MAKE" ? n : what === "FT" ? n % 10 : 0, last = out.at(-1), same = last && last.quarter === quarter && last.end === end;
       const extra = same && what === "FT" && n >= 10 && n < 20 && last.kind === "MAKE" && last.side === side && !last.free;
       score[side] += points;
       if (same && ["STL", "AST", "BLK", "ORB", "DRB"].includes(what)) last[what] = who;
       else if (extra) { last.free = n; last.points += points; }
-      else { out.push({ i: out.length, side, to: side, kind: what, n, who, quarter, clock: began, end: clock, points, win: win ?? w[i] / 90 }); }
-      const p = out.at(-1); p.score = [...score]; p.after = win = w[i] / 90; began = clock;
-    });
+      else out.push({ i: out.length, side, to: side, kind: what, n, who, quarter, clock: began, end, points, win: win ?? e.win });
+      const p = out.at(-1); p.score = [...score]; p.after = win = e.win; began = end;
+    }
     return out;
   }
+  function hoopPlays(sim, codes, kinds) { return hoopJoin(hoopEvents(sim, codes, kinds)); }
   const minuteText = clock => Math.floor(clock / 60) + ":" + String(clock % 60).padStart(2, "0");
   function hoopText(p, name) {
     const who = name(p.who), shots = Math.floor(p.n / 10), good = p.n % 10;
@@ -806,16 +817,15 @@ const SimPage = (() => {
   const FEATURED = [["typical", "Typical game"], ["upset", "Upset"], ["shootout", "Shootout"], ["blowout", "Blowout"]];
   // Everything the replay needs to know about one game, stored or just played. names: [[name, "home"|"away"], ..].
   function openPlays(d, id, file, plays, names) {
-    const all = drives(plays), of = new Map();
+    const nba = isNba(d.meta), all = nba ? stretches(plays) : drives(plays), of = new Map();
     all.forEach(x => x.plays.forEach(p => of.set(p.i, x)));
-    rp = { id, file, plays, drives: all, of, person: n => names[n] && { team: names[n][1] }, name: n => names[n]?.[0] || "Reserve", teams: [d.meta.home, d.meta.away] };
+    rp = { id, file, plays, nba, drives: all, of, person: n => names[n] && { team: names[n][1] }, name: n => names[n]?.[0] || "Reserve", teams: [d.meta.home, d.meta.away] };
   }
   function openSim(d, r, i, file) {
     const id = [file, r.as_of, i].join("|");
     if (rp?.id === id) return;
     if (rp && !rp.file) st.at = 0;  // the place in a game of your own means nothing here
-    if (isNba(d.meta)) { const plays = hoopPlays(r.sims[i], r.codes, r.kinds), all = stretches(plays), of = new Map(); all.forEach(x => x.plays.forEach(p => of.set(p.i, x))); rp = { id, file, plays, nba: true, drives: all, of, person: n => ({ team: r.names[n][1] }), name: n => r.names[n][0], teams: [d.meta.home, d.meta.away] }; }
-    else openPlays(d, id, file, decode(r.sims[i], r.codes, d.meta.week > 18), r.names);
+    openPlays(d, id, file, isNba(d.meta) ? hoopPlays(r.sims[i], r.codes, r.kinds) : decode(r.sims[i], r.codes, d.meta.week > 18), r.names);
     st.at = clamp(st.at, 0, rp.plays.length - 1);
   }
   const stop = () => { clearTimeout(timer); timer = null; };
@@ -875,10 +885,10 @@ const SimPage = (() => {
   function run() { stop(); hold = 0; const tick = () => { timer = setTimeout(() => { if (!root.isConnected || !root.querySelector("[data-play]")) return stop(); goTo(st.at + 1); if (timer) tick(); }, Math.max(1300 / st.speed, hold)); }; tick(); }
 
   // ---------- your own run ----------
-  // The engine itself is in sim-engine.js. Games played here stay on this page and are never saved.
+  // The engines are in sim-engine.js (NFL) and nba-engine.js. Games played here stay on this page and are never saved.
   const MANY = 1000, own = new Map();
   let busy = null;
-  const canRun = d => !!d.setup && typeof SimEngine !== "undefined";
+  const canRun = d => !!d.setup && (isNba(d.meta) ? typeof NbaEngine : typeof SimEngine) !== "undefined";
   // Starts over when a new simulation of the game has been published.
   function mine(d) {
     const id = d.meta.game;
@@ -898,14 +908,14 @@ const SimPage = (() => {
     busy = count; my.error = ""; stop();
     try {
       await go({ tab: "yours", player: null });
-      my.game ??= SimEngine.prepare(await get(d.setup.engine), d.setup);
+      my.game ??= isNba(d.meta) ? NbaEngine.prepare(d.setup) : SimEngine.prepare(await get(d.setup.engine), d.setup);
       const seeds = crypto.getRandomValues(new Uint32Array(count));
-      if (count === 1) { my.last = { seed: seeds[0], ...my.game.play(seeds[0]) }; my.wins[winner(my.last.score)]++; my.show = "one"; }
+      if (count === 1) { const g = my.game.play(seeds[0]); my.last = { seed: seeds[0], score: g.score, plays: g.plays || hoopJoin(g.events) }; my.wins[winner(my.last.score)]++; my.show = "one"; }
       else {
         const scores = [];
         // In short bursts, so that the page keeps answering.
         while (scores.length < count) {
-          for (const until = performance.now() + 40; scores.length < count && performance.now() < until;) scores.push(my.game.play(seeds[scores.length]).score);
+          for (const until = performance.now() + 40; scores.length < count && performance.now() < until;) scores.push(my.game.score ? my.game.score(seeds[scores.length]) : my.game.play(seeds[scores.length]).score);
           say(`${scores.length.toLocaleString()} of ${count.toLocaleString()}`);
           await new Promise(r => setTimeout(r));
         }
@@ -927,9 +937,9 @@ const SimPage = (() => {
     const m = d.meta, my = mine(d), teams = [m.home, m.away], [h, a, t] = my.wins, played = h + a + t, off = busy ? "disabled" : "", s = my.show === "one" && my.last;
     if (s) { const id = ["own", m.game, my.as_of, s.seed, played].join("|"); if (rp?.id !== id) { openPlays(d, id, null, s.plays, my.game.names); st.at = s.plays.length - 1; } }
     const result = s ? `${winner(s.score) === 2 ? "It ended in a tie" : `${teams[winner(s.score)].name} won`}, ${Math.max(...s.score)}–${Math.min(...s.score)}` : "";
-    return `<section class="smCard"><h2>${result ? esc(result) : "Run your own"}</h2><p class="smLead">${result ? `That's one possible game, not a prediction. The full simulation has ${esc(m.away.abbr)} at ${pxText(d.win.away, d.win.home)} to win and ${esc(m.home.abbr)} at ${pxText(d.win.home, d.win.away)}.` : "Your browser plays this game snap by snap, with today's teams, players and weather. Every run ends differently."}</p>
+    return `<section class="smCard"><h2>${result ? esc(result) : "Run your own"}</h2><p class="smLead">${result ? `That's one possible game, not a prediction. The full simulation has ${esc(m.away.abbr)} at ${pxText(d.win.away, d.win.home)} to win and ${esc(m.home.abbr)} at ${pxText(d.win.home, d.win.away)}.` : `Your browser plays this game ${isNba(m) ? "possession by possession, with today's teams and players" : "snap by snap, with today's teams, players and weather"}. Every run ends differently.`}</p>
     <div class="smRun"><button type="button" class="smGo" data-run="1" ${off}>${busy === 1 ? "Playing…" : played ? "Run it again" : "Run the game"}</button><button type="button" class="smBack" data-run="${MANY}" ${off}>${busy === MANY ? "Starting…" : `Run ${MANY.toLocaleString()} games`}</button></div>${my.error ? `<p class="smAlert" role="alert">That didn't work. ${esc(my.error)}</p>` : ""}${played > 1 ? `<p class="smNote">Your ${played} single games: ${esc(m.away.abbr)} won ${a}, ${esc(m.home.abbr)} won ${h}${t ? `, tied ${t}` : ""}.</p>` : ""}</section>
-    ${s ? replayCards(d, `<p class="smFoot">Your own game · inputs as of ${esc(when(m.as_of))}. Press Replay to watch it from the kickoff.</p>`) : my.show === "many" ? manyCard(d, my.many) : ""}`;
+    ${s ? replayCards(d, `<p class="smFoot">Your own game · inputs as of ${esc(when(m.as_of))}. Press Replay to watch it from the ${isNba(m) ? "tip" : "kickoff"}.</p>`) : my.show === "many" ? manyCard(d, my.many) : ""}`;
   }
 
   // Says up front which weeks were graded from projections published before kickoff.
@@ -1698,7 +1708,7 @@ const SimPage = (() => {
   }
   const show = h => { st = { ...st, line: null, slot: null, ...readHash(h) }; return draw({ top: true }); };
   const KINDS = { RUN, PASS, SACK, PUNT, FIELD_GOAL, KICKOFF, PENALTY, COMPLETE, INCOMPLETE, INTERCEPTED, FUMBLE_LOST, GOOD, TOUCHDOWN, DEFENSIVE_TOUCHDOWN, THREE, SAFETY };
-  return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopText, hoopBox, stretches, court, whatif, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, firstCard, edgeResults, tallyBets, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
+  return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopJoin, hoopText, hoopBox, stretches, court, whatif, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, firstCard, edgeResults, tallyBets, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 
@@ -1708,7 +1718,7 @@ const simRoot = typeof document !== "undefined" && document.getElementById("simV
 function simRenew() {
   const key = "simRenewed";
   try { if (Date.now() - Number(sessionStorage.getItem(key) || 0) < 6e5) return false; sessionStorage.setItem(key, String(Date.now())); } catch { return false; }
-  Promise.allSettled([location.pathname, "hold.js", "sim-page.js", "sim-page.css", "sim-engine.js", "live-page.js", "live-sim.js", "firsttd-page.js"].map(f => fetch(f, { cache: "reload" }).then(r => r.arrayBuffer()))).then(() => location.reload());
+  Promise.allSettled([location.pathname, "hold.js", "sim-page.js", "sim-page.css", "sim-engine.js", "nba-engine.js", "live-page.js", "live-sim.js", "firsttd-page.js"].map(f => fetch(f, { cache: "reload" }).then(r => r.arrayBuffer()))).then(() => location.reload());
   return true;
 }
 // Our saved openers and what the books did with them, on a branch of their own (openers/). Null when a file isn't there.
