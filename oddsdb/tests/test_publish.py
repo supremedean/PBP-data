@@ -29,7 +29,7 @@ class Source:
     def __init__(self, looks, left=900, fail=()):
         self.looks, self.left, self.fail, self.asked = looks, left, fail, []
 
-    def odds(self, league, markets, books):
+    def odds(self, league, markets, books, links=False):
         self.asked.append((league, markets, books))
         if league in self.fail:
             raise Error("refused with 500", 500, True, Meta(left=self.left))
@@ -67,6 +67,14 @@ def test_the_extra_books_are_asked_for_in_the_same_request(root, tmp_path):
     publish.read(root, tmp_path / "out", source, NOW)
     (_, _, books), = source.asked
     assert {"draftkings", "novig", "underdog"} <= set(books) and not {"prizepicks", "kalshi", "caesars", "bet365", "circa"} & set(books)
+
+
+def test_links_go_with_the_line_each_row_shows():
+    q = lambda side, price, slip, book="fanduel": dataclasses.replace(Q("player_pass_yds", side, price, 220.5, book=book), slip=slip)
+    seen = look(q("over", -115, "https://o"), q("under", -105, "https://u"), links={"fanduel": "https://sportsbook.fanduel.com/g", "betmgm": "https://sports.nj.betmgm.com/g"})
+    page = publish.game_file(seen, ROW, GAME)
+    assert page["slips"] == {"game": {}, "players": {"00-1": {"PASSY": {"fanduel": ["https://o", "https://u"]}}}}
+    assert page["links"] == {"fanduel": "https://sportsbook.fanduel.com/g"}          # only books with a price here
 
 
 def test_alternates_periods_and_stats_the_page_lacks_stay_out():

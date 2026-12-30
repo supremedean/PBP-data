@@ -130,7 +130,7 @@ const WhatifPage = (() => {
       if (!run) return "";
       const was = (text, old) => after && text !== old ? `<small>was ${old}</small>` : "";
       const row = (c, j) => {
-        const facts = r => { const sign = j ? 1 : -1, w = winOf(r), win = j ? 1 - w : w; return { spread: spread(sign * r.margin), total: `${j ? "O" : "U"} ${Math.abs(half(r.total))}`, win, price: fairPrice(win), points: (r.total - sign * r.margin) / 2 }; };
+        const facts = r => { const sign = j ? 1 : -1, w = winOf(r), win = j ? 1 - w : w; return { spread: spread(sign * r.margin), total: `${j ? "O" : "U"} ${Math.abs(half(r.total))}`, win, price: fairPrice(win), points: Math.max(0, (r.total - sign * r.margin) / 2) }; };
         const x = facts(run), y = facts(before);
         return `<tr><th scope="row"><span class="wiTeam">${badge(club(c))}<span>${esc(nick(c))}<small>${s.neutral ? "Neutral" : j ? "Away" : "Home"} · ${x.points.toFixed(1)} points</small></span></span></th><td><b>${x.spread}</b>${was(x.spread, y.spread)}</td><td><b>${x.total}</b>${was(x.total, y.total)}</td><td><b>${x.price}</b><small>${pct(x.win)}</small>${was(x.price, y.price)}</td></tr>`;
       };
@@ -216,7 +216,7 @@ ${all.length > shown.length ? `<button type="button" class="smBack" data-wi="all
       else if (wi === "any") { if (!!v === !game()) return; s.any = !!v; if (v) s.game = null; else choose(list.find(g => g.away === s.away && g.home === s.home) || list[0]); move(s.away, s.home, s.neutral); }
       else if (wi === "go") sim();
       else if (wi === "retry") open();
-      else if (wi === "reset") { Object.assign(mine(), { players: {}, lines: null }); keep(); after = null; busy != null && before ? sim() : draw(); }
+      else if (wi === "reset") { Object.assign(mine(), { players: {}, lines: null }); keep(); after = null; problem = ""; busy != null && before ? sim() : draw(); }
       else if (wi === "stat") { s.stat = v; s.all = false; draw(); }
       else if (wi === "all") { s.all = true; draw(); }
     });

@@ -17,6 +17,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from dataclasses import replace
 
 from .. import aside as pickem, registry
 from . import common
@@ -30,6 +31,7 @@ _RUNG = re.compile(r"(\d{1,3}(?:,\d{3})+|\d+)\+(?!\S)")
 _TEAM = re.compile(r"\s*\([A-Z]{2,4}\)$")
 _LAST_FIRST = re.compile(r"([^,]+), (?!(?:Jr|Sr|II|III|IV|V)\b)([^,]+)")
 _BOOSTED = ("goblin", "demon", "alternate")
+SITES = {"draftkings": "draftkings.com", "fanduel": "fanduel.com", "betmgm": "betmgm.com", "betrivers": "betrivers.com", "bovada": "bovada.lv"}
 _HALVES = ("SACK",)          # counted in halves, so "N+" isn't the same as over N-0.5
 
 
@@ -98,6 +100,30 @@ def _rung(key, known, line_type, o):
     return {**o, "name": "Over", "point": n - 0.5}
 
 
+def _safe(book, url):
+    """The address only if it's https on that book's own site, so the page never links anywhere else."""
+    host = SITES.get(book)
+    if not host or not isinstance(url, str) or any(c <= " " or c in "\"'<>\\" for c in url):
+        return None
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except ValueError:
+        return None
+    return url if parts.scheme == "https" and (parts.netloc == host or parts.netloc.endswith("." + host)) else None
+
+
+def _slip(book, b, o):
+    """A link that loads one pick onto FanDuel's or DraftKings' bet slip, from the ids PropLine passes on, or None."""
+    ids = str(o.get("book_outcome_id") or "")
+    if book == "fanduel":                                    # the national market id, and the selection half of the state board's id
+        market, selection = str(o.get("book_market_id") or ""), ids.rpartition(":")[2]
+        if re.fullmatch(r"\d+\.\d+", market) and selection.isdigit():
+            return f"https://sportsbook.fanduel.com/addToBetslip?marketId={market}&selectionId={selection}"
+    if book == "draftkings" and ids and (page := _safe(book, b.get("link"))):
+        return page + ("&" if "?" in page else "?") + "outcomes=" + urllib.parse.quote(ids, safe="")
+    return None
+
+
 def parse(event, league, asked, books, seen_at, problems):
     """One event object as a Look, or None when it doesn't say which game it is."""
     names, wanted = registry.SOURCE_BOOKS[NAME], set(asked)
@@ -106,6 +132,8 @@ def parse(event, league, asked, books, seen_at, problems):
         return None
     for b in event.get("bookmakers") or []:
         book = names.get(b.get("key"), str(b.get("key")))
+        if page := _safe(book, b.get("link")):
+            look.links[book] = page
         for m in b.get("markets") or []:
             key, team, updated = str(m.get("key")), m.get("team"), when(m.get("last_update"))
             for o in m.get("outcomes") or []:
@@ -130,6 +158,8 @@ def parse(event, league, asked, books, seen_at, problems):
                     continue
                 q, why = common.quote(NAME, league, book, raw, read, look.home, look.away, updated)
                 if q:
+                    if slip := _slip(book, b, o):
+                        q = replace(q, slip=slip)
                     look.quotes.append(q)
                 else:
                     problems.append(f"{league} {raw} {book}: {why}")
@@ -223,12 +253,14 @@ class PropLine:
             raise Error(failed[0], failed[1], failed[2], meta, failed[3])
         return data, meta
 
-    def odds(self, league, markets, books, aside=()):
+    def odds(self, league, markets, books, aside=(), links=False):
         """([Look], Meta): every game the source lists, live ones included. Pick'em apps in `aside` come back in Meta.aside, never in a Look."""
         theirs = {ours: raw for raw, ours in registry.SOURCE_BOOKS[NAME].items()}
         query = {"markets": ",".join(dict.fromkeys(map(source_key, markets))), "bookmakers": ",".join([*(theirs.get(b, b) for b in books), *aside])}
         if any(_PERIOD.search(m) for m in markets):
             query["period"] = "all"                          # every period including the full game; left out, the full game only
+        if links:                                            # in the same request, on the free plan too
+            query["includeLinks"] = query["includeBookIds"] = "true"
         data, meta = self._get(league, query)
         if not isinstance(data, list):
             raise Error("unexpected answer", meta=meta)
