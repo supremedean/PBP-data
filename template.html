@@ -4971,6 +4971,20 @@ let phoneFilterKey="all|all||all";
  for(const id of ["livePlay","liveSim","liveProps","gameFilters","gameLog"])main.append(document.getElementById(id));
  view.append(aside,main);}
 document.getElementById("boxScoreBody").addEventListener("click",()=>{phoneFilterKey=[state.playerFilter,state.category,state.search,state.quarter].join("|");},true);
+// Timeouts left in a live football game, from ESPN's situation feed. Asked at most every 15 seconds.
+const timeouts=new Map();
+function timeoutsFor(g){
+ if(WORK||!isFootball()||!isLiveGame(g))return null;
+ const lg=state.league,key=lg+g.id,had=timeouts.get(key);
+ if(!had||Date.now()-had.asked>15000){
+  const next={asked:Date.now(),left:had?.left};timeouts.set(key,next);
+  fetch(coreFeed(lg,g.id)+"/situation",{cache:"no-store",signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).then(d=>{
+   if(Number.isInteger(d?.homeTimeouts)&&Number.isInteger(d?.awayTimeouts)){next.left={home:d.homeTimeouts,away:d.awayTimeouts};renderPhone();}
+  }).catch(()=>{});
+ }
+ return timeouts.get(key).left||null;
+}
+const timeoutDots=n=>`<i class="gbTo" role="img" aria-label="${n} timeout${n===1?"":"s"} left">${[0,1,2].map(i=>`<b${i<n?' class="on"':""}></b>`).join("")}</i>`;
 function renderPhone(){
  if(state.view!=="explorer"){phoneGameId="";return;}
  const g=getCurrentGame();
@@ -4982,7 +4996,8 @@ function renderPhone(){
   if(isLiveGame(g)&&!(Date.now()-gameExtras.get(state.league+g.id)?.at<15000))setTimeout(refreshOpenGame,0);
  }
  document.body.classList.toggle("liveGame",isLiveGame(g));
- const side=(k)=>{const t=g[k],o=g[k==="away"?"home":"away"],lost=gameFinished(g)&&Number(t.score)<Number(o.score);return `<div class="gbTeam ${k}${lost?" lost":""}" style="--club:${clubColor(t.color)}"><button type="button" class="gbName" data-team-page="${escapeHtml(t.abbr)}" aria-label="${escapeHtml(t.name||t.abbr)}, team page"><abbr>${escapeHtml(t.abbr)}</abbr><span>${escapeHtml(t.name||t.abbr)}</span></button><strong>${escapeHtml(String(t.score??""))}</strong></div>`;};
+ const left=timeoutsFor(g);
+ const side=(k)=>{const t=g[k],o=g[k==="away"?"home":"away"],lost=gameFinished(g)&&Number(t.score)<Number(o.score);return `<div class="gbTeam ${k}${lost?" lost":""}" style="--club:${clubColor(t.color)}"><button type="button" class="gbName" data-team-page="${escapeHtml(t.abbr)}" aria-label="${escapeHtml(t.name||t.abbr)}, team page"><abbr>${escapeHtml(t.abbr)}</abbr><span>${escapeHtml(t.name||t.abbr)}</span>${left?timeoutDots(left[k]):""}</button><strong>${escapeHtml(String(t.score??""))}</strong></div>`;};
  const html=side("away")+`<small class="${isLiveGame(g)?"live":""}">${escapeHtml(g.statusText||(gameFinished(g)?"Final":""))}</small>`+side("home"),score=document.getElementById("phoneScore");
  if(score.markup!==html){score.innerHTML=html;score.markup=html;}
 }
