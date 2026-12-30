@@ -17,8 +17,10 @@ ROSTER = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/even
 SPECIAL_ODDS = "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events/{0}/competitions/{0}/odds/100/propBets?limit=1000"  # 100 is DraftKings
 SPECIALS = {"First Basket": "first", "To Record a Double Double": "double"}
 EASTERN = ZoneInfo("America/New_York")
-# Chance that a player with this status plays. Free data has no history of these reports, so they are estimates, not fits.
-CHANCE = {"probable": .9, "questionable": .55, "day-to-day": .6, "doubtful": .2}
+# Chance that a player with this status plays. In the NBA's own reports of 19 October to 25 December 2026, 35 to 45 doubtful men at a time played 9% of the time a day
+# before, 2% six hours before and never three hours before; questionable ones 57 to 59%, probable ones 85 to 92%.
+CHANCE = {"probable": .9, "questionable": .55, "day-to-day": .6, "doubtful": .05}
+DUE = .2  # someone listed as out who is due back by this game (5 of 22 played)
 WORDS = {"ruled out": "out", "listed as out": "out", "won't play": "out", "doubtful": "doubtful", "questionable": "questionable", "probable": "probable"}
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 SAID = re.compile(rf".*\b({'|'.join(WORDS)})\b[^.]*?\b({'|'.join(DAYS)})\b", re.I | re.S)          # the last such word before a day
@@ -267,7 +269,7 @@ def available(game, team, hurt, lines):
                 if kind in ("day-to-day", "questionable") and len(listed & names.keys()) >= 5:
                     chance = LISTED if p in listed else UNLISTED
             elif back and back <= tip:  # listed as out, but due back by this game
-                chance = LISTED if p in listed else CHANCE["doubtful"]
+                chance = LISTED if p in listed else DUE
             else:
                 out.append({"player": p, "name": names[p][0], "status": status, "injury": what})
                 continue

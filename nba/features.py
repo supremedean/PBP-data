@@ -137,6 +137,15 @@ class State:
         v, n = table[team]
         return (v + prior * mean) / (n + prior) / np.maximum(mean, 1e-9)
 
+    def expected(self, game, team, rows, facts):
+        """`before` for a game to come, with `facts` by player from feed.available. For his teammates a man who will more likely sit out than play is
+        out; he himself gets the numbers he would have if he played."""
+        out = {f["player"]: f for f in self.before(game, team, rows)}
+        likely = [r for r in rows if facts[r["player"]].get("chance", 1.) >= .5]
+        if len(likely) < len(rows):
+            out |= {f["player"]: f for f in self.before(game, team, likely)}
+        return [out[r["player"]] | {k: v for k, v in facts[r["player"]].items() if k != "status"} for r in rows]
+
     def before(self, game, team, rows):
         """One dict per available player of `team`."""
         here = {r["player"] for r in rows}
@@ -145,6 +154,8 @@ class State:
         rest = (game["tip"] - self.last[team]).total_seconds() / 86400 if team in self.last else 9.
         lately = self.recent[team][-5:]
         base = self.league[0] / np.maximum(self.league[1], 1)[:, None]
+        line = game.get("spread")
+        odds = {"favored": 0. if line is None else -line if team == game.get("home_id") else line, "gap": 6. if line is None else abs(line)}
         out = []
         for r in rows:
             p = self.players.get(r["player"])
@@ -160,9 +171,28 @@ class State:
                 "gone_same": extra[g], "gone_other": extra.sum() - extra[g], "back_to_back": rest < 1.6, "playoffs": game.get("season_type") == PLAYOFFS,
                 "played": sum(r["player"] in x for x in lately) / max(1, len(lately)), "last_game": lately[-1].get(r["player"], 0.) if lately else 0.,
                 "five": sum(x.get(r["player"], 0.) for x in lately) / max(1, len(lately)),
-                "evidence": p.minutes if p else 0., "tally": (p.tally if p and p.season == game["season"] else np.zeros(len(STATS))).tolist(), "sums": (p.sums if p else np.zeros(len(STATS))).tolist(), "shooting": (p.shooting if p else np.zeros(6)).tolist(), "base": base[g].tolist(),
+                "evidence": p.minutes if p else 0., "tally": (p.tally if p and p.season == game["season"] else np.zeros(len(STATS))).tolist(), "sums": (p.sums if p else np.zeros(len(STATS))).tolist(), "shooting": (p.shooting if p else np.zeros(6)).tolist(), "base": base[g].tolist(), **odds,
             })
+        self.lineup(team, here, out)
         return out
+
+    def lineup(self, team, here, out):
+        """Adds what nba.minutes needs to know of the others: who is out or back, by position, and where each man ranks by usual minutes."""
+        lately = self.recent[team][-10:]
+        known = set().union(*lately)
+        away = {p: next((n for n, x in enumerate(reversed(lately)) if p in x), 0) for p in known}  # games missed in a row
+        usual = {p: x.slow / x.sw for p in known if (x := self.players[p]).sw and x.team == team}
+        gone = [(self.players[p].group, m, away[p]) for p, m in usual.items() if p not in here and m >= 12]
+        back = [(p, self.players[p].group, m) for p, m in usual.items() if p in here and m >= 20 and away[p]]
+        mine = [f["slow"] * (.7 if f["moved"] else 1) for f in out]  # someone new to the team counts for less
+        for rank, i in enumerate(np.argsort(-np.array(mine), kind="stable")):
+            f = out[i]
+            for name, same in (("same", True), ("other", False)):
+                f["new_" + name] = sum(m for g, m, n in gone if (g == f["group"]) == same and not n)
+                f["old_" + name] = sum(m for g, m, n in gone if (g == f["group"]) == same and n)
+                f["back_" + name] = sum(m for p, g, m in back if (g == f["group"]) == same and p != f["player"])
+            f |= {"rank": rank, "own_away": away.get(f["player"], 10), "regulars": sum(m >= 24 for m in mine),
+                  "ahead": float(sum(m for m, x in zip(mine, out) if x["group"] == f["group"] and m > mine[i])), "same_group": sum(x["group"] == f["group"] and m >= 12 for m, x in zip(mine, out))}
 
 
 def available(rows):
