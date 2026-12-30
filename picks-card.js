@@ -1,4 +1,4 @@
-// "Our leans" on an NFL or NBA game page: the saved spread, total, moneyline and top props, marked Won or Lost once the game's
+// "Model leans" on an NFL or NBA game page: the saved spread, total, moneyline and top props, marked Won or Lost once the game's
 // report is in. It reads the saved picks (data/picks) and reports (data/sim*/reports) and works out nothing new before the game.
 (function (global) {
   "use strict";

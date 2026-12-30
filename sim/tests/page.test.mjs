@@ -331,11 +331,11 @@ test("a finished game's report and final box score", () => {
   assert.match(versus({ chance: .45, source: "closing" }), /We saw it differently.*?closing lines, from ESPN/s); assert.ok(!/undefined|NaN|null/.test(versus({ home: null, away: null, chance: null, over: null })));
   // Without saved prices there is no edge to show, and the pick to win would only repeat the favorite.
   const bare = P.reportHtml({ ...r, score, bets: [spread, { ...dog, side: "home" }].map(b => ({ ...b, price: null, book: null })) }, d);
-  assert.match(bare, /Our spread and total picks/); assert.ok(!/moneyline|Biggest edges|Book<\/th>/.test(bare.split("Closest calls")[0]));
+  assert.match(bare, /Model spread and total picks/); assert.ok(!/moneyline|Biggest edges|Book<\/th>/.test(bare.split("Closest calls")[0]));
   // The sportsbook's lean, and why it is missing.
   assert.match(html, /It's blank here because we had no prices for this game/);
   const priced = P.reportHtml({ ...r, props: { ...r.props, book_lean: { n: 1, right: 1, ours: 0 } }, players: [{ ...x, book: { side: "under", chance: .57, result: "won" } }] }, d);
-  assert.match(priced, /<td>OVER<small>51%<\/small>.*?Lost.*?<td>UNDER<small>57%<\/small>.*?Won/); assert.match(priced, /the sportsbook was right on 1 and we were right on 0/);
+  assert.match(priced, /<td>OVER<small>51%<\/small>.*?Lost.*?<td>UNDER<small>57%<\/small>.*?Won/); assert.match(priced, /the sportsbook was right on 1 and the model was right on 0/);
   // A dot outside the range is a miss, and nothing leaves the strip.
   const at = [...P.strip(x).matchAll(/left:([\d.]+)%/g)].map(v => +v[1]); assert.ok(at.every(v => v >= 0 && v <= 100)); assert.match(P.strip(x), /real out/); assert.match(P.strip({ ...x, actual: 140 }), /real in/);
   assert.match(P.strip({ said: 0, low: 0, high: 0, actual: 0 }), /real in/);
@@ -489,6 +489,6 @@ test("what's at stake says what each result brings, and only when the file has i
 
 test("openers say whose props are left out because they may rest", () => {
   const g = { game: "g", kickoff: "2027-01-10T18:00:00Z", home: { abbr: "BUF" }, away: { abbr: "NYJ" }, ours: { rest: ["BUF"] }, market: {}, props: [] }, now = Date.parse("2027-01-04T12:00:00Z");
-  assert.match(P.openerList([g], "diff", "props", 10, new Set(), now), /No player props of ours for BUF in the last week/);
-  assert.ok(!P.openerList([g], "diff", "game", 10, new Set(), now).includes("No player props of ours"));
+  assert.match(P.openerList([g], "diff", "props", 10, new Set(), now), /No model player props for BUF in the last week/);
+  assert.ok(!P.openerList([g], "diff", "game", 10, new Set(), now).includes("No model player props"));
 });

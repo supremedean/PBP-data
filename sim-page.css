@@ -65,7 +65,7 @@
 .sim svg .over{fill:var(--over)}.sim svg .under{fill:var(--under)}.sim svg .push{fill:var(--push)}.sim svg path.home{fill:var(--home)}.sim svg path.away{fill:var(--away)}
 .sim svg .pad{fill:transparent}.sim svg .hit.lit :is(path,rect:not(.pad)){filter:brightness(1.18)}
 .sim .cell{fill:color-mix(in srgb,var(--home) var(--v),var(--surface-2))}.sim .cell.lit{stroke:var(--ink);stroke-width:2}.sim .even{stroke:var(--muted);stroke-dasharray:4 4;fill:none;pointer-events:none}.sim .mid{fill:var(--ink);stroke:var(--surface);stroke-width:2}
-.sim svg .up{fill:var(--home)}.sim svg .down{fill:var(--away)}.sim svg :is(rect,circle).end{fill:var(--under)}.sim svg .flat{fill:var(--push)}.sim .link{stroke:var(--rule)}
+.sim svg .up{fill:var(--home)}.sim svg .down{fill:var(--away)}.sim svg :is(rect,circle).end{fill:var(--under)}.sim svg :is(rect,circle).end.mixed{fill:var(--push)}.sim svg :is(rect,circle).theirs{fill:var(--over)}.sim svg .flat{fill:var(--push)}.sim .link{stroke:var(--rule)}
 .sim .band{fill:var(--soft)}.sim .err{stroke:var(--muted);stroke-width:1.5}.sim svg .dot{fill:var(--home);stroke:var(--surface);stroke-width:2}
 .sim polyline.line{fill:none;stroke:var(--home);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.sim polyline.old{stroke:var(--away)}.sim .cross{stroke:transparent}.sim .lit .cross{stroke:var(--muted)}
 #smTip{position:fixed;left:0;top:0;z-index:90;display:grid;gap:1px;max-width:240px;padding:8px 11px;border-radius:var(--radius);background:var(--ink);color:var(--surface);font-size:12px;line-height:1.4;pointer-events:none}#smTip[hidden]{display:none}#smTip b{font-size:15px}
