@@ -202,6 +202,15 @@
 @media(max-width:420px){.sim .smBoard{font-size:var(--t1)}.sim .smBoard :is(th,td){padding-left:2px;padding-right:2px}}
 .smSr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sim .smFilters select{flex:none;min-height:var(--tap);width:auto;max-width:46vw}
+.smSearch{display:block;margin:0 0 12px}.sim .smSearch input{width:100%;max-width:360px;min-height:var(--tap);padding:8px 12px;font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.smLogo{position:relative;overflow:hidden;display:inline-grid;place-items:center;min-width:34px;height:28px;padding:0 5px;border-radius:7px;background:var(--club);color:#fff;font-size:11px;font-weight:800;font-stretch:88%}
+.sim .smBooks button,.sim .smGridBoard th{position:relative}
+.smLogo img{position:absolute;inset:0;margin:auto;width:28px;height:28px;border-radius:6px;background:#fff}
+.sim .smGridBoard .w{display:none}
+@media(min-width:900px){.sim .smGridBoard .w{display:table-cell}.sim .smGridBoard small.w{display:block}.sim .smGridBoard th span.w{display:inline}.sim .smGridBoard th span.n{display:none}.sim .smProps.smGridBoard :is(b,small).n{display:none}#simView .smCard:has(.smProps.smGridBoard){max-width:none}.sim .smGridBoard td small{white-space:nowrap}.sim .smBoard.smGridBoard{table-layout:auto;width:100%}
+.smWideBox{overflow-x:auto}.sim .smBoard.smGridBoard :is(th,td){padding:8px 5px;text-align:center;vertical-align:middle}.sim .smBoard.smGridBoard :is(th,td):first-child{width:auto;min-width:170px;text-align:left}
+.sim .smGridBoard .smAt small{display:block;font-size:13px}.sim .smGridBoard .smAt span{display:inline-block;min-width:46px;padding:2px 7px;border:1px solid var(--line);border-radius:999px;font-size:14px;font-weight:750;color:var(--ink)}.sim .smGridBoard .smAt span.best{border:2px solid var(--accent)}.sim .smGridBoard .smAt span.other{border-style:dashed}
+.sim .smGridBoard .smOdds{display:inline-block;padding:4px 8px;border-radius:7px;background:var(--surface-2);font-size:15px;font-weight:800;color:var(--ink)}.sim .smGridBoard .smOdds.up{background:color-mix(in srgb,var(--hit) 24%,var(--surface))}}
 .smMenu{margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}.smOptions,.smMenuEnd{display:flex;flex-wrap:wrap;gap:8px}.smMenuEnd{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .sim .smMenu button{min-height:var(--tap);padding:0 14px;border:1px solid var(--line);border-radius:var(--radius);font-size:14px;font-weight:640}.sim .smOptions button{color:var(--muted)}.sim .smOptions button[aria-pressed=true]{color:var(--ink);border-color:currentColor}.smOptions button[aria-pressed=true]::before{content:"✓ "}
 .sim .smProps :is(th,td):first-child{width:40%}
