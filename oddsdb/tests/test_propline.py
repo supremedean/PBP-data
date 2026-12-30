@@ -202,3 +202,14 @@ def test_a_pick_apps_easier_and_harder_lines_are_left_out():
     got, problems = read(market("player_pass_yds", [outcome("Over", 100, 220.5, "A Man"), {**outcome("Over", 100, 180.5, "A Man"), "dfs_odds_type": "goblin"},
                                                     {**outcome("Over", 100, 260.5, "A Man"), "dfs_odds_type": "demon"}]), book="underdog")
     assert not problems and [line for _, _, line, _ in got] == [220.5]
+
+
+def test_bet_links_stay_on_the_books_own_sites():
+    pick = {**outcome("Over", -110, 220.5, "A Man"), "book_outcome_id": "734.1:50291", "book_market_id": "42.448600011"}
+    look = parse({**event(), "bookmakers": [{"key": "fanduel", "link": "https://sportsbook.fanduel.com/nfl/x-1", "markets": [market("player_pass_yds", [pick])]},
+                                            {"key": "draftkings", "link": "https://sportsbook.draftkings.com/event/9", "markets": [market("player_pass_yds", [{**pick, "book_outcome_id": "0QA#1"}])]},
+                                            {"key": "betmgm", "link": "https://betmgm.com.evil.test/x", "markets": []},
+                                            {"key": "bovada", "link": "javascript:alert(1)", "markets": []}]}, "nfl", ASKED, ["fanduel"], 100, [])
+    assert look.links == {"fanduel": "https://sportsbook.fanduel.com/nfl/x-1", "draftkings": "https://sportsbook.draftkings.com/event/9"}
+    assert [q.slip for q in look.quotes] == ["https://sportsbook.fanduel.com/addToBetslip?marketId=42.448600011&selectionId=50291",
+                                             "https://sportsbook.draftkings.com/event/9?outcomes=0QA%231"]
