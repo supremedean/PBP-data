@@ -423,6 +423,18 @@ const SimPage = (() => {
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="--club:${club}"><rect class="glow" x="${right ? w - zone : 0}" width="${zone}" height="${h}" rx="8"/>${posts}${bits}${ball}</svg><div class="smBanner" style="--club:${club};--ink:${inkOn(club)}"><b>${title}</b><span>${esc([team.abbr + " +" + p.points, who].filter(Boolean).join(" · "))}</span></div>`;
   }
 
+  // Drawn over the field when the ball changes hands without a score. what: "int", "fumble" or "downs". Each moves differently and is named.
+  function turnover(w, plays, i, teams, what) {
+    const p = plays[i], next = plays[i + 1], team = teams[1 - p.side], club = clubColor(team), h = fieldH(w), zone = w / 12;
+    const at = (side, y) => zone + (side === 1 ? 100 - y : y) / 100 * (w - 2 * zone), x0 = at(p.side, p.y), x = next ? at(next.side, next.y) : x0, y = h / 2 + h * .26;
+    const ball = `<ellipse class="ball" rx="9" ry="5.5"/><path class="lace" d="M-4 0h8M-2 -2v4M0 -2v4M2 -2v4"/>`, f = v => v.toFixed(1);
+    const art = what === "int" ? `<circle class="pick" cx="${f(x)}" cy="${f(y)}" r="17"/><g class="fly" style="--x:${f(x0 - x)}px;--y:0px"><g class="arc" style="--up:${f(-h * .3)}px"><g transform="translate(${f(x)} ${f(y)})">${ball}</g></g></g>`
+      : what === "fumble" ? `<g transform="translate(${f(x)} ${f(y)})"><g class="loose" style="--x:${f(x0 - x || 28)}px;--drop:${f(-h * .34)}px"><g class="spin">${ball}</g></g></g>`
+      : `<path class="wall" d="M${f(x)} ${f(h * .12)}V${f(h * .88)}"/>${[0, 1, 2, 3].map(k => `<circle class="try" cx="${f(x + (p.side === 1 ? 1 : -1) * (58 - k * 14))}" cy="${f(y)}" r="5" style="--n:${k}"/>`).join("")}`;
+    const title = what === "int" ? "Interception" : what === "fumble" ? "Fumble" : "Turnover on downs";
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="--club:${club}">${art}</svg><div class="smBanner smTurn" style="--club:${club};--ink:${inkOn(club)}"><b>${title}</b><span>${esc(team.abbr)} ball</span></div>`;
+  }
+
   // ---------- page ----------
   let root, load, changed, schedule = () => [], scores = null, nowSlot = null, resize, renew = null, firstTd = null, news = null, prices = null, openers = null, hub = null, gameLog = null, holding = null, timer = null, hold = 0, clean = null;
   const files = new Map(), loaded = new Map(), charts = new Map();
@@ -1787,7 +1799,7 @@ const SimPage = (() => {
   }
   const show = h => { st = { ...st, line: null, slot: null, ...readHash(h) }; return draw({ top: true }); };
   const KINDS = { RUN, PASS, SACK, PUNT, FIELD_GOAL, KICKOFF, PENALTY, COMPLETE, INCOMPLETE, INTERCEPTED, FUMBLE_LOST, GOOD, TOUCHDOWN, DEFENSIVE_TOUCHDOWN, THREE, SAFETY };
-  return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopJoin, hoopText, hoopBox, stretches, court, whatif, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, firstCard, edgeResults, tallyBets, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
+  return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopJoin, hoopText, hoopBox, stretches, court, turnover, whatif, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, firstCard, edgeResults, tallyBets, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 

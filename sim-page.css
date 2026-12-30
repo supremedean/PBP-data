@@ -100,6 +100,18 @@
 .fly{animation:smFly calc(var(--t)*.36) linear both}.arc{animation:smArc calc(var(--t)*.36) both}
 .bit{opacity:0;fill:var(--club);transform-box:fill-box;transform-origin:center;animation:smBit calc(var(--t)*.62) calc(var(--t)*.34) cubic-bezier(.15,.7,.4,1)}.bit.b1{fill:#fff;stroke:var(--club);stroke-width:.7}.bit.b2{fill:#d28e05}
 .smScore strong.up{animation:smUp .7s .5s both}
+/* A turnover: a catch ring for an interception, a bouncing ball for a fumble, four downs and a wall when they run out. */
+.lcDraw .smCheer{--t:3200ms}
+.smTurn{top:34%}.smTurn b{font-size:clamp(21px,6vw,32px)}
+.pick{fill:none;stroke:var(--club);stroke-width:4;transform-box:fill-box;transform-origin:center;animation:smPick var(--t) both}
+.loose{animation:smLoose calc(var(--t)*.7) both}.spin{animation:smSpin calc(var(--t)*.7) cubic-bezier(.2,.6,.4,1) both}
+.wall{stroke:var(--club);stroke-width:7;stroke-linecap:round;stroke-dasharray:2 11;transform-box:fill-box;transform-origin:center;animation:smWall var(--t) both}
+.try{fill:var(--club);stroke:#fff;stroke-width:1.5;animation:smTry var(--t) calc(var(--n)*var(--t)*.07) both}
+@keyframes smPick{0%,34%{opacity:0;transform:scale(2.4)}44%{opacity:1;transform:scale(.85)}52%,88%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes smLoose{0%{transform:translate(var(--x),var(--drop));animation-timing-function:ease-in}30%{transform:translate(calc(var(--x)*.55),0);animation-timing-function:ease-out}48%{transform:translate(calc(var(--x)*.35),calc(var(--drop)*.45));animation-timing-function:ease-in}66%{transform:translate(calc(var(--x)*.18),0);animation-timing-function:ease-out}80%{transform:translate(calc(var(--x)*.08),calc(var(--drop)*.16));animation-timing-function:ease-in}100%{transform:none}}
+@keyframes smSpin{to{transform:rotate(1080deg)}}
+@keyframes smWall{0%,28%{opacity:0;transform:scaleY(0)}40%,88%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes smTry{0%,4%{opacity:0;transform:translateY(-12px)}14%,88%{opacity:1;transform:none}100%{opacity:0}}
 @keyframes smBanner{0%,30%{opacity:0;transform:scale(.6)}40%{opacity:1;transform:scale(1.06)}46%,90%{opacity:1;transform:none}100%{opacity:0;transform:none}}
 @keyframes smGlow{0%,28%{opacity:0}42%{opacity:.75}100%{opacity:0}}
 @keyframes smFly{from{transform:translate(var(--x),var(--y))}to{transform:none}}

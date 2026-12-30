@@ -36,11 +36,14 @@ var LiveCard = (() => {
       const club = teams.findIndex(t => t.abbr === last.tm), side = kicked && club >= 0 ? club : sideOf(tail.team);
       if (side != null) { const y = toGoal(side, tail.line); plays.push({ i: plays.length, side, kind: RUN, y, gain: 0, down: tail.down, togo: kicked ? Math.min(10, y) : tail.togo }); }
     }
+    // Turnovers that didn't score. On downs: a fourth down run or pass after which the other side has the ball.
+    plays.forEach((p, i) => { const next = plays[i + 1];
+      p.turn = p.scored ? "" : p.result === INTERCEPTED && p.kind === PASS ? "int" : p.result === FUMBLE_LOST ? "fumble" : p.down === 4 && (p.kind === RUN || p.kind === PASS || p.kind === SACK) && next && next.kind !== KICKOFF && next.side !== p.side ? "downs" : ""; });
     return {
       items, plays,
       draw(i, w, move) {
         const p = plays[i], n = items[i].dr, drive = { side: p.side, plays: plays.filter((q, j) => items[j]?.dr === n) };
-        return Draw.field(w, plays, drive, i, teams, move) + `<div class="smCheer" aria-hidden="true">${move && p.points && p.scored ? Draw.cheer(w, plays, drive, i, teams, () => "") : ""}</div>`;
+        return Draw.field(w, plays, drive, i, teams, move) + `<div class="smCheer" aria-hidden="true">${move && p.points && p.scored ? Draw.cheer(w, plays, drive, i, teams, () => "") : move && p.turn && Draw.turnover ? Draw.turnover(w, plays, i, teams, p.turn) : ""}</div>`;
       },
       head(i) {
         const p = plays[i], next = plays[i + 1], live = next && next.down && next.kind !== KICKOFF && !p.scored, mine = game.drives?.find(d => d.n === items[i].dr), team = live ? teams[next.side] : teams[p.side];
