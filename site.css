@@ -248,8 +248,8 @@
  .hurtList li{display:grid;grid-template-columns:1fr 1.1fr;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}.hurtList li>:last-child{text-align:right}.hurtList small{display:block;color:var(--muted);font-size:var(--t1)}
  #nflBigPlaysList{display:grid;gap:0;margin-top:8px}.bigPlayCard{padding:9px 0;border-top:1px solid var(--line)}.bigTop{display:flex;align-items:center;gap:8px;font-size:var(--t2)}.bigTop .mono{font-size:17px;font-weight:720;font-stretch:80%}.bigTop span{margin-left:auto;color:var(--muted)}.bigPlayCard .textBtn{padding-left:0}
  body[data-game-tab=plays] #explorerView :is(#propTracker,#liveProps,#gameSummary,#boxScoreSection,#injuryReportSection),
- body[data-game-tab=box] #explorerView :is(#livePlay,#liveSim,#liveProps,#propTracker,#gameSummary,#nflBigPlaysSection,#gameFilters,#gameLog),
- body[data-game-tab=props] #explorerView :is(#livePlay,#liveSim,#gameSummary,#boxScoreSection,#injuryReportSection,#nflBigPlaysSection,#gameFilters,#gameLog),
+ body[data-game-tab=box] #explorerView :is(#gamePicks,#livePlay,#liveSim,#liveProps,#propTracker,#gameSummary,#nflBigPlaysSection,#gameFilters,#gameLog),
+ body[data-game-tab=props] #explorerView :is(#gamePicks,#livePlay,#liveSim,#gameSummary,#boxScoreSection,#injuryReportSection,#nflBigPlaysSection,#gameFilters,#gameLog),
  body[data-game-tab=info] #explorerView :is(#livePlay,#liveSim,#liveProps,#propTracker,#boxScoreSection,#injuryReportSection,#nflBigPlaysSection,#gameFilters,#gameLog){display:none}
  #nflBigPlaysSection{order:5}
  .noTracker:not(:has(#liveProps:not([hidden]))) #phoneSections [data-tab=props]{display:none}
@@ -455,3 +455,10 @@
 #pfJumpList button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;padding:7px 4px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--surface);text-align:left;font-size:16px;font-weight:600}
 #pfJumpList li.quiet{padding:10px 4px}
 [data-work] #pfJump{margin-top:10px}
+
+/* Our leans on a game page (picks-card.js) */
+.pkCard h3{margin:14px 0 4px}.pkList{list-style:none;margin:0;padding:0}.pkList li{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.pkList li>span{display:flex;flex-direction:column;min-width:0}.pkList small{font-size:var(--t1);color:var(--muted)}.pkList .pkRight{align-items:flex-end;text-align:right;flex:none}
+.pkPrice{font-weight:500;color:var(--muted)}.pkRecord{font-weight:700}
+.pkEnd{font-size:var(--t2);padding:1px 8px;border-radius:6px;border:1.5px solid currentColor}.pk-won{color:var(--hit)}.pk-lost{color:var(--miss)}.pk-push,.pk-void{color:var(--muted)}
+#gamePicks summary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;min-height:44px;cursor:pointer}#gamePicks summary h2{margin:0}
