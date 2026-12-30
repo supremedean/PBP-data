@@ -24,11 +24,11 @@ AHEAD, LATEST = timedelta(hours=36), timedelta(hours=1)
 SIMS, TRIALS, ROUGH = 10_000, (250, 250, 500, 5000), 3000
 STARTS = .05        # nobody less likely than this to start gets a first basket chance
 TAIL = .02          # rungs of the ladder with a smaller chance than this on either side are left out
-MODEL = "2026-12-27"
+MODEL = "2026-12-30"
 REGULAR, SHIFT = 20, .5         # news is major when someone with this many usual minutes is this much more, or less, likely to play
 WAIT = timedelta(hours=12)      # how long a finished game waits for its plays, which say who made the first basket
 RECHECK = 3 * 86400             # the league corrects box scores in the days after a game
-LEVELS = ((.85, "active"), (.5, "questionable"), (.1, "doubtful"), (0, "out"))        # what a chance to play is called
+LEVELS = ((.85, "active"), (.5, "questionable"), (.02, "doubtful"), (0, "out"))        # what a chance to play is called
 PART = 12                       # who is written down with a game, in usual minutes
 
 
@@ -56,6 +56,7 @@ def page(x, own, p, at, early, who_plays=None, starts=None):
     """One game's page. x is (game, sides, context) and own our (home spread, total)."""
     game, sides, context = x
     aimed = {**game, "spread": own[0], "total": own[1]}
+    sides = [(t, rows, [f | {"favored": by, "gap": abs(by)} for f in feats]) for (t, rows, feats), by in zip(sides, (-own[0], own[0]))]
     sim, who = simulate([(aimed, sides, context)], p, game["game_id"] % 2 ** 31, SIMS, trials=TRIALS)
     home, away = sim.score[:, 0].astype(int), sim.score[:, 1].astype(int)
     props, names = [], {r["player"]: r["name"] for _, rows, _ in sides for r in rows}
@@ -191,7 +192,7 @@ def build(games, coming, now):
                 if usual >= PART:
                     who[str(o["player"])] = [round(usual, 1), facts[o["player"]]["chance"] if o["player"] in facts else 0.]
             # A game may still be on, or to come, before this one.
-            sides.append((t, ready, [f | {k: v for k, v in facts[f["player"]].items() if k != "status"} | {"back_to_back": rest[-1] < 1.6} for f in state.before(g, t, ready)]))
+            sides.append((t, ready, [f | {"back_to_back": rest[-1] < 1.6} for f in state.expected(g, t, ready, facts)]))
         x = ({**g, "spread": None, "total": None}, sides, [(t, state.team(state.made, t), state.team(state.allowed, t)) for t, _, _ in sides])
         jobs.append((x, p, ratings.expect(g["home_id"], g["away_id"], g["neutral"]), rest, now, g["spread"] is not None, who, starts))
     with ProcessPoolExecutor(min(os.cpu_count(), len(jobs)), mp_context=get_context("spawn")) as pool:

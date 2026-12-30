@@ -51,7 +51,7 @@ def games():
                         lines[r["player"], s] = {"line": v, "open": v + 1, "over": -120, "under": -102, "alts": [[int(v) + 1 + d * step, 150 + 300 * d] for d in range(3)]}
                 elif k == 6:
                     lines[r["player"], "PTS"] = {"line": None, "over": None, "under": None, "alts": [[5, -260], [8, 110], [10, 240]]}
-            sides.append((t, rows, [f | {k: v for k, v in facts[f["player"]].items() if k != "status"} for f in state.before(g, t, rows)]))
+            sides.append((t, rows, state.expected(g, t, rows, facts)))
             outs[w] = [{"player": t * 100 + 5, "name": f"Player {CLUBS[t][0][0]}6", "status": "Out", "injury": "Right Knee", "usual": state.regulars(t)[t * 100 + 5]}]
         # Every starter has opened a few games, and each center has jumped in them. Only the second game has book prices.
         starts = first.History()

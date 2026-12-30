@@ -172,7 +172,7 @@ def test_injury_reports_decide_who_is_available(monkeypatch):
     rows, facts, out = feed.available({"game_id": 1, "tip": AT}, 9, hurt, lines)
     assert {o["player"] for o in out} == {1}          # 11 was signed after ESPN wrote this game's roster, which isn't final yet
     assert 11 in facts
-    assert facts[2]["chance"] == feed.LISTED and facts[3]["chance"] == feed.UNLISTED and facts[4]["chance"] == feed.CHANCE["doubtful"] and facts[5]["chance"] == 1
+    assert facts[2]["chance"] == feed.LISTED and facts[3]["chance"] == feed.UNLISTED and facts[4]["chance"] == feed.DUE and facts[5]["chance"] == 1
     assert facts[2]["status"] == "Day-To-Day (back)" and "first" not in facts[2]
     monkeypatch.setattr(feed, "sheet", lambda g, t: (set(range(2, 11)), {2, 5, 6, 7, 8}))
     _, facts, out = feed.available({"game_id": 1, "tip": AT}, 9, hurt, lines)
@@ -433,7 +433,7 @@ def test_the_newer_of_the_report_and_espn_decides(monkeypatch):
     game = {"game_id": 1, "tip": AT}
     rows, facts, out = feed.available(game, 9, hurt, {})
     assert {o["player"]: o["injury"] for o in out} == {1: "Foot", 2: "Knee", 4: "Knee", 6: "Knee", 9: "Knee"}
-    assert {p: facts[p]["chance"] for p in (3, 5, 7, 8, 10)} == {3: 1., 5: .55, 7: 1., 8: .2, 10: .55} and facts[3]["status"] is None and facts[10]["status"] == "Questionable (foot)"
+    assert {p: facts[p]["chance"] for p in (3, 5, 7, 8, 10)} == {3: 1., 5: .55, 7: 1., 8: .05, 10: .55} and facts[3]["status"] is None and facts[10]["status"] == "Questionable (foot)"
     # The league repeats its Out well after ESPN's word, so it stands. It doesn't repeat a man who came back.
     assert feed.word((*hurt[5][:5], says("Out", at=t + 71 * m)), day)[0] == "Out" and feed.word((*hurt[5][:5], says("Out", at=t + 70 * m)), day)[0] == "Questionable"
     # Posted props still move a questionable player, and marked starters still win over both.

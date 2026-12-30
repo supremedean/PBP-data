@@ -46,7 +46,7 @@ For 2026-27 the league announced officiating emphasis (push-offs, illegal screen
 ## How it works
 
 1. **`features.py`** walks through games in tip order. A game is known only 3.5 hours after its tip, so nothing from the same night leaks in. Tests cover this.
-2. **Minutes.** A regression on recent minutes, season minutes, starts and which teammates are out, with a separate chance of not playing at all. It missed by 4.59 minutes for regulars on 2025-26 against 4.78 for the site's formula (first version; fitted on the two seasons before).
+2. **Minutes.** Decision trees since 2026-12-30 (see below), from recent minutes, season minutes, starts and which teammates are out or back, with a separate chance of not playing at all. The regression before them missed by 4.59 minutes for regulars on 2025-26 against 4.78 for the site's formula (first version; fitted on the two seasons before).
 3. **Rates.** What a player does per minute, fading by half over 30 games; shooting percentages fade over 80. The amounts were chosen on earlier seasons.
 4. **`engine.py`** plays the game. Five men a side are on court, following real substitution patterns in two-minute steps. Each possession takes time, then ends in a turnover, a shot or free throws, with fouls, the bonus, rebounds, assists, steals, blocks, overtime and late fouling. Every event goes to a man on court, so player numbers always add up to the team's.
 5. **`project.py`** runs short trials to aim the score at the closing line and to check that each player gets his own share.
@@ -105,7 +105,7 @@ This was the fourth look at 2026-27. Finals of 4 to 6 points are now a little to
 
 A team's eight likeliest players always got in, so that a side never runs out of men. A player's injury status was mixed into that ranking, so a day-to-day starter given an 85% chance could play in every simulated game. On 2026-12-26 the Wizards' file showed Kyshawn George and Anthony Davis at 100%. Injuries are now drawn first, and the eight are taken from those who can play. Rerun that afternoon, the two came out at 86%, and teammates pick up the minutes when one sits.
 
-Games without a listed player are simulated exactly as before, seed for seed. The backtest has no such players, because it treats injuries as known, so its numbers don't change. The 85%, 60% and 35% themselves are still guesses. To replace them, every run saves the injury reports it saw since 2026-12-26 (`health` in `past/`), and `python -m nba.health` shows how often each status really played, taking the newest report from at least two hours before the tip. Refit a chance at about 150 cases.
+Games without a listed player are simulated exactly as before, seed for seed. The backtest has no such players, because it treats injuries as known, so its numbers don't change. The 85%, 60% and 35% themselves are still guesses (doubtful was set from the NBA's reports on 2026-12-30). To replace them, every run saves the injury reports it saw since 2026-12-26 (`health` in `past/`), and `python -m nba.health` shows how often each status really played, taking the newest report from at least two hours before the tip. Refit a chance at about 150 cases.
 
 ## Playoff minutes (2026-12-26)
 
@@ -124,6 +124,34 @@ Tested on every game of two playoffs, each fitted on earlier seasons only, 4,000
 - An earlier run of the same code at 1,000 simulations fell just short on PRA for 2025 with lineups (1.9 standard errors).
 - Both playoffs had already been looked at with another minutes model, so the 2027 playoffs are the first clean test. It was not graded against prices.
 
+## A minutes model that knows who is newly out (2026-12-30)
+
+The old formula gave the bench too little when a regular had just gone out (a sixth to ninth man at his position played 1.0 to 1.3 minutes more than we said), gave a regular too little in his
+first games back (+0.5 to +1.2), and gave the usual five too little when nobody was missing (+0.7). Decision trees (`nba/minutes.py`, fitted by `nba/fit_minutes.py`) now set the minutes from 28 facts,
+among them who is newly out and who has been out a while, by position, who came back, a man's rank on his team, how long he was away and the spread. Making a side add up to 240 is as before.
+The playoffs keep the old formula and its correction.
+
+Trees were chosen on 2024-25 and 2025-26, then looked at once on 2026-27. Each season's trees knew earlier seasons only. Old formula against trees, 400 simulations, negative is better:
+
+| | Minutes miss | PRA CRPS | Standard errors |
+|---|---|---|---|
+| 2025-26, every second game | 4.61 to 4.45 | −0.78% | 4.4 |
+| 2025-26, lineups | | −0.60% | 3.4 |
+| 2026-27, 466 games | 4.47 to 4.31 | −0.68% | 3.6 |
+| 2026-27, lineups | | −0.46% | 2.6 |
+
+- No prop type was worse by 2 standard errors in any run. The nearest was blocks on 2026-27 (+0.32%, 1.8).
+- Brier at DraftKings' closing line, 46,893 props of 2026-27: 0.2530 to 0.2525 (1.0 standard error), and 0.2515 to 0.2510 with lineups. DraftKings: 0.2467. So we are closer, and still behind the book.
+- Scores hardly move. The spread of a man's minutes is 3% narrower, as the misses are.
+- All of it knew who sat out. 2026-27 had been looked at before for other changes. The pull toward the line (`trust.json`) wasn't refitted.
+
+**Doubtful players** now get a 5% chance to play instead of 20%. In the NBA's own reports from 19 October to 25 December 2026 they played 3 of 35 times a day before the game, 1 of 45 six hours before and
+0 of 44 three hours before. Questionable (57 to 59%) and probable (85 to 92%) hold up. For the minutes of his teammates, a man who will more likely sit than play now counts as out. Someone listed as out but due
+back by the game keeps 20%.
+
+**Tried and dropped: more for high-volume players.** Men we give 4.5 or more assists get 4 to 8% more a minute than we say, scorers of 18 or more 3 to 4%, and the best at steals 6 to 9% fewer. Trusting a man's
+own shot counts sooner and stretching rates away from the average fixed those averages on 2024-25 but not the accuracy (PRA −0.07%, under 1 standard error).
+
 ## Known gaps
 
 - Stars are still about 1 point low and heavy minutes about 2.7 minutes high (the few players simulated at 36 or more).
@@ -138,6 +166,7 @@ Tested on every game of two playoffs, each fitted on earlier seasons only, 4,000
 pip install -r sim/requirements.txt
 python -m nba.ingest --seasons 2023 2027      # about 3 minutes the first time, seconds after
 python -m nba.features && python -m nba.shape && python -m nba.fit
+python -m nba.ingest --seasons 2022 2026 && python -m nba.fit_minutes          # the minutes trees
 python -m nba.backtest 2026 --every 7 --sims 200          # tuning season, half a minute
 python -m nba.backtest 2027 --sims 1000 --out nba/cache/test_2027.parquet
 python -m nba.grade nba/cache/test_2027.parquet           # against DraftKings and the current model

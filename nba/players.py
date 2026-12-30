@@ -4,6 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import minutes
 from .engine import R, RATES, Teams, expit, logit
 from .features import S
 
@@ -11,6 +12,7 @@ PATH = Path(__file__).resolve().parent / "params" / "players.json"
 LAST = 13  # players carried per team
 # Minutes of evidence at which a player's own rate counts as much as his position's average.
 PRIOR = {"two": 40, "three": 40, "trip": 60, "tov": 100, "ast": 50, "stl": 200, "blk": 100, "orb": 100, "drb": 80, "pf": 100}
+CLOSER = .97  # the trees miss by this much less than the formula `spread` was fitted on
 SHOTS = {"fg2": 60, "fg3": 150, "ft": 20}  # the same for shooting, in attempts
 
 
@@ -66,10 +68,11 @@ def rates(f, prior=PRIOR, shots=SHOTS, trip=.33):
 def side(feats, p, prior=PRIOR, shots=SHOTS):
     """(players kept, minutes if he plays, chance he plays, spread of minutes, chance to start, rates) for one team."""
     named = sum(f.get("first") or 0 for f in feats) == 5  # otherwise no lineup is out yet
-    m = np.array([lineup_inputs(f) for f in feats]) @ np.array(p["lineup"]) if named else np.array([minute_inputs(f) for f in feats]) @ np.array(p["minutes"])
-    m = np.clip(m, 2, 40)
-    if feats[0].get("playoffs"):
-        m = np.clip(m + np.array([playoff_inputs(f, named) for f in feats]) @ np.array(p["playoffs"]["lineup" if named else "minutes"]), 2, 40)
+    if feats[0].get("playoffs"):  # the trees have seen too few playoff games
+        m = np.array([lineup_inputs(f) for f in feats]) @ np.array(p["lineup"]) if named else np.array([minute_inputs(f) for f in feats]) @ np.array(p["minutes"])
+        m = np.clip(np.clip(m, 2, 40) + np.array([playoff_inputs(f, named) for f in feats]) @ np.array(p["playoffs"]["lineup" if named else "minutes"]), 2, 40)
+    else:
+        m = np.clip(minutes.usual(feats, named), 2, 40)
     fit = np.array([f.get("chance", 1.) for f in feats])  # below one for a player listed as doubtful or day to day
     play = expit(np.array([play_inputs(f) for f in feats]) @ np.array(p["play"])) * fit
     if named:
@@ -79,7 +82,7 @@ def side(feats, p, prior=PRIOR, shots=SHOTS):
     for _ in range(4):  # 240 minutes a side; those in the middle of the range give and take the most
         room = np.maximum(m, 1) * (41 - m)
         m = np.clip(m + room / (room * play).sum() * (240 - (m * play).sum()), 1, 39)
-    sd = np.interp(m, p["spread_at"], p["lineup_spread"] if named else p["spread"])
+    sd = np.interp(m, p["spread_at"], p["lineup_spread"] if named else p["spread"]) * (1 if feats[0].get("playoffs") else CLOSER)
     st = np.array([np.clip(feats[k]["first"] if named else feats[k]["started"], .001 if named else .02, .999 if named else .98) for k in keep])
     return keep, m, play, sd, st, np.array([rates(feats[k], prior, shots) for k in keep])
 

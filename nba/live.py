@@ -163,7 +163,7 @@ def prepare(games, at):
         for w in ("home", "away"):
             team = g[w + "_id"]
             rows, more, gone = feed.available(g, team, hurt, offered)
-            feats = [f | {k: v for k, v in more[f["player"]].items() if k != "status"} for f in state.before(g, team, rows)]
+            feats = state.expected(g, team, rows, more)
             usual = state.regulars(team)
             missing[w] = sorted(({**o, "usual": usual.get(o["player"], 0.), "per_game": state.per_game(o["player"], ingest.CURRENT)} for o in gone), key=lambda o: -o["usual"])
             sides.append((team, rows, feats)); facts |= more
