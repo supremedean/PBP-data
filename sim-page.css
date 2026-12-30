@@ -302,3 +302,5 @@
 .opGrid .opBk{padding:3px 0;border:2px solid transparent;border-radius:9px}.opGrid .opBk.best{border-color:var(--accent)}
 .opGrid .opBk b,.opGrid .opBk small{display:block}.opGrid .opBk b{white-space:nowrap}
 }
+/* With every book there are more columns than fit, so the names stay put while the books scroll. */
+@media(min-width:900px){.sim .smBoard.smGridBoard :is(th,td):first-child{position:sticky;left:0;z-index:1;background:var(--surface)}}
