@@ -1,5 +1,5 @@
-{"schema":1,"lg":"cbb","updated":"2026-12-30T00:29:10.130Z",
-"sources":{"news":{"ok":true,"at":"2026-12-30T00:29:10.130Z","tried":"2026-12-30T00:29:10.130Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
+{"schema":1,"lg":"cbb","updated":"2026-12-30T01:00:35.798Z",
+"sources":{"news":{"ok":true,"at":"2026-12-30T01:00:35.798Z","tried":"2026-12-30T01:00:35.798Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
 "items":[
 {"tags":[],"teams":[],"players":[],"game":null,"change":null,"id":"e50912697","kind":"roster","title":"Protect College Sports Act to be signed into law on Monday","at":"2026-12-29T21:12:59.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/college-sports/story/_/id/50912697/protect-college-sports-act-signed-law-monday"},"seen":"2026-12-29T21:04:34.433Z","breaking":true},
 {"tags":[],"teams":["DEP","HALL"],"players":[],"game":"401920580","change":null,"id":"e50908212","kind":"news","title":"Seton Hall puts road win streak on the line against DePaul","at":"2026-12-29T09:46:34.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/ncb/preview?gameId=401920580"},"seen":"2026-12-29T09:55:29.798Z","breaking":false},
