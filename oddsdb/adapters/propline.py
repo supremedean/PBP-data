@@ -29,6 +29,7 @@ _PERIOD = re.compile(r"_(q[1-4]|h[12]|p[1-3])$")
 _RUNG = re.compile(r"(\d{1,3}(?:,\d{3})+|\d+)\+(?!\S)")
 _TEAM = re.compile(r"\s*\([A-Z]{2,4}\)$")
 _LAST_FIRST = re.compile(r"([^,]+), (?!(?:Jr|Sr|II|III|IV|V)\b)([^,]+)")
+_BOOSTED = ("goblin", "demon", "alternate")
 _HALVES = ("SACK",)          # counted in halves, so "N+" isn't the same as over N-0.5
 
 
@@ -109,6 +110,8 @@ def parse(event, league, asked, books, seen_at, problems):
             key, team, updated = str(m.get("key")), m.get("team"), when(m.get("last_update"))
             for o in m.get("outcomes") or []:
                 if unavailable(o, m):                        # left out, so db.record marks it gone
+                    continue
+                if o.get("dfs_odds_type") in _BOOSTED:       # a pick app's easier or harder line, not its main one
                     continue
                 line_type = o.get("line_type") or m.get("line_type") or "main"
                 raw = raw_name(key, line_type, m.get("period"), team)
