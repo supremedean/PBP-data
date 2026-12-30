@@ -52,6 +52,23 @@ def test_rows_hold_book_line_over_and_under():
     assert page["books"] == {"fanduel": "FanDuel"} and page["at"] == "2026-12-26T21:00:00Z" and page["kickoff"] == ROW["kickoff"]
 
 
+def test_extra_books_and_pick_apps_are_kept_apart():
+    both = lambda book, o, u, line=220.5: [Q("player_pass_yds", "over", o, line, book=book), Q("player_pass_yds", "under", u, line, book=book)]
+    page = publish.game_file(look(*both("fanduel", -115, -105), *both("novig", 100, 102), *both("underdog", -122, -105, 219.5), *both("sleeper", 100, 100, 218.5),
+                                  *both("prizepicks", 100, 100), *both("kalshi", -110, -110)), ROW, GAME)
+    assert page["books"] == {"fanduel": "FanDuel"} and page["players"] == {"00-1": {"PASSY": [["fanduel", 220.5, -115, -105]]}}
+    assert page["more"]["books"] == {"novig": "Novig", "underdog": "Underdog", "sleeper": "Sleeper"} and page["more"]["pick_apps"] == ["underdog", "sleeper"]
+    assert page["more"]["players"] == {"00-1": {"PASSY": [["novig", 220.5, 100, 102], ["underdog", 219.5, -122, -105], ["sleeper", 218.5, None, None]]}}
+    assert "more" not in publish.game_file(look(*both("fanduel", -115, -105)), ROW, GAME)
+
+
+def test_the_extra_books_are_asked_for_in_the_same_request(root, tmp_path):
+    source = Source([])
+    publish.read(root, tmp_path / "out", source, NOW)
+    (_, _, books), = source.asked
+    assert {"draftkings", "novig", "underdog"} <= set(books) and not {"prizepicks", "kalshi", "caesars", "bet365", "circa"} & set(books)
+
+
 def test_alternates_periods_and_stats_the_page_lacks_stay_out():
     page = publish.game_file(look(Q("player_pass_yds_alternate", "over", 300, 280.5), Q("player_pass_yds_h1", "over", -110, 110.5), Q("player_rush_yds", "over", -110, 20.5),
                                   Q("player_pass_yds", "over", None, 220.5)), ROW, GAME)

@@ -11,7 +11,7 @@ import polars as pl
 from oddsdb import archive, registry
 from oddsdb.db import OPEN
 from oddsdb.probability import implied, no_vig
-from openers.lines import together
+from openers.lines import ours_at, together
 from openers.record import units
 from pricerun.combine import SHAPES
 from sim.ingest.ids import normalize
@@ -105,10 +105,29 @@ def fair(books, pick):
     return over if pick["side"] in ("over", "home") else 1 - over
 
 
-def game(league, espn, start, home, away, saved=None, opener=None, picks=None, prices=None, results=None, ranks=None, top=None):
+def attach(rows, spelled, opener, lines, aliases, at):
+    """Puts the app's first and last line on the rows that have our opening line. Returns how many of its lines have none.
+
+    lines: from aside.first_last, aliases: {name as any book writes it, normalized: ESPN id}, at: when the opener's props were saved."""
+    ours, alone = {(r["name"] and normalize(r["name"]), r["stat"]): r for r in opener.get("props", [])}, 0
+    for (stat, who), (first, last, up) in lines.items():
+        name = normalize(who)
+        if (name, stat) not in ours:
+            name = spelled.get(aliases.get(name), name)
+        r, row = ours.get((name, stat)), rows.get((name, stat))
+        if not r or not row:
+            alone += 1
+            continue
+        found = ours_at(r, first[1])
+        row["pickem"] = {"first": first, "last": last, "up": up, "chance": found and round(found[0], 4), "before": utc(r.get("at") or at).timestamp() < first[0]}
+    return alone
+
+
+def game(league, espn, start, home, away, saved=None, opener=None, picks=None, prices=None, results=None, ranks=None, top=None, pickem=None):
     """{day, props, picks} for one game. `saved` is from `first_last`, the others are the files as they are.
 
-    results: {(game, pick id): row of the results table}, ranks: {(game, pick id): place in the day's ten}, top: {(game, player, stat): place in the openers' 25}."""
+    results: {(game, pick id): row of the results table}, ranks: {(game, pick id): place in the day's ten}, top: {(game, player, stat): place in the openers' 25},
+    pickem: (lines, aliases) for attach."""
     results, ranks, top, spelled, rows = results or {}, ranks or {}, top or {}, {}, {}
     for player, name in [(r["player"], r["name"]) for r in (opener or {}).get("props", [])] + [(p, n) for p, n, _ in saved or {} if p]:
         spelled.setdefault(str(player), normalize(name))
@@ -169,6 +188,7 @@ def game(league, espn, start, home, away, saved=None, opener=None, picks=None, p
         row["open"], row["close"] = _middle(row["books"], stat, league, 0), _middle(row["books"], stat, league, 1)
         if row.get("ours"):
             row["open"], row["close"] = (row["ours"][k][1:3] if row["ours"][k] else row[k] for k in ("open", "close"))
+    alone = attach(rows, spelled, opener, *pickem, opener["ours"]["props_at"]) if pickem and opener else 0
     order = {k: i for i, k in enumerate(registry.MARKETS)}
     return {"league": league, "espn": espn, "start": start, "day": eastern(start).date().isoformat(), "home": home, "away": away,
-            "props": sorted(rows.values(), key=lambda r: (r["stat"] not in GAME, r["team"], r["player"], order.get(r["stat"], 99))), "picks": out}
+            "props": sorted(rows.values(), key=lambda r: (r["stat"] not in GAME, r["team"], r["player"], order.get(r["stat"], 99))), "picks": out} | ({"pickem_alone": alone} if pickem else {})
