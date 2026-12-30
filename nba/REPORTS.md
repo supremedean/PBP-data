@@ -354,3 +354,17 @@ ours, in log odds. Fitted on the 288 games above; a weight per stat, a stronger 
 Brier: ours 0.2509, corrected 0.2453, opener 0.2465. The biggest edges stay too high. Bets with a corrected edge of 2% or more returned +5.1% ± 5.9, but −0.8% ± 1.4 if the
 closing price is right, and a weight fitted to the close would be 0.12 to 0.21. So the size of the edge is fixed better than before, and a profit still isn't shown.
 The openers track both edges. The marks for a bet and the daily top lists still use the raw one.
+
+## Who plays, in the spread and total (30 December 2026)
+
+A rating made from results can't know that a star is out tonight, and the simulation only moved the spread by about 1.6 points when Nikola Jokic sat. `nba/strength.py` gives each
+player a worth a minute from his box score and adds how tonight's lineup differs from the ones the team has been playing. The weights were fitted on closing lines of earlier
+seasons, never the game's own. Regular season games, everyone's availability known, made with results up to 36 hours before the tip (root mean square miss in points):
+
+| Season | Games | Spread, to the close | Spread, to the result | Total, to the close | Total, to the result |
+|---|---|---|---|---|---|
+| 2025-26 (fitted on 2023-24 and 2024-25) | 1,225 | 3.62 to 2.62 | 14.22 to 14.05 | 4.27 to 3.52 | 18.87 to 18.67 |
+| 2026-27 so far (fitted on the three before) | 466 | 3.49 to 2.60 | 14.52 to 14.26 | 4.33 to 3.56 | 18.38 to 18.17 |
+
+The weights of single stats aren't meaningful one by one, because they move together. Used by Build a Line only; the openers still use `nba/rating.py`, and moving them over is a change of its own.
+Refit with `python -m nba.strength` (about three minutes).

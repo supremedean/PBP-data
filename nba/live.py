@@ -11,6 +11,7 @@ only the games with a player whose availability changed are simulated again (new
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -298,6 +299,22 @@ def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version
             sleep(min(left, CHECK).total_seconds())
 
 
+def refresh_whatif(seconds=240):
+    """Rebuilds the files for a game between any two teams with any players (nba/whatif.py). An extra: if it fails, the last ones stay."""
+    from sim.live import publish, sh
+    new, target = OUT / "whatif", DATA / "whatif"
+    try:
+        shutil.rmtree(new, ignore_errors=True)
+        sh(sys.executable, "-m", "nba.whatif", "--out", str(OUT), timeout=seconds)
+        teams = json.loads((new / "index.json").read_text(encoding="utf-8"))["teams"]
+        if len(teams) != 30 or not all((new / f"{t}.json").exists() for t in teams) or not (new / "model.json").exists():
+            raise ValueError("some teams are missing")
+        return publish("Update NBA what-if matchups", lambda: shutil.copytree(new, target, dirs_exist_ok=True), ("data/sim-nba/whatif",))
+    except Exception as e:
+        print(f"::warning::the NBA what-if matchups were not updated: {e}", flush=True)
+        return False
+
+
 def main():
     from . import feed
     ap = argparse.ArgumentParser()
@@ -333,6 +350,7 @@ def main():
                 picks.publish("nba", rows, odds)
             publish(f"Update NBA simulations for {len(rows)} game{'s' if len(rows) != 1 else ''}", change, ("data/sim-nba", "data/picks/nba", "data/alerts/nba.json"))
             refresh_matchups("nba", 180)
+            refresh_whatif()
         elif rows:
             take(rows, OUT, OUT / "site", now())
         return rows

@@ -1710,3 +1710,22 @@ Every such game was replayed 2,000 times with and without it, with only what was
 - The size was fitted on 2021 to 2026 and judged on 2017 to 2020. The miss had been seen in both before the replay, so 2017 to 2020 is not a fully unseen test of whether it exists.
 - 1.25 was replayed as well: -5.7% (z -5.2). It is steadier but leaves more of the miss.
 - The replay covers backs who did play. Whether a back plays is a separate chance and is unchanged.
+
+### With players in or out, and your own openers (30 December 2026)
+
+`sim/whatif_players.py` writes `whatif-players.json` (about 245 kB) in the same run: each team's part of any game, its players, and how team mates' snaps, throws and runs change when a regular sits or comes back, worked out by `usage.py` one regular at a time. `whatif-nfl.js` plays it in the visitor's browser with `sim-engine.js`, 3,000 games in 1 to 2 seconds on a desktop. Snaps, shares of the throws and called runs, the spread and the total can be typed in. Nothing is saved, and none of it reaches the openers record.
+
+Checked against the Python engine on 16 pairs of all 32 teams, 2,500 games each:
+
+| | Points, average miss | Change in rushing yards: ours, full, average miss | Change in receiving yards |
+|---|---|---|---|
+| As expected | 0.2 | | |
+| Lead back out | 0.2 | 21.8, 21.6, 0.9 | 2.7, 2.6, 1.0 |
+| Top receiver out | 0.2 | 0.8, 1.0, 0.9 | 7.7, 7.6, 0.9 |
+| Both out | 0.2 | 21.9, 21.9, 1.4 | 10.6, 10.6, 1.2 |
+| Quarterback out | 0.3 | 1.7, 2.1, 1.1 | 2.0, 2.4, 0.9 |
+
+Averages are over players with a real role. Misses of about 1 yard are simulation noise. Passing yards come out about 1% lower in the browser.
+
+- **A missing quarterback moves our spread too little.** In 196 first games without the usual one (2021 to 2026) we took off 1.8 points from the team's rating and the closing line 2.7; for the 55 good teams 1.9 and 3.9. The real margin was 1.7 points worse than ours (error 0.9). The page says so. Not fixed.
+- There is no weather in it, and no betting line unless one is typed in.

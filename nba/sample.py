@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import export, features, first, players
+from . import export, features, first, players, rating, whatif
 from .live import save, take
 
 OUT = Path(__file__).resolve().parent / "cache" / "sample"
@@ -62,6 +62,27 @@ def games():
     return out
 
 
+def league():
+    """Four made-up teams for the What if page: what nba.whatif.build takes, everyone on each team, and what is known of each player. Player 6 of each team is hurt, player 4 is in doubt, and one man has left his team."""
+    rng, state, ratings = np.random.default_rng(4), features.State(), rating.Ratings()
+    for d in range(14):
+        for i, (h, a) in enumerate(((1, 2), (3, 4)) if d % 2 else ((1, 3), (2, 4))):
+            sides = [(t, [r for r in box(rng, t) if not (r["player"] % 100 == 5 and d > 10) and not (r["player"] % 100 == 9 and d in (8, 9, 13))]) for t in (h, a)]
+            game = {"game_id": d * 2 + i, "season": 2027, "tip": TIP - timedelta(days=30 - 2 * d), "home_id": h, "away_id": a, "neutral": False}
+            state.add(game, sides)
+            rating.follow(ratings, game, sides)
+    club = lambda t: {"id": t, "abbr": CLUBS[t][0], "name": CLUBS[t][1], "color": CLUBS[t][2]}
+    clubs, facts, everyone = [], {}, {}
+    for t in CLUBS:
+        rows = [{"player": t * 100 + k, "name": f"Player {t}-{k}", "pos": "GGFFCGFCGFC"[k]} for k in range(11) if not (k == 8 and t == 2)]
+        out = [r | {"status": "Out", "injury": "knee"} for r in rows if r["player"] % 100 == 5]
+        ready = [r for r in rows if r["player"] % 100 != 5]
+        known = {r["player"]: {"chance": {3: .55, 10: .05}.get(r["player"] % 100, 1.), "status": None} for r in ready}
+        clubs.append((club(t), ready, known, out)); everyone[t] = ready + out
+        facts |= known | {r["player"]: {"chance": 0., "status": "Out"} for r in out}
+    return state, ratings, clubs, everyone, facts
+
+
 def files(sims=2000):
     at = (TIP - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     return [export.build(x, p=players.params(), facts=facts, outs=outs, lines=lines, at=at, sims=sims, seed=7, trust=export.load_trust(), props_at=at, **extras) for x, facts, outs, lines, extras in games()]
@@ -75,4 +96,6 @@ if __name__ == "__main__":
         rows.append(result[1])
     take(rows, OUT / "raw", OUT, TIP - timedelta(minutes=50))
     (OUT / "record.json").write_text(json.dumps(record(json.loads(BACKTEST.read_text()), "2026-12-25T00:00:00Z")))
+    state, ratings, clubs, _, _ = league()
+    whatif.save(OUT, whatif.build(state, ratings, clubs, TIP - timedelta(minutes=50)), whatif.model())
     print(OUT)

@@ -316,14 +316,18 @@ def refresh_matchups(league, seconds=600):
 
 def refresh_whatif(seconds=400):
     """Rebuilds the numbers for a game between any two teams (sim/whatif.py). An extra too: if it fails, the last ones stay."""
-    file, target = OUT / "whatif.json", DATA / "whatif.json"
+    file = OUT / "whatif.json"
     try:
-        file.unlink(missing_ok=True)
+        for x in (file, file.with_name("whatif-players.json")):
+            x.unlink(missing_ok=True)
         file.parent.mkdir(parents=True, exist_ok=True)
         sh(sys.executable, "-m", "sim.whatif", "--out", str(file), timeout=seconds)
         if len(json.loads(file.read_text(encoding="utf-8"))["teams"]) != 32:
             raise ValueError("some teams are missing")
-        return publish("Update what-if matchups", lambda: shutil.copyfile(file, target), ("data/sim/whatif.json",))
+        players = file.with_name("whatif-players.json")    # the same teams with every player, for the games visitors play with someone in or out
+        if len(json.loads(players.read_text(encoding="utf-8"))["teams"]) != 32:
+            raise ValueError("some teams are missing")
+        return publish("Update what-if matchups", lambda: [shutil.copyfile(x, DATA / x.name) for x in (file, players)], ("data/sim/whatif.json", "data/sim/whatif-players.json"))
     except Exception as e:
         print(f"::warning::the what-if matchups were not updated: {e}", flush=True)
         return False
