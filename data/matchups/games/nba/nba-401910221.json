@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910221","kickoff":"2026-12-31T00:30:00Z","as_of":"2026-12-30T16:00:24Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910221","kickoff":"2026-12-31T00:30:00Z","as_of":"2026-12-30T17:00:24Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4277905","Trae Young","away","G","PRA",15,-0.0448,30.07,28.72,"High",1],
 ["4845374","Bub Carrington","away","G","PRA",16,-0.043,12.67,12.13,"High",0.997],
 ["5238230","Tre Johnson","away","G","PRA",16,-0.043,14.25,13.64,"High",0.997],
