@@ -12,6 +12,7 @@ On 458 games of 2026-27, looked at on 30 December, the mix beat our openers (Bri
 
 - Games that tip from 31 December 2026, 3 am Eastern. Games a book had before us are left out, and so is a prop when any book had it first.
 - The chance of the over at the books' opening line, pushes left out. A player who didn't play is void.
+- When news remade some props and left others that a book already had, only the remade ones count. The list of who plays is the newest one, so for the others the challenger would know more than we did.
 - A bet: the best opening price among the books that opened first, when the corrected edge (0.331 of the way from the book's fair chance to ours, as in `openers/trust.json`) is 2 points or more. Its closing value uses the
   books' joint line in the last 45 minutes, from three books or more.
 - Each model hash and each set of rules has its own group. Which version of our own model a game had is saved as `ours`.

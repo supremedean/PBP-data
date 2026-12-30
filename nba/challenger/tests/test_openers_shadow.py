@@ -75,6 +75,21 @@ def test_which_games_count(tmp_path):
     assert not (tmp_path / "out/games").exists()
 
 
+def test_props_from_before_the_last_news_are_left_out(tmp_path):
+    """After news our page has the newest list of who plays, also beside the props a book already had."""
+    kept, again = prop(), prop(101, "REB", at=ago(25))
+    swapped = page([kept, again], reworked=[{"at": ago(25), "part": "props"}])
+    _, model = go(tmp_path, swapped)
+    saved = json.loads((tmp_path / "out/games/nba-900.json").read_text())
+    assert [r[0] for r in saved["rows"]] == ["101"] and saved["at"] == ago(25)
+    ours = page([])["ours"]
+    lines_only = page([kept], ours={**ours, "at": ago(25), "props_at": ago(30)}, reworked=[{"at": ago(25)}])
+    whole = page([kept], ours={**ours, "at": ago(25), "props_at": ago(25)}, reworked=[{"at": ago(25)}])
+    undone = page([kept], reworked=[{"at": ago(25), "undone": True}])
+    theirs = {("100", "PTS"): openers.ladder(Fake().probs)}
+    assert [len(openers.compared(p, theirs)[0]) for p in (lines_only, whole, undone)] == [0, 1, 1]
+
+
 def test_a_broken_game_costs_no_other(tmp_path):
     failed, _ = go(tmp_path, page([{"player": "100"}], 904), page([prop()]))
     assert failed == 1 and (tmp_path / "out/games/nba-900.json").exists() and not (tmp_path / "out/games/nba-904.json").exists()

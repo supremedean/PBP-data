@@ -16,8 +16,8 @@ jobs:
   run:
     if: vars.NBA_CHALLENGER != 'false'
     runs-on: ubuntu-latest
-    # A usual run takes a few minutes. The one that freezes the model takes about 15, most of it fitting.
-    timeout-minutes: 60
+    # A usual run takes a few minutes. One that freezes a model takes longer, most of it fitting.
+    timeout-minutes: 120
     concurrency:
       group: nba-challenger
     permissions:

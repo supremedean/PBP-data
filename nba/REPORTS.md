@@ -172,7 +172,8 @@ Marks were written first. The trees of each season knew earlier seasons only. Th
 - **One mark was missed:** blocks on half of 2024-25 were worse (+0.45%, 2.1 standard errors). In the other five they were better, and on the untouched half of 2024-25 they
   were level (+0.02%, 0.1; PRA there −0.33%, 3.0), so they stayed in.
 - DraftKings' closing line has 0.2467, so we are still behind the book. The best share of our chance beside it on 2026-27 rose from 0.14 to 0.18, and from 0.20 to 0.24 with lineups. `trust.json` (0.10 and 0.16) wasn't changed.
-- At the books' openers, 36 hours ahead and not knowing who sits (458 games of 2026-27, 46,257 props): Brier 0.2495 to 0.2492 (1.3 standard errors). Rebounds were better (2.5) and assists worse (2.2) there.
+- At the books' openers, 36 hours ahead and not knowing who sits (458 games of 2026-27, 46,257 props): Brier 0.2495 to 0.2492 (1.3 standard errors). Rebounds were better (2.5) and assists worse (2.2) there. Our own opening
+  spreads and totals miss by as much as before (14.47 and 18.37 on 466 games of 2026-27; 14.50 and 18.37 before 30 December).
 - All of it knew who sat out. 2026-27 had been looked at before for other changes.
 
 ## Known gaps

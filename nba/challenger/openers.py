@@ -94,10 +94,23 @@ def worth(row, stat, x, kickoff):
     return expected_value(x[3], over if x[1] == "over" else 1 - over, tie)
 
 
+def told(page):
+    """When the list of who plays (`ours.who`) was last written: with our props, or with news after them."""
+    ours = page["ours"]
+    return max([ours.get("props_at") or ours["at"], *(x["at"] for x in page.get("reworked", []) if not x.get("undone"))], key=utc)
+
+
+def made(page, row):
+    """When this prop was made. News can remake some props and leave those a book already has."""
+    return row.get("at") or page["ours"].get("props_at") or page["ours"]["at"]
+
+
 def compared(page, theirs):
-    """(rows for the chances, {who: bets}) of one finished game."""
-    rows, bets, kickoff = [], {w: [] for w in WHO}, utc(page["kickoff"])
+    """(rows for the chances, {who: bets}) of one finished game. A prop from before the last news is left out, because the challenger would know more than we did."""
+    rows, bets, kickoff, newest = [], {w: [] for w in WHO}, utc(page["kickoff"]), told(page)
     for r in page["props"]:
+        if made(page, r) != newest:
+            continue
         stat, y = r["stat"], r.get("result")
         other = theirs.get((r["player"], stat))
         if not other or stat not in fit.PROPS or not isinstance(y, (int, float)) or not r.get("open") or any(b.get("early") for b in r["books"].values()):
@@ -123,9 +136,9 @@ def games(source, out):
     todo = []
     for file in sorted((source / "nba" / "games").glob("*.json")):
         page = read(file)
-        if page.get("graded") and not (out / "games" / file.name).exists() and page["ours"].get("who") and page["kickoff"] >= START and not page["ours"].get("early"):
+        if page.get("graded") and not (out / "games" / file.name).exists() and page["ours"].get("who") and page["kickoff"] >= START and not page["ours"].get("props_early", page["ours"].get("early")):
             todo.append(page)
-    return sorted(todo, key=lambda p: (utc(p["ours"]["at"]), p["espn"]))
+    return sorted(todo, key=lambda p: (utc(told(p)), p["espn"]))
 
 
 def forecasts(source, out, load_model, load_games):
@@ -139,11 +152,11 @@ def forecasts(source, out, load_model, load_games):
     past = build.History(every)
     for page in todo:
         try:
-            past.until(utc(page["ours"]["at"]))
+            past.until(utc(told(page)))
             sides, tip = teams[int(page["espn"])], utc(page["kickoff"])
             before = [max((g["tip"] for g, _ in every if t in (g["home_id"], g["away_id"]) and g["tip"] < tip and g["game_id"] != int(page["espn"])), default=None) for t in sides]
             rows, bets = compared(page, forecast(page, sides, before, past, model))
-            write(out / "games" / f"{page['game']}.json", {"game": page["game"], "tip": page["kickoff"], "at": page["ours"]["at"], "ours": page["ours"].get("model"), "model": f"{mark}-r{RULES}", "columns": COLUMNS, "rows": rows, "bets": bets})
+            write(out / "games" / f"{page['game']}.json", {"game": page["game"], "tip": page["kickoff"], "at": told(page), "ours": page["ours"].get("props_model") or page["ours"].get("model"), "model": f"{mark}-r{RULES}", "columns": COLUMNS, "rows": rows, "bets": bets})
             print(f"{page['game']}: {len(rows)} props, bets {({w: len(b) for w, b in bets.items()})}", flush=True)
         except Exception:
             complain(f"{page['game']} not compared")
