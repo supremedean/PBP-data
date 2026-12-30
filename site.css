@@ -85,7 +85,7 @@
  #btnGoHome{display:flex;align-items:center;gap:9px;min-height:44px;font-size:20px;font-stretch:80%;font-weight:760;white-space:nowrap}#btnGoHome svg{width:26px;height:26px}
  .tools{display:flex;margin-left:auto}
  #btnHeaderMenu{position:relative}#headerMenuLiveDot{position:absolute;top:8px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--now);border:2px solid var(--board)}
- #phoneTabs{position:fixed;z-index:35;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--board);border-top:1px solid var(--board-line);padding-bottom:env(safe-area-inset-bottom)}
+ #phoneTabs{position:fixed;z-index:35;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--board);border-top:1px solid var(--board-line);padding-bottom:env(safe-area-inset-bottom)}
  #phoneTabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:58px;color:var(--board-muted);font-size:var(--t1);font-weight:620}
  #phoneTabs [aria-current]{color:#fff;box-shadow:inset 0 3px 0 #fff}
  body{padding-bottom:calc(59px + env(safe-area-inset-bottom))}
@@ -395,9 +395,9 @@
 /* Today and the simulator's game list sit either side of the leagues. */
 #scoresBar{display:flex;justify-content:center}
 #scoresBar #leagueTabsBar{margin:0;min-width:0}
-#gamesToday,#gamesSim{flex:none;min-height:48px;padding:0 13px;color:var(--board-muted);font-size:var(--t3);font-weight:640}
-#gamesToday{border-right:1px solid var(--board-line)}#gamesSim{border-left:1px solid var(--board-line)}
-#gamesToday[aria-pressed=true],#gamesSim[aria-pressed=true]{color:#fff;box-shadow:inset 0 -3px 0 #fff}
+#gamesToday{flex:none;min-height:48px;padding:0 13px;color:var(--board-muted);font-size:var(--t3);font-weight:640}
+#gamesToday{border-right:1px solid var(--board-line)}
+#gamesToday[aria-pressed=true]{color:#fff;box-shadow:inset 0 -3px 0 #fff}
 #scoresBar[hidden]{display:none}
 
 /* A mouse and a wide screen: tighter filters and rows, so more plays fit. Times keep their seconds. (design contest, 2026-12-27) */
@@ -415,7 +415,7 @@
 .tile .clubAnchor{display:inline-block;padding-block:4px;margin-block:-4px}
 
 /* work.html: scores, play-by-play, teams and players only. */
-[data-work] :is(#phoneTabs [data-go="lines"],#phoneTabs [data-go="record"],#gamesSim,#leagueBtnTennis,#alertsButton,#alertsPanel,#alertStack,#menuAlerts,#menuRecords,#homeChanged,#homeProps,#homeResearch,#homeSim,#gameNews,#explorerOddsBox,#winChart,#liveSim,#liveProps,#propTracker,.lcWin,.oddsLine){display:none!important}
+[data-work] :is(#phoneTabs [data-go="lines"],#phoneTabs [data-go="record"],#phoneTabs [data-go="sim"],#leagueBtnTennis,#alertsButton,#alertsPanel,#alertStack,#menuAlerts,#menuRecords,#homeChanged,#homeProps,#homeResearch,#homeSim,#gameNews,#explorerOddsBox,#winChart,#liveSim,#liveProps,#propTracker,.lcWin,.oddsLine){display:none!important}
 [data-work] #phoneTabs{grid-template-columns:repeat(2,1fr)}
 [data-work] #headerMenuPanel section:has(#menuRecords){display:none}
 
