@@ -25,6 +25,8 @@ REGULAR = 0.45       # usual share of snaps that makes a missing back, receiver 
 GONE = ["INA", "RES", "PUP", "RSR", "SUS"]  # roster statuses of players who can't play that day
 RUN_HALF_LIFE = 3    # games
 RUN_PULL = 0.47      # how far a back's part of the team's running back carries follows his recent games while a regular is out; fitted on 2021 to 2023
+BACK_AGAIN = 1.5     # lifts a usual lead back's runs per snap in his first game back after missing one; about a fifth more carries once team mates share out. See lead_back
+LEAD = 10            # carries a game that make a lead back
 TREE_PART = 0.5      # how much of each player's part of the throws and runs comes from split.py; a plain average, tested on 2021 to 2023
 CLOSE = 10           # yards from the end zone where usage changes
 CLOSE_PULL = 8       # chances near the goal line that each player starts with at his normal share
@@ -126,6 +128,23 @@ def recent_runs(df):
     # A handful of runs says nothing about how they are split.
     d = d.with_columns(pl.when(pl.col("played_game") & (pl.col("runs") >= 5)).then(pl.col("carries") / pl.col("runs") - pl.col("run_part")).alias("miss")).sort("gsis_id", "kickoff")
     return d.select("game_id", "gsis_id", "run_part", pl.col("miss").ewm_mean(half_life=RUN_HALF_LIFE, ignore_nulls=True).forward_fill().shift(1).over("gsis_id", "season").fill_null(0.0).alias("run_miss"))
+
+
+def lead_back(df):
+    """The coming game of each usual lead back whose team played without him since his last one: his first game back.
+
+    His last game is often the one he was hurt in, and his backups' newest games are the ones without him, so both pull his part down.
+    """
+    who = ["gsis_id", "season"]
+    played = df.filter((pl.col("group") == "RB") & (pl.col("offense_snaps") > 0)).sort("kickoff")
+    now = played.group_by(who, maintain_order=True).agg(pl.len().alias("n"), pl.col("carries").mean().alias("rate"), pl.col("kickoff").last().alias("last"), pl.col("team").last().alias("last_team"))
+    # Early in a season up to three games of the one before count too.
+    before = now.select("gsis_id", pl.col("season") + 1, pl.min_horizontal("n", 3).alias("n_old"), pl.col("rate").alias("rate_old"))
+    now = now.join(before, on=who, how="left").with_columns(pl.col("n_old", "rate_old").fill_null(0))
+    now = now.filter((pl.col("n") * pl.col("rate") + pl.col("n_old") * pl.col("rate_old")) >= LEAD * (pl.col("n") + pl.col("n_old")))
+    newest = df.filter("played_game").group_by("team", "season").agg(pl.col("kickoff").max().alias("team_last"))
+    coming = df.filter(~pl.col("played_game") & (pl.col("group") == "RB")).sort("kickoff").group_by("gsis_id", maintain_order=True).first()
+    return coming.join(now, on=who).join(newest, on=["team", "season"]).filter((pl.col("team_last") > pl.col("last")) & (pl.col("team") == pl.col("last_team"))).select("game_id", "gsis_id", pl.lit(BACK_AGAIN).alias("again"))
 
 
 def shared_out(df, trees):
@@ -284,6 +303,7 @@ class Usage:
         moved = (1 + RUN_PULL * pl.col("run_miss") / pl.col("run_part")).clip(0.25, 4)
         df = df.with_columns(pl.when("regular_out", pl.col("run_part") > 0).then(pl.col("carries_per_snap") * moved).otherwise("carries_per_snap").alias("carries_per_snap"))
         df = shared_out(df, self.trees(everyone))
+        df = df.join(lead_back(everyone), on=["game_id", "gsis_id"], how="left", maintain_order="left").with_columns(pl.col("carries_per_snap") * pl.col("again").fill_null(1.0)).drop("again")
         # Share of the chances near the goal line, relative to his share everywhere.
         for c in RATES:
             typical = past.filter(pl.col("group").is_in(SKILL))[f"close_{c}"].sum() / past.filter(pl.col("group").is_in(SKILL))[c].sum()
