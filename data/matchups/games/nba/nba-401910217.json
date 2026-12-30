@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910217","kickoff":"2026-12-30T03:00:00Z","as_of":"2026-12-29T23:55:43Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910217","kickoff":"2026-12-30T03:00:00Z","as_of":"2026-12-30T00:00:28Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4683021","Deni Avdija","home","F","REB",11,-0.0469,7.42,7.07,"High",1],
 ["4431736","Toumani Camara","home","F","REB",14,-0.0424,5.57,5.33,"High",1],
 ["3995","Jrue Holiday","home","G","REB",14,-0.042,3.7,3.54,"High",1],

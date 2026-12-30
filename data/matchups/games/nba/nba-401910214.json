@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910214","kickoff":"2026-12-30T01:00:00Z","as_of":"2026-12-29T23:55:43Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910214","kickoff":"2026-12-30T01:00:00Z","as_of":"2026-12-30T00:00:28Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3064482","Bobby Portis","away","F","REB",9,-0.0511,4.21,4.0,"High",0.909],
 ["4066261","Bam Adebayo","away","C","REB",13,-0.0431,8.38,8.02,"High",1],
 ["3032977","Giannis Antetokounmpo","away","F","REB",13,-0.0429,10.6,10.15,"High",1],
