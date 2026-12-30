@@ -35,13 +35,44 @@ def test_facts_line_up_with_their_names():
     assert rates.facts(feats, own, EVEN, 240.)[0, at["total"]] == 240
 
 
+def test_recent_games_are_counted_without_the_playoffs():
+    s, g = state()
+    p, f = s.players[1], s.before(g, 1, [man(1)])[0]
+    assert f["windows"][0][0] == pytest.approx(sum(m for m, *_ in list(p.past)[-5:])) and f["windows"][3][0] >= f["windows"][0][0]
+    x = dict(zip(rates.FACTS, rates.facts([f], [players.rates(f)], EVEN, None)[0]))
+    own = players.rates(f)[R["two"]]
+    assert x["last5_two"] == pytest.approx((f["windows"][0][1 + F.S["two_a"]] + rates.STEADY * own) / (f["windows"][0][0] + rates.STEADY) / own)
+    n = len(p.past)
+    s.add(game(98, g["tip"]) | {"season_type": F.PLAYOFFS}, [(1, [man(1)]), (2, [man(11)])])
+    assert len(p.past) == n
+    new = rates.facts([s.before(g, 1, [man(77)])[0]], [players.rates(f)], EVEN, None)[0]
+    assert new[-len(rates.RATES) * 4:] == pytest.approx(1)          # nothing seen yet: his usual rate
+
+
+def points(level):
+    return {"points": leaf(0, 1e9, 0., 0.), "level": {"points": level}, "depth": 1}
+
+
+def test_points_move_shooting_and_not_the_free_throws():
+    s, g = state()
+    feats = s.before(g, 1, [man(k) for k in range(1, 11)])
+    own = np.array([players.rates(f) for f in feats])
+    trees = {n: leaf(0, 1e9, 0., 0.) for n in rates.RATES} | {"level": dict.fromkeys(rates.RATES, 1.), "depth": 1}
+    m = rates.multipliers(feats, own, EVEN, 220., (trees, points(1.05)))
+    assert sum(rates.scored(own * m)) == pytest.approx(1.05 * sum(rates.scored(own))) and (np.delete(m, [R["fg2"], R["fg3"]], 1) == 1).all()
+    assert (rates.multipliers(feats, own, EVEN, 220., (trees, points(3.)))[:, R["fg2"]] == rates.HOT).all()
+    v = feats[0]["sums"]          # his points a minute at his own rates, before they are pulled toward his position
+    raw = players.rates(feats[0], prior=dict.fromkeys(players.PRIOR, 0.), shots=dict.fromkeys(players.SHOTS, 0.))
+    assert rates.scored([raw])[1][0] == pytest.approx(.97 * v[F.S["fta"]] / feats[0]["evidence"])          # he has missed none, and .97 is the most anyone gets
+
+
 def test_multipliers_touch_only_their_own_rate_and_stay_in_bounds():
     s, g = state()
     feats = s.before(g, 1, [man(k) for k in range(1, 11)])
     own = np.array([players.rates(f) for f in feats])
     k = rates.FACTS.index("slow")
     trees = {n: leaf(k, 20., 0., .1 if n == "ast" else 0.) for n in rates.RATES} | {"level": dict.fromkeys(rates.RATES, 1.) | {"blk": 9.}, "depth": 1}
-    m = rates.multipliers(feats, own, EVEN, 220., trees)
+    m = rates.multipliers(feats, own, EVEN, 220., (trees, points(1.)))
     assert m[0, R["ast"]] == pytest.approx(np.exp(.1)) and m[9, R["ast"]] == 1 and (m[:, R["blk"]] == rates.HIGH).all()
     assert (np.delete(m, [R["ast"], R["blk"]], 1) == 1).all()
 

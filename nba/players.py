@@ -7,7 +7,7 @@ import numpy as np
 from . import minutes
 from .engine import R, RATES, Teams, expit, logit
 from .features import S
-from .rates import multipliers
+from .rates import TRIP, multipliers
 
 PATH = Path(__file__).resolve().parent / "params" / "players.json"
 LAST = 13  # players carried per team
@@ -44,7 +44,7 @@ def play_inputs(f):
     return minute_inputs(f) + [f["played"], f["last_game"]]
 
 
-def rates(f, prior=PRIOR, shots=SHOTS, trip=.33):
+def rates(f, prior=PRIOR, shots=SHOTS, trip=TRIP):
     """Per-minute rates and shooting for one player, pulled toward his position's average."""
     v, shot, m, base = np.asarray(f["sums"]), f["shooting"], f["evidence"], np.asarray(f["base"])
     out = np.zeros(len(RATES))
