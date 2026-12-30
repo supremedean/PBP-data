@@ -24,6 +24,7 @@ RATE = .5 ** (1 / 30)  # how much a player does per minute fades by half over 30
 SHOOTING = .5 ** (1 / 80)  # how well he shoots says more about him for longer
 NEW_SEASON, NEW_SHOOTING = .6, .8  # weight last season's evidence keeps on opening night
 TEAM = .5 ** (1 / 25)
+ASSISTED = .5 ** (1 / 200)  # the league's share of assisted baskets, in games of the whole league
 PLAYOFFS = 3  # ESPN's season type; the play-in is 5
 
 
@@ -59,10 +60,12 @@ class State:
 
     def __init__(self):
         self.players, self.missing = {}, defaultdict(list)
+        self.absent = defaultdict(list)  # team -> what those missing from its last games usually do
         self.recent = defaultdict(list)  # team -> minutes by player in its last games
         self.made, self.allowed = defaultdict(lambda: [np.zeros(len(STATS) + 1), 0.]), defaultdict(lambda: [np.zeros(len(STATS) + 1), 0.])
         self.league = [np.zeros((3, len(STATS))), np.zeros(3)]
         self.last = {}
+        self.assisted = np.zeros(2)  # assists and baskets in the league's last games, playoffs left out
 
     def regulars(self, team):
         """Average minutes of each player over the team's last five games."""
@@ -85,12 +88,22 @@ class State:
                 out[self.players[p].group] += m
         return out
 
+    def volume(self, team, here):
+        """What the regulars who are missing today usually do in a game, one number for each of STATS."""
+        out = np.zeros(len(STATS))
+        for p, m in self.regulars(team).items():
+            x = self.players[p]
+            if m >= 10 and p not in here and x.minutes:
+                out += x.sums / x.minutes * x.slow / x.sw
+        return out
+
     def add(self, game, sides):
         length = max(1, sum(r["minutes"] for r in sides[0][1]) / 240)  # overtime counts as longer, not as busier
         totals = []
         for team, rows in sides:
             here = {r["player"] for r in rows if r["minutes"] > 0}
             self.missing[team].append(self.gone(team, here))
+            self.absent[team].append(self.volume(team, here))
             total = np.zeros(len(STATS) + 1)
             for r in rows:
                 if r["minutes"] <= 0:
@@ -115,6 +128,9 @@ class State:
             total /= length
             totals.append(total)
         self.league = [x * .9985 for x in self.league]  # about 460 games
+        if game.get("season_type") != PLAYOFFS:
+            both = totals[0] + totals[1]
+            self.assisted = self.assisted * ASSISTED + [both[S["ast"]], both[S["two_m"]] + both[S["three_m"]]]
         # Possessions each side used: shots that ended one, trips to the line and turnovers.
         poss = [t[S["two_a"]] + t[S["three_a"]] + .44 * t[S["fta"]] + t[S["tov"]] - t[S["orb"]] for t in totals]
         for i, (team, _) in enumerate(sides):
@@ -155,6 +171,10 @@ class State:
         lately = self.recent[team][-5:]
         base = self.league[0] / np.maximum(self.league[1], 1)[:, None]
         line = game.get("spread")
+        volume = self.volume(team, here)
+        usually = np.mean(self.absent[team][-5:], 0) if self.absent[team] else np.zeros(len(STATS))
+        role = {"absent": volume.tolist(), "newly_absent": (volume - usually).tolist()}
+        role["assisted"] = float(self.assisted[0] / self.assisted[1]) if self.assisted[1] else None
         odds = {"favored": 0. if line is None else -line if team == game.get("home_id") else line, "gap": 6. if line is None else abs(line)}
         out = []
         for r in rows:
@@ -171,7 +191,7 @@ class State:
                 "gone_same": extra[g], "gone_other": extra.sum() - extra[g], "back_to_back": rest < 1.6, "playoffs": game.get("season_type") == PLAYOFFS,
                 "played": sum(r["player"] in x for x in lately) / max(1, len(lately)), "last_game": lately[-1].get(r["player"], 0.) if lately else 0.,
                 "five": sum(x.get(r["player"], 0.) for x in lately) / max(1, len(lately)),
-                "evidence": p.minutes if p else 0., "tally": (p.tally if p and p.season == game["season"] else np.zeros(len(STATS))).tolist(), "sums": (p.sums if p else np.zeros(len(STATS))).tolist(), "shooting": (p.shooting if p else np.zeros(6)).tolist(), "base": base[g].tolist(), **odds,
+                "evidence": p.minutes if p else 0., "tally": (p.tally if p and p.season == game["season"] else np.zeros(len(STATS))).tolist(), "sums": (p.sums if p else np.zeros(len(STATS))).tolist(), "shooting": (p.shooting if p else np.zeros(6)).tolist(), "base": base[g].tolist(), **odds, **role,
             })
         self.lineup(team, here, out)
         return out

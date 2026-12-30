@@ -7,11 +7,13 @@ import numpy as np
 from . import minutes
 from .engine import R, RATES, Teams, expit, logit
 from .features import S
+from .rates import multipliers
 
 PATH = Path(__file__).resolve().parent / "params" / "players.json"
 LAST = 13  # players carried per team
 # Minutes of evidence at which a player's own rate counts as much as his position's average.
 PRIOR = {"two": 40, "three": 40, "trip": 60, "tov": 100, "ast": 50, "stl": 200, "blk": 100, "orb": 100, "drb": 80, "pf": 100}
+ASSISTED = .627  # the league's assists per basket at which `own2` and `own3` give the right number (fitted on 2024-25)
 CLOSER = .97  # the trees miss by this much less than the formula `spread` was fitted on
 SHOTS = {"fg2": 60, "fg3": 150, "ft": 20}  # the same for shooting, in attempts
 
@@ -94,8 +96,13 @@ def teams(games, p, effects=True):
               shot=np.zeros((G, 2)), fit=np.ones((G, 2, LAST)), pace=np.ones(G), turnovers=np.ones((G, 2)), trips=np.ones((G, 2)), threes=np.ones((G, 2)), average=np.array(p["average"]))
     who = []
     for i, (game, sides, context) in enumerate(games):
+        trees = not sides[0][2][0].get("playoffs")  # they have seen too few playoff games
         for j, (team, rows, feats) in enumerate(sides):
             keep, m, play, sd, st, r = side(feats, p)
+            if trees:
+                r = r * multipliers(feats, np.array([rates(f) for f in feats]), context[1 - j][2], game["total"])[keep]
+                own = [R["own2"], R["own3"]]  # baskets nobody passed for, which get rarer when the league passes more
+                r[:, own] = np.clip(1 - (1 - r[:, own]) * (feats[0]["assisted"] or ASSISTED) / ASSISTED, 0, 1)
             n = len(keep)
             fit = np.array([1. if feats[k].get("first") else feats[k].get("chance", 1.) for k in keep])  # `play` counts it already
             t.fit[i, j, :n], play = fit, play / np.maximum(fit, 1e-6)
@@ -104,7 +111,7 @@ def teams(games, p, effects=True):
             who.append([(i, j, k, rows[x]) for k, x in enumerate(keep)])
         (_, made_h, gave_h), (_, made_a, gave_a) = context
         t.pace[i] = 1 + p["pace"] * (made_h[-1] + made_a[-1] - 2)
-        if effects:
+        if effects and not trees:
             for j, gave in ((0, gave_a), (1, gave_h)):
                 t.turnovers[i, j] = 1 + p["opponent"]["tov"] * (gave[S["tov"]] - 1)
                 t.trips[i, j] = 1 + p["opponent"]["fta"] * (gave[S["fta"]] - 1)

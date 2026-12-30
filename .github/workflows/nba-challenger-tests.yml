@@ -2,7 +2,7 @@ name: NBA challenger tests
 
 on:
   pull_request:
-    paths: ['nba/challenger/**', 'nba/live.py', 'nba/export.py', 'sim/requirements.txt', '.github/workflows/nba-challenger*.yml']
+    paths: ['nba/challenger/**', 'nba/live.py', 'nba/export.py', 'openers/lines.py', 'nba/features.py', 'sim/requirements.txt', '.github/workflows/nba-challenger*.yml']
   workflow_dispatch:
 
 permissions:

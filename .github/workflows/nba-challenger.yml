@@ -16,8 +16,8 @@ jobs:
   run:
     if: vars.NBA_CHALLENGER != 'false'
     runs-on: ubuntu-latest
-    # A usual run takes a few minutes. The one that freezes the model takes about 15, most of it fitting.
-    timeout-minutes: 60
+    # A usual run takes a few minutes. One that freezes a model takes longer, most of it fitting.
+    timeout-minutes: 120
     concurrency:
       group: nba-challenger
     permissions:
@@ -48,3 +48,16 @@ jobs:
           fi
       - name: Forecast and grade
         run: python -m nba.challenger.shadow --out "$RUNNER_TEMP/shadow" --branch nba-challenger
+      # The same for our openers (nba/challenger/OPENERS.md). It comes last and runs also after trouble above, so neither can stop the other.
+      - name: Freeze the openers' model if there is none yet
+        if: always()
+        run: |
+          found=$(git ls-remote origin refs/heads/nba-challenger-openers-model)
+          if [ -z "$found" ]; then
+            python -m nba.ingest --seasons 2021 2026
+            python -m nba.challenger.openers --freeze "$RUNNER_TEMP/openers-model"
+            python -c 'import os; from pricerun.run import push; push(".", os.environ["RUNNER_TEMP"] + "/openers-model", "nba-challenger-openers-model", "Frozen challenger model without a line")'
+          fi
+      - name: Compare the openers
+        if: always()
+        run: python -m nba.challenger.openers --out "$RUNNER_TEMP/openers" --branch nba-challenger-openers

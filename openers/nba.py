@@ -24,7 +24,7 @@ AHEAD, LATEST = timedelta(hours=36), timedelta(hours=1)
 SIMS, TRIALS, ROUGH = 10_000, (250, 250, 500, 5000), 3000
 STARTS = .05        # nobody less likely than this to start gets a first basket chance
 TAIL = .02          # rungs of the ladder with a smaller chance than this on either side are left out
-MODEL = "2026-12-30"
+MODEL = "2026-12-30-rates"
 REGULAR, SHIFT = 20, .5         # news is major when someone with this many usual minutes is this much more, or less, likely to play
 WAIT = timedelta(hours=12)      # how long a finished game waits for its plays, which say who made the first basket
 RECHECK = 3 * 86400             # the league corrects box scores in the days after a game

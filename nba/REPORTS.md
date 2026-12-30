@@ -59,7 +59,7 @@ What the data changed:
 | Starters sit in blowouts: a starter's fourth-quarter minutes fall by 6% early in the quarter to 87% at the end once the lead passes 20 | Built in from three seasons of substitutions |
 | Recent play says more than season averages for shots and passes, less for shooting percentages | Points error (CRPS) down 1.3% on 2025-26 |
 | Sharing each possession among five men short-changed stars by 2.6 points | Corrected in the trial runs. PRA error down 2.6% on 2025-26 |
-| Opponents' habits (turnovers forced, fouls, threes, rebounds) | Kept, but the gain is tiny: 0.3% at best |
+| Opponents' habits (turnovers forced, fouls, threes, rebounds) | Kept, but the gain is tiny: 0.3% at best. Since 2026-12-30 part of the rate trees |
 
 ## Read these numbers with care
 
@@ -152,8 +152,38 @@ back by the game keeps 20%.
 **Tried and dropped: more for high-volume players.** Men we give 4.5 or more assists get 4 to 8% more a minute than we say, scorers of 18 or more 3 to 4%, and the best at steals 6 to 9% fewer. Trusting a man's
 own shot counts sooner and stretching rates away from the average fixed those averages on 2024-25 but not the accuracy (PRA −0.07%, under 1 standard error).
 
+## Rates that change with who plays and against whom (2026-12-30)
+
+A man's rate a minute used to be his own history, whoever else played. Decision trees (`nba/rates.py`, fitted by `nba/fit_rates.py`) now multiply it by what they expect today, for shots, free throws, assists, blocks, rebounds and
+turnovers. Their facts are those of the minutes model, his rates, his team's, what the missing men usually do, what the opponent gives up, and the total. The engine's own opponent effects are off where the
+trees are used, because the opponent is among their facts. Steals keep the old rate (they came out a little worse), and so do the playoffs, with the old opponent effects.
+
+Marks were written first. The trees of each season knew earlier seasons only. This exact version against the one with only the new minutes, 400 simulations, negative is better:
+
+| | PRA CRPS | Standard errors | Brier at DraftKings' close |
+|---|---|---|---|
+| 2024-25, every second game | −0.46% | 4.0 | |
+| 2025-26, every second game | −0.46% | 4.1 | |
+| 2025-26, the other half | −0.39% | 3.6 | |
+| 2025-26, lineups | −0.41% | 3.7 | |
+| 2026-27, 466 games | −0.57% | 4.7 | 0.2525 to 0.2515 (3.1 standard errors) |
+| 2026-27, lineups | −0.54% | 4.5 | 0.2510 to 0.2500 (3.3) |
+
+- **One mark was missed:** blocks on half of 2024-25 were worse (+0.45%, 2.1 standard errors). In the other five they were better, and on the untouched half of 2024-25 they
+  were level (+0.02%, 0.1; PRA there −0.33%, 3.0), so they stayed in.
+- DraftKings' closing line has 0.2467, so we are still behind the book. The best share of our chance beside it on 2026-27 rose from 0.14 to 0.18, and from 0.20 to 0.24 with lineups. `trust.json` (0.10 and 0.16) wasn't changed.
+- At the books' openers, 36 hours ahead and not knowing who sits (458 games of 2026-27, 46,257 props): Brier 0.2495 to 0.2492 (1.3 standard errors). Rebounds were better (2.5) and assists worse (2.2) there. Our own opening
+  spreads and totals miss by as much as before (14.47 and 18.37 on 466 games of 2026-27; 14.50 and 18.37 before 30 December).
+- All of it knew who sat out. 2026-27 had been looked at before for other changes.
+
+**The league passes more.** On 2026-27 the simulator gave everybody 4.3% too few assists, because assists per basket rose from 0.637 to 0.654 and the engine's share of assisted baskets was fixed. That share now follows
+the league's last few hundred games (`State.assisted`; 0.627 is the level that is right for 2024-25). Marks first, though the levels of the three seasons had been seen. On top of the rates above: assists CRPS on 2026-27 −0.28%
+(2.2 standard errors), on the two halves of 2025-26 +0.06% (0.5) and −0.13% (1.2), PRA the same, and the Brier score of assists at DraftKings' close on 2026-27 better by 0.0023 (3.9). About 1.5% of the gap is left. Steals are 6 to 7% too
+high this season for another reason, and are left alone.
+
 ## Known gaps
 
+- Steals are about 7% too high in 2026-27 (3% in 2025-26).
 - Stars are still about 1 point low and heavy minutes about 2.7 minutes high (the few players simulated at 36 or more).
 - Overtime comes up in 3.8% of games against about 4.7% in regulation ties. The endgame is too simple.
 - Totals spread 18.9 points against a real 17.8.
@@ -167,6 +197,7 @@ pip install -r sim/requirements.txt
 python -m nba.ingest --seasons 2023 2027      # about 3 minutes the first time, seconds after
 python -m nba.features && python -m nba.shape && python -m nba.fit
 python -m nba.ingest --seasons 2022 2026 && python -m nba.fit_minutes          # the minutes trees
+python -m nba.fit_rates          # the rate trees, after the minutes
 python -m nba.backtest 2026 --every 7 --sims 200          # tuning season, half a minute
 python -m nba.backtest 2027 --sims 1000 --out nba/cache/test_2027.parquet
 python -m nba.grade nba/cache/test_2027.parquet           # against DraftKings and the current model
