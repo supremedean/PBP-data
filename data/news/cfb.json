@@ -1,5 +1,5 @@
-{"schema":1,"lg":"cfb","updated":"2026-12-30T23:11:00.047Z",
-"sources":{"news":{"ok":true,"at":"2026-12-30T23:11:00.047Z","tried":"2026-12-30T23:11:00.047Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
+{"schema":1,"lg":"cfb","updated":"2026-12-30T23:43:34.799Z",
+"sources":{"news":{"ok":true,"at":"2026-12-30T23:43:34.799Z","tried":"2026-12-30T23:43:34.799Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
 "items":[
 {"tags":[],"teams":["UTAH","MIA"],"players":[],"game":null,"change":null,"id":"e50911590","kind":"news","title":"CFP quarterfinals live: Highlights, top players and analysis","at":"2026-12-30T23:07:09.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/college-football/story/_/id/50911590/cfp-quarterfinals-live"},"seen":"2026-12-30T22:55:42.196Z","breaking":false},
 {"tags":[],"teams":["ND","WIS"],"players":[],"game":null,"change":null,"id":"e50900547","kind":"news","title":"The cities in which I've loved you","at":"2026-12-30T22:29:22.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/mlb/story/_/id/50900547/ufo-field-dreams-notre-dame-piedmont-missouri"},"seen":"2026-12-29T15:30:28.592Z","breaking":false},
