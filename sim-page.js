@@ -1166,16 +1166,16 @@ const SimPage = (() => {
     }));
     const [log, holds] = await Promise.all([gameLog ? gameLog().catch(() => null) : null, holdsFor(all)]);
     all.sort((a, b) => Date.parse(a.meta.kickoff) - Date.parse(b.meta.kickoff) || a.meta.game.localeCompare(b.meta.game));
-    const stats = [...new Set(["nfl", "nba"].filter(lg => all.some(d => leagueOf(d.meta) === lg)).flatMap(lg => PROPS[lg]))], stat = stats.includes(st.prop) ? st.prop : null;
-    const only = all.some(d => d.meta.game === st.only) ? st.only : "all", shown = all.filter(d => only === "all" || d.meta.game === only);
+    const stats = [...new Set(["nfl", "nba"].filter(lg => all.some(d => leagueOf(d.meta) === lg)).flatMap(lg => PROPS[lg]))], picked = (saved, list) => saved ? saved.filter(v => list.includes(v)) : list, markets = picked(st.bm, stats), stat = markets.length === 1 ? markets[0] : null;
+    const games = all.map(d => d.meta.game), played = picked(st.bg, games), shown = all.filter(d => played.includes(d.meta.game));
     // With one stat picked, only the games of the league that has it are asked, so the other league's players aren't looked up.
     const names = new Map([["draftkings", "DraftKings"]]);
     for (const c of costs.values()) for (const k of Object.keys(c.books || {})) names.set(k, bookName(c, k));
     const mine = new Set([...myBooks()].filter(k => names.has(k))), ok = new Set([...mine].map(k => names.get(k)));
     // Only my books' prices go in. A row left with DraftKings' saved price is dropped when DraftKings isn't one of them.
     const usable = !mine.size ? costs : new Map([...costs].map(([game, c]) => [game, { ...c, players: Object.fromEntries(Object.entries(c.players || {}).map(([id, s]) => [id, Object.fromEntries(Object.entries(s).map(([k, rows]) => [k, rows.filter(r => mine.has(r[0]))]))])) }]));
-    const asked = stat ? shown.filter(d => PROPS[leagueOf(d.meta)].includes(stat)) : shown;
-    const every = against(asked, stat, usable, now, preset !== "edges", holds).filter(r => !mine.size || ok.has(r.book));
+    const asked = shown.filter(d => PROPS[leagueOf(d.meta)].some(s => markets.includes(s)));
+    const every = against(asked, stat, usable, now, preset !== "edges", holds).filter(r => (!mine.size || ok.has(r.book)) && markets.includes(r.stat));
     const hits = r => { const last = log ? log(leagueOf(r.d.meta), r.p.name, r.d.meta[r.p.team].abbr, r.stat).slice(0, 10) : []; return last.length ? { n: last.filter(v => r.side === "over" ? v > r.line : v < r.line).length, of: last.length } : null; };
     const recent = new Map(every.map(r => [r, hits(r)])), rate = r => recent.get(r) && recent.get(r).of >= 5 ? recent.get(r).n / recent.get(r).of : -1;
     const middle = r => ownOf(r.x).q?.[2] ?? ownOf(r.x).mean;
@@ -1199,8 +1199,11 @@ const SimPage = (() => {
     };
     const chip = (attr, value, now, text) => `<button type="button" data-${attr}="${value}" aria-pressed="${value === now}">${text}</button>`;
     const presets = `<div class="smChips" role="group" aria-label="Board">${[["edges", "Best edges"], ["all", "All props"]].map(([k, t]) => chip("preset", k, preset, t)).join("")}${chip("preset", "hot", preset, "Hot streaks")}</div>`;
-    const choose = (name, label_, now, any, options) => `<select data-choose="${name}" aria-label="${label_}"><option value="all">${any}</option>${options.map(([v, t]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
-    const filters = `<div class="smChips smFilters" role="group" aria-label="Filters">${[["all", "All"], ["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => chip("bl", k, want, t)).join("")}${choose("prop", "Stat", stat, "Every stat", stats.map(s => [s, label(s)]))}${choose("only", "Game", only, "Every game", all.map(d => [d.meta.game, `${d.meta.away.abbr} at ${d.meta.home.abbr}`]))}</div>`;
+    // Market and Game each take any number of picks. Everything is picked until something is switched off.
+    const lists = { bm: ["Market", stats.map(v => [v, label(v)]), markets], bg: ["Game", all.map(d => [d.meta.game, `${d.meta.away.abbr} at ${d.meta.home.abbr}`]), played] };
+    const opener = ([k, [name, list, on]]) => `<button type="button" class="smDrop" data-menu="${k}" aria-expanded="${st.menu === k}">${name}${on.length < list.length ? ` · ${on.length} of ${list.length}` : ""} <i aria-hidden="true">${st.menu === k ? "▴" : "▾"}</i></button>`;
+    const menu = lists[st.menu] ? `<div class="smMenu" role="group" aria-label="${lists[st.menu][0]}"><div class="smOptions">${lists[st.menu][1].map(([v, t]) => `<button type="button" data-tick="${esc(v)}" data-in="${st.menu}" aria-pressed="${lists[st.menu][2].includes(v)}">${esc(t)}</button>`).join("")}</div><div class="smMenuEnd"><button type="button" data-all="${st.menu}">Select all</button><button type="button" data-none="${st.menu}">Clear</button><button type="button" data-menu="${st.menu}">Done</button></div></div>` : "";
+    const filters = `<div class="smChips smFilters" role="group" aria-label="Filters">${[["all", "All"], ["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => chip("bl", k, want, t)).join("")}${Object.entries(lists).map(opener).join("")}</div>${menu}`;
     const mineRow = names.size > 1 ? `<div class="smChips smBooks" role="group" aria-label="Sportsbooks"><span>Books</span>${[["", "All"], ...[...names].sort((a, b) => a[1].localeCompare(b[1]))].map(([k, name]) => `<button type="button" data-mybook="${esc(k)}" aria-pressed="${k ? mine.has(k) : !mine.size}">${esc(name)}</button>`).join("")}</div>` : "";
     // How old the numbers are, up where the rows are read.
     const runs = all.map(d => d.meta.as_of).sort(), reads = [...costs.values()].map(c => c.at).sort();
@@ -1209,7 +1212,7 @@ const SimPage = (() => {
     const bare = days.map(([lg]) => lg).filter(lg => !all.some(d => leagueOf(d.meta) === lg && d.players.some(p => Object.values(p.stats).some(x => x.line)))).map(lg => lg.toUpperCase());
     const unlined = bare.length ? `<p class="smNote">The latest ${bare.join(" and ")} simulations have no player lines yet, so there are no ${bare.join(" or ")} rows yet. Player lines usually arrive the morning of the game.</p>` : "";
     const foot = all.length ? `<p class="smFoot">${days.sort((a, b) => b[0].localeCompare(a[0])).map(([lg, day]) => `${lg.toUpperCase()} ${esc(dayName(day))}`).join(" · ")}</p>` : "";
-    const table = list.length ? `<table class="smPlays smVs smBoard smProps" data-say="${esc(`Board sorted by ${{ gap: "middle against the line", hit: "Last 10", edge: "edge" }[sort]}, ${list.length} ${list.length === 1 ? "row" : "rows"}`)}"><caption class="smSr">Player props</caption><thead><tr><th scope="col">Player</th>${head("gap", "Middle / line")}${head("hit", "Last 10")}${head("edge", "Price / edge")}</tr></thead><tbody>${list.slice(0, count).map(row).join("")}</tbody></table>${list.length > count ? `<button type="button" class="smBack" data-board="${count + 40}">Show more (${list.length - count} left)</button>` : ""}` : `<p class="smNote">${!all.length ? failed ? "Couldn't load the board. Check your connection and reload." : "No coming games are simulated right now." : preset === "edges" ? "No price is better than the model's numbers right now." : shown.every(d => holds.has(d.meta.game)) ? "Nothing to show until then." : "No priced props for this choice right now."}</p>`;
+    const table = list.length ? `<table class="smPlays smVs smBoard smProps" data-say="${esc(`Board sorted by ${{ gap: "middle against the line", hit: "Last 10", edge: "edge" }[sort]}, ${list.length} ${list.length === 1 ? "row" : "rows"}`)}"><caption class="smSr">Player props</caption><thead><tr><th scope="col">Player</th>${head("gap", "Middle / line")}${head("hit", "Last 10")}${head("edge", "Price / edge")}</tr></thead><tbody>${list.slice(0, count).map(row).join("")}</tbody></table>${list.length > count ? `<button type="button" class="smBack" data-board="${count + 40}">Show more (${list.length - count} left)</button>` : ""}` : `<p class="smNote">${!all.length ? failed ? "Couldn't load the board. Check your connection and reload." : "No coming games are simulated right now." : !markets.length || !played.length ? "Pick at least one market and one game." : preset === "edges" ? "No price is better than the model's numbers right now." : shown.every(d => holds.has(d.meta.game)) ? "Nothing to show until then." : "No priced props for this choice right now."}</p>`;
     const html = `<h1 class="smSr">Prop board</h1>${presets}${filters}${mineRow}${age}${failed && all.length ? `<p class="smAlert">Some games couldn't be loaded, so their players are missing.</p>` : ""}${unlined}<section class="smCard wide">${heldNote(shown, holds)}${table}<p class="smNote">Tap a player for every book. <b>Edge</b> is the model's chance for that side minus the price's, and hasn't been shown to win. <b>Last 10</b> is how often the player landed on that side, shown from five games up. <b>Middle</b> is the simulator's middle result before it leans on the book: half the sims land above it and half below. Neither <b>Last 10</b> nor <b>Hot streaks</b> has been tested as a way to win.</p>${foot}</section><p class="smMoreLinks"><button type="button" class="smBack" data-top="matchups">Matchups</button><button type="button" class="smBack" data-top="lists">Projected leaders and past results</button></p>`;
     return { html, sample };
   }
@@ -1642,8 +1645,11 @@ const SimPage = (() => {
     else if (d.hub) shared?.(d.hub);
     else if (d.top) go({ top: d.top, ...(d.top === "whatif" ? { league: "nfl" } : {}), game: null, player: null, tab: "game", day: null, at: 0, sim: 0 });
     else if (d.preset) go({ preset: d.preset, row: null, bn: 40 }, false);
-    else if (d.bl) go({ bl: d.bl, league: d.bl === "nba" ? "nba" : "nfl", prop: "all", only: "all", row: null, bn: 40 }, false);
+    else if (d.bl) go({ bl: d.bl, league: d.bl === "nba" ? "nba" : "nfl", prop: "all", bm: null, bg: null, menu: null, row: null, bn: 40 }, false);
     else if (d.board) go({ bn: +d.board }, false);
+    else if (d.menu) go({ menu: st.menu === d.menu ? null : d.menu }, false);
+    else if (d.all || d.none) go({ [d.all || d.none]: d.all ? null : [], row: null, bn: 40 }, false);
+    else if (d.tick) { const on = [...root.querySelectorAll(".smMenu [data-tick]")].filter(x => (x.getAttribute("aria-pressed") === "true") !== (x === b)), every = root.querySelectorAll(".smMenu [data-tick]").length; go({ [d.in]: on.length === every ? null : on.map(x => x.dataset.tick), row: null, bn: 40 }, false); }
     else if (d.slant) go({ slant: d.slant }, false);
     else if (d.game) go({ game: d.game, tab: d.open || "game", player: null, at: 0, sim: 0, target: "margin" });
     else if (d.tab) { if (d.tab !== st.tab) stop(); go({ tab: d.tab, player: null }); }
