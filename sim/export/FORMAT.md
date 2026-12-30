@@ -216,3 +216,5 @@ Numbers for a game between any two NFL teams today, about 2 kB, made by `sim/wha
 - Home win chance: the normal curve at (home points minus away points) / `spread`. Ties are split, so fair moneylines come straight from it.
 
 There is no weather in it, and no rest, travel or betting line.
+
+`whatif-players.json` is written beside it, for games played in the browser with players in or out (`whatif-nfl.js`). `sim/whatif_players.py` describes it: `engine` (the tables to play with), `drift`, `home` and `quality` for every pair, and per team its shifts, players as in `setup`, and `moves`. The page can't offer these games when the file is missing.
