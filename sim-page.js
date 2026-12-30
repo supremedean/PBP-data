@@ -489,7 +489,7 @@ const SimPage = (() => {
   }
   // The betting lists share a row of tabs. The games list and the track record have their own place in the site's tab bar.
   const onBoard = () => st.top === "plays" && !st.day;
-  const topBar = () => onBoard() ? "" : `<div class="smTop"><div>${["games", "record"].includes(st.top) ? "" : `<div class="smTabs main" role="group" aria-label="Lines">${[["plays", "Board"], ["openers", "Openers"], ["matchups", "Matchups"], ["lists", "Leaders"], ...(st.league === "nfl" ? [["whatif", "What if"]] : [])].map(([k, t]) => `<button type="button" data-top="${k}" ${(st.top === "plays" ? "lists" : st.top) === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`}<div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.league === k}">${t}</button>`).join("")}</div></div></div>`;
+  const topBar = () => `<div class="smTop"><div>${["games", "record"].includes(st.top) ? "" : `<div class="smTabs main" role="group" aria-label="Lines">${[["plays", "Board"], ["openers", "Openers"], ["matchups", "Matchups"], ["lists", "Leaders"], ...(st.league === "nfl" || onBoard() ? [["whatif", "What if"]] : [])].map(([k, t]) => `<button type="button" data-top="${k}" ${(st.top === "plays" && !onBoard() ? "lists" : st.top) === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`}${onBoard() ? "" : `<div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.league === k}">${t}</button>`).join("")}</div>`}</div></div>`;
   // The saved row of a game, also when it has left the main list.
   async function findRow(ix, id) {
     const here = ix.games.find(g => g.game === id), key = here ? null : Object.keys(ix.past || {}).find(k => ix.past[k].includes(id));
@@ -1182,7 +1182,7 @@ const SimPage = (() => {
       return `<div class="smShop"><p><b>${side} ${r.line}</b>${ours == null ? "" : ` · our chance ${pct(ours)}`}</p><ul>${books.map(tile).join("")}</ul><p class="smShopNote">Outlined: best price at ${r.line}. Dashed: a book with a different line. The small number is our edge there.</p><button type="button" class="smBack" ${player}>Player page →</button></div>`;
     };
     const chip = (attr, value, now, text) => `<button type="button" data-${attr}="${value}" aria-pressed="${value === now}">${text}</button>`;
-    const presets = `<div class="smChips" role="group" aria-label="Board">${[["edges", "Best edges"], ["all", "All props"]].map(([k, t]) => chip("preset", k, preset, t)).join("")}<button type="button" data-top="openers">Us vs openers</button>${chip("preset", "hot", preset, "Hot streaks")}</div>`;
+    const presets = `<div class="smChips" role="group" aria-label="Board">${[["edges", "Best edges"], ["all", "All props"]].map(([k, t]) => chip("preset", k, preset, t)).join("")}${chip("preset", "hot", preset, "Hot streaks")}</div>`;
     const choose = (name, label_, now, any, options) => `<select data-choose="${name}" aria-label="${label_}"><option value="all">${any}</option>${options.map(([v, t]) => `<option value="${esc(v)}"${v === now ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`;
     const filters = `<div class="smChips smFilters" role="group" aria-label="Filters">${[["all", "All"], ["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => chip("bl", k, want, t)).join("")}${choose("prop", "Stat", stat, "Every stat", stats.map(s => [s, label(s)]))}${choose("only", "Game", only, "Every game", all.map(d => [d.meta.game, `${d.meta.away.abbr} at ${d.meta.home.abbr}`]))}</div>`;
     const mineRow = names.size > 1 ? `<div class="smChips smBooks" role="group" aria-label="Sportsbooks"><span>Books</span>${[["", "All"], ...[...names].sort((a, b) => a[1].localeCompare(b[1]))].map(([k, name]) => `<button type="button" data-mybook="${esc(k)}" aria-pressed="${k ? mine.has(k) : !mine.size}">${esc(name)}</button>`).join("")}</div>` : "";
@@ -1624,7 +1624,7 @@ const SimPage = (() => {
     if (d.league) go({ league: d.league, game: null, player: null, tab: "game", record: "all", prop: "all", day: null, slot: null, where: "all", team: "all", sure: "all", opn: 25 });
     else if (d.slot || d.step) go({ slot: d.slot || d.step }, false);
     else if (d.hub) shared?.(d.hub);
-    else if (d.top) go({ top: d.top, game: null, player: null, tab: "game", day: null, at: 0, sim: 0 });
+    else if (d.top) go({ top: d.top, ...(d.top === "whatif" ? { league: "nfl" } : {}), game: null, player: null, tab: "game", day: null, at: 0, sim: 0 });
     else if (d.preset) go({ preset: d.preset, row: null, bn: 40 }, false);
     else if (d.bl) go({ bl: d.bl, league: d.bl === "nba" ? "nba" : "nfl", prop: "all", only: "all", row: null, bn: 40 }, false);
     else if (d.board) go({ bn: +d.board }, false);
