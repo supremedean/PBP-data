@@ -1535,7 +1535,13 @@ const SimPage = (() => {
   // The graded bets with at least this much edge: our chance minus the chance the price implies. Voided bets don't count.
   function edgeResults(bets, min, basis = "raw") {
     const key = basis === "corrected" ? "corrected_edge" : "edge", some = bets.filter(b => b.result !== "void" && b.units != null && b[key] != null && b[key] >= min / 100 - 1e-9), props = some.filter(b => b.player), games = some.filter(b => !b.player);
-    return `<p class="opEdgeNow"><b>${min ? `${min}% ${basis === "corrected" ? "corrected " : ""}edge or more` : basis === "corrected" ? "Every bet with a corrected edge" : "Every tracked bet"}</b> · ${some.length} ${some.length === 1 ? "bet" : "bets"}</p>${opTable(["", ...TALLY], [["Player props", props], ["Game lines", games]].filter(([name, l]) => basis !== "corrected" || name === "Player props" || l.length).map(([name, l]) => opCells(name, tallyCells(tallyBets(l)))))}`;
+    return `<p class="opEdgeNow"><b>${min ? `${min}% ${basis === "corrected" ? "corrected " : ""}edge or more` : basis === "corrected" ? "Every bet with a corrected edge" : "Every tracked bet"}</b> · ${some.length} ${some.length === 1 ? "bet" : "bets"}</p>${opTable(["", ...TALLY], [["Player props", props], ["Game lines", games]].filter(([name, l]) => basis !== "corrected" || name === "Player props" || l.length).map(([name, l]) => opCells(name, tallyCells(tallyBets(l)))))}${byBook(some)}`;
+  }
+  // The same bets, by the book each one was tracked at.
+  function byBook(bets) {
+    const books = [...new Set(bets.map(b => b.book).filter(Boolean))].sort((a, b) => bookTitle(a).localeCompare(bookTitle(b)));
+    if (!books.length) return "";
+    return `<h3>By book</h3>${opTable(["Book", ...TALLY], books.map(k => { const own = bets.filter(b => b.book === k), t = tallyBets(own); return opCells(esc(bookTitle(k)), tallyCells(new Set(own.map(b => b.game)).size < 5 ? { ...t, range: null } : t)); }))}<p class="smNote">Each bet sits with one book, the one whose opening price promised the most. So this shows where the model's best bets came from, not how good each book's openers were. A range needs five games.</p>`;
   }
   const betText = (stat, bet) => { const [book, side, line, price] = bet, game = stat in OP_GAME && stat !== "TOTAL"; return `${game ? side === "over" ? "Home" : "Away" : SIDE[side]} ${line == null ? "" : stat === "SPREAD" ? signedLine(side === "over" ? line : -line) : line}<small>${odds(price)} ${esc(bookTitle(book))}</small>`; };
   // bets is every graded bet from bets/<month>.json, or null for a record saved without them. names gives "AWY at HOM" for a game id.
@@ -1570,18 +1576,29 @@ const SimPage = (() => {
     file.then(d => { if (!d) drop(); }, drop);
     return file;
   }
+  // Our openers' record against the books, one of the Record page's lists.
+  async function openersRecordHtml() {
+    const league = st.league, get = path => openerFile(league, path);
+    const [x, ix] = await Promise.all([get("record.json"), get("index.json")]);
+    if (!x) return `<section class="smCard wide"><p class="smNote">No openers record yet. It starts once games finish where the model's lines were saved before the books'.</p></section>`;
+    const files = await Promise.all((x.bet_files || []).map(get)), whole = files.length && files.every(f => f?.columns && f.bets);
+    graded = whole ? files.flatMap(f => f.bets.map(row => Object.fromEntries(f.columns.map((c, i) => [c, row[i]])))) : [];
+    const names = new Map((ix?.games || []).map(g => [g.game, `${g.away.abbr} at ${g.home.abbr}`]));
+    return (files.length && !whole ? `<p class="smAlert">The list of bets couldn't be loaded, so the edge slider and the book comparison are missing. Reload to try again.</p>` : "") + openerRecord(x, whole ? graded : null, st.edge || 0, names, st.basis);
+  }
+  // Everything that keeps score, one list at a time.
+  const RECORDS = [["picks", "Saved picks"], ["edges", "Results by edge"], ["openers", "Openers vs the books"], ["accuracy", "Model accuracy"]];
+  async function recordPage() {
+    const view = st.rv || "picks", head = `${titleHtml(`${st.league === "nba" ? "NBA" : "NFL"} Track Record`, "How the simulator's picks, lines and projections have done")}<div class="smBar"><label>Show <select data-choose="rv">${RECORDS.map(([k, t]) => `<option value="${k}"${k === view ? " selected" : ""}>${t}</option>`).join("")}</select></label></div>`;
+    if (view === "openers") return { html: head + await openersRecordHtml() };
+    if (view === "edges") return { html: `${head}<div class="egHost" data-edges="${st.league}"></div>` };
+    if (view === "picks") return { html: head + savedHtml(await get(picksFile("record.json")).catch(() => null)) };
+    const x = await get("record.json");
+    return { html: head + recordHtml(x), sample: x.sample };
+  }
   async function openersHtml() {
-    const league = st.league, view = st.opv || "diff", get = path => openerFile(league, path);
-    const chips = `<div class="smChips" role="group" aria-label="Openers view">${[["diff", "Differences"], ["moves", "Open to close"], ["record", "Record"]].map(([k, t]) => `<button type="button" data-opv="${k}" aria-pressed="${k === view}">${t}</button>`).join("")}</div>`;
-    const top = note => titleHtml(`${league === "nba" ? "NBA" : "NFL"} Openers`, note) + chips, none = `<section class="smCard wide"><p class="smNote">No openers saved yet. ${league === "nba" ? "The model's NBA lines show up here once the first ones are saved." : "NFL lines are saved Mondays at 6 AM Eastern, so they show up here then."}</p></section>`;
-    if (view === "record") {
-      const [x, ix] = await Promise.all([get("record.json"), get("index.json")]);
-      if (!x) return top("How the model's openers compare, game by game") + none;
-      const files = await Promise.all((x.bet_files || []).map(get)), whole = files.length && files.every(f => f?.columns && f.bets);
-      graded = whole ? files.flatMap(f => f.bets.map(row => Object.fromEntries(f.columns.map((c, i) => [c, row[i]])))) : [];
-      const names = new Map((ix?.games || []).map(g => [g.game, `${g.away.abbr} at ${g.home.abbr}`]));
-      return top("How the model's openers compare, game by game") + (files.length && !whole ? `<p class="smAlert">The list of bets couldn't be loaded, so the edge slider is missing. Reload to try again.</p>` : "") + openerRecord(x, whole ? graded : null, st.edge || 0, names, st.basis);
-    }
+    const league = st.league, view = st.opv || "diff";
+    const chips = `<div class="smChips" role="group" aria-label="Openers view">${[["diff", "Differences"], ["moves", "Open to close"]].map(([k, t]) => `<button type="button" data-opv="${k}" aria-pressed="${k === view}">${t}</button>`).join("")}<button type="button" data-openrecord="">Record →</button></div>`;
     // The same top line as the Board: league, Market, Game, Team, Over/Under, books and search.
     const want = st.bl || (league === "nba" ? "nba" : "all"), now = Date.now(), games = [];
     let lost = 0, asked = 0;
@@ -1651,15 +1668,16 @@ const SimPage = (() => {
   // ---------- routing ----------
   // #sim, #sim/2026-wk17 (a week), #sim/plays, #sim/plays/2026-12-25 (a day), #sim/record, #sim/<game>/<tab> and #sim/<game>/player/<id>/<stat>
   // NBA pages have #sim/nba, #sim/nba/2026-12-26 (a day), #sim/nba/plays and #sim/nba/record. An NBA game's id starts with nba-, so its links look like the NFL's.
-  function hash() { const e = encodeURIComponent, home = st.league === "nba" ? "#sim/nba" : "#sim"; return st.top === "lists" ? `${home}/${st.day ? "plays/" + st.day : "lists"}` : st.top === "openers" ? `${home}/openers${st.opv && st.opv !== "diff" ? "/" + st.opv : ""}` : st.top === "whatif" ? `${home}/whatif${st.wa && st.wh ? `/${st.wa}/${st.wh}${st.wn ? "/neutral" : ""}` : ""}` : st.top !== "games" ? `${home}/${st.top}${["plays", "matchups"].includes(st.top) && st.day ? "/" + st.day : ""}` : !st.game ? st.slot && st.slot !== nowSlot ? `${home}/${st.slot}` : home : st.player ? `#sim/${e(st.game)}/player/${e(st.player)}${st.stat ? "/" + st.stat : ""}` : `#sim/${e(st.game)}/${st.tab}`; }
+  function hash() { const e = encodeURIComponent, home = st.league === "nba" ? "#sim/nba" : "#sim"; return st.top === "lists" ? `${home}/${st.day ? "plays/" + st.day : "lists"}` : st.top === "openers" ? `${home}/openers${st.opv && st.opv !== "diff" ? "/" + st.opv : ""}` : st.top === "whatif" ? `${home}/whatif${st.wa && st.wh ? `/${st.wa}/${st.wh}${st.wn ? "/neutral" : ""}` : ""}`  : st.top === "record" ? `${home}/record${st.rv && st.rv !== "picks" ? "/" + st.rv : ""}` : st.top !== "games" ? `${home}/${st.top}${["plays", "matchups"].includes(st.top) && st.day ? "/" + st.day : ""}` : !st.game ? st.slot && st.slot !== nowSlot ? `${home}/${st.slot}` : home : st.player ? `#sim/${e(st.game)}/player/${e(st.player)}${st.stat ? "/" + st.stat : ""}` : `#sim/${e(st.game)}/${st.tab}`; }
   const isClub = (league, c) => league === "nba" ? /^[A-Z]{2,4}$/.test(c || "") : !!NFL_CLUBS[c];
   function readHash(h) {
     const p = String(h || "").split("/").slice(1).map(v => { try { return decodeURIComponent(v); } catch { return ""; } });
     const league = /^nba(-|$)/.test(p[0] || "") ? "nba" : "nfl";
     if (p[0] === "nba") p.shift();
-    if (p[0] === "record" || p[0] === "lists") return { league, top: p[0] };
+    if (p[0] === "record") return { league, top: p[0], ...(["edges", "openers", "accuracy"].includes(p[1]) ? { rv: p[1] } : {}) };
+    if (p[0] === "lists") return { league, top: p[0] };
     if (p[0] === "whatif") return { league, top: p[0], wa: isClub(league, p[1]) ? p[1] : null, wh: isClub(league, p[2]) ? p[2] : null, wn: p[3] === "neutral" };
-    if (p[0] === "openers") return { league, top: p[0], opv: ["moves", "record"].includes(p[1]) ? p[1] : "diff" };
+    if (p[0] === "openers") return p[1] === "record" ? { league, top: "record", rv: "openers" } : { league, top: p[0], opv: p[1] === "moves" ? p[1] : "diff" };
     if (p[0] === "plays") return { league, top: p[0], day: /^\d{4}-\d\d-\d\d$/.test(p[1] || "") ? p[1] : null };
     if (p[0] === "matchups") return { league, top: p[0], day: SLOT.test(p[1] || "") ? p[1] : null };
     if (!p[0]) return { league, top: "games", game: null, player: null };
@@ -1679,7 +1697,7 @@ const SimPage = (() => {
     charts.clear();
     let shown = null;
     try {
-      if (st.top === "record") { const [x, saved] = await Promise.all([get("record.json"), get(picksFile("record.json")).catch(() => null)]); sample = x.sample; body = titleHtml(`${st.league === "nba" ? "NBA" : "NFL"} Track Record`, "How the simulator's saved picks and projections have done") + `<div class="egHost" data-edges="${st.league}"></div>` + savedHtml(saved) + recordHtml(x); }
+      if (st.top === "record") { const r = await recordPage(); body = r.html; sample = r.sample; }
       else if (st.top === "openers") body = await openersHtml();
       else if (st.top === "whatif") body = whatifHtml();
       else if (onBoard()) ({ html: body, sample } = await boardHtml());
@@ -1762,6 +1780,7 @@ const SimPage = (() => {
     else if ("mybook" in d) { const keys = myBooks(); if (!d.mybook) keys.clear(); else if (!keys.delete(d.mybook)) keys.add(d.mybook); keepBooks([...keys]); go({ bn: 40 }, false); }
     else if (d.row) go({ row: st.row === d.row ? null : d.row }, false);
     else if (d.opv) go({ opv: d.opv, opn: 25 }, false);
+    else if ("openrecord" in d) go({ top: "record", rv: "openers" });
     else if ("swap" in d) go({ wa: st.wh, wh: st.wa }, false);
     else if (d.field) go({ wn: d.field === "neutral" }, false);
     else if (d.opm) go({ opm: d.opm, opn: 25 }, false);
@@ -1821,7 +1840,7 @@ const SimPage = (() => {
     st = { ...fresh(), ...readHash(options.hash) };
     return draw();
   }
-  const show = h => { st = { ...st, line: null, slot: null, ...readHash(h) }; return draw({ top: true }); };
+  const show = h => { st = { ...st, line: null, slot: null, rv: null, ...readHash(h) }; return draw({ top: true }); };
   const KINDS = { RUN, PASS, SACK, PUNT, FIELD_GOAL, KICKOFF, PENALTY, COMPLETE, INCOMPLETE, INTERCEPTED, FUMBLE_LOST, GOOD, TOUCHDOWN, DEFENSIVE_TOUCHDOWN, THREE, SAFETY };
   return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopJoin, hoopText, hoopBox, stretches, court, turnover, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, firstCard, edgeResults, tallyBets, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
 })();

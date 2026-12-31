@@ -315,3 +315,4 @@
 .sim .smGridBoard .smAt a{display:inline-block;padding:4px 0;text-decoration:none;color:inherit}.sim .smGridBoard .smAt a:hover span{background:var(--soft)}.sim .smShop strong a{display:inline-block;min-height:32px;line-height:32px;color:var(--accent)}
 /* With every book there are more columns than fit, so the names stay put while the books scroll. */
 @media(min-width:900px){.sim .smBoard.smGridBoard :is(th,td):first-child{position:sticky;left:0;z-index:1;background:var(--surface)}}
+.sim .smBar select[data-choose=rv]{min-width:230px}

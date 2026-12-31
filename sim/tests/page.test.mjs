@@ -161,6 +161,8 @@ test("names from the data cannot inject markup", () => {
 
 test("links open the right view", () => {
   assert.deepEqual(P.readHash("#sim/record"), { league: "nfl", top: "record" });
+  assert.deepEqual(P.readHash("#sim/nba/record/edges"), { league: "nba", top: "record", rv: "edges" });
+  assert.deepEqual(P.readHash("#sim/openers/record"), { league: "nfl", top: "record", rv: "openers" });
   assert.equal(P.readHash("#sim").game, null);
   assert.equal(P.readHash("#sim/2026_17_A_B/replay").tab, "replay");
   assert.deepEqual({ ...P.readHash("#sim/2026_17_A_B/player/00-0012345/RECY") }, { league: "nfl", top: "games", game: "2026_17_A_B", tab: "box", player: "00-0012345", stat: "RECY" });

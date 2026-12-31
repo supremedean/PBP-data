@@ -42,9 +42,9 @@ await Promise.all([320, 390].map(async width => {
   await tap("[data-wi=reset]"); assert.equal(await page.locator(".wiProps th:nth-child(4)").count(), 0); await tap("[data-wi=field][data-v='1']"); await page.waitForFunction(() => /neutral/.test(location.hash)); await ran();
   // The Board, the leaders and the record sit behind the site's own navigation, so open them by address. A changed address alone doesn't move an open page, so load it afresh.
   await page.goto("about:blank"); await page.goto(url + "#sim/nba/plays/2027-01-09"); await page.waitForSelector(".sim .smLeaders"); await fits("leaders");
-  await page.goto("about:blank"); await page.goto(url + "#sim/nba/record"); await page.waitForSelector(".sim [data-chart=calibration] svg"); await fits("track record");
-  await tap("[data-league=nfl]"); await page.waitForFunction(() => location.hash === "#sim/record"); await page.waitForSelector(".sim [data-chart=calibration] svg"); await fits("NFL record");
-  await page.goBack(); await page.waitForFunction(() => location.hash === "#sim/nba/record"); await page.waitForSelector(".sim [data-league=nba][aria-pressed=true]");
+  await page.goto("about:blank"); await page.goto(url + "#sim/nba/record/accuracy"); await page.waitForSelector(".sim [data-chart=calibration] svg"); await fits("track record");
+  await tap("[data-league=nfl]"); await page.waitForFunction(() => location.hash === "#sim/record/accuracy"); await page.waitForSelector(".sim [data-chart=calibration] svg"); await fits("NFL record");
+  await page.goBack(); await page.waitForFunction(() => location.hash === "#sim/nba/record/accuracy"); await page.waitForSelector(".sim [data-league=nba][aria-pressed=true]");
   assert.deepEqual(errors, []); console.log(`${width}px: every NBA view works`);
 }));
 await browser.close();
