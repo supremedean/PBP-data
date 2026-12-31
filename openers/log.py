@@ -186,6 +186,7 @@ def flagged(page, saved, prices, log, code):
     if saved["how"] != "live" or utc(page["kickoff"]) < utc(FLAG_START) or not utc(saved["saved"]) < at < utc(page["kickoff"]):
         return out
     taken = {(x["player"], x["stat"]) for x in log if x["group"] == "H" and x["game"] == page["game"]}
+    waits = saved.get("waiting")          # the news a projection still waited on; None when the picks don't say
     for x in rows_of(saved):
         if x["kind"] != "prop" or None in (x["sim"], x["win"], x["lose"], x["line"]) or x["side"] not in ("over", "under") or (x["player"], x["stat"]) in taken:
             continue
@@ -199,7 +200,7 @@ def flagged(page, saved, prices, log, code):
             continue
         win, push = x["win"] / (x["win"] + x["lose"]), max(0.0, 1 - x["win"] - x["lose"])
         b = [book, x["side"], x["line"], price, round(x["sim"], 4), round((1 - push) * (x["sim"] / implied(price) - 1), 4), prices["at"], edge, round(win, 4), round(win - implied(price), 4)]
-        out.append(entry("H", page, x, b, no_vig(price, other), saved["model"]["code"], code, as_of=saved["as_of"]))
+        out.append(entry("H", page, x, b, no_vig(price, other), saved["model"]["code"], code, as_of=saved["as_of"], waiting=waits.get(x["player"], []) if waits is not None else None))
     return out
 
 
@@ -215,7 +216,7 @@ def judge(book, at):
 
 
 def split_up(bets):
-    """Group H by size of the edge and by Eastern day, for the page: closed bets, their value, how many beat the close, and what the settled ones returned."""
+    """Group H by size of the edge, by whether the projection still waited on news, and by Eastern day, for the page: closed bets, their value, how many beat the close, and what the settled ones returned."""
     def total(some):
         closed = [x["close"]["gain"] for x in some if x["close"] and x["close"]["ok"] and x["result"] != "void"]
         done = [x["units"] for x in some if isinstance(x["result"], (int, float))]
@@ -223,7 +224,8 @@ def split_up(bets):
     days = {}
     for x in bets:
         days.setdefault(record.day(x), []).append(x)
-    return {"bands": [[low, total([x for x in bets if low <= x["edge"] < high])] for low, high in BANDS], "days": [[d, total(days[d])] for d in sorted(days)]}
+    return {"bands": [[low, total([x for x in bets if low <= x["edge"] < high])] for low, high in BANDS],
+            "waiting": total([x for x in bets if x.get("waiting")]), "settled": total([x for x in bets if x.get("waiting") == []]), "days": [[d, total(days[d])] for d in sorted(days)]}
 
 
 def worth(league, stat, rows, line, side, price, at, kickoff):

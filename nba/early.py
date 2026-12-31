@@ -1,6 +1,6 @@
 """The chance that a man on no injury list plays, before his team has reported.
 
-    state after finished games -> chances(...) -> the facts openers/nba.py gives to State.expected
+    state after finished games -> chances(...) -> the facts openers/nba.py and nba/live.py give to State.expected
 
 Thirty-six hours before a tip 7 to 9% of the men who look healthy end up sitting: a starter on the second night of a back-to-back 16%. The minutes they leave
 don't all go to the men we know. About eleven a team go to the end of the bench and to men nobody expected, who are carried as one player in the last place
@@ -9,12 +9,14 @@ don't all go to the men we know. About eleven a team go to the end of the bench 
 The weights in params/early.json were fitted on 80,000 player games of 2023-24 to 2025-26 (healthy at his team's last game known 36 hours before; did he dress or not).
 """
 import json
+from datetime import timedelta
 from functools import cache
 from pathlib import Path
 
 import numpy as np
 
 PATH = Path(__file__).resolve().parent / "params" / "early.json"
+SECOND = timedelta(days=1.6)  # a game this soon after the last one is the second in two days
 REGULAR = 12  # usual minutes from which a game without him counts as an absence
 
 

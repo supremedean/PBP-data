@@ -101,6 +101,11 @@ def upcoming(at, ahead=1):
     return [g for g in events(*dates(at, 0, ahead)) if g["state"] == "STATUS_SCHEDULED" and g["tip"] > at]
 
 
+def close(at):
+    """Every game from yesterday to tomorrow that has a time, whatever its state, to tell which teams play two days running."""
+    return [g for g in events(*dates(at, 1, 1)) if g["state"] not in ("STATUS_POSTPONED", "STATUS_CANCELED")]
+
+
 # ---- finished games that the release files do not have yet
 
 def box_rows(summary):

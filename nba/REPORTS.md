@@ -506,3 +506,16 @@ A second seed gives the same. So the book's lead is about four times as large wh
 
 **Narrower points and starters' rebounds.** Our spread is about 5% wider in variance than results for points and 6 to 11% for starters' rebounds. Pulling the finished distributions in by one factor each, fitted on 2025-26, changed the CRPS of 2026-27 by +0.002% for points (z 0.2) and −0.03% for starters' rebounds (z −2.0).
 The mark asked for z −2 in both. Even in the season it was fitted on the gain is under 0.1%. **Not built.**
+
+**Likely rest before a team reports (`nba/early.py`, now in `nba/live.py` too).** The openers already gave men on no injury list a fairer chance to play before their team's report. The live runs still gave them all 100%. A game a team plays the night before
+now counts as well when it is still to come. Replay 18 hours ahead, aimed at the closing game lines, the teams that had not reported by then (135 games of 2026-27, 4,644 props), CRPS without any player line:
+
+| | Change | z |
+|---|---|---|
+| All | −1.18% | −2.8 |
+| Points | −1.34% | −2.6 |
+| Rebounds | −0.76% | −1.5 |
+| Assists | −1.20% | −2.7 |
+
+Their opponents didn't change. Where DraftKings has a line the site moves our numbers most of the way to it, so there the gain is smaller. It stops when the team reports or its starters are named, and isn't used in the playoffs. The weights come from earlier seasons.
+The site keeps showing the chance to play that a man's status gives. `inputs.who` in the record keeps that one too.
