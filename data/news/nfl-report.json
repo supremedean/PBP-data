@@ -99,6 +99,16 @@
 {"name":"Damien Lewis","pos":"G","injury":"","practice":"Did Not Participate In Practice","status":null},
 {"name":"Torricelli Simpkins III","pos":"G","injury":"","practice":"Limited Participation in Practice","status":null},
 {"name":"Darren Waller","pos":"TE","injury":"","practice":"Limited Participation in Practice","status":null},
+{"name":"Bryce Young","pos":"QB","injury":"","practice":"Full Participation in Practice","status":null}]},
+{"at":"2026-12-31T23:50:07.324Z","rows":[
+{"name":"Jaycee Horn","pos":"CB","injury":"","practice":"Limited Participation in Practice","status":null},
+{"name":"Chuba Hubbard","pos":"RB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Patrick Jones II","pos":"LB","injury":"","practice":"Limited Participation in Practice","status":null},
+{"name":"Damien Lewis","pos":"G","injury":"","practice":"Did Not Participate In Practice","status":null},
+{"name":"Devin Lloyd","pos":"LB","injury":"","practice":"Limited Participation in Practice","status":null},
+{"name":"Jaelan Phillips","pos":"LB","injury":"","practice":"Limited Participation in Practice","status":null},
+{"name":"Torricelli Simpkins III","pos":"G","injury":"","practice":"Limited Participation in Practice","status":null},
+{"name":"Darren Waller","pos":"TE","injury":"","practice":"Did Not Participate In Practice","status":null},
 {"name":"Bryce Young","pos":"QB","injury":"","practice":"Full Participation in Practice","status":null}]}],
 "CHI":[
 {"at":"2026-12-31T06:00:32.663Z","rows":[
