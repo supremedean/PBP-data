@@ -1,0 +1,7 @@
+{"schema":1,"league":"nba","game":"nba-401910234","espn":"401910234","season":2027,"week":11,"kickoff":"2027-01-01T02:00:00Z","columns":["player","name","stat","line","over","mean","books","same","apart","flags"],"flagged":[],
+"paired":{"sim_at":"2026-12-31T05:16:10Z","at":"2026-12-31T05:20:11Z","saved":"2026-12-31T05:24:29Z","shapes":"2026-12-26","yes":[["4278585","Collin Gillespie",0.0278,1,null,"DOUBLE_DOUBLE"],["3907497","Dejounte Murray",0.0714,1,null,"DOUBLE_DOUBLE"],["3136193","Devin Booker",0.0714,1,null,"DOUBLE_DOUBLE"],["4278402","Jordan Goodwin",0.0714,1,null,"DOUBLE_DOUBLE"],["5203685","Khaman Maluach",0.1818,1,null,"DOUBLE_DOUBLE"],["4066383","Miles Bridges",0.1695,1,null,"DOUBLE_DOUBLE"],["4601023","Oso Ighodaro",0.0625,1,null,"DOUBLE_DOUBLE"],["4888725","Ryan Dunn",0.0435,1,null,"DOUBLE_DOUBLE"]],"rows":[
+
+]},
+"last":{"sim_at":"2026-12-31T05:16:10Z","at":"2026-12-31T05:20:11Z","saved":"2026-12-31T05:24:29Z","shapes":"2026-12-26","yes":[["4278585","Collin Gillespie",0.0278,1,null,"DOUBLE_DOUBLE"],["3907497","Dejounte Murray",0.0714,1,null,"DOUBLE_DOUBLE"],["3136193","Devin Booker",0.0714,1,null,"DOUBLE_DOUBLE"],["4278402","Jordan Goodwin",0.0714,1,null,"DOUBLE_DOUBLE"],["5203685","Khaman Maluach",0.1818,1,null,"DOUBLE_DOUBLE"],["4066383","Miles Bridges",0.1695,1,null,"DOUBLE_DOUBLE"],["4601023","Oso Ighodaro",0.0625,1,null,"DOUBLE_DOUBLE"],["4888725","Ryan Dunn",0.0435,1,null,"DOUBLE_DOUBLE"]],"rows":[
+
+]}}
