@@ -41,9 +41,13 @@ YES = ("TD", "FIRST_TD", "FIRST_BASKET", "DOUBLE_DOUBLE")          # shown witho
 SPARE = 60                   # requests left at which this stops for the day. The Mac's collector shares the key, keeps 50 back and slows down by itself
 DAY, DAY_FULL, QUIET_OK = 86400, 1000, 150  # PropLine's requests a day, and so few left that the collector may rightly be waiting
 TIGHT = 200                  # with this few left it reads every half hour, even close to a game
+EVEN = 800                   # the 5-minute pace needs more than SPARE plus this much of the UTC day still to come, so busy days leave the collector its share
 GAME = ("SPREAD", "TOTAL", "ML")
 AHEAD = 7 * 86400            # games further off have no props
-CLOSE, OFTEN, SELDOM = 6 * 3600, 15 * 60, 30 * 60
+# How long before a start each pace begins, and the paces. A read is about 13 MB, links included, of PropLine's 5 GB a day, shared with
+# the collector's 1.5 GB, so the fastest pace is kept to the last hours.
+SOON, CLOSE = 3 * 3600, 6 * 3600
+OFTEN, STEADY, SELDOM = 5 * 60, 15 * 60, 30 * 60
 PATIENCE = 3600              # how long reads may fail before the run ends red. The site drops prices after 3 hours
 
 
@@ -282,7 +286,10 @@ def spent(out, now):
 def pause(root, now):
     """Seconds until the next read, or None when no game is coming."""
     starts = [utc(r["kickoff"]).timestamp() for league in FOLDERS for r, _ in coming(root, league, now)]
-    return (OFTEN if min(starts) - now <= CLOSE else SELDOM) if starts else None
+    if not starts:
+        return None
+    gap = min(starts) - now
+    return OFTEN if gap <= SOON else STEADY if gap <= CLOSE else SELDOM
 
 
 def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
@@ -318,6 +325,8 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
         wait = pause(a.root, clock())
         if wait and left is not None and left <= TIGHT:
             wait = max(wait, SELDOM)
+        elif wait == OFTEN and left is not None and left <= SPARE + EVEN * (1 - clock() % DAY / DAY):
+            wait = STEADY
         good, since = good or not fault, (clock() if since is None else since) if fault else None
         if since is not None and clock() - since >= PATIENCE:
             print(f"no good read for {PATIENCE // 60} minutes. {fault}")
