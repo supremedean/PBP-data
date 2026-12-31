@@ -69,6 +69,7 @@ Whether a bet beat the market shows much sooner in the closing prices than in re
     raw/<date>/                                                   answers as received, 3 days, to debug the parser
     extract/<date>/ticks.parquet, polls.parquet                   each finished day's main full game prices and looks, made by the sheets job
     tracker/prizepicks/nba/<game>.jsonl                           PrizePicks' line changes, kept for good
+    history/                                                      PropLine's own past odds, downloaded once (mac/history.py)
     config.json, state.json, logs/
 
 Finished games are written to Parquet, read back, compared row by row, copied to `backup`, and only then leave SQLite. Measured on synthetic games: 27 bytes a tick in SQLite, about 6 in Parquet. zstd 3, 9 and 15 are within 2%, so level 9 is used. As a check on real prices, the 12 versions of `data/props.json` saved from December 25 to 26 were replayed through `db.record`: 60,218 prices over 28 games gave 43,852 ticks, 10 bytes each in Parquet, where the forecast's formula says about 12 for games that small. Every archive matched the database, and 409 of 411 player names matched; the other 2 wait for review. Run `python -m oddsdb.size` for the forecast, and again on real data after the first week.
@@ -125,6 +126,8 @@ Set `"fallback": "the-odds-api"` to have it run while PropLine has been failing 
 ### Nightly copy to Google Drive
 
 `mac/start-backup.sh` installs `mac/backup.py` as its own nightly job on the collecting Mac. It only reads this folder and doesn't use the `backup` setting above. It sends the archive files once, a compressed database copy without the prices those files hold, and a dated copy of `tracker/`, the sheets and `config.json`. How it went is in `~/Public/odds-status/backup.json`, and a failure shows a Mac notification. The file's header says how to restore.
+
+`mac/start-history.sh` installs `mac/history.py`, which downloads PropLine's own past odds while the paid plan gives 180 days of them: graded player props with first and last lines, and every price change before each game. They go in `history/` under this folder and to Google Drive, never in the repo or on the site: PropLine lets us keep them for our own use and forbids passing them on. Its made-up rows marked "(Watermark)" have to be left out before any analysis. How it went is in `~/Public/odds-status/history.json`.
 
 ## Current prices for the website
 
