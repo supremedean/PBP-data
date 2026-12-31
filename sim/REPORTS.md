@@ -1805,3 +1805,23 @@ Quarterbacks -2.3%, backs -0.9%, tight ends -0.9%, receivers -0.5%. Passing yard
 - Known limit: when the chart is wrong and the books list no passer yet, we are now surer of the wrong man than before.
 - The numbers that ship were fitted again on 2020 to 2026. The daily reports they come from are public pages of the clubs, collected at github.com/dllaird/NFL-Will-He-Play (no licence given) and github.com/russellkt/practice-report-archive. Only fitted numbers are kept here, no rows.
 - Scripts and pass marks: the project's files, news/early/nfl and nfl-check/midweek.
+
+## Priced props are pulled toward the fair chance in the price (31 December 2026)
+
+For catches, passing touchdowns and interceptions the book mostly moves the price, not the line. Until now they were pulled toward an even chance at the line, whatever it cost. When both DraftKings prices of the shown line are known they are now pulled toward the fair chance in them, as the NBA side does: log odds = fair + 0.1951 x (ours - fair). Without two prices, and for every other stat, nothing changes.
+
+The size was fitted on weeks 1 to 8 of 2026 and tested once on weeks 9 to 16 by the thread that studied past odds (1,903 props, Brier .2456 to .2424, z -2.3 by game). A second replay with its own sums, at DraftKings' closing price:
+
+| Weeks 9 to 16 | Props | Before | After | z |
+|---|---|---|---|---|
+| All three | 1,885 | .2456 | .2417 | -3.0 |
+| Catches | 1,480 | .2457 | .2419 | -2.6 |
+| Passing touchdowns | 202 | .2371 | .2307 | -1.5 |
+| Interceptions | 203 | .2536 | .2517 | -0.6 |
+
+- **One size was left out after the test.** The tested form also had a constant of +0.0738 toward the over. The second replay, with more of weeks 1 to 8 in it, fitted -0.007 there, and overs came in less often than their price said in both halves (47.5% against 48.8%, 47.2% against 49.1%). With the constant the test reads .2425 (z -2.3), so it passes either way. The table is not a fresh test of the form without it.
+- **This is no edge.** The price alone scores .2420, level with ours (z -0.6). The gain is from reading the price.
+- **An early price helps less.** With the first price seen for the same line: .2454 to .2434 (z -1.5, 1,597 props). Live prices come from one look up to 36 hours before kickoff and one in the last 45 minutes, so most of the gain is in the last run before a game.
+- On weeks 1 to 8 the change was -.0015 (z -1.2).
+- The weekly refit leaves this size alone, because finished props are kept without prices. Refit it by hand once 2027 has prices.
+- Scripts and the full list of what missed: the project's files, nfl-check/propline.

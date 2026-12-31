@@ -49,6 +49,10 @@ def test_the_nfl_correction_is_judged_with_the_numbers_of_each_prop(tmp_path):
     f = tmp_path / "v.jsonl"
     assert refit.nfl(f, old, week(0), d, lambda _: new) is None
     assert refit.nfl(f, old, week(2), d, lambda _: new) == new
+    f.unlink()
+    price = {"price": {"lift": .07, "trust": .2}}      # fitted once: a refit neither drops nor changes it
+    assert refit.nfl(f, {**old, **price}, week(0), d, lambda _: new) is None
+    assert refit.nfl(f, {**old, **price}, week(2), d, lambda _: new) == {**new, **price}
 
 
 def test_too_few_games_never_switch():

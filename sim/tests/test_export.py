@@ -164,7 +164,10 @@ def test_steps_end_at_the_projection_and_start_players_where_they_enter():
 def test_lines_pull_a_players_whole_distribution(cast):
     """The correction moves the counts themselves, keeps the raw chance for grading, and leaves everything without a line alone."""
     log, snaps, who = cast
-    lines, meta, trust = sample.lines(log, SIMS, who, snaps), {"game": "x"}, {"lift": -.05, "trust": .25, "priced": {"lift": 0, "trust": .5}}
+    lines, meta, trust = sample.lines(log, SIMS, who, snaps), {"game": "x"}, {"lift": -.05, "trust": .25, "priced": {"lift": 0, "trust": .5}, "price": {"lift": .05, "trust": .2}}
+    cheap = [k for k in lines if k[1] in ("REC", "PASSTD")]
+    for k in cheap[::2]:
+        lines[k]["price"] = [-160, 130]
     steps = [("Average teams", "", 22, 21, None), ("Players", "", 24, 20, {"RECY": np.ones(len(who))})]
     before, after = (game.build(log, SIMS, who, meta, lines, snaps, steps=steps, trust=t) for t in (None, trust))
     moved = 0
@@ -175,12 +178,12 @@ def test_lines_pull_a_players_whole_distribution(cast):
             if "line" not in x:
                 assert x == y
                 continue
-            low, probs = belief.apply(x["from"], np.array(x["n"]) / sum(x["n"]), x["line"]["value"], trust, k)
+            low, probs = belief.apply(x["from"], np.array(x["n"]) / sum(x["n"]), x["line"]["value"], trust, k, x["line"]["price"])
             assert y["line"]["raw"] == x["line"]["raw"] == pytest.approx(x["line"]["over"] / (1 - x["line"]["push"]), abs=2e-4)
             assert y["line"]["over"] == pytest.approx(1 - distribution.at_most(low, probs, x["line"]["value"]), abs=.5 / sum(x["n"]) + 1e-4)
-            assert abs(y["line"]["over"] - .5) <= abs(x["line"]["over"] - .5) + .03
+            assert x["line"]["price"] or abs(y["line"]["over"] - .5) <= abs(x["line"]["over"] - .5) + .03
             moved += x["n"] != y["n"]
-    assert moved > 10 and before["meta"]["trust"] is None and before["margin"] == after["margin"] and before["team"] == after["team"]
+    assert cheap and after["meta"]["trust"] == trust and moved > 10 and before["meta"]["trust"] is None and before["margin"] == after["margin"] and before["team"] == after["team"]
 
 
 def test_versions_change_with_any_input(tmp_path):
