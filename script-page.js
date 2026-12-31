@@ -62,26 +62,35 @@ const ScriptPage = (() => {
 
   // o: { league, index (index.json), game, legs (codes from the address), get, split, betAt, odds, pct, badge, when, label, small, boxOf, changed(game, codes), now }
   function mount(el, o) {
-    const st = { game: o.game, codes: (o.legs || []).slice(0, LEGS), team: "all", market: "all", sort: "move", more: false, price: "" };
+    const st = { game: o.game, codes: (o.legs || []).slice(0, LEGS), team: "all", market: "all", sort: "move", more: false, price: "", own: false, all: null };
     const live = () => el.isConnected, clock = o.now || Date.now();
     const games = (o.index.games || []).filter(g => !g.sample && g.file && Date.parse(g.kickoff) > clock).sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff));
     if (!Core) { el.innerHTML = `<p class="smNote" role="status">This page couldn't load. Reload it and try again.</p>`; return; }
     if (!games.length) { el.innerHTML = `<p class="smNote" role="status">No ${o.league.toUpperCase()} game is waiting to be played right now. Game scripts open when the next games are simulated.</p>`; return; }
     if (!games.some(g => g.game === st.game)) { st.game = games[0].game; st.codes = []; }
-    let ctx = null, sample = null, turn = 0;
+    let ctx = null, sample = null, turn = 0, costs = null;
     const price = p => p == null ? "—" : p >= .999 ? "always" : p <= .001 ? "never" : o.odds(o.betAt(p, 1 - p));
     const share = p => p == null ? "—" : o.pct(p).replace("<", "&lt;").replace(">", "&gt;");
     const picker = () => `<div class="smChips gsGames" role="group" aria-label="Game">${games.map(g => `<button type="button" data-gs-game="${esc(g.game)}" aria-pressed="${g.game === st.game}"><b>${esc(g.away.abbr)} @ ${esc(g.home.abbr)}</b><small>${esc(o.when(g.kickoff))}</small></button>`).join("")}</div>`;
     const legs = () => st.codes.map(c => legOf(c, ctx)).filter(Boolean);
 
+    // One-tap scripts: the ways a game usually gets described. Each is one or two picks about the game itself.
+    function stories() {
+      const m = ctx.file.meta, home = ctx.file.win.home >= ctx.file.win.away, fav = home ? "h" : "a", dog = home ? "a" : "h", F = m[home ? "home" : "away"].abbr, D = m[home ? "away" : "home"].abbr, has = c => ctx.game.some(l => l.code === c);
+      return [["m." + fav, `${F} rolls`, `${F} wins by ${BIG[o.league]} or more`], ["w." + dog, `${D} upset`, `${D} wins outright`], ["m.c", "Down to the wire", `Decided by ${CLOSE[o.league]} or less`], ["g.hi", "Shootout", "A high-scoring game"], ["g.lo", o.league === "nba" ? "Slow night" : "Defensive grind", "A low-scoring game"]]
+        .filter(x => has(x[0])).map(([code, name, what]) => ({ code, name, what, leg: legOf(code, ctx) }));
+    }
     function scriptCard() {
       const on = new Set(st.codes), mine = legs(), groups = ["Winner", "Spread", "Margin", "Total"].map(name => [name, ctx.game.filter(l => l.row === name)]).filter(g => g[1].length);
       const doubt = sample ? ctx.file.players.filter(p => sample.players.has(p.id) && p.p_play > .05 && p.p_play < .95 && ctx.rows.some(r => r.p === p)).slice(0, 4) : [];
       const chip = l => `<button type="button" data-gs-leg="${esc(l.code)}" aria-pressed="${on.has(l.code)}">${esc(l.label)}<small>${price(l.p)}</small></button>`;
+      const told = stories(), own = st.own || mine.some(l => !told.some(t => t.code === l.code));
       return `<section class="smCard gsScript"><h2>1. Pick what happens</h2>
+        <div class="gsStories" role="group" aria-label="Start with a story">${told.map(t => `<button type="button" data-gs-leg="${esc(t.code)}" aria-pressed="${on.has(t.code)}"><b>${esc(t.name)}</b><span>${esc(t.what)}</span><small>${share(t.leg.p)} of games · fair ${price(t.leg.p)}</small></button>`).join("")}</div>
+        <details class="gsOwn" ${own ? "open" : ""}><summary>Build your own: winner, spread, total${doubt.length ? ", who plays" : ""}</summary>
         ${groups.map(([name, list]) => `<div class="gsPick"><span>${name}</span><div class="smChips" role="group" aria-label="${name}">${list.map(chip).join("")}</div></div>`).join("")}
-        ${doubt.length ? `<div class="gsPick"><span>Who plays</span><div class="smChips" role="group" aria-label="Who plays">${doubt.map(p => `<button type="button" data-gs-leg="x.${esc(p.id)}.1" aria-pressed="${on.has(`x.${p.id}.1`)}">${esc(p.name)} plays</button><button type="button" data-gs-leg="x.${esc(p.id)}.0" aria-pressed="${on.has(`x.${p.id}.0`)}">${esc(p.name)} sits</button>`).join("")}</div></div>` : ""}
-        <p class="smNote">Or tap <b>O</b> or <b>U</b> beside any player line below to add it. Up to ${LEGS} picks. The small number is each pick's fair price by itself.</p>
+        ${doubt.length ? `<div class="gsPick"><span>Who plays</span><div class="smChips" role="group" aria-label="Who plays">${doubt.map(p => `<button type="button" data-gs-leg="x.${esc(p.id)}.1" aria-pressed="${on.has(`x.${p.id}.1`)}">${esc(p.name)} plays</button><button type="button" data-gs-leg="x.${esc(p.id)}.0" aria-pressed="${on.has(`x.${p.id}.0`)}">${esc(p.name)} sits</button>`).join("")}</div></div>` : ""}</details>
+        <p class="smNote">Add any player line with <b>O</b> or <b>U</b> in the list of lines below. Up to ${LEGS} picks.</p>
         ${mine.length ? `<ul class="gsLegs" aria-label="Your script">${mine.map(l => `<li><span>${esc(l.label)}</span><button type="button" data-gs-drop="${esc(l.code)}" aria-label="Remove ${esc(l.label)}">×</button></li>`).join("")}<li class="clear"><button type="button" data-gs-clear>Clear all</button></li></ul>` : ""}
       </section>`;
     }
@@ -109,6 +118,7 @@ const ScriptPage = (() => {
         <div class="gsYours"><small><label for="gsPrice">Your book's price</label></small><input id="gsPrice" type="text" inputmode="text" autocomplete="off" placeholder="+450" value="${esc(st.price)}" aria-describedby="gsVerdict"><small>American odds</small></div></div>
         <p class="smNote" id="gsVerdict" role="status">${verdict(p)}</p>
         ${said ? `<p class="smLead">${said}</p>` : ""}${thin}
+        <p class="gsShare"><button type="button" data-gs-copy>Copy summary</button>${typeof navigator !== "undefined" && navigator.share ? `<button type="button" data-gs-share>Share</button>` : ""}<span role="status" data-gs-copied></span></p>
         <p class="smNote">From ${count(sample.m)} plays of this game in your browser.${sat} A fair price only breaks even if the model is right. Books build these links into same-game parlay prices too, and nothing here has been tested against their prices.</p></section>`;
     }
     function verdict(p) {
@@ -116,6 +126,69 @@ const ScriptPage = (() => {
       if (!st.price.trim()) return "Type the price your book offers for this to compare it with the model's number.";
       if (need == null) return "That doesn't look like American odds. Try +450 or −120.";
       return `That price needs this to happen ${share(need)} of the time to break even. The model has it at ${share(p)}, which is ${p > need ? "more often. That is a gap to look into, not a proven edge" : "less often"}.`;
+    }
+    const isMine = r => st.codes.includes(codeOf(r, "o")) || st.codes.includes(codeOf(r, "u"));
+    const best = (r, side, at = r.line) => costs ? o.bestAt(o.booksFor(costs, r.p.id, r.stat), at, side) : null;
+    // The lines the script moves most, three each way. Only moves that luck alone doesn't explain.
+    function movers(w) {
+      const clear = w.rows.filter(x => x.clear && !isMine(x.r)).sort((a, b) => b.move - a.move);
+      return { up: clear.filter(x => x.move > 0).slice(0, 3), down: clear.filter(x => x.move < 0).reverse().slice(0, 3) };
+    }
+    function moversCard(w) {
+      if (!w.all) return "";
+      const { up, down } = movers(w);
+      if (!up.length && !down.length) return `<section class="smCard gsMovers"><h2>3. What moves most</h2><p class="smLead">Nothing moves clearly with this script. Either it barely touches the players, or too few simulated games fit it to tell.</p></section>`;
+      const card = (x, side) => {
+        const r = x.r, win = side === "o" ? x.over : x.under, lose = side === "o" ? x.under : x.over, usual = side === "o" ? r.c.over : r.c.under, top = best(r, side === "o" ? "over" : "under");
+        return `<li class="${shaky(w, r) ? "warn" : ""}"><div><button type="button" class="smName" data-sim-game="${esc(ctx.file.meta.game)}" data-sim-player="${esc(r.p.id)}">${esc(r.p.name)}</button><small>${esc(r.p.pos || "")} · ${esc(ctx.file.meta[r.p.team].abbr)}</small></div>
+          <p><b>${side === "o" ? "OVER" : "UNDER"} ${line(r.line)}</b> ${esc(o.label(r.stat))}</p>
+          <p class="gsBig"><strong>${share(win)}</strong><span>usually ${share(usual)}</span></p>
+          <p class="gsFair">Fair ${price(win / (win + lose))}${top ? ` · best ${o.odds(top[side === "o" ? "over" : "under"])}, ${esc(top.book)}` : ""}${shaky(w, r) ? ` · <span class="gsWarn">check note</span>` : ""}</p>
+          <button type="button" class="gsPlus" data-gs-leg="${esc(codeOf(r, side))}" aria-label="Add ${esc(r.p.name)} ${side === "o" ? "over" : "under"} ${line(r.line)} ${esc(o.label(r.stat))} to the script">Add to script</button></li>`;
+      };
+      return `<section class="smCard gsMovers"><h2>3. What moves most</h2><div class="gsTwo">
+        ${up.length ? `<div><h3>Overs that gain</h3><ul>${up.map(x => card(x, "o")).join("")}</ul></div>` : ""}${down.length ? `<div><h3>Unders that gain</h3><ul>${down.map(x => card(x, "u")).join("")}</ul></div>` : ""}</div>
+        <p class="smNote">The big number is how often that side hits in the simulated games that fit your script. “Best” is the best current price among the books for that line.</p></section>`;
+    }
+    // Every book's price on every line, judged as if the script happens: what a $1 bet returns on average in the games that fit.
+    function offers(w) {
+      if (!costs || !w.all) return [];
+      const out = [];
+      for (const r of ctx.rows) {
+        if (!sample.vals.has(r.key) || isMine(r) || shaky(w, r)) continue;
+        const top = {};
+        for (const b of o.booksFor(costs, r.p.id, r.stat)) {
+          if (b.line == null) continue;
+          const c = o.split(r.x, b.line); if (!(c.over > .03 && c.under > .03)) continue;
+          const O = Core.given(sample, w.all.mask, { key: r.key, lo: 1 - c.over, hi: 1.01 }), U = Core.given(sample, w.all.mask, { key: r.key, lo: 0, hi: c.under });
+          if (O.n < FEW * 2) continue;
+          for (const [side, win, lose, usual] of [["over", O.p, U.p, c.over / (c.over + c.under)], ["under", U.p, O.p, c.under / (c.over + c.under)]]) {
+            if (!o.isPrice(b[side])) continue;
+            const need = o.implied(b[side]), p = win / (win + lose), back = win * o.pays(b[side]) - lose;
+            // Worth showing only when the script itself makes the price good: about fair or worse on a usual day (a price the model
+            // already likes is the Board's business, and is often one book's stale line), and past the price by more than luck in the script.
+            if (usual - need <= .03 && p - need >= Math.max(.04, 2 * O.se) && (!top[side] || back > top[side].back)) top[side] = { r, side, book: b.book, at: b.line, odds: b[side], need, p, usual, back };
+          }
+        }
+        out.push(...Object.values(top));
+      }
+      return out.sort((a, b) => b.back - a.back).slice(0, 6);
+    }
+    function offersCard(w) {
+      if (!w.all) return "";
+      if (!costs) return "";
+      const list = offers(w);
+      return `<section class="smCard gsOffers"><h2>4. Prices that pay if it happens</h2>${list.length ? `<p class="smLead">If the game goes the way you picked, these current prices pay more than the model's chance asks, though on a usual day they are about fair or worse. They are the books' prices on the plain line, so the bet still loses when your script doesn't happen.</p>
+        <div class="gsScroll"><table class="gsTable"><thead><tr><th scope="col">Player</th><th scope="col">Price</th><th scope="col">In this script</th><th scope="col" class="w">Usually</th></tr></thead><tbody>${list.map(x => `<tr><th scope="row"><button type="button" class="smName" data-sim-game="${esc(ctx.file.meta.game)}" data-sim-player="${esc(x.r.p.id)}">${esc(x.r.p.name)}</button><small>${x.side === "over" ? "OVER" : "UNDER"} ${line(x.at)} ${esc(o.small(x.r.stat))}</small></th>
+          <td><b>${o.odds(x.odds)}</b><small>${esc(x.book)} · needs ${share(x.need)}</small></td><td><b>${share(x.p)}</b><small>fair ${price(x.p)}</small></td><td class="w"><b>${share(x.usual)}</b><small>fair ${price(x.usual)}</small></td></tr>`).join("")}</tbody></table></div>` : `<p class="smLead">No current price stands out under this script: none beats the model's chance by more than luck could explain.</p>`}
+        <p class="smNote">Prices read ${esc(o.when(costs.at))} from the books we follow; check your book before betting. This shows where a script and a price disagree. It is not a list of picks, and the model hasn't been shown to beat these books.</p></section>`;
+    }
+    // The script in a few plain lines, for a message or a note.
+    function summary(w) {
+      const m = ctx.file.meta, { up, down } = movers(w), say = (x, side) => `${x.r.p.name} ${side === "o" ? "over" : "under"} ${line(x.r.line)} ${o.small(x.r.stat)} ${o.pct(side === "o" ? x.over : x.under)} (usually ${o.pct(side === "o" ? x.r.c.over : x.r.c.under)})`;
+      return [`${m.away.abbr} @ ${m.home.abbr}, ${o.when(m.kickoff)}`, `If: ${w.mine.map(l => l.label).join(" + ")}`, `Model: happens ${o.pct(w.all.p)} of the time, fair ${price(w.all.p)}`,
+        ...(up.length ? ["Overs that gain: " + up.map(x => say(x, "o")).join("; ")] : []), ...(down.length ? ["Unders that gain: " + down.map(x => say(x, "u")).join("; ")] : []),
+        "Simulated chances from Play by Play, not picks.", location.href].join("\n");
     }
     const shaky = (w, r) => SHAKY[o.league].includes(r.stat) && w.mine.some(l => o.league === "nfl" ? l.group === "m" && (r.p.pos === "QB") : ["m.h", "m.a"].includes(l.code));
     function tableCard(w) {
@@ -137,12 +210,13 @@ const ScriptPage = (() => {
           <td class="gsAdd"><button type="button" data-gs-leg="${esc(codeOf(r, "o"))}" aria-pressed="${mineO}" aria-label="${mineO ? "Remove" : "Add"} ${esc(r.p.name)} over ${line(r.line)} ${esc(o.label(r.stat))}">O</button><button type="button" data-gs-leg="${esc(codeOf(r, "u"))}" aria-pressed="${mineU}" aria-label="${mineU ? "Remove" : "Add"} ${esc(r.p.name)} under ${line(r.line)} ${esc(o.label(r.stat))}">U</button></td></tr>`;
       }).join("");
       const sel = (name, value, opts) => `<label>${name}<select data-gs-set="${name === "Team" ? "team" : name === "Market" ? "market" : "sort"}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${k === value ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
-      return `<section class="smCard gsMoves"><h2>3. ${any ? "What moves" : "Every player line"}</h2>
+      const open = st.all ?? !any;
+      return `<details class="smCard gsMoves" ${open ? "open" : ""} data-gs-all><summary><h2>${any ? `Every line in this script (${total})` : "3. Every player line"}</h2></summary>
         <div class="smPick gsSet">${sel("Team", st.team, [["all", "Both teams"], ["away", A.abbr], ["home", H.abbr]])}${sel("Market", st.market, [["all", "All markets"], ...markets.map(k => [k, o.label(k)])])}${sel("Sort", st.sort, [["move", "Biggest move"], ["up", "Over gains most"], ["down", "Under gains most"], ["name", "By player"]])}</div>
         <div class="gsScroll"><table class="gsTable"><thead><tr><th scope="col">Player</th><th scope="col" class="d">Line</th><th scope="col">${any ? "Over, in this script" : "Over"}</th><th scope="col" class="w">Lean</th><th scope="col" class="w">Average</th><th scope="col"><span class="smSr">Add to script</span></th></tr></thead><tbody>${body || `<tr><td colspan="6">No lines match those filters.</td></tr>`}</tbody></table></div>
         ${total > rows.length ? `<button type="button" class="gsMore" data-gs-more>Show all ${total} lines</button>` : ""}
         <p class="smNote">${any ? `“Over, in this script” is how often the line goes over in the simulated games that fit your picks. “No clear move” means the change is within what luck alone gives with this many games.` : `How often each line goes over across all simulated games, after the model's pull toward the book's line.`}${ctx.booked ? "" : " No book has posted player lines for this game yet, so each line here is the model's own middle."}</p>
-        ${flagged ? `<p class="smAlert gsWarnNote"><b>Check note.</b> ${o.league === "nfl" ? "In real games from 2021 to 2025, a quarterback's passing numbers barely moved with who won or by how much. The simulator links them more strongly, so treat those rows as overstated." : "This season's real games are too few to confirm how a blowout moves a top scorer's points, and they lean the other way from the simulator."}</p>` : ""}</section>`;
+        ${flagged ? `<p class="smAlert gsWarnNote"><b>Check note.</b> ${o.league === "nfl" ? "In real games from 2021 to 2025, a quarterback's passing numbers barely moved with who won or by how much. The simulator links them more strongly, so treat those rows as overstated." : "This season's real games are too few to confirm how a blowout moves a top scorer's points, and they lean the other way from the simulator."}</p>` : ""}</details>`;
     }
     const notes = () => `<details class="smCard gsHow"><summary>How this works, and how far to trust it</summary>
       <p class="smNote">The page plays this game thousands of times in your browser with the same play-by-play engine the model uses, and keeps every player's box score from every game. Picking “${esc(ctx.game[0]?.label || "a winner")}” keeps only the games where that happened, then counts how often each line went over in those.</p>
@@ -153,7 +227,7 @@ const ScriptPage = (() => {
     function paint() {
       if (!live()) return;
       const w = work();
-      el.querySelector("[data-gs-out]").innerHTML = scriptCard() + togetherCard(w) + tableCard(w) + notes();
+      el.querySelector("[data-gs-out]").innerHTML = scriptCard() + togetherCard(w) + moversCard(w) + offersCard(w) + tableCard(w) + notes();
       return w;
     }
     // Plays more games while too few fit the picks.
@@ -189,6 +263,9 @@ const ScriptPage = (() => {
         if (mine !== turn || !live()) return;
         note.innerHTML = "";
         paint(); deepen();
+        // The books' current prices come after the page is up, and it never waits for them.
+        costs = null;
+        Promise.resolve(o.prices?.(row.espn)).then(c => { if (c && st.game === row.game && sample === kept?.sample && live()) { costs = c; paint(); } }).catch(() => {});
       } catch (e) {
         if (mine !== turn || !live()) return;
         el.querySelector("[data-gs-run]").innerHTML = `<p class="smAlert" role="status">${e.message === "old" ? "This game was simulated before game scripts existed. It opens after its next run." : "This game couldn't be played here. Reload the page and try again."}</p>`;
@@ -209,6 +286,8 @@ const ScriptPage = (() => {
     }
     function changed() { o.changed?.(st.game, st.codes); paint(); deepen(); }
     el.addEventListener("click", e => {
+      // What the reader opened or folded stays that way when the numbers are drawn again.
+      const fold = e.target.closest("summary")?.parentElement; if (fold?.matches("[data-gs-all]")) st.all = !fold.open; else if (fold?.matches(".gsOwn")) st.own = !fold.open;
       const b = e.target.closest("button"); if (!b || !el.contains(b)) return;
       const d = b.dataset;
       if (d.gsGame) { if (d.gsGame !== st.game) { st.game = d.gsGame; st.codes = []; st.team = st.market = "all"; st.more = false; o.changed?.(st.game, st.codes); open(); } }
@@ -216,6 +295,12 @@ const ScriptPage = (() => {
       else if (d.gsDrop) toggle(d.gsDrop);
       else if ("gsClear" in d) { st.codes = []; changed(); }
       else if ("gsMore" in d) { st.more = true; paint(); }
+      else if ("gsCopy" in d || "gsShare" in d) {
+        const w = work(); if (!w.all) return;
+        const text = summary(w), done = t => { const n = el.querySelector("[data-gs-copied]"); if (n) n.textContent = t; };
+        if ("gsShare" in d) navigator.share({ text }).catch(() => {});
+        else (navigator.clipboard?.writeText(text) || Promise.reject()).then(() => done("Copied."), () => done("Copying isn't allowed here. Share the page's address instead."));
+      }
     });
     el.addEventListener("change", e => { const k = e.target.dataset?.gsSet; if (k) { st[k] = e.target.value; st.more = false; paint(); } });
     el.addEventListener("input", e => { if (e.target.id !== "gsPrice") return; st.price = e.target.value; const w = work(); if (w.all) el.querySelector("#gsVerdict").innerHTML = verdict(w.all.p); });
