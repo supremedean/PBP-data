@@ -12,8 +12,8 @@ for (const [width, dark] of [[1440, false], [390, false], [390, true], [320, fal
   await page.route(/espn\.com|open-meteo|workers\.dev/, r => r.abort());
   await page.goto("about:blank"); await page.goto(url + (league === "nba" ? "#sim/nba/script" : "#sim/script"));
   if (dark) await page.evaluate(() => document.documentElement.classList.add("afterDark"));
-  await page.waitForSelector("[data-script] :is(.gsMoves, [role=status])", { timeout: 60000 });
-  await page.waitForFunction(() => !document.querySelector("[data-gs-run] progress"), null, { timeout: 90000 });
+  // "Loading" and "Playing" are notes too, so wait until neither is showing. Over a network the loading takes a while.
+  await page.waitForFunction(() => document.querySelector("[data-script]")?.children.length && !document.querySelector("[data-script] .gsBusy"), null, { timeout: 120000 });
   if (!await page.$(".gsMoves")) { console.log(`${league} ${width}: nothing to play, skipped`); await page.close(); continue; }
   const tag = `${league} at ${width}${dark ? " dark" : ""}`, text = sel => page.$eval(sel, n => n.innerText);
   // The tab is in the row, and the page opened on a game without picks.
