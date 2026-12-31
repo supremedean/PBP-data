@@ -8,6 +8,7 @@ a missing player does to his teammates stays in each simulator's own tested mode
 |---|---|
 | `news/providers/espn.js` | Reads ESPN's answers into items and player states. Another provider is another file with the same exports |
 | `news/providers/nba-report.mjs` | Reads the NBA's official injury report and sets it beside ESPN's list |
+| `news/providers/nfl-report.mjs` | Reads the clubs' practice and game report from NFL.com's injuries page |
 | `news/model.js` | Provider-free rules: sort into kinds, judge confidence, remove duplicates, rank, compare states. Runs in Node and in the browser as `globalThis.NewsModel` |
 | `news/collect.mjs` | Fetches every league, saves `data/news/`, and starts a simulator when a change matters |
 | `news/changes.py` | What the simulators read: changes as of a moment |
@@ -42,7 +43,7 @@ No AI is used. ESPN's lists are structured, and rules sort the headlines. `ai` i
 - `status` is ESPN's word. `level` is ours: `questionable`, `doubtful`, `out` or `reserve` (`Day-To-Day` and `Questionable` are `questionable`; `Injured Reserve` is `reserve`; `Suspension` is `out`). Nobody with `Active` or `Probable` is listed.
 - `at` is the source's time, `seen` when we first read this status, `by` the reporter or outlet named (or "ESPN's injury list"), `back` the expected return date.
 - `note` (NBA only, when ESPN's comment names a game): `{to, day, from, seen}`. ESPN's status can stay at Out while the comment has the team's report for tonight. `to` is the level it gives for the game on `day` (Eastern), `from` what we took him for before. When the NBA's report has someone out whom ESPN lists as out too, the note is the report's, with `by` and `url`. It isn't in `changes` or the log, but it starts reruns like one (`noted` in `news/changes.py`).
-- `club` is the club's own report, NFL only (nflverse). `conflict` is true when it names a level and ESPN's differs. Neither is dropped.
+- `club` is the club's own report, NFL only: NFL.com's injuries page, or nflverse's file when that page can't be read or is a week behind. `conflict` is true when it names a level and ESPN's differs. Neither is dropped.
 
 **Change**: `{id, seen, at, player, name, team, pos, from, to, status, injury, by, url, confirmed: bool}`. `from` and `to` are levels, with `active` for not listed. In a projection's `why`, a healthy quarterback who gets or loses the job goes between `starting` and `backup` instead.
 Changes come only from structured lists. **A headline, a report or a rumor never makes one.**
@@ -119,6 +120,6 @@ On the minute-level prices of 2026-12-26 (29 games) this hid one game, Thunder a
 
 While a job waits between reads it looks at the injury list of each league with an NFL or NBA game in the next day, once a minute. When a status or a note about a game changed, or the NBA has a new official report, the full read comes at once instead of up to 10 minutes later, though never twice within a minute for ESPN's lists. The report is asked for every 3 seconds from 3 to 30 seconds after each quarter hour, then once a minute until it is there. When this folder's code changes on main, the job hands over to a fresh one after its next push.
 
-The news is read round the clock: every 10 minutes, or 5 in the 90 minutes before an NFL or NBA game. A job stays 320 minutes and then starts the one that follows it. If that start fails, `sim/watch.py` starts one after a quiet hour.
+The news is read round the clock: every 10 minutes, or 5 in the 90 minutes before an NFL or NBA game. A job stays 320 minutes and then starts the one that follows it. If that start fails, `sim/watch.py` starts one after a quiet hour. When nothing could be published three times in a row, or one league's read broke three times in a row, the job ends red, which `sim/watch.py` reports, and a fresh one tries again.
 
 A projection's `why` names the level each simulator file used (`out`, `doubtful`, `questionable`, `active`), so a doubtful player is never called out.

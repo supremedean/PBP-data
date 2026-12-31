@@ -1,7 +1,7 @@
 // Collects news and player availability for every league on the site. news/CONTRACT.md describes the files.
 //   node news/collect.mjs                         one read into data/news
 //   node news/collect.mjs --minutes 290 --publish stays that long, pushes, and starts the job that follows it, in Actions only
-//   --out DIR writes somewhere else. ESPN_API, CLUB_URL, REPORT_URL, PBP_DATA and NOW are for tests.
+//   --out DIR writes somewhere else. ESPN_API, CLUB_URL, INJURY_URL, REPORT_URL, PBP_DATA and NOW are for tests.
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -10,12 +10,14 @@ import "./model.js";
 import "./providers/espn.js";
 import * as Clock from "./clock.mjs";
 import * as Report from "./providers/nba-report.mjs";
+import * as NflReport from "./providers/nfl-report.mjs";
 const M = globalThis.NewsModel, E = globalThis.NewsEspn;
 
 export const LIVE = true;   // false stops publishing. The repository variable NEWS_LIVE "false" does the same without a code change.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = process.env.ESPN_API || "https://site.api.espn.com/apis/site/v2/sports/";
 const CLUB = process.env.CLUB_URL || "https://github.com/nflverse/nflverse-data/releases/download/injuries/injuries_{}.csv";
+const INJURY_PAGE = process.env.INJURY_URL || NflReport.HOME;
 const DATA = process.env.PBP_DATA || path.join(ROOT, "data");
 const REPORT = process.env.REPORT_URL || Report.HOME;
 const HOUR = 36e5, DAY = 864e5, MIN = 6e4, TOO_BIG = 290_000;
@@ -100,14 +102,21 @@ function csv(text) {
   return rows.filter(r => r.length === head.length).map(r => Object.fromEntries(head.map((h, i) => [h, r[i]])));
 }
 
-// The clubs' own report for the latest week: {name|team: {status, practice}}.
+// The clubs' own report for the latest week in nflverse's file: {week, players: {name|team: {status, practice}}}.
 export function clubReport(text) {
   const rows = csv(text);
   if (!rows.length || !("report_status" in rows[0])) throw Error("not the injury report");
   const week = Math.max(...rows.map(r => Number(r.week)).filter(Number.isFinite)), out = {};
   const value = v => v && v !== "NA" ? v : null;
   for (const r of rows) if (Number(r.week) === week) out[plain(r.full_name) + "|" + (CLUB_ABBR[r.team] || r.team)] = { status: value(r.report_status), practice: value(r.practice_status) };
-  return out;
+  return { week, players: out };
+}
+
+// NFL.com has the day's practice report hours before nflverse's file. The later week wins, and NFL.com when both have the same one; players only the file has stay.
+export function clubPage(read, file) {
+  if (file && file.week > read.week) return file.players;
+  const mine = Object.fromEntries(read.rows.map(r => [plain(r.name) + "|" + r.team, { status: r.status, practice: r.practice }]));
+  return file?.week === read.week ? { ...file.players, ...mine } : mine;
 }
 
 // On reserve and out both mean he does not play, so they don't disagree.
@@ -232,7 +241,16 @@ export async function league(lg, old, sched, now, count, report = null, last = {
   let club = null;
   if (lg === "nfl" && Object.keys(players).length) {
     const d = new Date(now), season = d.getUTCMonth() >= 5 ? d.getUTCFullYear() : d.getUTCFullYear() - 1;
-    try { club = clubReport(await get(CLUB.replace("{}", season), count, "text")); } catch (err) { console.log(`nfl club report skipped: ${err.message}`); }
+    let file = null;
+    try { file = clubReport(await get(CLUB.replace("{}", season), count, "text")); club = file.players; } catch (err) { console.log(`nfl club report skipped: ${err.message}`); }
+    try {
+      const page = NflReport.parse(await get(INJURY_PAGE, count, "text"));
+      if (page.season === season && page.rows.length) { club = clubPage(page, file); last.page = now; }
+    } catch (err) {
+      console.log(`NFL.com's report skipped: ${err.message}`);
+      // A page that fails now and then must not bring yesterday's practice back, so what we had stays for a while.
+      if (now - last.page < 6 * HOUR) club = null;
+    }
     players = { ...players };
     addClub(players, old?.players || {}, club, now);
   }
@@ -273,7 +291,7 @@ const writeReport = r => `{"schema":1,"at":${row(r.at)},"url":${row(r.url)},"wai
 const substance = doc => doc && row({ ...doc, updated: 0, sources: Object.fromEntries(Object.entries(doc.sources).map(([k, s]) => [k, { ...s, at: !!s.at, tried: 0 }])), items: doc.items, players: doc.players });
 
 export async function read(out, now = clock(), last = {}) {
-  const began = Date.now(), count = { requests: 0, failed: 0, bytes: 0, slowest_ms: 0 }, sched = schedule(), changed = [], urgent = [];
+  const began = Date.now(), count = { requests: 0, failed: 0, bytes: 0, slowest_ms: 0 }, sched = schedule(), changed = [], urgent = [], crashed = [];
   await Promise.all(Object.keys(LEAGUES).map(async lg => {
     const file = path.join(out, lg + ".json"), old = readJson(file, null), saved = path.join(out, "nba-report.json");
     try {
@@ -292,13 +310,14 @@ export async function read(out, now = clock(), last = {}) {
       console.log(`${lg}: ${doc.items.length} items, ${Object.keys(doc.players).length} listed players, ${changes.length} changes${Object.entries(doc.sources).filter(([, s]) => !s.ok).map(([k, s]) => `, ${k} failed (${s.error})`).join("")}`);
     } catch (err) {
       // One league never stops another.
+      crashed.push(lg);
       console.log(`${lg} skipped: ${err.stack || err.message}`);
     }
   }));
   const ms = Date.now() - began;
   usage(out, now, { reads: 1, requests: count.requests, failed: count.failed, bytes: count.bytes, ms, slowest_ms: count.slowest_ms });
   console.log(`read: ${count.requests} requests, ${count.failed} failed, ${Math.round(count.bytes / 1024)} KB, ${ms} ms`);
-  return { changes: changed, urgent, count: { ...count, ms }, sched };
+  return { changes: changed, urgent, crashed, count: { ...count, ms }, sched };
 }
 
 export function pressing(lg, players, games, now) {
@@ -323,6 +342,8 @@ export function nap(sched, now) {
   const starts = ["nfl", "nba"].flatMap(lg => coming(sched[lg].games, now).map(g => Date.parse(g.startUtc) - now));
   return Math.min(Infinity, ...starts) <= 90 * MIN ? 5 * MIN : 10 * MIN;
 }
+// Whether the same thing went wrong three times in a row. Once can be the network; then the job would stay green for hours while nothing is published.
+export const stuck = (held, name, failed) => (held[name] = failed ? (held[name] || 0) + 1 : 0) >= 3;
 export const due = (urgent, last, now) => urgent.length > 0 || !last || now - Date.parse(last) >= 28 * MIN;
 
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 120000, ...opts });
@@ -449,7 +470,8 @@ async function main(argv) {
   }
   const end = Date.now() + minutes * MIN;
   const last = {};
-  let pending = [], urgent = [], lines = 0;
+  let pending = [], urgent = [], lines = 0, wrong = null;
+  const held = {};
   const code = () => { try { return git("rev-parse", "HEAD:news"); } catch { return ""; } }, began = publishing ? code() : "";
   // The fresh job waits in the queue until this one has ended.
   const handOver = why => {
@@ -460,11 +482,25 @@ async function main(argv) {
     const now = clock(), r = await read(out, now, last);
     pending.push(...r.changes);
     urgent.push(...r.urgent);
+    for (const lg of Object.keys(LEAGUES)) if (stuck(held, lg, r.crashed.includes(lg))) wrong = `${lg} could not be read three times in a row`;
     if (publishing && due(urgent, readJson(path.join(out, "usage.json"), {}).committed, now)) {
       try {
         await publish(pending, now);
         pending = []; urgent = []; lines = 0;
-      } catch (err) { console.log(err.message); if (!minutes) throw err; }
+        stuck(held, "publish", false);
+      } catch (err) {
+        console.log(err.message);
+        if (!minutes) throw err;
+        if (stuck(held, "publish", true)) wrong = "nothing could be published three times in a row";
+      }
+    }
+    // A red run is what sim/watch.py reports. A fresh job tries again meanwhile.
+    if (publishing && minutes && wrong) {
+      if (lines || pending.length) try { await publish(pending, now); } catch (err) { console.log(err.message); }
+      console.log(`::error::${wrong}`);
+      handOver(wrong);
+      process.exitCode = 1;
+      return;
     }
     // Publishing brings in the newest main. When this code changed there, a fresh job takes over with everything saved.
     if (publishing && minutes && !pending.length && !lines && code() !== began && handOver("the code changed")) return;

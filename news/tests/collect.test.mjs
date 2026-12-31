@@ -6,7 +6,7 @@ import path from "node:path";
 import http from "node:http";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { addNotes, due, listed, nap, pause, pressing, stillThere, untilReport, watched, write } from "../collect.mjs";
+import { addNotes, due, listed, nap, pause, pressing, stillThere, stuck, untilReport, watched, write } from "../collect.mjs";
 import { boards, compare } from "../clock.mjs";
 import { pdf } from "./report-pdf.mjs";
 
@@ -20,13 +20,14 @@ async function site() {
     const url = req.url.split("?")[0], nfl = url.startsWith("/football/nfl/"), kind = url.split("/").at(-1);
     let body = answer[url];
     if (body === undefined && url.startsWith("/report/")) body = 403;
+    if (body === undefined && url === "/nflcom") body = "";
     if (body === undefined) body = url === "/club" ? file("club.csv") : kind === "news" ? nfl ? file("news.json") : '{"articles":[]}' : kind === "injuries" ? nfl ? file("injuries.json") : '{"injuries":[]}' : nfl ? file("transactions.json") : '{"transactions":[]}';
     if (typeof body === "number") { res.statusCode = body; return res.end("no"); }
     res.end(body);
   });
   await new Promise(r => server.listen(0, r));
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "news-")), base = `http://127.0.0.1:${server.address().port}/`;
-  const run = (now, args = ["--out", out], env = {}) => new Promise(done => execFile(process.execPath, [COLLECT, ...args], { env: { ...process.env, GITHUB_ACTIONS: "", ESPN_API: base, CLUB_URL: base + "club", REPORT_URL: base + "report/", PBP_DATA: path.join(here, "fixtures/data"), NOW: String(now), ...env } }, (err, stdout, stderr) => done({ code: err?.code || 0, stdout, stderr })));
+  const run = (now, args = ["--out", out], env = {}) => new Promise(done => execFile(process.execPath, [COLLECT, ...args], { env: { ...process.env, GITHUB_ACTIONS: "", ESPN_API: base, CLUB_URL: base + "club", INJURY_URL: base + "nflcom", REPORT_URL: base + "report/", PBP_DATA: path.join(here, "fixtures/data"), NOW: String(now), ...env } }, (err, stdout, stderr) => done({ code: err?.code || 0, stdout, stderr })));
   const doc = lg => JSON.parse(fs.readFileSync(path.join(out, lg + ".json"), "utf8"));
   const close = () => { server.close(); fs.rmSync(out, { recursive: true, force: true }); };
   return { answer, out, run, doc, close };
@@ -61,6 +62,20 @@ test("first read, then a change, the club's report and no comment text", async (
     assert.equal(log.length, 1);
     const everything = fs.readdirSync(s.out, { recursive: true }).filter(f => f.includes(".")).map(f => fs.readFileSync(path.join(s.out, f), "utf8")).join("");
     assert.ok(!/elephant|Zebra/.test(everything));
+  } finally { s.close(); }
+});
+
+test("NFL.com's report comes before nflverse's file, and a changed page falls back to it", async () => {
+  const s = await site();
+  try {
+    s.answer["/nflcom"] = file("nfl-injuries.html");
+    await s.run(NOW);
+    const club = () => { const { status, practice } = s.doc("nfl").players[101].club; return [status, practice]; };
+    assert.deepEqual(club(), ["Doubtful", "Did Not Participate In Practice"]);
+    assert.equal(s.doc("nfl").players[101].status, "Questionable");
+    s.answer["/nflcom"] = "<html>new layout</html>";
+    assert.match((await s.run(NOW + 10 * MIN)).stdout, /NFL.com's report skipped/);
+    assert.deepEqual(club(), ["Out", "Limited Participation in Practice"]);
   } finally { s.close(); }
 });
 
@@ -175,6 +190,12 @@ test("publishing is refused outside Actions", async () => {
     assert.notEqual(r.code, 0);
     assert.match(r.stderr, /only in GitHub Actions/);
   } finally { s.close(); }
+});
+
+test("three failures in a row are a fault, one or two are not", () => {
+  const held = {};
+  assert.deepEqual([true, true, false, true, true, true].map(f => stuck(held, "publish", f)), [false, false, false, false, false, true]);
+  assert.equal(stuck(held, "nfl", true), false);
 });
 
 test("when to commit, how long to sleep, and the size of a file", () => {
