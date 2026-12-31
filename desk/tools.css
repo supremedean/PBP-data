@@ -24,3 +24,36 @@ textarea{font:inherit;color:inherit;width:100%;padding:var(--s2) var(--s3);borde
 .say b{font-weight:800}
 .swaps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .swaps li{display:flex;align-items:center;gap:var(--s3);padding:var(--s2) 0;border-top:1px solid var(--line);font-size:var(--t3)}
+/* The slip as a ticket stub: legs and their history on the ticket, the price, stake and payout on a tear-off end. */
+.stub{--live:var(--clock-ink,var(--clock,var(--accent)));display:grid;grid-template-columns:minmax(0,1fr) 300px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);position:relative;min-width:0}
+.stubMain{padding:var(--s4);display:flex;flex-direction:column;gap:var(--s3);min-width:0}
+.stubTear{position:relative;padding:var(--s4);display:flex;flex-direction:column;gap:var(--s3);border-left:2px dashed var(--rule);background:var(--surface-2);border-radius:0 15px 15px 0;min-width:0}
+.stubTear::before,.stubTear::after{content:"";position:absolute;left:-12px;width:22px;height:22px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}
+.stubTear::before{top:-12px;clip-path:inset(50% 0 0 0)}
+.stubTear::after{bottom:-12px;clip-path:inset(0 0 50% 0)}
+.stubHead{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s2) var(--s3);border-bottom:1px solid var(--line);padding-bottom:var(--s3)}
+.stubHead b{font-family:var(--disp,var(--font));font-size:20px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.stubHead span{color:var(--muted);font-size:var(--t2);flex:1 1 auto}
+.stub .leg{padding-left:var(--s3);border-left:3px solid var(--line);border-top:0;position:relative}
+.stub .leg+.leg{margin-top:var(--s2);padding-top:var(--s3)}
+.stub .leg:first-child{padding-top:var(--s3)}
+.stub .leg.tied{border-left-color:var(--accent)}
+.tieTag{align-self:flex-start}
+.stub .together{background:transparent;padding:0;border-top:1px solid var(--line);padding-top:var(--s3);border-radius:0}
+.stubTear .together{border-top:0;padding-top:0}
+.pastBars{display:flex;align-items:flex-end;gap:1px;height:44px}
+.pastBars i{flex:1 1 0;min-width:1px;background:var(--rule);border-radius:1px}
+.pastBars i.all{background:var(--live)}
+.stubLab{font-size:var(--t1);font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.stubBig{font-family:var(--disp,var(--font));font-weight:900;font-size:64px;line-height:.9;color:var(--live)}
+.stubNums{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px var(--s3);font-size:var(--t2);border-top:1px solid var(--line);padding-top:var(--s3)}
+.stubNums dt{color:var(--muted)}.stubNums dd{margin:0;font-weight:700;text-align:right}
+.stubStake{flex:0 0 110px}
+.stubPays{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:var(--s3)}
+.stubPays b{font-family:var(--disp,var(--font));font-size:32px;font-weight:800}
+@media (max-width:820px){
+  .stub{grid-template-columns:minmax(0,1fr)}
+  .stubTear{border-left:0;border-top:2px dashed var(--rule);border-radius:0 0 15px 15px}
+  .stubTear::before{top:-12px;clip-path:inset(0 0 0 50%)}
+  .stubTear::after{left:auto;right:-12px;top:-12px;bottom:auto;clip-path:inset(0 50% 0 0)}
+}

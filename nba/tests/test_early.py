@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import pytest
 
-from nba import early, feed, players, sample
+from nba import early, export, features, feed, live, players, sample
 from nba.engine import B
 from nba.project import simulate
 
@@ -56,3 +56,30 @@ def test_reported(tmp_path):
     assert ask("SA") and ask("CHA") and not ask("NO")          # CHA has reported that everyone is fine
     assert not ask("SA", tip + timedelta(days=1)) and not ask("SA", now=at + timedelta(hours=4))
     assert not feed.reported("SA", tip, at, tmp_path / "none.json")
+
+
+def test_live_runs_use_it_only_before_the_report(monkeypatch):
+    monkeypatch.setattr(early, "chances", lambda *a: "early")
+    facts = {1: {"chance": 1.}}
+    assert live.expected(None, 9, facts, False, False, 30, 2) == "early"
+    assert live.expected(None, 9, facts, True, False, 30, 2) is facts and live.expected(None, 9, facts, False, False, 30, features.PLAYOFFS) is facts
+    named = {1: {"chance": 1., "first": 1.}}
+    assert live.expected(None, 9, named, False, False, 30, 2) is named
+
+
+def test_a_game_file_before_the_report():
+    """The men nobody expects play in the replay and in a visitor's own game, and nobody else sees a lower chance."""
+    (game, sides, context), facts, outs, lines, extras = sample.games()[1]
+    sides = [(t, rows, [f | {"chance": f["chance"] * .93, "sure": f["chance"], "others": 11.2} for f in feats]) for t, rows, feats in sides]
+    main, _, plays, _ = export.build((game, sides, context), p=players.params(), facts=facts, outs=outs, lines=lines, at="2027-01-09T12:00:00Z", sims=1500, seed=7, trust=export.load_trust(), props_at="2027-01-09T12:00:00Z", **extras)
+    for side, w in zip(main["setup"]["sides"], ("home", "away")):
+        assert side["players"][-1]["name"] == "Reserve" and 6 < side["players"][-1]["minutes"] < 17
+        assert sum(["Reserve", w] == n for n in plays["names"]) == 1
+    assert "Reserve" not in {p["name"] for p in main["players"]}
+    chance = {p["id"]: p["p_play"] for p in main["players"]}
+    assert all(v > .97 for k, v in chance.items() if facts[int(k)]["chance"] == 1 and next(p for p in main["players"] if p["id"] == k)["minutes"]["projected"] > 20)
+    assert all(.5 < v < .7 for k, v in chance.items() if facts[int(k)]["chance"] == .6)
+    names, codes = plays["names"], plays["codes"]
+    from sim.export.replay import ALPHABET
+    for s in plays["sims"]:
+        assert all(names[ALPHABET.index(a)][1] == ("home", "away")[codes[ALPHABET.index(k)][0]] for k, a in zip(s["k"], s["a"]))
