@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-HFrYFBDT0bKHliJAxvytZFZP4b9PDS+wnKB2mI+xybM='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-n7wFekuz99CRUUgPkgb8O5K3BwL2hy6ed8kJ2YcY4JM='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Scores</title>
   <meta name="theme-color" content="#1b3036">
@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="alerts.css?v=a415eb84">
   <link rel="stylesheet" href="news-page.css?v=cccafd33">
   <link rel="stylesheet" href="profile-page.css?v=07f49f1a">
-  <link rel="stylesheet" href="tape.css?v=bd89d0c3">
+  <link rel="stylesheet" href="tape.css?v=2a3f2dee">
 <link rel="preload" href="news/model.js" as="script" fetchpriority="low">
 <link rel="preload" href="news/providers/espn.js" as="script" fetchpriority="low">
 <link rel="preload" href="news-page.js" as="script" fetchpriority="low">
@@ -1902,15 +1902,20 @@ const teamRoot=document.getElementById("teamView");
 let activeTeam=null;
 const teamCache=new Map();
 const teamTheme=document.getElementById("themeSwitch");
+// The Tape look is dark unless the reader picks light, and keeps its own choice (pbp-tape-mode) apart from the earlier look's.
 function applyTheme(dark){
- document.documentElement.classList.toggle("afterDark",dark||TAPE);
+ const root=document.documentElement;
+ root.classList.toggle("afterDark",dark);root.classList.toggle("tapeLight",TAPE&&!dark);
  teamTheme.setAttribute("aria-checked",String(dark));
+ // Player Lab and Bet desk are frames on this site, so they follow the switch.
+ for(const f of document.querySelectorAll(".toolView iframe"))try{f.contentDocument.documentElement.classList.toggle("tapeLight",TAPE&&!dark);}catch{}
 }
-try{applyTheme(localStorage.getItem("pbp-appearance")==="dark");}catch{applyTheme(false);}
+const themeKey=TAPE?"pbp-tape-mode":"pbp-appearance";
+try{applyTheme(TAPE?localStorage.getItem(themeKey)!=="light":localStorage.getItem(themeKey)==="dark");}catch{applyTheme(TAPE);}
 teamTheme.onclick=()=>{
  const dark=!document.documentElement.classList.contains("afterDark");
  applyTheme(dark);
- try{localStorage.setItem("pbp-appearance",dark?"dark":"light");}catch{}
+ try{localStorage.setItem(themeKey,dark?"dark":"light");}catch{}
 };
 function startedGame(g){
  return Date.parse(g.startUtc)<=Date.now() && !/SCHEDULED|POSTPONED|CANCELED|CANCELLED/.test(g.statusName||"");

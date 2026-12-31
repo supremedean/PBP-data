@@ -9,6 +9,15 @@ html.tape:root:root{
  --radius:10px;--shadow:0 14px 34px #000a;
 }
 html.tape:root:root{--up:#3ddc97;--down:#ff6b7a;--up-bg:#12382c;--c1:#9dbdff;--c2:#ffb061;--c3:#c9a4f0;--c4:#3ddc97}
+/* Light mode, the same colors as tape.css. */
+html.tape.tapeLight:root:root{
+ color-scheme:light;
+ --bg:#eef1f8;--surface:#fff;--surface-2:#f2f5fb;--line:#d8deec;--rule:#b4bfd8;--ink:#0b1224;--muted:#525e7c;--accent:#1d4ed8;--action:#0b1224;--on:#fff;--soft:#e3e8f4;
+ --board:#fff;--board-2:#f2f5fb;--board-line:#d8deec;--board-ink:#0b1224;--board-muted:#525e7c;
+ --hit:#0b8a57;--miss:#cf2f45;--warn:#8f4a00;--warn-line:#e08a2c;--warn-bg:#fff1dc;--clock-ink:#8a5a00;--shadow:0 10px 26px #0b122420;
+ --up:#0b8a57;--down:#cf2f45;--up-bg:#dff5ea;--c1:#1d4ed8;--c2:#b45309;--c3:#7c3aed;--c4:#0b8a57;
+ --band:#fff;--card-top:#fff;--tabs:#fffffff5;
+}
 html.tape h1,html.tape h2{font-stretch:100%}
 html.tape h3{font-family:var(--font)}
 html.embedded,html.embedded body{background:transparent}

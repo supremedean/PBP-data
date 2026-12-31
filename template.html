@@ -1901,15 +1901,20 @@ const teamRoot=document.getElementById("teamView");
 let activeTeam=null;
 const teamCache=new Map();
 const teamTheme=document.getElementById("themeSwitch");
+// The Tape look is dark unless the reader picks light, and keeps its own choice (pbp-tape-mode) apart from the earlier look's.
 function applyTheme(dark){
- document.documentElement.classList.toggle("afterDark",dark||TAPE);
+ const root=document.documentElement;
+ root.classList.toggle("afterDark",dark);root.classList.toggle("tapeLight",TAPE&&!dark);
  teamTheme.setAttribute("aria-checked",String(dark));
+ // Player Lab and Bet desk are frames on this site, so they follow the switch.
+ for(const f of document.querySelectorAll(".toolView iframe"))try{f.contentDocument.documentElement.classList.toggle("tapeLight",TAPE&&!dark);}catch{}
 }
-try{applyTheme(localStorage.getItem("pbp-appearance")==="dark");}catch{applyTheme(false);}
+const themeKey=TAPE?"pbp-tape-mode":"pbp-appearance";
+try{applyTheme(TAPE?localStorage.getItem(themeKey)!=="light":localStorage.getItem(themeKey)==="dark");}catch{applyTheme(TAPE);}
 teamTheme.onclick=()=>{
  const dark=!document.documentElement.classList.contains("afterDark");
  applyTheme(dark);
- try{localStorage.setItem("pbp-appearance",dark?"dark":"light");}catch{}
+ try{localStorage.setItem(themeKey,dark?"dark":"light");}catch{}
 };
 function startedGame(g){
  return Date.parse(g.startUtc)<=Date.now() && !/SCHEDULED|POSTPONED|CANCELED|CANCELLED/.test(g.statusName||"");

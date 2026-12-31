@@ -3,13 +3,15 @@
    and yellow for the clock and for what is live or selected. */
 @font-face{font-family:"Big Shoulders Display";src:url(fonts/big-shoulders-display.woff2) format("woff2");font-weight:500 900;font-display:swap}
 @font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans.woff2) format("woff2");font-weight:400 700;font-stretch:75% 100%;font-display:swap}
-html.tape,html.tape.afterDark{
+html.tape,html.tape.afterDark,
+html.tape.tapeLight :is(body>header,#night,.pvHero,.profileHead,#phoneGame,#tapeBox){
  color-scheme:dark;
  --bg:#070c1a;--surface:#0f172b;--surface-2:#162038;--line:#263353;--rule:#3a4a72;--ink:#f1f4ff;--muted:#93a0c2;--accent:#9dbdff;--action:#f1f4ff;--on:#070c1a;--soft:#1c2947;
  --board:#0b1224;--board-2:#162038;--board-line:#263353;--board-ink:#f1f4ff;--board-muted:#93a0c2;
  --now:#ffd23f;--now-ink:#070c1a;--hit:#3ddc97;--miss:#ff6b7a;--warn:#ffb061;--warn-line:#ff9f43;--warn-bg:#33240f;
  --font:"Instrument Sans",system-ui,sans-serif;--disp:"Big Shoulders Display","Instrument Sans",sans-serif;--clock:#ffd23f;
  --radius:10px;--shadow:0 14px 34px #000a;
+ --band:#0b1224;--card-top:#131d36;--bar:#070c1af5;--tabs:#070c1af2;--clock-ink:#ffd23f;
 }
 
 /* Type: a tall display face for headings, scores and clock times. */
@@ -22,18 +24,18 @@ html.tape :focus-visible{outline:2px solid var(--clock);outline-offset:2px}
 
 /* Header */
 /* No blur here: a filter on the header would pin the phone tab bar to it instead of the bottom of the screen. */
-html.tape body>header{background:#070c1af5}
+html.tape body>header{background:var(--bar)}
 html.tape #btnGoHome{font:900 25px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase}
 html.tape #btnGoHome svg{width:28px;height:28px}
-html.tape #phoneTabs{background:#070c1af2}
+html.tape #phoneTabs{background:var(--tabs)}
 html.tape #phoneTabs button{font-weight:600}
-html.tape #phoneTabs [aria-current]{color:var(--clock);box-shadow:inset 0 3px 0 var(--clock)}
-html.tape .subbar{background:#0b1224}
-html.tape :is(#nightLeagues,#phoneSections) :is([aria-pressed=true],[aria-selected=true]){color:var(--clock);box-shadow:inset 0 -3px 0 var(--clock)}
+html.tape #phoneTabs [aria-current]{color:var(--clock-ink);box-shadow:inset 0 3px 0 var(--clock)}
+html.tape .subbar{background:var(--band)}
+html.tape :is(#nightLeagues,#phoneSections) :is([aria-pressed=true],[aria-selected=true]){color:var(--clock-ink);box-shadow:inset 0 -3px 0 var(--clock)}
 html.tape #researchBar button[aria-pressed=true]{background:var(--clock);color:#070c1a}
 
 /* Panels and controls */
-html.tape :is(.panel,#headerMenuPanel){border-radius:14px;background:linear-gradient(180deg,#131d36,var(--surface))}
+html.tape :is(.panel,#headerMenuPanel){border-radius:14px;background:linear-gradient(180deg,var(--card-top),var(--surface))}
 html.tape .seg{border-radius:999px;overflow:hidden}
 html.tape .seg button[aria-pressed=true]{background:var(--clock);color:#070c1a}
 html.tape .tag{border-radius:999px}
@@ -46,14 +48,14 @@ html.tape #night h1{font-size:clamp(40px,6vw,76px);font-weight:900;line-height:.
 html.tape #nightClock h2{font:800 17px/1 var(--disp);letter-spacing:.08em;color:var(--board-muted)}
 html.tape .slGame{border-top-color:#ffffff1c;transition:background .15s}
 html.tape .slGame:hover{background:#ffffff0c}
-html.tape .slTime b{font:800 30px/.95 var(--disp);color:var(--clock);letter-spacing:.02em}
+html.tape .slTime b{font:800 30px/.95 var(--disp);color:var(--clock-ink);letter-spacing:.02em}
 html.tape :is(.slTeam,.tileTeam) i{width:6px;height:20px;border-radius:3px;box-shadow:0 0 10px 0 currentColor,0 0 0 1px #ffffff40}
 html.tape :is(.slTeam,.tileTeam) strong{font:800 25px/1 var(--disp)}
-html.tape .slInfo b.live{color:var(--clock)}
-html.tape #phoneScore small.live{color:var(--clock)}
+html.tape .slInfo b.live{color:var(--now-ink)}
+html.tape #phoneScore small.live{color:var(--now-ink)}
 
 /* Game page: the score band, lit by each team's color */
-html.tape #phoneGame{background:#0b1224;border-bottom:1px solid var(--line)}
+html.tape #phoneGame{background:var(--band);border-bottom:1px solid var(--line)}
 html.tape #phoneScore{position:relative}
 html.tape .gbTeam{position:relative;flex:1;padding:4px 0}
 html.tape .gbTeam::before{content:"";position:absolute;z-index:-1;top:-4px;bottom:-6px;left:-40vw;right:-30%;background:linear-gradient(90deg,color-mix(in srgb,var(--club) 78%,#4a67b8) 0,transparent 100%);opacity:.5;pointer-events:none}
@@ -67,7 +69,7 @@ html.tape .gbTeam.lost :is(strong,abbr,.gbName>span){color:#ffffff8c}
 html.tape #phoneScore>small{font:800 15px/1.2 var(--disp);letter-spacing:.1em;text-transform:uppercase;color:#fff}
 
 /* Play list: the real time is the lead */
-html.tape .pTime{font:800 25px/1.15 var(--disp);letter-spacing:.03em;color:var(--clock);cursor:pointer}
+html.tape .pTime{font:800 25px/1.15 var(--disp);letter-spacing:.03em;color:var(--clock-ink);cursor:pointer}
 html.tape .pTime small{font-family:var(--font);letter-spacing:0}
 html.tape .logPlay.odd .pTime{font-size:22px}
 html.tape .logPlay.scored{background:linear-gradient(90deg,#ffd23f14,transparent 60%)}
@@ -81,7 +83,7 @@ html.tape #tapeBox{grid-column:1/-1;min-width:0;padding:16px;border:1px solid va
 html.tape #tapeBox[hidden]{display:none}
 html.tape body:not([data-game-tab=plays]) #tapeBox{display:none}
 html.tape .tpHead{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 20px}
-html.tape .tpHead h2{font-size:34px;line-height:1;color:var(--clock)}
+html.tape .tpHead h2{font-size:34px;line-height:1;color:var(--clock-ink)}
 html.tape .tpHead p{margin-top:4px;max-width:70ch;font-size:14px;color:var(--muted)}
 html.tape .tpZoom{display:flex;flex-wrap:wrap;gap:4px}
 html.tape .tpZoom button{min-height:36px;padding:0 13px;border:1px solid var(--line);border-radius:999px;font-size:14px;font-weight:600;color:var(--muted)}
@@ -104,9 +106,9 @@ html.tape .tpAxis{position:absolute;left:0;right:0;bottom:0;height:30px}
 html.tape .tpAxis span{position:absolute;top:8px;transform:translateX(-50%);font-size:12px;font-weight:600;color:var(--muted)}
 html.tape .tpAxis span::before{content:"";position:absolute;left:50%;top:-8px;height:6px;border-left:1px solid var(--muted)}
 html.tape .tpPlayhead{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--clock);box-shadow:0 0 14px var(--clock);pointer-events:none;transition:left .08s linear}
-html.tape .tpPlayhead::before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top-color:var(--clock)}
+html.tape .tpPlayhead::before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top-color:var(--clock-ink)}
 html.tape .tpRead{display:grid;grid-template-columns:auto auto minmax(0,1fr) 150px auto;gap:20px;align-items:center;min-height:92px;margin-top:12px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 30%,var(--bg)),var(--bg) 60%)}
-html.tape .tpTime time{display:block;min-width:4.6ch;font:900 56px/.9 var(--disp);letter-spacing:.02em;color:var(--clock)}
+html.tape .tpTime time{display:block;min-width:4.6ch;font:900 56px/.9 var(--disp);letter-spacing:.02em;color:var(--clock-ink)}
 html.tape .tpTime small{font-size:13px;color:var(--muted)}
 html.tape .tpMeta{display:grid;grid-template-columns:auto auto;gap:6px 18px}
 html.tape .tpMeta dt{font-size:12px;color:var(--muted)}
@@ -154,7 +156,7 @@ html.tape #phoneTabs{grid-template-columns:repeat(6,1fr)}
 html.tape #phoneTabs button{font-size:11.5px}
 
 /* The look is a night look, so the light and dark switch is put away while it is on. */
-html.tape #themeSwitch{display:none}
+
 
 /* Simulator: games list */
 html.tape .sim .smLeague button{font-weight:650}
@@ -166,10 +168,10 @@ html.tape .smSlots button[aria-pressed=true] *{color:#070c1a}
 html.tape .smSlots b{font:800 19px/1.1 var(--disp);letter-spacing:.03em;text-transform:uppercase}
 html.tape .sim .smTitle h1{font-size:clamp(38px,5.4vw,64px);font-weight:900;line-height:.95}
 html.tape .smGames{gap:12px;overflow:visible;background:none;border:0}
-html.tape .smGame{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,#131d36,var(--surface));transition:transform .15s,border-color .15s}
+html.tape .smGame{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,var(--card-top),var(--surface));transition:transform .15s,border-color .15s}
 html.tape .smGame:hover{transform:translateY(-2px);border-color:var(--rule)}
 html.tape .smGame:focus-visible{border-color:var(--clock)}
-html.tape .smWhen span:last-child{font:800 16px/1.4 var(--disp);letter-spacing:.04em;color:var(--clock)}
+html.tape .smWhen span:last-child{font:800 16px/1.4 var(--disp);letter-spacing:.04em;color:var(--clock-ink)}
 html.tape .smGame .smTeam>i{width:6px;height:22px;border-radius:3px;box-shadow:0 0 0 1px #ffffff40}
 html.tape .smGame .smTeam>b{font:800 21px/1.15 var(--disp);letter-spacing:.03em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html.tape .smGame .smTeam>span{font:800 22px/1 var(--disp);color:var(--ink)}
@@ -183,16 +185,16 @@ html.tape .pvHero>*{position:relative}
 html.tape .pvTeams button,html.tape #simView .pvTeams button{border-top-width:6px;font:900 clamp(28px,4.6vw,54px)/.95 var(--disp);letter-spacing:.02em;text-transform:uppercase}
 html.tape .pvTeams button small{font:500 14px/1.6 var(--font);letter-spacing:0;text-transform:none}
 html.tape .pvTeams>span{font:800 18px var(--disp);text-transform:uppercase}
-html.tape .gameTabs.one{background:#0b1224}
-html.tape .gameTabs [aria-current]{background:none;color:var(--clock);box-shadow:inset 0 -3px 0 var(--clock);border-radius:0}
-html.tape .smCard{border-radius:14px;background:linear-gradient(180deg,#131d36,var(--surface))}
+html.tape .gameTabs.one{background:var(--band)}
+html.tape .gameTabs [aria-current]{background:none;color:var(--clock-ink);box-shadow:inset 0 -3px 0 var(--clock);border-radius:0}
+html.tape .smCard{border-radius:14px;background:linear-gradient(180deg,var(--card-top),var(--surface))}
 html.tape .smTiles>div{border-radius:10px;background:var(--bg)}
 html.tape .smTiles strong{font:900 32px/1.25 var(--disp);letter-spacing:.02em}
 html.tape .smWin{height:26px}html.tape .smWin span{border-radius:6px}
 
 /* Board, Openers, Matchups, Game script, Record */
 html.tape .sim .lrSeg button[aria-pressed=true]{background:var(--clock);color:#070c1a;box-shadow:none}
-html.tape .sim .lrBar :is(.lrDrop.on,.lrDrop[aria-expanded=true],.lrOne.on select){border-color:var(--clock);color:var(--clock);background-color:#ffd23f14}
+html.tape .sim .lrBar :is(.lrDrop.on,.lrDrop[aria-expanded=true],.lrOne.on select){border-color:var(--clock);color:var(--clock-ink);background-color:#ffd23f14}
 html.tape .lrCard{border-radius:14px;overflow:hidden}
 html.tape .sim .lr thead th{font-family:var(--disp);font-size:14px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 @media(max-width:700px){
@@ -210,15 +212,15 @@ html.tape .week-strip [data-today]{border-color:var(--clock)}
 html.tape .week-strip button[aria-pressed=true]{background:var(--clock);border-color:var(--clock)}
 html.tape .week-strip button[aria-pressed=true] *{color:#070c1a}
 html.tape .tiles{gap:12px;overflow:visible;margin:0;background:none;border:0}
-html.tape .tile{border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,#131d36,var(--surface));transition:transform .15s,border-color .15s}
+html.tape .tile{border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,var(--card-top),var(--surface));transition:transform .15s,border-color .15s}
 html.tape .tile:hover{transform:translateY(-2px);border-color:var(--rule)}
 html.tape .tileTop b{font:800 15px/1.3 var(--disp);letter-spacing:.06em;text-transform:uppercase}
-html.tape .tileTop b.live,html.tape .tileTop>span:last-child{color:var(--clock)}
+html.tape .tileTop>span:last-child{color:var(--clock-ink)}html.tape .tileTop b.live{color:var(--now-ink)}
 html.tape .tileTeam{font:800 20px/1.2 var(--disp);letter-spacing:.03em;text-transform:uppercase}
 html.tape .tileTeam small{font-family:var(--font);letter-spacing:0;text-transform:none}
 html.tape .tileTeam strong{font-size:30px;font-weight:900}
 html.tape .tileTeam.lost{font-weight:800;color:#ffffff80}
-html.tape .tileFoot b{color:var(--clock)}
+html.tape .tileFoot b{color:var(--clock-ink)}
 html.tape .viewHead h1,html.tape #searchView>h1{font-size:clamp(38px,5.4vw,64px);font-weight:900;line-height:.95}
 
 /* Team and player pages */
@@ -230,8 +232,8 @@ html.tape .nameLine .nameBadge{width:60px;height:60px;border-radius:14px;font:90
 html.tape :is(.headStats,#clubForm) strong{font:900 30px/1.1 var(--disp);letter-spacing:.02em}
 html.tape .clubRun b{width:26px;height:26px;border-radius:6px;font-family:var(--disp);font-size:15px;font-weight:800}
 html.tape .clubRun .won{background:var(--hit);color:#06281b}html.tape .clubRun .lost{background:var(--miss);color:#3d0912}
-html.tape .pageTabs{background:#0b1224;border-bottom:1px solid var(--line)}
-html.tape .pageTabs [aria-selected=true]{color:var(--clock);box-shadow:inset 0 -3px 0 var(--clock)}
+html.tape .pageTabs{background:var(--band);border-bottom:1px solid var(--line)}
+html.tape .pageTabs [aria-selected=true]{color:var(--clock-ink);box-shadow:inset 0 -3px 0 var(--clock)}
 html.tape .profileActions button{border-radius:999px}
 html.tape #pfLive[aria-pressed=true]{background:var(--clock);color:#070c1a}
 html.tape .leaderRow strong,html.tape .nextUp strong{font-family:var(--disp);font-weight:800;letter-spacing:.02em}
@@ -247,8 +249,8 @@ html.tape #pfNames :is(li:hover,li[aria-selected=true]),html.tape .recent:hover{
 html.tape .sim :is(.smTabs,.smChips,.smSeg) button{border-radius:999px}
 html.tape .sim :is(.smChips,.smSeg) button[aria-pressed=true],html.tape .sim .smTabs:not(.main) button[aria-current]{background:var(--clock);border-color:var(--clock);color:#070c1a}
 html.tape .sim .smTop .smTabs button{border-radius:0}
-html.tape .sim .smTop .smTabs button[aria-current]{color:var(--clock);box-shadow:inset 0 -3px 0 var(--clock)}
-html.tape .smTop{background:#0b1224}
+html.tape .sim .smTop .smTabs button[aria-current]{color:var(--clock-ink);box-shadow:inset 0 -3px 0 var(--clock)}
+html.tape .smTop{background:var(--band)}
 html.tape .sim table thead th{font-family:var(--disp);font-size:14px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 html.tape .smSaved td:nth-child(2){font:800 19px/1.2 var(--disp)}
 html.tape .smAlert{border-radius:10px;border-left:3px solid var(--warn-line)}
@@ -259,3 +261,21 @@ html.tape .sim .gsGames button{border-radius:14px}
 html.tape .gsGames b{font:800 18px/1.15 var(--disp);letter-spacing:.03em}
 html.tape :is(#tennisView,#soccerView,#matchView)>h1{font-size:clamp(38px,5.4vw,64px);font-weight:900;line-height:.95;margin-bottom:10px}
 html.tape #tennisView h2{font-size:26px}
+
+/* Light mode: a light page and light cards. The header, the hero bands, the score band and The Tape itself stay dark, like a scoreboard,
+   so they take the dark colors again (the first rule in this file names them). */
+html.tape.tapeLight{
+ color-scheme:light;
+ --bg:#eef1f8;--surface:#fff;--surface-2:#f2f5fb;--line:#d8deec;--rule:#b4bfd8;--ink:#0b1224;--muted:#525e7c;--accent:#1d4ed8;--action:#0b1224;--on:#fff;--soft:#e3e8f4;
+ --board:#fff;--board-2:#f2f5fb;--board-line:#d8deec;--board-ink:#0b1224;--board-muted:#525e7c;
+ --now:#ffd23f;--now-ink:#070c1a;--hit:#0b8a57;--miss:#cf2f45;--warn:#8f4a00;--warn-line:#e08a2c;--warn-bg:#fff1dc;
+ --clock:#ffd23f;--clock-ink:#8a5a00;--shadow:0 10px 26px #0b122420;
+ --band:#fff;--card-top:#fff;--tabs:#fffffff5;
+}
+html.tape.tapeLight body{background:radial-gradient(1100px 520px at 12% -8%,#c9d6ff88,transparent 70%),radial-gradient(900px 480px at 100% 0,#e7d3ff66,transparent 70%),var(--bg);background-attachment:fixed}
+html.tape.tapeLight :is(body>header,#night,.pvHero,.profileHead,#phoneGame,#tapeBox){color-scheme:dark;color:var(--ink)}
+html.tape.tapeLight .tileTeam.lost{color:var(--muted)}
+html.tape.tapeLight :is(.panel,.smCard,.tile,.smGame){box-shadow:0 1px 2px #0b122412}
+html.tape.tapeLight #phoneTabs{border-top:1px solid var(--line)}
+html.tape.tapeLight .clubRun .won{color:#fff}html.tape.tapeLight .profileHead .clubRun .won{color:#06281b}
+html.tape.tapeLight body>header{background:#070c1a}
