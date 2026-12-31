@@ -39,7 +39,7 @@ Dean asked on 31 December to track every bet we'd flag against the closing line.
 - `value` decides, as in the rules above, and it is looked at once: when its range is above zero at the first save with 1,000 closed bets from 100 games, flagged bets beat the close. Anything else is no. That answer is written into `log.json` as `judged` (`look` in `record.json`) and never worked out again, whatever settles or is corrected later.
 - What it is up against: replayed on the prices saved from 26 to 30 December 2026, the same rule gave -2.2% on 1,340 NBA bets (32 games) and -3.0% on 278 NFL bets (11 games). Any prop at the best US price gave -4.5%. Those games chose nothing here, but they don't count.
 - Left out because nothing says what they were worth at the close: touchdowns, first baskets and double-doubles (mostly sold on one side), and spreads, totals and winners, none of which had reached 6 points by 31 December.
-- `split_up` shows it by size of edge (6 to 10, 10 to 15, 15 or more) and by day. Those are for looking and settle nothing.
+- `split_up` shows it by size of edge (6 to 10, 10 to 15, 15 or more), by day, and by whether the player's projection still waited on news when it was flagged (`waiting` and `settled`; NBA picks saved since 31 December, 20:10 UTC, say so, and bets without it are in neither). Those are for looking and settle nothing.
 
 ## Changes to our numbers
 
@@ -49,7 +49,7 @@ Dean asked on 31 December to track every bet we'd flag against the closing line.
 
 `group`, `rules`, `league`, `season`, `game`, `espn`, `kickoff`, `player`, `name`, `team`, `stat`, `side`, `line`, `book`, `price`, `at` (when the price was read), `chance` (ours, pushes left out),
 `fair` (that book's, its cut removed), `gain` (expected profit per unit), `edge`, `corrected`, `corrected_edge`, `model`, `code`, `close` (null, or what `oddsdb/closing.py` says at the newest
-look in the last 45 minutes; it counts when `ok` is true), `result` (his number, or "void" when he didn't play), `units`, in D `listed` (its rank, when the simulator ran, when the list was saved and the price shown on it), in H `as_of` (when the simulator ran), and in B `news` with who was out, when ESPN dated it, when we read it and when the simulator ran.
+look in the last 45 minutes; it counts when `ok` is true), `result` (his number, or "void" when he didn't play), `units`, in D `listed` (its rank, when the simulator ran, when the list was saved and the price shown on it), in H `as_of` (when the simulator ran) and `waiting` (the news it waited on: `report`, `own` or `teammate`; empty when nothing, null when the picks don't say), and in B `news` with who was out, when ESPN dated it, when we read it and when the simulator ran.
 
 `news` at the end of the file has every piece of news that was acted on: the prices seen and the bets made, which can be none. `late: true` means the first prices after the run came more than an hour later, so it doesn't count.
 
