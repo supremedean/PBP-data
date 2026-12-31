@@ -19,7 +19,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 DATA_DIR = "data"
-# schedule.js changes on every run. core.js holds rosters and featured games.
+# schedule.js changes on every run. core.js holds rosters and featured games, and schools.js the college players' teams,
+# which the page reads only when it needs them.
 # Finished box scores live in data/history/<month>.json, written by update_history.mjs.
 SCHEDULE_FILE = os.path.join(DATA_DIR, "schedule.js")
 CORE_FILE = os.path.join(DATA_DIR, "core.js")

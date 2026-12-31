@@ -1158,8 +1158,31 @@ let pfActive = null;
 function pfSchedule(lg) {
   return Object.values(EMBEDDED_DATA[pfSports[lg][0]] || {}).flat();
 }
+// College players' schools are a large file that most visits never need, so it is read the first time something asks.
+// Until it arrives the college lists are empty, and whatever is on screen is drawn again when it does. var, as above.
+var schoolsAsked;
+function loadSchools() {
+  if(EMBEDDED_DATA.schoolPlayers)return Promise.resolve();
+  return schoolsAsked??=new Promise(done=>{
+    const s=document.createElement("script");
+    s.src="data/schools.js";
+    s.onload=()=>{EMBEDDED_DATA.schoolPlayers=window.PBP_DATA.find(p=>p.schoolPlayers)?.schoolPlayers||{};schoolsArrived();done();};
+    s.onerror=()=>{s.remove();schoolsAsked=null;if(state.view==="search"&&pfInput.value.trim())pfSuggest();done();};
+    document.head.append(s);
+  });
+}
+function schoolsArrived() {
+  nameIndexes=new WeakMap();
+  const team=pfEl("Team").value;pfOptions();pfEl("Team").value=team;
+  if(state.view==="search"){if(pfInput.value.trim())pfSuggest();}
+  else if(state.view==="player"){
+    if(pfEl("JumpName").value)pfJumpSuggest();
+    if(/^c[fb]b$/.test(pfActive?.query.lg))pfStart(pfActive.query,true);
+  }
+  else if(state.view==="explorer"||state.view==="preview")render();
+}
 function pfDirectory(lg) {
-  if(lg==="cfb"||lg==="cbb")return EMBEDDED_DATA.schoolPlayers?.[lg]||{};
+  if(lg==="cfb"||lg==="cbb"){loadSchools();return EMBEDDED_DATA.schoolPlayers?.[lg]||{};}
   if (lg === "nfl") return EMBEDDED_DATA.playerTeamsNFL || {};
   const names = {};
   if (lg === "nba") for (const [team,roster] of Object.entries(EMBEDDED_DATA.nbaRosters || {}))
@@ -1182,7 +1205,8 @@ function pfOptions(){
   pfRoster=[];
   for(const lg of Object.keys(pfSports)){
     for(const g of pfSchedule(lg))for(const t of [g.home,g.away])pfClubs.set(lg+":"+t.abbr,t);
-    const dir={...pfDirectory(lg)};
+    // The list of everyone to search is made at once, so it takes the college players only if they are already here.
+    const dir={...(lg==="cfb"||lg==="cbb"?EMBEDDED_DATA.schoolPlayers?.[lg]:pfDirectory(lg))};
     for(const game of [...(EMBEDDED_DATA[lg]||[]),...(state.customGames[lg]||[])]){
       for(const [name,abbr] of Object.entries(game.playerTeams||{}))if(!dir[name])dir[name]=[abbr];
     }
@@ -1225,7 +1249,7 @@ for(const [id,dir] of [["previousCards",-1],["nextCards",1]]){
 }
 // Names are scoped to this game. Keep every candidate for an alias so
 // identical initials, suffixes and names across teams never break a tie.
-const nameIndexes=new WeakMap();
+let nameIndexes=new WeakMap();
 const nameToken=/[\p{L}\p{M}\d]+(?:['’\-][\p{L}\p{M}\d]+)*/gu;
 function gameNames(game,lg) {
  if(!game||!pfSports[lg])return null;
@@ -1982,6 +2006,7 @@ async function showClub(lg,team,restore=false){
  const games=[...x.games.values()].filter(g=>g.statusName==="STATUS_FINAL").sort((a,b)=>Date.parse(b.startUtc)-Date.parse(a.startUtc));
  teamRoot.insertAdjacentHTML("beforeend",teamMedia(lg,team,club,games));teamRoot.lastElementChild.dataset.pane="games";setPane(teamRoot,"data-ttab",teamRoot.dataset.tab);
  const basket=lg==="nba"||lg==="cbb", leaders=document.getElementById("clubLeaders"), coverage=document.getElementById("clubCoverage");
+ if(lg==="cfb"||lg==="cbb"){await loadSchools();if(x!==activeTeam)return;}
  const names=new Set(Object.entries(pfDirectory(lg)).filter(([,teams])=>teams.includes(team)).map(([n])=>n));
  const records=[],missing=[];
  const teamId=club.id||(lg==="nfl"?team:null);
@@ -2168,7 +2193,7 @@ function pfSuggest(){
   const first=related.filter(t=>t.rank===0);
   const rest=related.filter(t=>t.rank!==0);
   pfChoices=[...first,...pfChoices.filter(p=>p.key===key),...rest,...pfChoices.filter(p=>p.key!==key)];
-  if(!pfChoices.length){empty.textContent="No match. Try a surname, or choose a team.";empty.hidden=false;return;}
+  if(!pfChoices.length){empty.textContent=schoolsAsked&&!EMBEDDED_DATA.schoolPlayers?"Loading college players…":"No match. Try a surname, or choose a team.";empty.hidden=false;return;}
   pfShowChoices();
 }
 function pfShowChoices(){
@@ -2202,10 +2227,10 @@ function drawRecent(){
 function openSearch(restore=false){
   state.view="search";
   if(restore)replaceAppHistory();else{pfInput.value="";pushAppHistory();}
-  render();window.scrollTo(0,0);pfSuggest();drawRecent();
+  render();window.scrollTo(0,0);loadSchools();pfSuggest();drawRecent();
   if(!restore)pfInput.focus({preventScroll:true});
 }
-pfInput.addEventListener("input",pfSuggest);
+pfInput.addEventListener("input",()=>{loadSchools();pfSuggest();});
 pfInput.addEventListener("focus",()=>pfInput.select());
 pfList.addEventListener("mousedown",e=>e.preventDefault());
 pfList.onclick=e=>{const item=e.target.closest("[data-choice]");if(item)pfChoose(Number(item.dataset.choice));};
@@ -2240,7 +2265,7 @@ function pfJumpTo(p){
   setPane(playerRoot,"data-ptab",tab);window.scrollTo(0,0);
   if(tab==="trend"&&pfActive)pfDraw(pfActive);
 }
-pfEl("JumpName").oninput=pfJumpSuggest;
+pfEl("JumpName").oninput=()=>{loadSchools();pfJumpSuggest();};
 pfEl("JumpName").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();pfJumpTo(pfJumps[0]);}else if(e.key==="Escape"){e.target.value="";pfJumpSuggest();}};
 pfEl("JumpList").onclick=e=>pfJumpTo(pfJumps[e.target.closest("[data-jump]")?.dataset.jump]);
 
