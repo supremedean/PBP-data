@@ -1,6 +1,7 @@
 """Builds the data files for the Player Lab preview from the site's saved data.
 
 Run from the repo root: python3 lab/build.py
+Fetch the saved prices first: git fetch origin prices:refs/remotes/origin/prices
 Reads data/schedule.js, data/core.js, data/history, data/lines, data/props.json,
 data/injuries.json and data/sim/whatif-players.json. Writes lab/data/*.json.
 Reads nothing from the network.
@@ -193,6 +194,14 @@ for lg in ["nba", "nfl", "nhl"]:
 
 # The simulator's own numbers for games that have not started: how often each result came up in its runs,
 # who it has as out, and how each average was built. Read from the published files in data/sim and data/sim-nba.
+def prices(lg, espn):
+    import subprocess
+    try:
+        return json.loads(subprocess.run(["git", "-C", ROOT, "show", f"origin/prices:{lg}/{espn}.json"], capture_output=True, check=True).stdout)
+    except Exception:
+        return {}
+
+
 def model(lg):
     base = "data/sim" if lg == "nfl" else "data/sim-nba"
     idx = jf(base + "/index.json", {"games": []})
@@ -219,8 +228,18 @@ def model(lg):
                     outs.append([side[sd_], o["name"], o.get("status") or "", o.get("injury") or "", o.get("pos")])
         out["games"][g["espn"]] = {"as_of": d["meta"]["as_of"][:16] + "Z", "out": outs, "labels": (fac.get("labels") or [])[fac.get("from", 0):],
                                    "lineups": d["meta"].get("lineups")}
+        # current prices from the nine books, from the repo's own `prices` branch (already collected; nothing is requested here)
+        pr = prices(lg, g["espn"])
+        out["games"][g["espn"]]["prices_at"] = pr.get("at")
+        names = pr.get("books", {})
         for p in d["players"]:
             st = {}
+            bk = {}
+            for k, rows in (pr.get("players", {}).get(p["id"]) or {}).items():
+                if k in keep:
+                    good = [[names.get(r[0], r[0]), r[1], r[2], r[3]] for r in rows if r[1] is not None]
+                    if good:
+                        bk[k] = good
             for k, v in p["stats"].items():
                 if k not in keep or not v.get("n"):
                     continue
@@ -234,7 +253,7 @@ def model(lg):
                 st[k] = r
             if st:
                 out["players"][p["name"]] = {"g": g["espn"], "t": side[p["team"]], "pp": p.get("p_play"), "st": p.get("status"),
-                                             "why": p.get("reasons") or [], "min": p.get("minutes") or p.get("snap_share"), "s": st}
+                                             "why": p.get("reasons") or [], "min": p.get("minutes") or p.get("snap_share"), "s": st, "bk": bk}
     json.dump(out, open(os.path.join(OUT, f"{lg}-model.json"), "w"), separators=(",", ":"), ensure_ascii=False)
     print(lg, "model:", len(out["games"]), "games", len(out["players"]), "players")
 

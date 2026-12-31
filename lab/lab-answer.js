@@ -35,11 +35,29 @@ function bookFor(p, stat, line, side) {
   return out;
 }
 
+// Every saved book for this market. Best price and the middle of the books only use rows at the chosen line.
+function marketFor(mp, stat, line, side) {
+  const rows = mp && mp.bk && mp.bk[stat];
+  if (!rows || !rows.length) return null;
+  const k = side === "over" ? 2 : 3, same = rows.filter(r => r[1] === line), priced = same.filter(r => r[k] != null);
+  const best = priced.length ? priced.reduce((a, b) => implied(b[k]) < implied(a[k]) ? b : a) : null;
+  const fairs = same.filter(r => r[2] != null && r[3] != null).map(r => implied(r[k]) / (implied(r[2]) + implied(r[3])));
+  const logit = x => Math.log(x / (1 - x)), mid = fairs.length ? 1 / (1 + Math.exp(-mean(fairs.map(logit)))) : null;   // averaged in log odds, as oddsdb does
+  const count = {}; for (const r of rows) count[r[1]] = (count[r[1]] || 0) + 1;
+  const usual = +Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+  // a kinder number at another book: lower for an over, higher for an under
+  const kinder = rows.filter(r => r[k] != null && (side === "over" ? r[1] < line : r[1] > line)).sort((a, b) => (side === "over" ? a[1] - b[1] : b[1] - a[1]) || implied(a[k]) - implied(b[k]))[0] || null;
+  return { rows, same, best: best && { book: best[0], price: best[k] }, mid, nfair: fairs.length, usual, kinder: kinder && { book: kinder[0], line: kinder[1], price: kinder[k] }, k };
+}
+
 function answerData(p, stat, line, side) {
   const lg = p.lg, d = DB[lg], ng = nextGame(lg, p.t), over = side === "over";
   const mp = modelFor(p), ms = mp && mp.s[stat], mc = ms ? modelChance(ms, line) : null;
   const chance = mc ? (over ? mc.over : mc.under) : null;
-  const book = bookFor(p, stat, line, side);
+  const book = bookFor(p, stat, line, side), mk = marketFor(mp, stat, line, side);
+  if (mk && mk.best && (book.price == null || implied(mk.best.price) <= implied(book.price))) { book.price = mk.best.price; book.at = mk.best.book; book.ladder = false; }
+  else if (book.price != null) book.at = "DraftKings";
+  if (mk && mk.mid != null) { book.fair = mk.mid; book.mid = true; }
   const vals = p.e.map(e => sv(lg, e, stat)), rate = t => t.n ? (over ? t.o : t.u) / t.n : null, hits = t => over ? t.o : t.u;
   const t5 = tally(vals.slice(-5), line), t10 = tally(vals.slice(-10), line), ts = tally(vals, line);
   const tvo = ng ? tally(p.e.filter(e => e.opp === ng.opp).map(e => sv(lg, e, stat)), line) : null;
@@ -70,14 +88,14 @@ function answerData(p, stat, line, side) {
   }
   if (chance != null && book.price != null) {
     const be = implied(book.price), need = needPrice(chance);
-    if (chance < be) A.push([5, `At ${price(book.price)} this has to happen ${pct(be)} of the time to break even. The Model gives it ${pct(chance)}.`]);
+    if (chance < be) A.push([5, `At ${price(book.price)}${mk && mk.best && mk.same.length > 1 ? `, the best of ${mk.same.length} books,` : ""} this has to happen ${pct(be)} of the time to break even. The Model gives it ${pct(chance)}.`]);
     else if (better(book.price, need)) F.push([4, `The Model's ${pct(chance)} clears the ${pct(be)} needed at ${price(book.price)}, with the site's ${CUSHION * 100}% cushion to spare.`]);
     else A.push([3, `The Model's ${pct(chance)} only just clears the ${pct(be)} needed at ${price(book.price)}. The site asks for ${price(need)} or better before it calls a price good.`]);
   }
   if (chance != null && book.fair != null) {
     const gap = chance - book.fair;
     if (gap >= 0.03) F.push([3, `The Model has this ${Math.round(gap * 100)} points more likely than the book's own price does (${pct(chance)} against ${pct(book.fair)}).`]);
-    else if (gap <= -0.03) A.push([4, `The book's price makes this more likely than the Model does (${pct(book.fair)} against ${pct(chance)}). On this line the other side is where they disagree.`]);
+    else if (gap <= -0.03) A.push([4, `${book.mid ? "The books' prices make" : "The book's price makes"} this more likely than the Model does (${pct(book.fair)} against ${pct(chance)}). The Model leans to the other side of this line.`]);
   }
   if (ms && ms.l && ms.l[2] != null && ms.l[0] === line) {
     const raw = over ? ms.l[2] : 1 - ms.l[2];
@@ -120,10 +138,12 @@ function answerData(p, stat, line, side) {
     if (r >= 0.65) F.push([2.5, `In the ${key.wo.n} games ${key.name} missed, it happened ${hits(key.wo.t)} times, and ${last} averaged ${fmt(key.wo.avg)} against ${fmt(key.w.avg)} with him.`]);
     else if (r <= 0.35) A.push([2.5, `In the ${key.wo.n} games ${key.name} missed, it ${hits(key.wo.t) ? `happened only ${hits(key.wo.t) === 1 ? "once" : hits(key.wo.t) + " times"}` : "never happened"}.`]);
   }
+  if (mk && mk.kinder) F.push([2.3, `${mk.kinder.book} has the line at ${mk.kinder.line}${mk.kinder.price != null ? ` (${price(mk.kinder.price)})` : ""}, a kinder number for the ${sideW} than ${line}.`]);
+  if (mk && !mk.same.length && mk.usual !== line) A.push([2, `No saved book has this at ${line}. Most are at ${mk.usual}.`]);
   if (!ms) A.push([2, mp ? "The Model has no number for this market." : ng ? "This game has not been simulated yet, so there is no Model number to set against the history." : "No game coming up, so there is no line or Model number."]);
-  if (book.row && book.price == null) A.push([1.8, book.posted != null && book.posted !== line ? `DraftKings' line is ${book.posted}, not ${line}, and no price is saved for this number.` : "No price is saved for this line, so there is nothing to check the chance against."]);
+  if (book.row && book.price == null && !(mk && !mk.same.length)) A.push([1.8, book.posted != null && book.posted !== line ? `DraftKings' line is ${book.posted}, not ${line}, and no price is saved for this number.` : "No price is saved for this line, so there is nothing to check the chance against."]);
   F.sort((a, b) => b[0] - a[0]); A.sort((a, b) => b[0] - a[0]);
-  return { ng, mp, ms, mc, chance, book, t5, t10, ts, tvo, outs, dr, df, rec, F, A, rate, hits, game };
+  return { ng, mp, ms, mc, chance, book, mk, t5, t10, ts, tvo, outs, dr, df, rec, F, A, rate, hits, game };
 }
 
 // The Model's spread of results, with the line marked.
@@ -158,8 +178,10 @@ function viewAnswer(W) {
   // the answer strip
   const need = a.chance != null ? needPrice(a.chance) : null, fp = a.chance != null ? fairPrice(a.chance) : null;
   const r10 = a.rate(a.t10), myOuts = a.outs;
+  const nb = a.mk ? a.mk.same.length : 0;
   const priceTile = b.price != null
-    ? tile("DraftKings", price(b.price), b.fair != null ? `Implies ${pct(b.fair)} once the book's ${fmt(b.hold * 100)}% cut is taken out` : `Needs ${pct(implied(b.price))} to break even${b.ladder ? ` (the ${line + 0.5}+ price)` : ""}`)
+    ? tile(nb > 1 ? `Best price of ${nb} books` : esc(b.at || "DraftKings"), price(b.price), `${nb > 1 ? `at ${esc(b.at)} · ` : ""}${b.fair != null ? (b.mid ? `the books' prices put it at ${pct(b.fair)} with their cut taken out` : `implies ${pct(b.fair)} with the book's cut taken out`) : `needs ${pct(implied(b.price))} to break even${b.ladder ? ` (the ${line + 0.5}+ price)` : ""}`}`)
+    : a.mk ? tile("Books", `Line ${a.mk.usual}`, `No saved book is at ${line}`)
     : tile("DraftKings", b.posted != null ? `Line ${b.posted}` : "No line", b.row ? (b.posted !== line ? "No price saved for your number" : "Line saved without a price") : "Nothing posted for this market yet");
   h += `<section class="answer"><div class="ansHead"><span>${esc(p.n)}</span><h2>${sideName} ${line} ${STAT_NAME[stat]}</h2></div>
     <div class="reads">
@@ -167,7 +189,7 @@ function viewAnswer(W) {
       ${priceTile}
       ${tile("Has happened", a.t10.n ? `${a.hits(a.t10)} of ${a.t10.n}` : "–", `last ${a.t10.n} games · season ${a.hits(a.ts)} of ${a.ts.n}${a.tvo && a.tvo.n ? ` · vs ${a.ng.opp} ${a.hits(a.tvo)} of ${a.tvo.n}` : ""}`)}
       ${tile("Teammates out", a.game ? String(myOuts.length) : "–", a.game ? (myOuts.length ? esc(myOuts.slice(0, 3).map(o => o.name).join(", ")) + (myOuts.length > 3 ? ` and ${myOuts.length - 3} more` : "") : "Nobody listed") : "No injury list for this game yet")}
-      ${tile("Price to look for", need != null ? `${price(need)} or better` : "–", need != null ? (b.price != null ? (better(b.price, need) ? `DraftKings' ${price(b.price)} is better than that` : `DraftKings' ${price(b.price)} is short of that`) : `What the Model's chance needs, with a ${CUSHION * 100}% cushion`) : "Needs a Model number")}
+      ${tile("Price to look for", need != null ? `${price(need)} or better` : "–", need != null ? (b.price != null ? (better(b.price, need) ? `${esc(b.at)}'s ${price(b.price)} is better than that` : `The best saved price, ${price(b.price)}, is short of that`) : `What the Model's chance needs, with a ${CUSHION * 100}% cushion`) : "Needs a Model number")}
     </div>
     <div class="verdict"><strong>${a.F.length} thing${a.F.length === 1 ? "" : "s"} for, ${a.A.length} against.</strong> ${a.A.length ? `Main reason against: ${a.A[0][1]}` : ""}</div>
     <div class="two cases"><div><h3>For the ${side}</h3>${a.F.length ? `<ul>${a.F.map(x => `<li>${x[1]}</li>`).join("")}</ul>` : `<p class="empty">Nothing in the saved data argues for it.</p>`}</div><div><h3>Against the ${side}</h3>${a.A.length ? `<ul>${a.A.map((x, i) => `<li${i === 0 ? ' class="main"' : ""}>${x[1]}</li>`).join("")}</ul>` : `<p class="empty">Nothing in the saved data argues against it.</p>`}</div></div>
@@ -183,11 +205,16 @@ function viewAnswer(W) {
 
   if (myOuts.length) h += `<section class="card"><h3>Who's out for ${p.t}, and what ${esc(p.n.split(" ").slice(-1)[0])} did without them</h3><div class="scrollX"><table class="grid"><thead><tr><th>Out</th><th>Status</th><th>Games with</th><th>Avg</th><th>${sideName} ${line}</th><th>Games without</th><th>Avg</th><th>${sideName} ${line}</th></tr></thead><tbody>${myOuts.slice(0, 10).map(o => { const sw = t => over ? t : { ...t, o: t.u, rate: t.n ? t.u / t.n : null }; return `<tr><th>${esc(o.name)}${o.injury ? ` <small>${esc(o.injury)}</small>` : ""}</th><td>${esc(o.status)}</td>${o.w ? `<td>${o.w.n}</td><td>${fmt(o.w.avg)}</td>${rateCell(sw(o.w.t))}<td>${o.wo.n}</td><td>${fmt(o.wo.avg)}</td>${rateCell(sw(o.wo.t))}` : `<td colspan="6" class="rate none">No shared games saved</td>`}</tr>`; }).join("")}</tbody></table></div></section>`;
 
+  if (a.mk) {
+    const k = a.mk.k, rows = [...a.mk.rows].sort((x, y) => (y[1] === line) - (x[1] === line) || x[1] - y[1] || (implied(x[k]) ?? 2) - (implied(y[k]) ?? 2));
+    const at = a.game.prices_at;
+    h += `<section class="card"><h3>Every book's line and price</h3><p class="sub">${rows.length} book${rows.length === 1 ? "" : "s"}${at ? `, read ${new Date(at).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })} ET` : ""}. Best price only compares books at ${line}. Tap a row at another number to load it.</p><div class="scrollX"><table class="grid"><thead><tr><th>Book</th><th>Line</th><th>Over</th><th>Under</th><th>${sideName} needs</th></tr></thead><tbody>${rows.map(r => { const isBest = a.mk.best && r[0] === a.mk.best.book && r[1] === line; return `<tr class="${r[1] === line ? "" : "taprow off"}${isBest ? " cur" : ""}"${r[1] === line ? "" : ` data-act="setLine" data-v="${r[1]}"`}><th>${esc(r[0])}${isBest ? " <small>best price</small>" : ""}</th><td><b>${r[1]}</b></td><td>${price(r[2]) || "–"}</td><td>${price(r[3]) || "–"}</td><td>${r[k] != null ? pct(implied(r[k])) : "–"}</td></tr>`; }).join("")}</tbody></table></div></section>`;
+  }
   if (b.row && (b.moves.length > 1 || b.alts.length)) {
-    h += `<section class="card"><h3>What DraftKings is pricing</h3>`;
+    h += `<section class="card"><h3>DraftKings through the day</h3>`;
     if (b.moves.length) h += `<p class="sub">Opened ${b.open ?? b.moves[0][1]}, now ${b.posted}. ${b.moves.length} saved change${b.moves.length === 1 ? "" : "s"}.</p><div class="scrollX"><table class="grid"><thead><tr><th>Seen (ET)</th><th>Line</th><th>Over</th><th>Under</th></tr></thead><tbody>${b.moves.map(m => `<tr><th>${new Date(m[0] + ":00Z").toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}</th><td><b>${m[1]}</b></td><td>${price(m[2]) || "–"}</td><td>${price(m[3]) || "–"}</td></tr>`).join("")}</tbody></table></div>`;
     if (b.alts.length && a.ms) h += `<p class="sub">Other numbers DraftKings offers, with the Model's chance and the price it would need. Tap one to load it.</p><div class="scrollX"><table class="grid"><thead><tr><th>To get</th><th>DraftKings</th><th>Needs</th><th>Model's chance</th><th>Model's fair price</th></tr></thead><tbody>${b.alts.map(x => { const c = modelChance(a.ms, x[0] - 0.5).over; return `<tr class="taprow" data-act="altLine" data-v="${x[0] - 0.5}"><th>${x[0]}+ ${STAT_SHORT[stat] || stat}</th><td><b>${price(x[1])}</b></td><td>${pct(implied(x[1]))}</td><td>${pct(c)}</td><td>${price(fairPrice(c)) || "–"}</td></tr>`; }).join("")}</tbody></table></div>`;
-    h += `<p class="fine">DraftKings is the only book whose prices are saved in the site's data, so this card cannot yet show the best price across books.</p></section>`;
+    h += `</section>`;
   }
   h += `<div class="chips"><a class="chip link" href="#player">Every game and split for this line</a><a class="chip link" href="#teammates">With and without teammates</a><a class="chip link" href="#defense">All defenses</a></div>`;
   return h + `<p class="fine">This card lays out what the site knows on both sides. It does not tell you to bet. The Model has matched the book's accuracy on graded lines and has not beaten it.</p>`;

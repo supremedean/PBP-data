@@ -198,3 +198,4 @@ table.grid{border-collapse:collapse;width:100%;font-size:var(--t2);font-variant-
 .steps{margin-top:var(--s2)}
 .chip.link{display:inline-flex;align-items:center;text-decoration:none;color:var(--accent)}
 @media(max-width:600px){.ansHead h2{font-size:26px}}
+.grid tr.off th,.grid tr.off td{color:var(--muted)}
