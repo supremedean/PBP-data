@@ -1,0 +1,153 @@
+/* The Tape look. Every rule here sits under html.tape, which the page sets only when the look is on and never on the work page,
+   so without that class this file changes nothing. Night navy, team color as light, and yellow for the clock only. */
+@font-face{font-family:"Big Shoulders Display";src:url(fonts/big-shoulders-display.woff2) format("woff2");font-weight:500 900;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans.woff2) format("woff2");font-weight:400 700;font-stretch:75% 100%;font-display:swap}
+html.tape,html.tape.afterDark{
+ color-scheme:dark;
+ --bg:#070c1a;--surface:#0f172b;--surface-2:#162038;--line:#263353;--rule:#3a4a72;--ink:#f1f4ff;--muted:#93a0c2;--accent:#9dbdff;--action:#f1f4ff;--on:#070c1a;--soft:#1c2947;
+ --board:#0b1224;--board-2:#162038;--board-line:#263353;--board-ink:#f1f4ff;--board-muted:#93a0c2;
+ --now:#ffd23f;--now-ink:#070c1a;--hit:#3ddc97;--miss:#ff6b7a;--warn:#ffb061;--warn-line:#ff9f43;--warn-bg:#33240f;
+ --font:"Instrument Sans",system-ui,sans-serif;--disp:"Big Shoulders Display","Instrument Sans",sans-serif;--clock:#ffd23f;
+ --radius:10px;--shadow:0 14px 34px #000a;
+}
+
+/* Type: a tall display face for headings, scores and clock times. */
+html.tape body{background:radial-gradient(1100px 520px at 12% -8%,#1b2d5c66,transparent 70%),radial-gradient(900px 480px at 100% 0,#3a1d5a33,transparent 70%),var(--bg);background-attachment:fixed}
+html.tape :is(h1,h2){font-family:var(--disp);font-stretch:100%;font-weight:800;letter-spacing:.02em;text-transform:uppercase}
+html.tape h2{font-size:24px}
+html.tape h3{font-stretch:100%;font-weight:650}
+html.tape :is(.panel,.np,.sim) :is(th,td,button,p,small,span){font-stretch:100%}
+html.tape :focus-visible{outline:2px solid var(--clock);outline-offset:2px}
+
+/* Header */
+/* No blur here: a filter on the header would pin the phone tab bar to it instead of the bottom of the screen. */
+html.tape body>header{background:#070c1af5}
+html.tape #btnGoHome{font:900 25px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase}
+html.tape #btnGoHome svg{width:28px;height:28px}
+html.tape #phoneTabs{background:#070c1af2}
+html.tape #phoneTabs button{font-weight:600}
+html.tape #phoneTabs [aria-current]{color:var(--clock);box-shadow:inset 0 3px 0 var(--clock)}
+html.tape .subbar{background:#0b1224}
+html.tape :is(#nightLeagues,#phoneSections) :is([aria-pressed=true],[aria-selected=true]){color:var(--clock);box-shadow:inset 0 -3px 0 var(--clock)}
+html.tape #researchBar button[aria-pressed=true]{background:var(--clock);color:#070c1a}
+
+/* Panels and controls */
+html.tape :is(.panel,#headerMenuPanel){border-radius:14px;background:linear-gradient(180deg,#131d36,var(--surface))}
+html.tape .seg{border-radius:999px;overflow:hidden}
+html.tape .seg button[aria-pressed=true]{background:var(--clock);color:#070c1a}
+html.tape .tag{border-radius:999px}
+
+/* Today */
+html.tape #night{position:relative;background:linear-gradient(115deg,#16306b 0,#0b1224 46%,#0b1224 60%,#3a1650 100%);overflow:hidden}
+html.tape #night::before{content:"";position:absolute;inset:0;pointer-events:none;background:conic-gradient(from 200deg at 8% -10%,transparent 0 18deg,#9dbdff22 22deg 30deg,transparent 36deg),conic-gradient(from 140deg at 94% -12%,transparent 0 12deg,#ffd23f14 16deg 26deg,transparent 32deg)}
+html.tape #night>*{position:relative}
+html.tape #night h1{font-size:clamp(40px,6vw,76px);font-weight:900;line-height:.92}
+html.tape #nightClock h2{font:800 17px/1 var(--disp);letter-spacing:.08em;color:var(--board-muted)}
+html.tape .slGame{border-top-color:#ffffff1c;transition:background .15s}
+html.tape .slGame:hover{background:#ffffff0c}
+html.tape .slTime b{font:800 30px/.95 var(--disp);color:var(--clock);letter-spacing:.02em}
+html.tape :is(.slTeam,.tileTeam) i{width:6px;height:20px;border-radius:3px;box-shadow:0 0 10px 0 currentColor,0 0 0 1px #ffffff40}
+html.tape :is(.slTeam,.tileTeam) strong{font:800 25px/1 var(--disp)}
+html.tape .slInfo b.live{color:var(--clock)}
+html.tape #phoneScore small.live{color:var(--clock)}
+
+/* Game page: the score band, lit by each team's color */
+html.tape #phoneGame{background:#0b1224;border-bottom:1px solid var(--line)}
+html.tape #phoneScore{position:relative}
+html.tape .gbTeam{position:relative;flex:1;padding:4px 0}
+html.tape .gbTeam::before{content:"";position:absolute;z-index:-1;top:-4px;bottom:-6px;left:-40vw;right:-30%;background:linear-gradient(90deg,color-mix(in srgb,var(--club) 78%,#4a67b8) 0,transparent 100%);opacity:.5;pointer-events:none}
+html.tape .gbTeam.home{justify-content:flex-start}
+html.tape .gbTeam.home::before{left:-30%;right:-40vw;background:linear-gradient(270deg,color-mix(in srgb,var(--club) 78%,#4a67b8) 0,transparent 100%)}
+html.tape #phoneGame{overflow:hidden;isolation:isolate}
+html.tape .gbName{font:800 24px/1 var(--disp);letter-spacing:.03em;text-transform:uppercase}
+html.tape .gbName abbr,html.tape .gbName>span{border-bottom-width:0}
+html.tape .gbTeam strong{font:900 48px/.9 var(--disp)}
+html.tape .gbTeam.lost :is(strong,abbr,.gbName>span){color:#ffffff8c}
+html.tape #phoneScore>small{font:800 15px/1.2 var(--disp);letter-spacing:.1em;text-transform:uppercase;color:#fff}
+
+/* Play list: the real time is the lead */
+html.tape .pTime{font:800 25px/1.15 var(--disp);letter-spacing:.03em;color:var(--clock);cursor:pointer}
+html.tape .pTime small{font-family:var(--font);letter-spacing:0}
+html.tape .logPlay.odd .pTime{font-size:22px}
+html.tape .logPlay.scored{background:linear-gradient(90deg,#ffd23f14,transparent 60%)}
+html.tape .logPlay.scored::after{background:var(--clock);border-color:var(--clock);box-shadow:0 0 10px var(--clock)}
+html.tape .logPlay.tapeOn{background:#ffd23f1f;box-shadow:inset 3px 0 0 var(--clock)}
+html.tape #winChart{display:none}
+html.tape #gameKpis b{font:800 24px/1.1 var(--disp);letter-spacing:.02em}
+
+/* The Tape */
+html.tape #tapeBox{grid-column:1/-1;min-width:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+html.tape #tapeBox[hidden]{display:none}
+html.tape body:not([data-game-tab=plays]) #tapeBox{display:none}
+html.tape .tpHead{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 20px}
+html.tape .tpHead h2{font-size:34px;line-height:1;color:var(--clock)}
+html.tape .tpHead p{margin-top:4px;max-width:70ch;font-size:14px;color:var(--muted)}
+html.tape .tpZoom{display:flex;flex-wrap:wrap;gap:4px}
+html.tape .tpZoom button{min-height:36px;padding:0 13px;border:1px solid var(--line);border-radius:999px;font-size:14px;font-weight:600;color:var(--muted)}
+html.tape .tpZoom button[aria-pressed=true]{background:var(--clock);border-color:var(--clock);color:#070c1a}
+html.tape .tpTrack{position:relative;height:190px;margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);cursor:ew-resize;touch-action:pan-y;-webkit-user-select:none;user-select:none;overflow:hidden}
+html.tape .tpTrack.noWin{height:100px}
+html.tape .tpWin{position:absolute;left:0;top:0;width:100%;height:90px;display:block}
+html.tape .tpWl{position:absolute;left:8px;font-size:11px;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none}.tpWl.t{top:5px}.tpWl.b{top:72px}
+html.tape .tpLane{position:absolute;left:0;right:0;top:98px;height:58px;background:#ffffff08;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+html.tape .tpTrack.noWin .tpLane{top:8px}
+html.tape .tpTick{position:absolute;bottom:0;width:2px;height:26px;margin-left:-1px;border-radius:1px}
+html.tape .tpTick.sc{height:58px;width:4px;margin-left:-2px}
+html.tape .tpTick.sc::after{content:"";position:absolute;top:-5px;left:-3px;width:10px;height:10px;border-radius:50%;background:var(--clock);border:2px solid var(--bg)}
+html.tape .tpStop{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(-45deg,#ff9f4333 0 5px,#ff9f4312 5px 10px);border-left:1px solid #ff9f4388;border-right:1px solid #ff9f4388}
+html.tape .tpStop u{position:absolute;top:3px;left:50%;transform:translateX(-50%);text-decoration:none;font-style:normal;font-size:10px;font-weight:700;color:var(--warn);white-space:nowrap}
+html.tape .tpQ{position:absolute;top:-98px;bottom:-34px;width:0;border-left:1px dashed #fff5}
+html.tape .tpQ u{position:absolute;top:100px;left:4px;text-decoration:none;font:800 12px var(--disp);font-style:normal;letter-spacing:.05em;color:#fff9}
+html.tape .tpTrack.noWin .tpQ{top:-8px}.tpTrack.noWin .tpQ u{top:10px}
+html.tape .tpAxis{position:absolute;left:0;right:0;bottom:0;height:30px}
+html.tape .tpAxis span{position:absolute;top:8px;transform:translateX(-50%);font-size:12px;font-weight:600;color:var(--muted)}
+html.tape .tpAxis span::before{content:"";position:absolute;left:50%;top:-8px;height:6px;border-left:1px solid var(--muted)}
+html.tape .tpPlayhead{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--clock);box-shadow:0 0 14px var(--clock);pointer-events:none;transition:left .08s linear}
+html.tape .tpPlayhead::before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top-color:var(--clock)}
+html.tape .tpRead{display:grid;grid-template-columns:auto auto minmax(0,1fr) 150px auto;gap:20px;align-items:center;min-height:92px;margin-top:12px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 30%,var(--bg)),var(--bg) 60%)}
+html.tape .tpTime time{display:block;min-width:4.6ch;font:900 56px/.9 var(--disp);letter-spacing:.02em;color:var(--clock)}
+html.tape .tpTime small{font-size:13px;color:var(--muted)}
+html.tape .tpMeta{display:grid;grid-template-columns:auto auto;gap:6px 18px}
+html.tape .tpMeta dt{font-size:12px;color:var(--muted)}
+html.tape .tpMeta dd{font:800 18px/1.1 var(--disp);white-space:nowrap}.tpMeta dd.st{color:var(--warn)}
+html.tape .tpPlay{display:flex;gap:10px;align-items:flex-start;min-width:0}
+html.tape .tpPlay>b{flex:none;min-width:38px;padding:4px 6px;border-radius:6px;font:800 14px/1 var(--disp);letter-spacing:.04em;text-align:center;color:#070c1a}
+html.tape .tpPlay p{font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+html.tape .tpPlay p span{color:var(--muted);font-weight:600}
+html.tape .tpField{position:relative;height:28px;margin-bottom:14px;border-radius:6px;background:linear-gradient(90deg,transparent 49.5%,#fff8 49.5% 50.5%,transparent 50.5%),repeating-linear-gradient(90deg,#0c3b2b 0 10%,#0e4633 10% 20%)}
+html.tape .tpField i{position:absolute;top:-4px;bottom:-4px;width:8px;margin-left:-4px;border-radius:3px;border:2px solid #fff}
+html.tape .tpField span{position:absolute;bottom:-16px;font-size:10px;color:var(--muted)}.tpField span:last-child{right:0}
+html.tape .tpBtns{display:flex;flex-wrap:wrap;gap:6px;max-width:210px}
+html.tape .tpBtns button{min-height:40px;min-width:44px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:13px;font-weight:600;white-space:nowrap}
+html.tape .tpBtns button:hover{border-color:var(--clock)}
+html.tape .tpPace{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+html.tape .tpPace div{padding:10px 12px;border-radius:10px;background:var(--bg)}
+html.tape .tpPace b{display:block;font:900 30px/1 var(--disp)}
+html.tape .tpPace small{font-size:12px;color:var(--muted)}
+html.tape .tpDrives{margin-top:12px}
+html.tape .tpDrives summary{min-height:40px;display:flex;align-items:center;gap:8px;font-weight:650;cursor:pointer}
+html.tape .tpDrives summary::after{content:"▾";color:var(--muted)}.tpDrives[open] summary::after{content:"▴"}
+html.tape .tpDrives svg{display:block;width:100%;height:auto}
+html.tape .tpDrives p{margin-top:6px;font-size:13px;color:var(--muted)}
+html.tape .tpDrive{cursor:pointer}.tpDrive:is(:hover,:focus) rect{stroke:#fff;stroke-width:2}.tpDrive:focus{outline:none}
+@media(max-width:900px){
+ html.tape .tpRead{grid-template-columns:auto minmax(0,1fr);gap:12px 16px}
+ html.tape .tpPlay,html.tape .tpField,html.tape .tpBtns{grid-column:1/-1;max-width:none}
+ html.tape .tpTime time{font-size:46px}
+ html.tape .tpHead h2{font-size:28px}
+ html.tape #tapeBox{padding:12px;margin:0 -2px}
+ html.tape .tpPace{grid-template-columns:1fr 1fr}
+ html.tape .gbTeam strong{font-size:40px}
+}
+@media(min-width:1180px){html.tape .gbName>span{font-size:34px}html.tape .gbTeam strong{font-size:64px}}
+@media(prefers-reduced-motion:reduce){html.tape .tpPlayhead{transition:none}}
+
+/* Player Lab and Bet desk: each is a page of its own shown in a frame that grows to its height. */
+html.tape .toolView{padding-top:0}
+html.tape .toolView iframe{display:block;width:100%;min-height:70vh;border:0;background:transparent;color-scheme:dark}
+html.tape #playersBar{padding:8px 12px}
+html.tape #playersBar .seg{display:flex;max-width:360px;margin:0 auto;background:var(--board-2);border-color:var(--board-line)}
+html.tape #playersBar button{flex:1;min-height:40px;padding:0 10px;font-weight:620;color:var(--board-muted)}
+html.tape #playersBar button[aria-pressed=true]{background:var(--clock);color:#070c1a}
+html.tape #phoneTabs{grid-template-columns:repeat(6,1fr)}
+html.tape #phoneTabs button{font-size:11.5px}
