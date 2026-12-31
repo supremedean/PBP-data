@@ -324,7 +324,7 @@ test("a finished game's report and final box score", () => {
   const said = P.reportHtml({ ...r, score, bets: [spread, total, dog] }, d), order = [`${A} moneyline +170`, `${A} +3.5 −102`, "UNDER 40.5 −110"].map(t => said.indexOf(t));
   assert.ok(said.includes(`We expected the <b>${m.home.name}</b> to win. <span class="smEnded won">Right`)); assert.ok(!said.includes(" to win<small>"));
   assert.ok(order.every((v, i) => v > (order[i - 1] ?? 0)), "the biggest gap first"); assert.match(said, /needs 37\.0% to break even.*?37\.9%<\/td><td>35\.6%/);
-  assert.ok(said.includes(`we expected ${H} to win. We gave it 37.9% and the book gave it 35.6%, so we liked its price.`)); assert.ok(said.includes(`our score had ${H} by 4, but this still came in on 49.9% of our sims. The book gave it 48.4%`));
+  assert.ok(said.includes(`we expected ${H} to win. We gave it 37.9% and the book gave it 35.6%, so the model liked its price.`)); assert.ok(said.includes(`our score had ${H} by 4, but this still came in on 49.9% of our sims. The book gave it 48.4%`));
   assert.ok(!P.reportHtml({ ...r, score, bets: [{ ...spread, line: 4.5 }] }, d).includes("our score had")); assert.match(P.reportHtml({ ...r, score, favorite: { ...r.favorite, won: false } }, d), /Wrong/);
   // The sportsbook's lines next to ours, and how each ended: 20-13 to the home team.
   const lines = { spread: -7.5, total: 33, home_spread: -110, away_spread: -110, home: -320, away: 260, over: -105, under: -115, chance: .733, source: "saved" }, versus = l => P.reportHtml({ ...r, score, lines: { ...lines, ...l } }, d).split("Biggest edges")[0];
