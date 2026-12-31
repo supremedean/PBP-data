@@ -275,7 +275,7 @@ def add_news(store, news, espn_to_gsis, now):
         if said and first.get((r["game_id"], r["gsis_id"], said), at) > at + OVERRULED:
             continue
         rows.append({**{k: r[k] for k in ("season", "week", "game_id", "team", "gsis_id", "position", "full_name")}, "report_status": new, "report_primary_injury": old.get("report_primary_injury") or injury,
-                     "practice_status": old.get("practice_status"), "as_of_estimated": False, "as_of": now})
+                     "practice_status": old.get("practice_status"), "as_of_estimated": True, "as_of": now})  # not a new practice report of his club
     if rows:
         store.put("injuries", pl.concat([injuries, pl.DataFrame(rows, schema=injuries.schema)]))
     return len(rows)

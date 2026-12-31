@@ -1792,5 +1792,9 @@ Quarterbacks -2.3%, backs -0.9%, tight ends -0.9%, receivers -0.5%. Passing yard
   spread no worse over all three seasons (7.11 to 6.96, passed), and players better by 2 standard errors on 2024 alone (1.94, just missed). Over the three seasons the spread went from 161.2 to 162.1 (z 1.1) and the total from 173.3 to 174.3 (z 1.1), both within chance.
 - Openers are made on Tuesday, before any report, and most games have a betting line by Wednesday that sets the score, so this mostly moves players.
 - A practice report counts from the moment our own copy of it was saved. nflverse's file is usually read the next morning.
+- `sim/snapshot.py` used to save a status only when it changed, so a player who missed two practices in a row looked as if he had left the report. Now a club's whole report is saved once for each day it reports, changed or not. The replays
+  above had every day's report, so live runs match them only from the first full week after this went in. News from ESPN about one player no longer counts as a new practice report of his club.
+- **After the final reports.** Someone off the report also gets his rate from last week then, until the inactive lists. Checked on 27 weeks of 2024 to 2026 as of Saturday 9 pm Eastern, Sunday games: Brier over all 11,123 players .0747 to .0461 (z -19.8),
+  better in each season. Half of them moved by more than 2 points (.1064 to .0504), mostly healthy scratches such as third quarterbacks. The 863 that moved by more than 15 points had been given 85%, now 40%, and 34% were active. Regulars (45% of snaps or more) .0528 to .0237.
 - The numbers that ship were fitted again on 2020 to 2026. The daily reports they come from are public pages of the clubs, collected at github.com/dllaird/NFL-Will-He-Play (no licence given) and github.com/russellkt/practice-report-archive. Only fitted numbers are kept here, no rows.
 - Scripts and pass marks: the project's files, news/early/nfl and nfl-check/midweek.

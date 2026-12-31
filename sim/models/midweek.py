@@ -8,17 +8,16 @@ fitted on daily reports of 2020 to 2026 from the clubs' own pages. The practice 
 Counts only while no game status can be out and only for a player whose injury is known: a missed practice without one is mostly a day off.
 """
 import json
-from datetime import timedelta
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 
-from ..timeutil import EASTERN, final_injury_report
+from ..snapshot import report_day
+from ..timeutil import final_injury_report
 
 PATH = Path(__file__).resolve().parents[1] / "params" / "midweek.json"
 SHORT = {"Did Not Participate In Practice": "DNP", "Limited Participation in Practice": "LP", "Full Participation in Practice": "FP"}
-MORNING = timedelta(hours=15)      # a status first seen before 3 pm Eastern is about the day before
 SHORT_WEEK = 5                     # days since the last game
 INJURIES = (("concussion", ("concus", "head")), ("illness", ("ill", "flu", "covid")), ("hamstring", ("hamst",)),
             ("groin", ("groin", "quad", "thigh", "calf", "oblique", "hip", "abdom", "core", "pec", "bicep", "tricep")), ("ankle", ("ankle",)), ("knee", ("knee",)),
@@ -66,7 +65,7 @@ def practice_days(view, games):
         if injury:
             hurt[p] = injury
         if sure and status in SHORT:
-            day = (at.astimezone(EASTERN) - MORNING).date()
+            day = report_day(at)
             days.add(day)
             seen.setdefault(p, {})[day] = SHORT[status]
     return {k: (sorted(d), s, h) for k, (d, s, h) in out.items()}
