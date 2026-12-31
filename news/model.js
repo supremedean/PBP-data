@@ -35,14 +35,20 @@
     return "questionable";
   }
 
-  const words = t => new Set(String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(" ").filter(Boolean));
+  // Merging compares every pair of items, so each title's words and each time are worked out once. Cleared when large,
+  // because the collector runs for a long time.
+  const memo = make => { const seen = new Map(); return key => { let v = seen.get(key); if (v === undefined) { if (seen.size > 5000) seen.clear(); seen.set(key, v = make(key)); } return v; }; };
+  const ms = memo(Date.parse);
+  const words = memo(t => new Set(String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(" ").filter(Boolean)));
   function near(a, b) {
     if (a.change && b.change && a.change !== b.change) return false;
-    if (Math.abs(Date.parse(a.at) - Date.parse(b.at)) > DAY) return false;
+    if (Math.abs(ms(a.at) - ms(b.at)) > DAY) return false;
     const ids = x => [...(x.teams || []), ...(x.players || []).map(p => p.id)];
     const A = ids(a), B = ids(b);
     if ((A.length || B.length) && !A.some(x => B.includes(x))) return false;
-    const x = words(a.title), y = words(b.title), both = [...x].filter(w => y.has(w)).length;
+    const x = words(a.title), y = words(b.title);
+    let both = 0;
+    for (const w of x) if (y.has(w)) both++;
     // A roster line that only adds detail to another is the same move.
     if (a.kind === "roster" && b.kind === "roster" && a.dayOnly && b.dayOnly && both === Math.min(x.size, y.size) && both >= 4) return true;
     return both / (x.size + y.size - both) >= .85;
