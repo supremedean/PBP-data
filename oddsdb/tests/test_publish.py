@@ -190,6 +190,20 @@ def test_the_loop_waits_by_kickoff_and_stops_for_the_collector(root, tmp_path, m
     assert publish.spent(tmp_path / "out", day + 86399) and not publish.spent(tmp_path / "out", day + 86400)
 
 
+def test_a_paid_plan_reads_every_minute_near_games(root, tmp_path):
+    clock, naps = [NOW], []
+    sleep = lambda s: (naps.append(s), clock.__setitem__(0, clock[0] + s))
+    run = lambda source, minutes: publish.main(["--root", str(root), "--out", str(tmp_path / "out"), "--minutes", str(minutes)], lambda: clock[0], sleep, source)
+    priced = look(Q("player_pass_yds", "over", -110, 220.5), start_at=int(utc(ROW["kickoff"]).timestamp()))
+    for hours, pace, minutes in ((1, 60, 2), (4, 300, 10), (8, 900, 30)):
+        naps.clear()
+        clock[0] = utc(ROW["kickoff"]).timestamp() - hours * 3600
+        assert run(Source([priced], left=publish.BIG + 1), minutes) == 0 and naps == [pace, pace]
+    naps.clear()
+    clock[0] = utc(ROW["kickoff"]).timestamp() - 3600
+    assert run(Source([priced], left=publish.BIG), 10) == 0 and naps == [300, 300]
+
+
 def test_a_run_that_reads_nothing_ends_red(root, tmp_path, capsys):
     clock, naps = [NOW], []
     sleep = lambda s: (naps.append(s), clock.__setitem__(0, clock[0] + s))
