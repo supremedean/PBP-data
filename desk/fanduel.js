@@ -62,5 +62,6 @@ var BDSgp = (() => {
     got = { key: k, price: answer.price, apart: answer.apart, at: answer.at };
     use(answer.price, k);
   }
-  return { key, html, press, change };
+  const answer = slip => got && got.key === key(slip) ? got : null;   // FanDuel's last answer, if it was for this slip
+  return { key, html, press, change, answer };
 })();
