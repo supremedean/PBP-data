@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910226","kickoff":"2026-12-31T18:00:00Z","as_of":"2026-12-31T00:01:26Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910226","kickoff":"2026-12-31T18:00:00Z","as_of":"2026-12-31T00:06:22Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4396971","Naz Reid","home","C","BLK",4,-0.2326,0.77,0.59,"High",1],
 ["4433249","Moussa Diabate","home","F","BLK",4,-0.2326,0.81,0.62,"High",1],
 ["4576060","Ryan Kalkbrenner","home","C","BLK",4,-0.2326,0.89,0.68,"High",0.993],
