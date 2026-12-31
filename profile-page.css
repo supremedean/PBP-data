@@ -91,3 +91,4 @@
 .ppMore[hidden],.ppLines li[hidden]{display:none}
 .ppWarn{margin:12px 0 0;padding:8px 12px;border-radius:8px;border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn);font-size:14.5px;max-width:74ch}.ppWarn b{color:var(--warn)}
 .ppProp .ppPick small{margin-left:6px}
+.ppMore p{color:var(--ink);font-weight:400}.ppMore p.flag{color:var(--warn)}
