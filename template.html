@@ -102,7 +102,7 @@
     <section id="pfStats" data-pane="trend" hidden>
       <section id="pfTrend" class="panel">
         <div class="profileBar"><h2>Trends</h2><div id="trendRate"></div></div>
-        <div class="pf-line"><div><select id="pfWindow" aria-label="Previous games"><option value="5">Last 5</option><option value="10">Last 10</option><option value="season">Season</option></select> <select id="pfVenue" aria-label="Home or away"><option value="all">All venues</option><option value="home">Home</option><option value="away">Away</option></select><small id="pfRange"></small></div>
+        <div class="pf-line"><div><select id="pfWindow" aria-label="Previous games"><option value="5">Last 5</option><option value="10">Last 10</option><option value="season">Season</option></select> <select id="pfVenue" aria-label="Home or away"><option value="all">All venues</option><option value="home">Home</option><option value="away">Away</option></select> <select id="pfResult" aria-label="Wins or losses" hidden><option value="all">Wins and losses</option><option value="won">Wins</option><option value="lost">Losses</option></select> <select id="pfRest" aria-label="Days of rest" hidden><option value="all">Any rest</option><option value="0">Back-to-back</option><option value="1">1 day of rest</option><option value="2">2 or more days</option></select><small id="pfRange"></small></div>
           <div class="pf-controls"><label>Period <select id="pfPeriod" aria-label="Period for player and last five">
         <option value="all">Full Game</option><option value="h1">First Half</option><option value="h2">Second Half</option>
         <option value="1">First Quarter</option><option value="2">Second Quarter</option><option value="3">Third Quarter</option><option value="4">Fourth Quarter</option><option value="ot">Overtime</option>
@@ -110,6 +110,8 @@
           <label>Line <input id="pfLine" type="number" inputmode="decimal" step="0.5" value="0.5"></label></div>
           <button type="button" id="pfBook" class="pfBook" hidden></button>
         </div>
+        <div id="pfMates" class="pfMates" hidden></div>
+        <div id="pfSplit" class="pfSplit" aria-live="polite" hidden></div>
         <div class="pf-charts"><div><div id="pfGraph"></div><input id="pfSlider" type="range" aria-label="Adjust comparison line" step="0.5" value="0.5"></div>
         <div><div id="pfSummary" aria-live="polite"></div><div id="pfResults"></div></div></div>
         <small id="pfCoverage"></small>
@@ -1899,15 +1901,20 @@ const teamRoot=document.getElementById("teamView");
 let activeTeam=null;
 const teamCache=new Map();
 const teamTheme=document.getElementById("themeSwitch");
+// The Tape look is dark unless the reader picks light, and keeps its own choice (pbp-tape-mode) apart from the earlier look's.
 function applyTheme(dark){
- document.documentElement.classList.toggle("afterDark",dark||TAPE);
+ const root=document.documentElement;
+ root.classList.toggle("afterDark",dark);root.classList.toggle("tapeLight",TAPE&&!dark);
  teamTheme.setAttribute("aria-checked",String(dark));
+ // Player Lab and Bet desk are frames on this site, so they follow the switch.
+ for(const f of document.querySelectorAll(".toolView iframe"))try{f.contentDocument.documentElement.classList.toggle("tapeLight",TAPE&&!dark);}catch{}
 }
-try{applyTheme(localStorage.getItem("pbp-appearance")==="dark");}catch{applyTheme(false);}
+const themeKey=TAPE?"pbp-tape-mode":"pbp-appearance";
+try{applyTheme(TAPE?localStorage.getItem(themeKey)!=="light":localStorage.getItem(themeKey)==="dark");}catch{applyTheme(TAPE);}
 teamTheme.onclick=()=>{
  const dark=!document.documentElement.classList.contains("afterDark");
  applyTheme(dark);
- try{localStorage.setItem("pbp-appearance",dark?"dark":"light");}catch{}
+ try{localStorage.setItem(themeKey,dark?"dark":"light");}catch{}
 };
 function startedGame(g){
  return Date.parse(g.startUtc)<=Date.now() && !/SCHEDULED|POSTPONED|CANCELED|CANCELLED/.test(g.statusName||"");
@@ -2462,6 +2469,79 @@ pfEl("Book").onclick=()=>{
   x.lines[x.scope]=pfEl("Line").value=line.line;
   pfTrendDraw(x);
 };
+// Research filters on Trends, from saved box scores: games with or without chosen teammates, wins or losses, days of rest. Main site only.
+const restDays=new Map();
+function pfRestDays(lg,team,g){
+  const key=lg+team;
+  if(!restDays.has(key)){
+    const list=pfSchedule(lg).filter(s=>[s.away.abbr,s.home.abbr].includes(team)&&Number.isFinite(Date.parse(s.startUtc))).sort((a,b)=>Date.parse(a.startUtc)-Date.parse(b.startUtc)),days=new Map();
+    list.forEach((s,i)=>{if(i)days.set(String(s.id),Math.round((Date.parse(s.startUtc)-Date.parse(list[i-1].startUtc))/864e5)-1);});
+    restDays.set(key,days);
+  }
+  return restDays.get(key).get(String(g.id))??null;
+}
+const pfClubOf=(x,h)=>h.g.playerClub||x.clubs[0];
+// How much a teammate did in a game, for ordering the buttons. Zero means he didn't play.
+const pfPart=(lg,line)=>lg==="nfl"?statOf(line,"ATT")+statOf(line,"RUSH")+statOf(line,"REC")+(statOf(line,"PASSY")+statOf(line,"RUSHY")+statOf(line,"RECY"))/10:statOf(line,"MIN");
+function pfPlayed(x,h,key){
+  const box=EMBEDDED_DATA.teamLines?.[h.g.id]?.[pfClubOf(x,h)]||{},name=Object.keys(box).find(n=>pfNormalize(n)===key);
+  return !!name&&pfPart(x.lg,box[name])>0;
+}
+function pfResearch(x,list){
+  const result=pfEl("Result").value,rest=pfEl("Rest").value;
+  const pool=list.filter(h=>{
+    const club=pfClubOf(x,h),us=h.g.home.abbr===club?h.g.home:h.g.away,them=us===h.g.home?h.g.away:h.g.home;
+    if(result!=="all"&&(Number(us.score)>Number(them.score))!==(result==="won"))return false;
+    if(rest==="all")return true;
+    const d=pfRestDays(x.lg,club,h.g);
+    return d!=null&&(rest==="2"?d>=2:d===Number(rest));
+  });
+  const keys=[...x.mates.keys()],pass=h=>keys.every(k=>pfPlayed(x,h,k)===(x.mateMode==="with"));
+  return keys.length?{pool,chosen:pool.filter(pass),other:pool.filter(h=>!pass(h)),on:true}:{pool,chosen:pool,other:[],on:false};
+}
+function pfMatesDraw(x,split){
+  const box=pfEl("Mates");
+  pfEl("Result").hidden=!split;pfEl("Rest").hidden=!split||x.lg==="nfl";
+  if(!split){box.hidden=true;return;}
+  const me=pfNormalize(x.name),all=new Map(),e=escapeHtml;
+  for(const h of split.pool)for(const [n,line] of Object.entries(EMBEDDED_DATA.teamLines?.[h.g.id]?.[pfClubOf(x,h)]||{})){
+    const key=pfNormalize(n),w=pfPart(x.lg,line);
+    if(key===me||!(w>0))continue;
+    const t=all.get(key)||{key,name:n,w:0,n:0};t.w+=w;t.n++;all.set(key,t);
+  }
+  for(const [key,name] of x.mates)if(!all.has(key))all.set(key,{key,name,w:0,n:0});
+  const top=[...all.values()].sort((a,b)=>x.mates.has(b.key)-x.mates.has(a.key)||b.w-a.w).slice(0,Math.max(10,x.mates.size));
+  box.hidden=!top.length;
+  if(!top.length)return;
+  const out=new Set((x.report||[]).filter(n=>n.team===x.clubs[0]&&/^out|injured reserve|suspen/i.test(n.status||"")).map(n=>pfNormalize(n.name))),tonight=top.filter(t=>out.has(t.key));
+  const html=`<div class="pfMatesHead"><b>Teammates</b><span class="seg" role="group" aria-label="Games with or without the teammates you pick">${[["without","Games without"],["with","Games with"]].map(([k,t])=>`<button type="button" data-mate-mode="${k}" aria-pressed="${x.mateMode===k}">${t}</button>`).join("")}</span>${tonight.length&&!tonight.every(t=>x.mates.has(t.key)&&x.mateMode==="without")?`<button type="button" class="pfTonight" data-mate-tonight>Who's out tonight</button>`:""}${x.mates.size?`<button type="button" class="pfTonight" data-mate-clear>Clear</button>`:""}</div>
+  <div class="chips">${top.map(t=>{const n=x.mateMode==="with"?t.n:split.pool.length-t.n,on=x.mates.has(t.key);return `<button type="button" data-mate="${e(t.key)}" data-mate-name="${e(t.name)}" aria-pressed="${on}"${n||on?"":" disabled"}>${e(t.name)} <small>${n}</small>${out.has(t.key)?`<span class="flag">Out tonight</span>`:""}</button>`;}).join("")}</div>`;
+  if(box.made!==html){box.made=html;box.innerHTML=html;}
+  x.outTonight=tonight;
+}
+pfEl("Mates").onclick=ev=>{
+  const x=pfActive,b=ev.target.closest("button");
+  if(!x||!b)return;
+  if(b.dataset.mateMode)x.mateMode=b.dataset.mateMode;
+  else if("mateClear" in b.dataset)x.mates.clear();
+  else if("mateTonight" in b.dataset){x.mateMode="without";x.mates.clear();for(const t of x.outTonight||[])x.mates.set(t.key,t.name);}
+  else if(b.dataset.mate){if(x.mates.has(b.dataset.mate))x.mates.delete(b.dataset.mate);else x.mates.set(b.dataset.mate,b.dataset.mateName);}
+  else return;
+  if(x.mates.size&&pfEl("Window").value!=="season"){if(Number.isFinite(pfEl("Line").valueAsNumber))x.wantLine=pfEl("Line").valueAsNumber;pfEl("Window").value="season";}
+  pfDraw(x);
+};
+// The chosen games beside the rest of the season, at the line on the chart.
+function pfSplitDraw(x,market,line){
+  const box=pfEl("Split"),s=x.split;
+  box.hidden=!s;
+  if(!s)return;
+  const e=escapeHtml,names=[...x.mates.values()],who=names.length>1?names.slice(0,-1).join(", ")+" and "+names.at(-1):names[0];
+  const tile=(label,list)=>{
+    const v=list.map(h=>pfAggregate(x,h).totals[market]).filter(v=>v!==null&&Number.isFinite(v)),over=v.filter(a=>a>line).length;
+    return `<div><span>${e(label)}</span>${v.length?`<b>${(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1)}</b><small>average in ${v.length} ${v.length===1?"game":"games"}</small>${Number.isFinite(line)?`<em>Over ${line} in ${over} of ${v.length} · ${Math.round(100*over/v.length)}%</em>`:""}`:"<small>No games</small>"}</div>`;
+  };
+  box.innerHTML=`${tile((x.mateMode==="with"?"With ":"Without ")+who,s.chosen)}${tile("Every other game",s.other)}<p>${s.chosen.length<5?"Only "+s.chosen.length+(s.chosen.length===1?" game":" games")+", so read it as a hint and not a pattern. ":""}Whole season, with the other filters you picked. A book usually moves its line once a teammate is ruled out, so this helps you judge a line and doesn't show an edge.</p>`;
+}
 function pfTrendDraw(x){
   if(!x.previous)return;
   const market=pfEl("Market").value,field=pfEl("Line"),slider=pfEl("Slider");
@@ -2484,6 +2564,7 @@ function pfTrendDraw(x){
   pfShowBook(x,book,market);
   slider.disabled=field.disabled=!values.length;
   document.getElementById("trendRate").textContent="";
+  pfSplitDraw(x,market,field.valueAsNumber);
   if(!values.length){
     pfEl("Summary").textContent="No matching appearances available";
     pfEl("Graph").innerHTML=pfEl("Results").innerHTML="";
@@ -2560,7 +2641,7 @@ function pfTrendDraw(x){
 }
 function pfPanel(x,hits,current){
   if(!x.ready){
-    x.ready=true;x.filter="";x.lines={};pfEl("Window").value=savedLog(x).length?"10":"5";pfEl("Venue").value="all";
+    x.ready=true;x.filter="";x.lines={};x.mates=new Map();x.mateMode="without";pfEl("Result").value=pfEl("Rest").value="all";pfEl("Window").value=savedLog(x).length?"10":"5";pfEl("Venue").value="all";
     pfEl("Period").value="all";
     for(const opt of pfEl("Period").options){
       if(x.lg==="nhl"){
@@ -2593,9 +2674,13 @@ function pfPanel(x,hits,current){
   // Choose full-game appearances before applying a period or stat filter.
   const span=pfEl("Window").value,venue=pfEl("Venue").value;
   const savedHits=savedAppearances(x);
-  x.previous=(savedHits||hits).filter(h=>(savedHits||span==="season"||Date.parse(h.g.startUtc)<Date.parse(g.startUtc)) &&
+  const matching=(savedHits||hits).filter(h=>(savedHits||span==="season"||Date.parse(h.g.startUtc)<Date.parse(g.startUtc)) &&
     (/FINAL/.test(h.g.statusName)||/^Final/i.test(h.g.statusText)) &&
-    (venue==="all"||h.g[venue]?.abbr===(h.g.playerClub||x.clubs[0]))).slice(0,span==="season"?Infinity:Number(span));
+    (venue==="all"||h.g[venue]?.abbr===(h.g.playerClub||x.clubs[0])));
+  const split=savedHits&&!WORK&&["nba","nfl","nhl"].includes(x.lg)?pfResearch(x,matching):null;
+  x.split=split?.on?split:null;
+  pfMatesDraw(x,split);
+  x.previous=(split?split.chosen:matching).slice(0,span==="season"?Infinity:Number(span));
   const incomplete=!savedHits&&(x.failed||x.remaining||x.pending||x.shortSchedule);
   pfEl("Coverage").textContent=(incomplete?"Partial coverage · Some games are loading or unavailable. ":"")+
     (span==="season"?"All available completed appearances this season. ":"Prior completed games with a player mention. ")+"No events in the selected period count as zero. Halves exclude overtime. Full-game basketball totals use ESPN box scores when available. Splits and running totals come from plays and may differ after corrections.";
@@ -2604,7 +2689,7 @@ function pfPanel(x,hits,current){
   pfTrendDraw(x);
   return stat?stat.events.filter(e=>!x.filter||x.filter in e.delta):[];
 }
-pfEl("Venue").onchange=pfEl("Window").onchange=()=>pfDraw(pfActive);
+pfEl("Venue").onchange=pfEl("Window").onchange=pfEl("Result").onchange=pfEl("Rest").onchange=()=>pfDraw(pfActive);
 pfEl("Period").onchange=()=>pfDraw(pfActive);
 pfEl("Totals").onclick=e=>{
   const b=e.target.closest("button[data-stat]");

@@ -92,3 +92,21 @@
 .ppWarn{margin:12px 0 0;padding:8px 12px;border-radius:8px;border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn);font-size:14.5px;max-width:74ch}.ppWarn b{color:var(--warn)}
 .ppProp .ppPick small{margin-left:6px}
 .ppMore p{color:var(--ink);font-weight:400}.ppMore p.flag{color:var(--warn)}
+
+/* Trends research: teammates in or out, and the split beside the rest of the season. */
+.pfMates{margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+.pfMatesHead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}.pfMatesHead>b{font-size:15px}
+.pfMates .seg button{min-height:36px;padding:0 12px}
+.pfTonight{min-height:36px;padding:0 12px;border:1px solid var(--rule);border-radius:99px;font-size:13.5px;font-weight:650}
+.pfMates .chips{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+.pfMates .chips button{display:inline-flex;align-items:center;gap:6px;min-height:40px}.pfMates .chips button small{font-weight:500;opacity:.75}
+.pfMates .chips button[disabled]{opacity:.4}
+.pfMates .chips .flag{font-size:11.5px;padding:1px 6px;border-radius:99px;background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-line)}
+.pfSplit{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 4px}
+.pfSplit>div{padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-2)}
+.pfSplit>div:first-child{border-color:var(--accent)}
+.pfSplit span{display:block;font-size:13px;font-weight:650;color:var(--muted)}
+.pfSplit b{display:block;font:800 30px/1.1 var(--disp,inherit);font-variant-numeric:tabular-nums}
+.pfSplit small{display:block;font-size:12.5px;color:var(--muted)}.pfSplit em{display:block;margin-top:4px;font-style:normal;font-size:14px;font-weight:650}
+.pfSplit p{grid-column:1/-1;margin:0;font-size:12.5px;color:var(--muted);max-width:80ch}
+.pfMates[hidden],.pfSplit[hidden],#pfResult[hidden],#pfRest[hidden]{display:none}
