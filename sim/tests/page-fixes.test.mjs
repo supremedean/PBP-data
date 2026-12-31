@@ -32,3 +32,11 @@ test("a blowout shows the chance and no price", () => {
   assert.ok(!/99900/.test(html), html);
   assert.match(Live.winHtml({}, teams, [{ id: "1", home: .75 }], "1"), /−300/);
 });
+
+test("a surname with St. in it is read whole from an NFL play", () => {
+  const read = new Function(`${page.match(/^function parseNflYards\(tx\) \{[\s\S]*?^\}/m)[0]}; return (${page.match(/^function extractNflPlay\(tx, cat, sc\) \{[\s\S]*?^\}/m)[0]})`)();
+  const pass = read("(14:15) (Shotgun) J.Goff pass short left to A.St. Brown to DET 40 for 9 yards (C.Hood).", "pass", null);
+  assert.deepEqual([pass.player, pass.secondary, pass.yds], ["J.Goff", "A.St. Brown", 9]);
+  assert.equal(read("A.St. Brown left end to DET 40 for 3 yards.", "rush", null).player, "A.St. Brown");
+  assert.equal(read("J.Goff pass short left to S.LaPorta for 9 yards.", "pass", null).secondary, "S.LaPorta");
+});
