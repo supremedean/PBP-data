@@ -334,6 +334,7 @@
 .sim .smDay .dayRef{height:0;border-top:2px dashed var(--muted);border-radius:0}.sim .smDay .dayTri{width:10px;height:8px;border-radius:0;background:var(--warn-line);clip-path:polygon(0 0,100% 0,50% 100%)}
 /* Whether the books agree on a line. Only a book on its own gets a box, since that is the one to look at twice. */
 .smAgree{display:block;width:fit-content;max-width:100%;margin-top:3px;font-size:12px;font-weight:500;line-height:1.35;color:var(--muted);white-space:normal}.smAgree.one{padding:1px 6px;border:1px dashed currentColor;border-radius:var(--radius);color:var(--ink);font-weight:650}
+.smAgree.smWait{padding:1px 6px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-2)}
 .opRow summary>.smAgree{grid-column:1/-1;justify-self:start;margin:0;text-align:left}
 @media(max-width:899px){.opGrid .opRow summary>.smAgree{position:sticky;left:0}}
 @media(min-width:900px){.opGrid .opRow summary>span.smAgree{text-align:left}}
