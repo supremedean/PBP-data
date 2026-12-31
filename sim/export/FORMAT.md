@@ -97,7 +97,7 @@ A distribution with a market line also has `line`:
 
 **Player stats:** the site's keys, `PASSY CMP ATT PASSTD RUSHY RUSH RECY REC`, plus `INT RUSHTD RECTD TGT LONGREC LONGRUSH TD FGM KPTS SNAPS`.
 `TD` counts rushing and receiving touchdowns, so P(anytime) is 1 minus the share at zero. Scrambles and kneels count as carries, as the NFL counts them.
-When `meta.trust` is set, every player stat with a line has been corrected toward that line (`sim/calibrate/trust.py`): counts, range, average, `line.over` and `alts` alike.
+When `meta.trust` is set, every player stat with a line has been corrected toward that line (`sim/calibrate/trust.py`): counts, range, average, `line.over` and `alts` alike. Catches, passing touchdowns and interceptions with both prices known (`line.price`) are pulled toward the fair chance in them, by `meta.trust.price`; every other line is pulled toward even.
 `RUSHY` of a starting quarterback is his simulated rushing yards times a factor from his usual ones, and a tight end's `LONGREC` times 0.92 (`sim/calibrate/misses.py`), before any line. Everything else, the replay included, stays as simulated, so those two can be a little higher there.
 `line.raw` is the simulator's own P(over) before that, with pushes left out. Weekly grading refits the correction on it. `line.own` is `{mean, q}` before the correction, which the Best plays tab uses. Corrected stats no longer add up to the team exactly.
 A player's list in `factors` then ends with one more step for the correction, which the margin and total don't have.
