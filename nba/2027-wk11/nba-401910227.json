@@ -125,7 +125,7 @@
 ["4997526","Ousmane Dieng","REB",3.5,0.4996,3.769,7,7,0.0328,[]],
 ["4997526","Ousmane Dieng","R+A",7.5,0.4878,7.714,6,6,0.0264,[]]
 ]},
-"last":{"sim_at":"2026-12-31T17:00:08Z","at":"2026-12-31T18:01:20Z","saved":"2026-12-31T18:01:58Z","shapes":"2026-12-26","yes":[["4397475","AJ Green",0.0866,3,0.0793,"FIRST_BASKET"],["5082206","Brayden Burries",0.1251,3,0.1256,"FIRST_BASKET"],["5082206","Brayden Burries",0.1841,8,0.1667,"DOUBLE_DOUBLE"],["4869342","Dyson Daniels",0.1036,3,0.105,"FIRST_BASKET"],["4869342","Dyson Daniels",0.3944,8,0.3628,"DOUBLE_DOUBLE"],["5105623","Kel'el Ware",0.1353,3,0.134,"FIRST_BASKET"],["5105623","Kel'el Ware",0.5963,8,0.5569,"DOUBLE_DOUBLE"],["5149077","Kingston Flemings",0.1148,3,0.1111,"FIRST_BASKET"],["5149077","Kingston Flemings",0.1298,8,0.1245,"DOUBLE_DOUBLE"],["4397020","Luguentz Dort",0.1003,3,0.0947,"FIRST_BASKET"],["4397020","Luguentz Dort",0.0251,6,0.0239,"DOUBLE_DOUBLE"],["5164559","Nate Ament",0.0886,3,0.0798,"FIRST_BASKET"],["5164559","Nate Ament",0.0431,6,null,"DOUBLE_DOUBLE"],["4278039","Nickeil Alexander-Walker",0.1451,3,0.1503,"FIRST_BASKET"],["4278039","Nickeil Alexander-Walker",0.0339,3,0.0315,"DOUBLE_DOUBLE"],["4431680","Onyeka Okongwu",0.134,3,0.134,"FIRST_BASKET"],["4431680","Onyeka Okongwu",0.3292,8,0.308,"DOUBLE_DOUBLE"],["4395725","Tyler Herro",0.1512,3,0.1401,"FIRST_BASKET"],["4395725","Tyler Herro",0.084,8,0.0801,"DOUBLE_DOUBLE"],["2490149","CJ McCollum",0.0241,4,null,"DOUBLE_DOUBLE"],["5106262","Zuby Ejiofor",0.0925,5,null,"DOUBLE_DOUBLE"],["5214640","Kasparas Jakucionis",0.0249,5,0.0239,"DOUBLE_DOUBLE"],["4997526","Ousmane Dieng",0.05,6,0.0414,"DOUBLE_DOUBLE"]],"rows":[
+"last":{"sim_at":"2026-12-31T17:00:08Z","at":"2026-12-31T18:06:08Z","saved":"2026-12-31T18:07:03Z","shapes":"2026-12-26","yes":[["4397475","AJ Green",0.0866,3,0.0793,"FIRST_BASKET"],["5082206","Brayden Burries",0.1251,3,0.1256,"FIRST_BASKET"],["5082206","Brayden Burries",0.1841,8,0.1667,"DOUBLE_DOUBLE"],["4869342","Dyson Daniels",0.1036,3,0.105,"FIRST_BASKET"],["4869342","Dyson Daniels",0.3944,8,0.3628,"DOUBLE_DOUBLE"],["5105623","Kel'el Ware",0.1353,3,0.134,"FIRST_BASKET"],["5105623","Kel'el Ware",0.5963,8,0.5569,"DOUBLE_DOUBLE"],["5149077","Kingston Flemings",0.1148,3,0.1111,"FIRST_BASKET"],["5149077","Kingston Flemings",0.1298,8,0.1245,"DOUBLE_DOUBLE"],["4397020","Luguentz Dort",0.1003,3,0.0947,"FIRST_BASKET"],["4397020","Luguentz Dort",0.0251,6,0.0239,"DOUBLE_DOUBLE"],["5164559","Nate Ament",0.0886,3,0.0798,"FIRST_BASKET"],["5164559","Nate Ament",0.0431,6,null,"DOUBLE_DOUBLE"],["4278039","Nickeil Alexander-Walker",0.1451,3,0.1503,"FIRST_BASKET"],["4278039","Nickeil Alexander-Walker",0.0339,3,0.0315,"DOUBLE_DOUBLE"],["4431680","Onyeka Okongwu",0.134,3,0.134,"FIRST_BASKET"],["4431680","Onyeka Okongwu",0.3292,8,0.308,"DOUBLE_DOUBLE"],["4395725","Tyler Herro",0.1512,3,0.1401,"FIRST_BASKET"],["4395725","Tyler Herro",0.084,8,0.0801,"DOUBLE_DOUBLE"],["2490149","CJ McCollum",0.0241,4,null,"DOUBLE_DOUBLE"],["5106262","Zuby Ejiofor",0.0925,5,null,"DOUBLE_DOUBLE"],["5214640","Kasparas Jakucionis",0.0249,5,0.0239,"DOUBLE_DOUBLE"],["4997526","Ousmane Dieng",0.05,6,0.0414,"DOUBLE_DOUBLE"]],"rows":[
 ["4397475","AJ Green","PTS",10.5,0.4686,10.945,9,5,0.1306,[]],
 ["4397475","AJ Green","3PM",2.5,0.583,3.117,8,5,0.0887,[]],
 ["4397475","AJ Green","P+R",12.5,0.5093,13.482,7,6,0.1031,[["betmgm","over",11.5,0.58,0.0633,true]]],
@@ -198,7 +198,7 @@
 ["4278039","Nickeil Alexander-Walker","PRA",29.5,0.5031,30.355,8,8,0.0421,[]],
 ["4278039","Nickeil Alexander-Walker","R+A",6.5,0.4939,6.768,7,7,0.0376,[]],
 ["4278039","Nickeil Alexander-Walker","STL",0.5,0.6384,1.053,1,1,null,[]],
-["4278039","Nickeil Alexander-Walker","BLK",0.5,0.5095,0.712,1,1,null,[]],
+["4278039","Nickeil Alexander-Walker","BLK",0.5,0.5,0.693,1,1,null,[]],
 ["4431680","Onyeka Okongwu","PTS",15.5,0.4957,16.326,9,9,0.0359,[]],
 ["4431680","Onyeka Okongwu","3PM",2.5,0.3866,2.253,9,7,0.0595,[]],
 ["4431680","Onyeka Okongwu","P+R",23.5,0.5069,24.487,7,7,0.018,[]],
@@ -223,8 +223,8 @@
 ["2490149","CJ McCollum","AST",2.5,0.5671,3.058,7,7,0.0478,[]],
 ["2490149","CJ McCollum","P+A",14.5,0.4832,14.987,7,5,0.0809,[]],
 ["2490149","CJ McCollum","P+R",13.5,0.5021,14.371,7,6,0.0669,[]],
-["2490149","CJ McCollum","PRA",16.5,0.5154,17.549,8,5,0.0804,[]],
-["2490149","CJ McCollum","REB",2.5,0.4374,2.49,7,7,0.0509,[]],
+["2490149","CJ McCollum","PRA",16.5,0.5154,17.549,8,5,0.0837,[]],
+["2490149","CJ McCollum","REB",2.5,0.4374,2.49,7,7,0.0795,[]],
 ["2490149","CJ McCollum","R+A",5.5,0.4624,5.551,5,5,0.0647,[]],
 ["5106262","Zuby Ejiofor","PTS",9.5,0.4788,10.107,7,7,0.0133,[]],
 ["5106262","Zuby Ejiofor","P+R",14.5,0.501,15.355,6,6,0.0077,[]],
