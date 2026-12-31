@@ -149,6 +149,7 @@
           </div>
           ${multi ? `<label class="field"><span>Parlay price your book shows</span><input id="parlayTyped" inputmode="text" placeholder="${f.mult ? BD.show(BD.toAmerican(f.mult)) : "+600"}" value="${parlayTyped != null ? BD.show(parlayTyped) : ""}"><span class="hint">${sameGame ? "Books price same-game parlays themselves, usually below the legs multiplied. Type what the slip shows." : "Leave empty to use the legs multiplied."}</span></label>` : ""}
           ${BDSgp.html(f.legs, S(), fromBook)}
+          ${BDPast.html(f.legs, BDSgp.answer(S()), drawBody)}
           ${sameGame && f.market ? `<div class="together"><h3>Same-game legs, counted together</h3><p class="note">Multiplying the legs gives ${BD.show(BD.fairPrice(f.market.alone))} as the market's fair price. Counting how they move together gives <b>${BD.show(BD.fairPrice(f.market.p))}</b>${f.market.p > f.market.alone * 1.02 ? ", shorter, because these legs help each other" : f.market.p < f.market.alone * .98 ? ", longer, because these legs work against each other" : ", about the same"}.</p><ul class="links">${pairs.map(p => { const [t, c] = say(p.r); return `<li><span class="tag ${c}">${t}</span> ${legName(p.a.m, p.a.l)} and ${legName(p.b.m, p.b.l)}</li>`; }).join("")}</ul></div>` : ""}
           <table class="t plain"><tbody>
             <tr><td>Average result per $100, if the market is right</td><td class="num ${evOf(chanceM) > 0 ? "up" : ""}">${evOf(chanceM) == null ? "–" : BD.money(evOf(chanceM) * 100)}</td></tr>
