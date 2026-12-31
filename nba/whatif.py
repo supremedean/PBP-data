@@ -30,10 +30,10 @@ def model():
     m, (volume, points) = minutes.load(), rates.load()
     p = players.params()
     d = {"schema": 1, "format": FORMAT, "engine": engine(p), "rates": list(RATES), "stats": list(STATS), "groups": list(features.GROUPS), "windows": list(features.WINDOWS),
-         "facts": {"minutes": list(minutes.FACTS), "rates": list(rates.FACTS), "points": list(rates.POINT_FACTS)},
+         "facts": {"minutes": list(minutes.FACTS), "usual": list(minutes.USUAL_FACTS), "rates": list(rates.FACTS), "points": list(rates.POINT_FACTS)},
          "minutes": {"trees": pack(m["usual"]), "models": m["models"]},
          "volume": {k: {"trees": pack(volume[k]), "level": volume["level"][k]} for k in volume["trees"]}, "points": {"trees": pack(points["points"]), "level": points["level"]["points"]},
-         "player": {"last": players.LAST, "prior": players.PRIOR, "shots": players.SHOTS, "assisted": players.ASSISTED, "closer": players.CLOSER, "play": p["play"], "spread_at": p["spread_at"], "spread": p["spread"], "pace": p["pace"], "pace_share": p["pace_share"]},
+         "player": {"last": players.LAST, "prior": players.PRIOR, "shots": players.SHOTS, "assisted": players.ASSISTED, "closer": players.CLOSER, "play": p["play"], "spread_at": p["spread_at"], "spread": p["spread"], "spread_more": p["spread_more"], "pace": p["pace"], "pace_share": p["pace_share"]},
          "form": {"trip": rates.TRIP, "steady": rates.STEADY, "total": rates.TOTAL, "low": rates.LOW, "high": rates.HIGH, "cold": rates.COLD, "hot": rates.HOT, "columns": rates.RATES},
          "rating": {k: strength.params()[k] for k in ("margin", "total", "luck")}}
     d["id"] = hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()[:10]
@@ -55,7 +55,7 @@ def team(state, team_id, rows, facts, out, at, worth):
     men, average = [], strength.base(state)
     for r, f in zip(everyone, feats):
         p = state.players.get(r["player"])
-        numbers = {k: short(f[k], 6) for k in ("fast", "slow", "mean", "started", "away_days", "played", "last_game", "five", "evidence")}
+        numbers = {k: short(f[k], 6) for k in ("fast", "slow", "mean", "started", *minutes.ROLE, "away_days", "played", "last_game", "five", "evidence")}
         men.append({"id": str(r["player"]), "name": r["name"], "pos": "GFC"[f["group"]], "chance": chance.get(r["player"], 0.), "note": note.get(r["player"]), "games": f["games"], "moved": f["moved"], **numbers,
                     "sums": short(f["sums"], 6), "shooting": short(f["shooting"], 6), "windows": [[round(v, 2) for v in w] for w in f["windows"]],
                     "regular": short(regulars.get(r["player"], 0.), 6), "away": away.get(r["player"]), "worth": short(worth @ strength.rates(f["sums"], f["evidence"], average[f["group"]]), 6), "ours": bool(p and mine(r["player"]))})
@@ -74,7 +74,8 @@ def team(state, team_id, rows, facts, out, at, worth):
 def build(state, ratings, clubs, at):
     """clubs is [({"id", "abbr", "name", "color"}, rows, facts, out)], the last three as feed.available gives them."""
     base = state.league[0] / np.maximum(state.league[1], 1)[:, None]
-    d = {"schema": 1, "format": FORMAT, "as_of": at.strftime("%Y-%m-%dT%H:%M:%SZ"), "rest": REST, "base": short(base, 6), "assisted": short(state.assisted[0] / state.assisted[1], 6) if state.assisted[1] else None,
+    five = 5 * state.league[0][:, S["stl"]].sum() / max(1., state.league[1].sum())
+    d = {"schema": 1, "format": FORMAT, "as_of": at.strftime("%Y-%m-%dT%H:%M:%SZ"), "rest": REST, "base": short(base, 6), "assisted": short(state.assisted[0] / state.assisted[1], 6) if state.assisted[1] else None, "steals": short(players.steals({"league_lately": state.lately, "league_five": five}, players.params()["average"]), 6),
          "rating": {"average": short(ratings.average, 6), "home": short(ratings.home, 6)}, "teams": {}}
     worth = np.array(strength.params()["worth"])
     for club, rows, facts, out in clubs:

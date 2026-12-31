@@ -1,18 +1,20 @@
 """Our NBA lines 36 hours before the tip: spread, total, moneyline and every player prop. No book's number goes in (openers/run.py says how it is used).
 
-Major news makes a game again until a book has it up: a player who usually plays REGULAR minutes turns out to be out, or back.
+Major news makes a game again until a book has it up: a player who usually plays REGULAR minutes turns out to be out, or back. So does a team that has played or handed in
+its injury report since.
 
 The spread and total come from nba/rating.py and nba/strength.py, which knows who is missing. The simulator is then aimed at those two instead of at a book's, and its own chances are kept: the
 pull toward DraftKings' price that the site's NBA pages have is left out, and so is the guess at who plays that uses DraftKings' list of props.
 """
 import os
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timedelta, timezone
 from multiprocessing import get_context
 
 import numpy as np
 
-from nba import features, feed, first, ingest, players, rating, strength
+from nba import early, features, feed, first, ingest, players, rating, strength
 from nba.engine import B
 from nba.export import LEAST_MINUTES
 from nba.project import PROPS, simulate
@@ -24,7 +26,7 @@ AHEAD, LATEST = timedelta(hours=36), timedelta(hours=1)
 SIMS, TRIALS, ROUGH = 10_000, (250, 250, 500, 5000), 3000
 STARTS = .05        # nobody less likely than this to start gets a first basket chance
 TAIL = .02          # rungs of the ladder with a smaller chance than this on either side are left out
-MODEL = "2026-12-31-lineups"
+MODEL = "2026-12-31-fresh"
 REGULAR, SHIFT = 20, .5         # news is major when someone with this many usual minutes is this much more, or less, likely to play
 WAIT = timedelta(hours=12)      # how long a finished game waits for its plays, which say who made the first basket
 RECHECK = 3 * 86400             # the league corrects box scores in the days after a game
@@ -132,8 +134,30 @@ def reason(page, player, chance, logged, hurt, now):
             "by": "the NBA's injury report" if league else "ESPN's injury list", "url": None}
 
 
+def knew(state, games, at):
+    """{team: [tip of the last game our numbers have, whether it had handed in its injury report]} for the teams of these games."""
+    return {g[s]["abbr"]: [iso(state.last[g[s]["id"]]) if g[s]["id"] in state.last else None, feed.reported(g[s]["abbr"], g["tip"], at)] for g in games for s in ("home", "away")}
+
+
+def stale(now, pages, events):
+    """Pages with a team that has finished a game, or reported who is hurt, since our lines were made."""
+    played = {}
+    for g in events:
+        if g["state"] == "STATUS_FINAL":
+            for s in ("home", "away"):
+                played[g[s]["abbr"]] = max(played.get(g[s]["abbr"], g["tip"]), g["tip"])
+    old = lambda p, team, last, told: team in played and (last is None or played[team] > utc(last)) or not told and feed.reported(team, utc(p["kickoff"]), now)
+    return [p for p in pages if any(old(p, team, *x) for team, x in (p["ours"].get("knew") or {}).items())]
+
+
+def newer(page, fresh):
+    """Whether a page made again knows more than the saved one. ESPN can call a game final before its box score can be read."""
+    before = page["ours"]["knew"]
+    return any(told > before[t][1] or last and (before[t][0] is None or utc(last) > utc(before[t][0])) for t, (last, told) in fresh["ours"]["knew"].items() if t in before)
+
+
 def rework(now, pages):
-    """Games where a regular was ruled out or came back since our lines were made. `pages` have no book's line on PropLine; ESPN is asked for DraftKings' too.
+    """Games where a regular was ruled out or came back since our lines were made, with `why`, and those where a team has played or reported since. `pages` have no book's line on PropLine; ESPN is asked for DraftKings' too.
 
     The injury list is read at every look, because the news job can be hours apart at night, when coaches say who sits out the next day."""
     since = lambda p: utc(p["ours"]["at"])
@@ -146,17 +170,19 @@ def rework(now, pages):
         found += [{"player": x} for x in ruled_out(p, hurt) if x not in {c["player"] for c in found}]
         if found:
             told[p["espn"]] = (p, found)
-    if not told:
+    behind = {p["espn"]: p for p in stale(now, pages, feed.events(*feed.dates(now, 1, 0)))}
+    if not told and not behind:
         return []
     coming, why = feed.upcoming(now, 2), {}
-    games = [g for g in coming if str(g["game_id"]) in told and g["spread"] is None and g["tip"] - now > LATEST]
+    games = [g for g in coming if str(g["game_id"]) in {*told, *behind} and g["spread"] is None and g["tip"] - now > LATEST]
     for g in games:
-        p, found = told[str(g["game_id"])]
+        p, found = told.get(str(g["game_id"]), (behind.get(str(g["game_id"])), []))
         today = chances(g, g["home_id"], hurt) | chances(g, g["away_id"], hurt)
-        if big := major(p, found, today):
+        if found and (big := major(p, found, today)):
             why[p["game"]] = [reason(p, c["player"], today[c["player"]], c if "to" in c else None, hurt, now) for c in big]
-    games = [g for g in games if f"nba-{g['game_id']}" in why]
-    return [{**x, "why": why[x["game"]]} for x in build(games, coming, now)] if games else []
+    games = [g for g in games if f"nba-{g['game_id']}" in why or str(g["game_id"]) in behind]
+    made = build(games, coming, now) if games else []
+    return [{**x, "why": why[x["game"]]} if x["game"] in why else x for x in made if x["game"] in why or newer(behind[x["espn"]], x)]
 
 
 def build(games, coming, now):
@@ -174,6 +200,7 @@ def build(games, coming, now):
         print(f"::warning::no first basket chances: {type(e).__name__} {e}", flush=True)
         starts = None
     p, hurt, jobs = players.params(), feed.injuries(), []
+    played = Counter(t for x in [*known.iter_rows(named=True), *(x for x, _ in extra)] if x["season"] == ingest.CURRENT for t in (x["home_id"], x["away_id"]))
     for g in games:
         sides, rest, who = [], [], {}
         for t in (g["home_id"], g["away_id"]):
@@ -185,12 +212,18 @@ def build(games, coming, now):
                 usual = before.slow / before.sw if before and before.sw else 0.
                 if usual >= PART:
                     who[str(o["player"])] = [round(usual, 1), facts[o["player"]]["chance"] if o["player"] in facts else 0.]
+            # The report's word settles who plays. Before it, some of the men on no list will sit out too, but hardly any in the playoffs.
+            if g["season_type"] != features.PLAYOFFS and not feed.reported(g["home" if t == g["home_id"] else "away"]["abbr"], g["tip"], now):
+                facts = early.chances(state, t, facts, rest[-1] < 1.6, played[t])
             # A game may still be on, or to come, before this one.
             sides.append((t, ready, [f | {"back_to_back": rest[-1] < 1.6} for f in state.expected(g, t, ready, facts)]))
         x = ({**g, "spread": None, "total": None}, sides, [(t, state.team(state.made, t), state.team(state.allowed, t)) for t, _, _ in sides])
         jobs.append((x, p, [strength.change(state, t, feats, p) for t, _, feats in sides], [ratings.luck(t) for t, *_ in sides], ratings.expect(g["home_id"], g["away_id"], g["neutral"]), rest, now, g["spread"] is not None, who, starts))
     with ProcessPoolExecutor(min(os.cpu_count(), len(jobs)), mp_context=get_context("spawn")) as pool:
-        return list(pool.map(price, jobs))
+        pages = list(pool.map(price, jobs))
+    for x, g in zip(pages, games):
+        x["ours"]["knew"] = knew(state, [g], now)
+    return pages
 
 
 def first_prices(pages):

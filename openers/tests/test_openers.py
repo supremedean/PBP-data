@@ -487,6 +487,22 @@ def test_a_book_that_was_up_before_the_rework_brings_the_older_lines_back():
     assert q["versions"] == [] and q["props"][0]["line"] == 9.5 and q["props"][0]["bet"] and record.build([q])["reworked"] is None
 
 
+def test_a_refresh_isn_t_news_and_goes_back_too():
+    quiet = lambda at: {k: v for k, v in newer(at).items() if k != "why"}
+    p = run.merge(None, page())
+    assert run.rework(p, quiet(NOW)) and p["market"]["TOTAL"]["line"] == 5.5 and "reworked" not in p and p["versions"][0]["refreshed"]
+    assert run.rework(p, newer(NOW + 1800)) and len(p["versions"]) == 2 and len(p["reworked"]) == 1
+    late = json.loads(json.dumps(p))
+    assert run.watch(p, prices(NOW - 900, [["x", 9.5, -110, -110]]), NOW + 2000)          # before both
+    assert p["ours"]["at"] == iso(NOW - 3600) and p["versions"] == [] and p["reworked"][0]["undone"] and "refreshed" not in p
+    assert run.watch(late, prices(NOW + 1900, [["x", 9.5, -110, -110]]), NOW + 2000)          # after both: only the lines from before the news are followed
+    assert late["ours"]["at"] == iso(NOW + 1800) and [v["ours"]["at"] for v in late["versions"]] == [iso(NOW)]
+    alone = run.merge(None, page())
+    run.rework(alone, quiet(NOW))
+    run.watch(alone, prices(NOW + 60, [["x", 9.5, -110, -110]]), NOW + 100)
+    assert alone["versions"] == [] and record.build([alone])["reworked"] is None
+
+
 def test_only_the_parts_that_were_made_again_change():
     p = run.merge(None, page())
     x = newer(NOW)

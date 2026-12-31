@@ -70,3 +70,18 @@ def test_reading_draftkings(monkeypatch):
         raise OSError("404")
     monkeypatch.setattr(feed, "ask", missing)
     assert feed.specials(1) == {"first": {}, "double": {}}
+
+
+def test_a_man_who_took_over_a_starting_place_is_the_likely_starter():
+    (x, _, _, _, extras), = [g for g in sample.games() if not any("first" in f for _, _, feats in g[0][1] for f in feats)]
+    from nba import players
+    from nba.project import simulate
+    game, sides, context = x
+    man = sides[0][2][0]["player"]          # he always started; now he comes off the bench, and the sixth man has his place
+    other = sides[0][2][5]["player"]
+    changed = [f | ({"last_start": 0., "run": 5., "run_before": 0.} if f["player"] == man else {"last_start": 1., "run": 5., "run_before": 0., "started": .8} if f["player"] == other else {}) for f in sides[0][2]]
+    sim, who = simulate([x], players.params(), 3, 1500, trials=(100,))
+    before, after = (first.of_sim(sim, 0, who, [(sides[0][0], sides[0][1], feats), sides[1]], -4.5, extras["starts"]) for feats in (sides[0][2], changed))
+    assert after[man][1] < before[man][1] - .1 and after[other][1] > before[other][1] + .2
+    for c in (before, after):
+        assert sum(p * s for p, s in c.values()) == pytest.approx(1, abs=.001) and sum(s for _, s in c.values()) == pytest.approx(10, abs=.001)

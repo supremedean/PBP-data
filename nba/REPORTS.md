@@ -178,8 +178,7 @@ Marks were written first. The trees of each season knew earlier seasons only. Th
 
 **The league passes more.** On 2026-27 the simulator gave everybody 4.3% too few assists, because assists per basket rose from 0.637 to 0.654 and the engine's share of assisted baskets was fixed. That share now follows
 the league's last few hundred games (`State.assisted`; 0.627 is the level that is right for 2024-25). Marks first, though the levels of the three seasons had been seen. On top of the rates above: assists CRPS on 2026-27 −0.28%
-(2.2 standard errors), on the two halves of 2025-26 +0.06% (0.5) and −0.13% (1.2), PRA the same, and the Brier score of assists at DraftKings' close on 2026-27 better by 0.0023 (3.9). About 1.5% of the gap is left. Steals are 6 to 7% too
-high this season for another reason, and are left alone.
+(2.2 standard errors), on the two halves of 2025-26 +0.06% (0.5) and −0.13% (1.2), PRA the same, and the Brier score of assists at DraftKings' close on 2026-27 better by 0.0023 (3.9). About 1.5% of the gap is left.
 
 **What he has done lately.** The rates trees now also see each man's last 5, 10, 20 and 60 games, and one more set of trees, fitted on points at those rates, moves both shooting percentages (`nba/params/points.json.gz`). Shot attempts
 alone (−1.3% squared error) hardly moved points, because a man who shoots more lately shoots a little worse; that version was dropped, and this one was written down with its marks before its replay. On top of everything above, trees fitted
@@ -194,12 +193,32 @@ only on earlier seasons:
 No type got worse by 2 standard errors. The Brier score at DraftKings' close on 2026-27 went from 0.2511 to 0.2507 (1.3), with starters known from 0.2500 to 0.2494 (2.0, this one against the version before the assists change); DraftKings has 0.2467.
 At DraftKings' openers, with nobody known to be out, 0.2491 to 0.2485 (2.9). Average misses on margins and totals are level.
 
+## First games, steals and who starts (31 December 2026)
+
+Marks were written first. Trees and weights for each test season come from the seasons before it, 36 hours before the tip, aimed at our own openers with the real line hidden, who sat out known.
+
+**First games.** The minutes trees had never seen a man's first three games of a season, because the fit left them out, and gave poor answers there. They are fitted on them now, with five more facts about his role
+(`features.Player.role`). **Steals.** The share of turnovers that are steals fell, and the engine's was fixed. It now follows the league's last few hundred games (`players.steals`). CRPS of both together, negative is better:
+
+| | PRA | Points | Rebounds | Steals | Too many steals |
+|---|---|---|---|---|---|
+| 2024-25 and 2025-26, two seeds, 2,469 games | -0.15% (z -4.1) | -0.11% (-3.4) | -0.14% (-4.1) | -0.07% (-2.1) | 4.3% to 0.8% in 2025-26 |
+| 2026-27, 491 games, second check | -0.38% (-3.6) | -0.24% (-2.7) | -0.22% (-2.0) | -0.45% (-3.1) | 8.2% to -0.1% |
+
+- Nearly all of the gain is in first games: PRA -2.0% (z -5.1) in a man's first three of a season, -0.03% (-1.2) after that. No type got worse.
+- **Who starts** before lineups are out comes from trees too (`minutes.starting`), only for the chance shown and the first basket. Brier 0.070 to 0.048 on 2025-26; men we gave 60 to 80% started 62% of the time before and 72% now.
+  The log score of who made the first basket is better at z 6.1 on two seasons. In the simulated games it helped no prop, so they keep the old starters.
+- Tried and dropped: a rolling level for blocks, offensive rebounds and game totals, faster or slower fading after a change of role or team, what a man did without the teammate who is out (real, but a tenth of what was asked),
+  rebounds by misses available, rate trees that see first games.
+- `rating.replay` no longer shows the simulator the game's own total. That moved the weights of the openers a little and their results not at all.
+
 ## Known gaps
 
-- Steals are about 7% too high in 2026-27 (3% in 2025-26).
+- Offensive rebounds are 4 to 6% too low and defensive ones as much too high. Following the league there didn't help any prop.
 - Stars are still about 1 point low and heavy minutes about 2.7 minutes high (the few players simulated at 36 or more).
 - Overtime comes up in 3.8% of games against about 4.7% in regulation ties. The endgame is too simple.
-- Totals spread 18.9 points against a real 17.8.
+- Totals spread 18.2 points against a real 17.9 over three seasons (19.0 before 31 December 2026).
+- Nobody leaves hurt in the first minutes: 0.4% of regulars play under 10 minutes, and hardly any simulated ones do.
 - Quarter props are not exported.
 - Games without a betting line are simulated from player rates alone and have not been tested.
 
@@ -209,8 +228,10 @@ At DraftKings' openers, with nobody known to be out, 0.2491 to 0.2485 (2.9). Ave
 pip install -r sim/requirements.txt
 python -m nba.ingest --seasons 2023 2027      # about 3 minutes the first time, seconds after
 python -m nba.features && python -m nba.shape && python -m nba.fit
-python -m nba.ingest --seasons 2022 2026 && python -m nba.fit_minutes          # the minutes trees
+python -m nba.ingest --seasons 2022 2026 && python -m nba.fit_minutes          # the trees for minutes and who starts
 python -m nba.fit_rates          # the rate trees, after the minutes
+python -m nba.fit_spread         # how far minutes spread, after the minutes trees
+python -m nba.strength && python -m nba.rating          # lineups and ratings in our own spread and total, after all of the above
 python -m nba.backtest 2026 --every 7 --sims 200          # tuning season, half a minute
 python -m nba.backtest 2027 --sims 1000 --out nba/cache/test_2027.parquet
 python -m nba.grade nba/cache/test_2027.parquet           # against DraftKings and the current model
@@ -253,7 +274,7 @@ Built 2026-12-25 (`nba/edges.py`). ESPN keeps each game's closing prices: 4,413 
 
 Built 2026-12-26 at Dean's ask. Tuned on 2023-24 to 2025-26, then scored on 453 games of 2026-27 (`python -m nba.specials 2027`), as if both lineups were out. The marks below were written down first.
 
-**First basket** (`nba/first.py`). Every first basket but one since 2022-23 went to a starter. A starter's chance is his side's chance times his share of it. The side's chance comes from who jumps and the spread: the team that shoots first scores first 64% of the time. His share comes from his shots in the first four minutes, how often he made his team's first basket before, and how well he shoots. The simulated games only decide who starts, because their opening minutes look like any others.
+**First basket** (`nba/first.py`). Every first basket but one since 2022-23 went to a starter. A starter's chance is his side's chance times his share of it. The side's chance comes from who jumps and the spread: the team that shoots first scores first 64% of the time. His share comes from his shots in the first four minutes, how often he made his team's first basket before, and how well he shoots. The simulated games only decide who plays, because their opening minutes look like any others; who of them starts comes from `minutes.starting` until lineups are out.
 
 **Double-doubles** (`nba/double.py`). Counted in the simulated games, then stretched slightly, because real ones came in a little more often than simulated ones (8.3% against 7.6%).
 
@@ -381,3 +402,91 @@ Refit with `python -m nba.strength` (about three minutes).
 - Player props, replayed on 491 games of 2026-27 and 408 of 2025-26 before threes were added: 0.1% better on points, rebounds and assists (z 1.8 and 1.0), so no proven change.
 - Travel, games in a row, team home courts, altitude, free throw luck and faster ratings were tried and left out: they don't help against results.
 - Playoff games weren't in the fit. Their totals get a step of their own (-9.5 points), taken from past playoffs.
+
+## Narrower minutes, foul trouble and quieter nights (31 December 2026)
+
+Simulated minutes swung far too much for regulars, because their spread was fitted on all real misses and the engine then added foul-outs, blowouts and overtime on top. Three times
+too many players fouled out. High marks such as 35 or more points came up too often. What changed, all of it fitted by comparing simulated with real misses:
+
+- **Minutes.** A new curve of the spread by level (`nba/fit_spread.py`), wider for a man whose expected minutes are far from his usual, whose last games differ, or whose teammates are newly out.
+- **Foul trouble.** A coach mostly sits a man who has one foul more than the quarter's number (five early in the fourth), and a man with four or five fouls is careful. The size was set to match substitutions in 2024-25.
+- **Whoever shoots well plays longer.** Real reserves make about a third fewer points a shot when they play 10 minutes less than expected than when they play 10 more. Stars hardly differ. The engine now links the two.
+- **Quieter nights.** At the minutes a man really plays, his shots and his shooting vary little beyond luck. That noise is much smaller, with a shared part for all he does.
+
+Chosen and fitted on 2024-25, then run once on all of 2025-26 with trees that hadn't seen it (1,227 games, 1,000 simulations, absences known, aimed at the closing line). Men at 12 minutes or more; the error of the
+whole range (CRPS), z with a game as one piece of evidence:
+
+| | 2025-26 | 2026-27 (491 games, curves refitted on both seasons) |
+|---|---|---|
+| Points, rebounds, assists | -0.19% (z -3.8) | -0.16% (z -2.1) |
+| Points | -0.29% (-5.3) | -0.20% (-2.4) |
+| Points, 32 minutes or more | -0.78% (-5.6) | -0.47% (-2.1) |
+| Rebounds | -0.06% (-1.0) | -0.22% (-2.3) |
+| Assists | -0.15% (-2.1) | -0.21% (-1.9) |
+| Threes | -0.05% (-0.8) | +0.04% (0.4) |
+| Steals, blocks | +0.03%, +0.02% | +0.06%, +0.12% |
+| 30+ points, men at 28 minutes or more: said before, says now, happened | 11.7%, 10.1%, 9.8% | 11.4%, 9.9%, 8.5% |
+| 35+ points | 9.4%, 7.7%, 7.0% | 8.5%, 6.8%, 6.2% |
+
+At DraftKings' closing lines nothing moved: Brier 0.25020 to 0.25017 on 49,568 props, and 0.24652 to 0.24643 after the pull (z -1.8). So this mends the ladders and the high marks, not the main lines.
+
+Tried and left out: a separate spread up and down for each level of minutes (no better than one shape), smaller noise in assists and rebounds for stars, wider noise in threes and free throws, and a pull toward the book by minutes
+(we deserve about 0.31 below 24 minutes and 0.14 from 30, but learned only from earlier games it did no better than one number).
+
+With both starting fives known the gain is about half as large (points, rebounds, assists -0.12%, z -1.4, on 411 games of 2025-26). Playoff minutes go by the older formula and miss by more, so their curve is 1.25 times as wide.
+
+**Together with the first games and steals (section above).** The two changes were tested apart, then joined, and what depends on the other part was refitted: the spread curves on the new minutes trees, then `strength.json` and `opener.json`.
+`nba.fit_spread` now simulates each season with trees fitted on the seasons before it, and starts from a flat curve, so the shipped numbers can be made again. Joint replay against the code before both, two seeds, absences known, aimed at the closing line,
+2025-26 with settings fitted on earlier seasons only:
+
+| CRPS | 2025-26 (1,232 games) | 2026-27 (491 games, second check) |
+|---|---|---|
+| Points, rebounds, assists | -0.32% (z -5.1) | -0.70% (z -5.8) |
+| Points | -0.36% (-6.6) | -0.66% (-6.4) |
+| Rebounds | -0.11% (-1.8) | -0.35% (-3.3) |
+| Assists | -0.10% (-1.6) | -0.20% (-2.0) |
+| Threes | -0.13% (-2.7) | -0.23% (-3.0) |
+| Steals | -0.35% (-4.7) | -0.49% (-3.5) |
+| 30+ points, men at 28 minutes or more: said before, says now, happened | 11.6%, 10.1%, 9.7% | 11.4%, 10.0%, 8.4% |
+
+Assists of men at 32 minutes or more got worse in 2025-26 (+0.26%, z 2.1). Brier at DraftKings' close on 2026-27 didn't move (0.24994 to 0.24980, z -0.6).
+Our own openers, 36 hours ahead, aimed at our own spread and total, every second game of 2025-26 (658) and all 491 of 2026-27:
+
+| | Who plays known, 2025-26 | 2026-27 | Nobody known to sit, 2025-26 | 2026-27 |
+|---|---|---|---|---|
+| Points, rebounds, assists, CRPS | -0.36% (z -4.3) | -0.63% (-6.1) | -0.05% (-0.8) | +0.07% (0.4) |
+| Points, CRPS | -0.45% (-6.4) | -0.60% (-6.5) | -0.34% (-5.5) | -0.11% (-0.9) |
+| Brier at DraftKings' opening line | 0.2466 to 0.2460 on 43 games | 0.2476 both | 0.2505 to 0.2503 on 43 games | 0.2546 to 0.2551 (z 2.5) |
+
+**A known fault.** With nobody known to sit, the gain is gone and the last cell got worse, because the spread curve was fitted knowing who sits: minutes now vary too little there (real misses 1.15 to 1.32 times the simulated ones, squared).
+It comes from the narrower minutes, not from the first games or steals. A wider curve for games a day or more away is the next thing to test.
+
+## Openers: the chance to play, and lines that keep up (31 December 2026)
+
+**The chance to play (`nba/early.py`).** Before a team hands in its injury report, 7 to 9% of the men who look healthy end up sitting, and 16% of starters on the second night of a back-to-back. The openers gave them all 100%. They now get a
+fairer chance, and the minutes they leave go to the bench and to men nobody expected (about 11 a team, carried as one player without a page), because that is what happens in real games. Lowering the chances alone made stars' averages too
+high and was dropped. It stops as soon as the team's report is in, and doesn't apply in the playoffs. PRA CRPS, 36 hours ahead with nobody known to sit: −0.59% (z −4.6) on half of 2024-25, −0.65% (z −4.4) on half of 2025-26 (neither
+used for choosing), −0.15% and −0.12% on 2026-27 (two seeds, not significant). Fitted by hand, scripts in the project's research folder.
+
+**Lines that keep up (`openers/nba.py`, `knew`, `stale`).** Our lines were made once, 36 hours ahead, and again only when a regular was ruled out. In 29% of games a team plays again in between. They are now made again when a team
+has finished a game or handed in its report, until a book has the game up. That isn't shown as news. The lines before it are kept in `versions` with `refreshed` until a book opens, in case it turns out to have been first.
+
+**All of this day's changes together, against DraftKings' opening price.** 442 regular season games of 2026-27 to 25 December. The replay knows only the league's injury reports out at the time, so nothing about who sat later.
+DraftKings opens a prop a median 16 hours before the tip, and its saved opening line is the one our own watcher saw in 92% of 1,884 props. "Mixed" is their price moved 0.331 of the way to ours; that share was fitted on part of these games.
+
+| Lines made | Model | PRA CRPS, to the first row | Total to the close, average miss | Brier: theirs, mixed (z) | Edges of 2 points or more: bets, value at the close, return |
+|---|---|---|---|---|---|
+| 36 hours ahead, no report | new | – | 3.01 | 0.24702, 0.24656 (−1.7) | 3,687, −0.9%, +2.3% (z 0.9) |
+| 24 hours | before | – | 2.92 | 0.24706, 0.24640 (−2.2) | 3,102, −0.7%, +5.7% (z 1.9) |
+| 24 hours | new | – | 2.80 | 0.24706, 0.24628 (−3.1) | 2,991, −0.2%, +6.0% (z 2.2) |
+| 18 hours | before | – | 2.87 | 0.24706, 0.24642 (−2.5) | 2,950, −0.1%, +5.0% (z 1.8) |
+| 18 hours | new | −0.96% (z −3.5) | 2.68 | 0.24706, 0.24619 (−3.8) | 2,833, +0.6%, +7.0% (z 2.5) |
+
+At 18 hours, new against before: points CRPS −0.70% (z −5.2), PRA −0.52% (z −3.3), no stat worse.
+
+At 36 hours, knowing no report at all, narrower minutes alone had scored worse at DraftKings' opening price (z +2.5). All changes together are better there: Brier −0.0015 (z −4.2), points CRPS −1.11% (z −7.1),
+PRA −0.95% (z −5.1), blocks +0.41% (z +1.0). The men expected are listed a little differently than in the first test.
+
+**One bet a player.** Only his largest corrected edge, 2 points or more: +2.7% at the closing price (z 6.1) over 1,088 bets, above zero in both halves and all three months, +2.9% with a second seed. It was one of five checks written down before looking.
+Then 39 games it had never seen (26 to 30 December): −0.0% on 67 bets, where all props together lost 4.1%. That missed the mark (above zero) and is too few to say more. So **a profit isn't shown**. The rule is followed on games from 1 January, unchanged,
+and judged at 300 bets.

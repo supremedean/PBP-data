@@ -28,7 +28,9 @@ test("ruling the best player out moves his teammates' lines up and the team's ch
   const list = P.rows(before, after, "PTS"), him = list[0], mates = list.filter(r => r.side === 0 && r.id !== him.id);
   assert.equal(him.id, "100"); assert.ok(him.swap && him.before && !him.after);
   assert.ok(mates.some(r => r.change > .5)); assert.ok(mates.reduce((n, r) => n + r.change, 0) > 5);
-  for (let i = 2; i < list.length; i++) assert.ok(Math.abs(list[i].change) <= Math.abs(list[i - 1].change));
+  // Whoever comes or goes is first: him, and by luck a man who plays in about 3 games of 100, the fewest that are shown.
+  const stay = list.filter(r => !r.swap); assert.ok(stay.length > list.length - 4);
+  for (let i = 1; i < stay.length; i++) assert.ok(Math.abs(stay[i].change) <= Math.abs(stay[i - 1].change));
   assert.ok(P.rows(before, null, "PTS").every(r => !r.change && !r.swap)); assert.ok(P.rows(before, null, "PTS")[0].before.mean > 12);
   // The other way: a man expected out who plays.
   const back = P.rows(before, await W.play(match, { players: { 105: { play: "in" } } }), "PTS")[0]; assert.equal(back.id, "105"); assert.ok(back.swap && !back.before && back.after.mean > 1);

@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from . import minutes
-from .engine import R, RATES, Teams, expit, logit
+from .engine import R, RATES, RULES, Teams, expit, logit
 from .features import S
 from .rates import TRIP, multipliers
 
@@ -14,7 +14,8 @@ LAST = 13  # players carried per team
 # Minutes of evidence at which a player's own rate counts as much as his position's average.
 PRIOR = {"two": 40, "three": 40, "trip": 60, "tov": 100, "ast": 50, "stl": 200, "blk": 100, "orb": 100, "drb": 80, "pf": 100}
 ASSISTED = .627  # the league's assists per basket at which `own2` and `own3` give the right number (fitted on 2024-25)
-CLOSER = .97  # the trees miss by this much less than the formula `spread` was fitted on
+STEALS = 1.011  # the league's steals against what the engine makes of its rates, when they come out right (fitted on 2023-24 and 2024-25)
+CLOSER, LOOSER = .97, 1.25  # `spread` was fitted on the trees with the first in it (nba/fit_spread.py); playoff minutes, by an older formula, miss by more
 SHOTS = {"fg2": 60, "fg3": 150, "ft": 20}  # the same for shooting, in attempts
 
 
@@ -67,6 +68,19 @@ def rates(f, prior=PRIOR, shots=SHOTS, trip=TRIP):
     return out
 
 
+def steals(f, average):
+    """Multiplier that makes the league's steals follow its last games. The engine turns a share of the turnovers into steals, and that share drifts from season to season."""
+    stl, tov = f["league_lately"]
+    if tov < 200:  # fewer than about seven games
+        return 1.
+    return float(np.clip(stl / tov / (RULES["steal"] * (f["league_five"] / average[R["stl"]]) ** .8) / STEALS, .8, 1.25) ** (1 / .8))
+
+
+def surprise(f, m):
+    """What makes a man's minutes harder to foresee than those of others who play as many: an expectation far from his usual, a recent change and regulars newly out."""
+    return [min(abs(m - f["slow"]), 12) / 5, min(abs(f["last_game"] - f["slow"]), 20) / 10, min(f["new_same"] + f["new_other"], 80) / 40, min(abs(f["fast"] - f["slow"]), 15) / 3]
+
+
 def side(feats, p, prior=PRIOR, shots=SHOTS):
     """(players kept, minutes if he plays, chance he plays, spread of minutes, chance to start, rates) for one team."""
     named = sum(f.get("first") or 0 for f in feats) == 5  # otherwise no lineup is out yet
@@ -74,17 +88,28 @@ def side(feats, p, prior=PRIOR, shots=SHOTS):
         m = np.array([lineup_inputs(f) for f in feats]) @ np.array(p["lineup"]) if named else np.array([minute_inputs(f) for f in feats]) @ np.array(p["minutes"])
         m = np.clip(np.clip(m, 2, 40) + np.array([playoff_inputs(f, named) for f in feats]) @ np.array(p["playoffs"]["lineup" if named else "minutes"]), 2, 40)
     else:
-        m = np.clip(minutes.usual(feats, named), 2, 40)
+        m = np.clip(minutes.usual(feats, named, minutes.load(p.get("minutes_trees", minutes.PATH))), 2, 40)  # fits and tests that must not know the season name other trees
     fit = np.array([f.get("chance", 1.) for f in feats])  # below one for a player listed as doubtful or day to day
     play = expit(np.array([play_inputs(f) for f in feats]) @ np.array(p["play"])) * fit
     if named:
         play = np.where([f["first"] for f in feats], 1., play)
-    keep = np.argsort(-m * play, kind="stable")[:LAST]
+    others = feats[0].get("others", 0.)  # minutes of men nobody expects, see nba/early.py. They take the last place
+    keep = np.argsort(-m * play, kind="stable")[:LAST - (others > 0)]
     m, play = m[keep], play[keep]
-    for _ in range(4):  # 240 minutes a side; those in the middle of the range give and take the most
-        room = np.maximum(m, 1) * (41 - m)
-        m = np.clip(m + room / (room * play).sum() * (240 - (m * play).sum()), 1, 39)
-    sd = np.interp(m, p["spread_at"], p["lineup_spread"] if named else p["spread"]) * (1 if feats[0].get("playoffs") else CLOSER)
+
+    def share(m, play, whole, most):  # those in the middle of the range give and take the most
+        for _ in range(4):
+            room = np.maximum(m, 1) * np.maximum(most - m, 0)
+            m = np.clip(m + room / (room * play).sum() * (whole - (m * play).sum()), 1, 39)
+        return m
+
+    sure = np.array([f.get("sure", f.get("chance", 1.)) for f in feats]) / np.maximum(fit, 1e-6)
+    m = share(m, play * sure[keep], 240, 41)  # 240 minutes a side
+    if others:  # what likelier absences leave goes to the bench, not to those who already play all they can
+        m = share(m, play, 240 - others, 34)
+    sd = np.interp(m, p["spread_at"], p["lineup_spread"] if named else p["spread"]) * (LOOSER if feats[0].get("playoffs") else CLOSER)
+    if more := p.get("spread_more"):  # not in settings from before 31 December 2026
+        sd = sd * np.exp((np.array([surprise(feats[k], x) for k, x in zip(keep, m)]) - more["usual"]) @ np.array(more["weight"]))
     st = np.array([np.clip(feats[k]["first"] if named else feats[k]["started"], .001 if named else .02, .999 if named else .98) for k in keep])
     return keep, m, play, sd, st, np.array([rates(feats[k], prior, shots) for k in keep])
 
@@ -102,12 +127,15 @@ def teams(games, p, effects=True):
             if trees:
                 r = r * multipliers(feats, np.array([rates(f) for f in feats]), context[1 - j][2], game["total"])[keep]
                 own = [R["own2"], R["own3"]]  # baskets nobody passed for, which get rarer when the league passes more
+                r[:, R["stl"]] *= steals(feats[0], p["average"])
                 r[:, own] = np.clip(1 - (1 - r[:, own]) * (feats[0]["assisted"] or ASSISTED) / ASSISTED, 0, 1)
             n = len(keep)
             fit = np.array([1. if feats[k].get("first") else feats[k].get("chance", 1.) for k in keep])  # `play` counts it already
             t.fit[i, j, :n], play = fit, play / np.maximum(fit, 1e-6)
             t.play[i, j, :n], t.minutes[i, j, :n], t.spread[i, j, :n], t.starter[i, j, :n], t.rates[i, j, :n] = play, m, sd, st, r
             t.rates[i, j, n:, R["ft"]] = .7
+            if others := feats[0].get("others", 0.):  # one man for all of them: plays like the end of the bench, counts for the score, has no page
+                t.play[i, j, n], t.minutes[i, j, n], t.spread[i, j, n], t.rates[i, j, n] = 1., others, np.interp(others, p["spread_at"], p["spread"]), r[-5:].mean(0)
             who.append([(i, j, k, rows[x]) for k, x in enumerate(keep)])
         (_, made_h, gave_h), (_, made_a, gave_a) = context
         t.pace[i] = 1 + p["pace"] * (made_h[-1] + made_a[-1] - 2)

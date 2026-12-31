@@ -33,6 +33,8 @@ RULES = {
     "tempo": 1.02,
     "comeback": .0045,  # shooting shift per point of lead: real leads shrink by about a tenth a quarter
     "comeback_late": .012, "late_cap": 10,  # the same from the fourth quarter on, and the lead past which it stops growing
+    "trouble": 1.2,  # how much a coach would rather sit a man who has one foul more than the quarter's number, or five early in the fourth
+    "careful": .6,  # how often a man with four fouls gets the next one, against his usual; the square of it with five
     "grab": .8, "grab_fade": .12,  # chance a trailing team fouls on purpose at the end, and how much that falls per point behind past 3
 }
 
@@ -56,12 +58,15 @@ class Teams:
 
 @dataclass
 class Noise:
-    """How much a night differs from the average night, beyond the luck of each play."""
+    """How much a night differs from the average night, beyond the luck of each play. Set so that props miss by as much as the simulator says (REPORTS.md, 31 December 2026)."""
     shot: float = .03
-    pace: float = .025
-    use: float = .22  # how involved a player is
-    skill: float = .24  # assists, rebounds, steals and blocks
-    form: float = .10  # shooting
+    pace: float = .009
+    use: float = .077  # how involved a player is
+    skill: float = .218  # assists, rebounds, steals and blocks
+    form: float = .02  # shooting: real players have next to no hot or cold nights beyond luck
+    busy: float = .16  # shared by everything he does
+    fade: float = .3  # how fast use and busy shrink with a man's usual minutes
+    warm: float = .038  # whoever shoots well stays on court: shift of his shooting for each minute beyond his usual, less for those who always play
 
 
 def logit(p):
@@ -111,20 +116,25 @@ class Sim:
         np.put_along_axis(self.starts, np.argpartition(-key, 5, -1)[..., :5], True, -1)
         self.plan()
         r = teams.rates[g].astype(np.float32)
+        level = ((24 / np.clip(teams.minutes, 8, 40)) ** noise.fade)[g].astype(np.float32)
 
         def bump(sd, *names):
             f = np.exp(sd * rng.standard_normal((n, 2, self.players), np.float32) - sd * sd / 2)
             for name in names:
                 r[..., R[name]] *= f
 
-        bump(noise.use, "two", "three", "trip", "tov")
-        bump(noise.use * .6, "three")
-        bump(noise.use * .8, "trip")
+        bump(noise.busy * level, "two", "three", "trip", "tov", "ast", "orb", "drb")
+        bump(noise.use * level, "two", "three", "trip", "tov")
         for name in ("ast", "stl", "blk", "orb"):
             bump(noise.skill, name)
         bump(noise.skill * .8, "drb")
         shift = teams.shot[g] + noise.shot * rng.standard_normal((n, 2), np.float32)
         form = noise.form * rng.standard_normal((n, 2, self.players), np.float32) + shift[..., None]
+        # Against his share of the 240, because `minutes` is aimed again and again by project.share_out and need not add up.
+        due = (teams.minutes * teams.play * (1 if teams.fit is None else teams.fit)).sum(-1, keepdims=True)
+        usual = np.maximum(teams.minutes * 240 / np.maximum(due, 1), 1)
+        # His shooting is known per shot and most shots fall on his long nights, hence the last term.
+        form += ((noise.warm * np.maximum(1 - (usual / 38) ** 2, 0))[g] * (self.minutes - (usual + teams.spread ** 2 / usual / 2)[g])).astype(np.float32)
         for name in ("fg2", "fg3"):
             r[..., R[name]] = expit(logit(np.clip(r[..., R[name]], .02, .98)) + form)
         self.r = r
@@ -140,6 +150,7 @@ class Sim:
         self.garbage = np.zeros(n, bool)
         self.log = [] if log else None
         self.chances = 0
+        self.wary = np.array([1, 1, 1, 1, self.rules["careful"], self.rules["careful"] ** 2, 0, 0])
 
     def plan(self):
         """Chance of being on court in each two-minute segment, given target minutes and whether he starts."""
@@ -171,7 +182,9 @@ class Sim:
             sit = self.garbage[rows]
             score[sit] = -self.minutes[rows][sit] / 30 + .25 * rng.standard_normal(score[sit].shape, np.float32)
         score[(self.minutes[rows] <= 0)] = -50
-        score[self.box[rows, :, :, B["PF"]] >= 6] -= 20
+        fouls = self.box[rows, :, :, B["PF"]]
+        score -= self.rules["trouble"] * ((fouls > np.minimum(seg // 6, 3)[:, None, None] + 1) & (seg < SEGMENTS - 3)[:, None, None])
+        score[fouls >= 6] -= 20
         self.on[rows] = np.argpartition(-score, 5, -1)[..., :5]
 
     def pick(self, weights):
@@ -366,7 +379,7 @@ class Sim:
 
     def personal(self, rows, side, men):
         if len(rows):
-            w = self.r[rows[:, None], side[:, None], men, R["pf"]] * (self.box[rows[:, None], side[:, None], men, B["PF"]] < 6)
+            w = self.r[rows[:, None], side[:, None], men, R["pf"]] * self.wary[np.minimum(self.box[rows[:, None], side[:, None], men, B["PF"]], 7)]
             who = men[np.arange(len(rows)), self.pick(w)]
             self.add(rows, side, who, PF=1)
             self.segment[rows[self.box[rows, side, who, B["PF"]] >= 6]] = -1  # fouled out: new lineup before the next chance

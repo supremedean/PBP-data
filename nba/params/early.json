@@ -1,0 +1,34 @@
+{
+ "seasons": [
+  2024,
+  2026
+ ],
+ "facts": [
+  "started",
+  "minutes",
+  "low",
+  "second",
+  "second*started",
+  "second*minutes",
+  "late",
+  "late*minutes",
+  "short",
+  "back",
+  "back*second"
+ ],
+ "weights": [
+  -0.5381,
+  0.0576,
+  -2.602,
+  -0.5579,
+  -0.0275,
+  -0.245,
+  -0.4948,
+  -0.4519,
+  -0.989,
+  -0.4545,
+  -0.2858
+ ],
+ "constant": 3.35,
+ "others": 11.2
+}

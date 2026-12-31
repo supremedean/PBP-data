@@ -36,16 +36,18 @@ const NbaEngine = (() => {
     // keep: "events" for every play, "box" for each man's totals, nothing for the score alone.
     constructor(setup, table, r, keep) {
       Object.assign(this, { setup, r, rules: setup.rules, avg: setup.average, length: table.length, events: keep === "events" ? [] : null, box: keep === "box" ? new Float64Array(BOX.length * setup.sides.reduce((n, s) => n + s.players.length, 0)) : null });
-      const noise = setup.noise;
+      const noise = setup.noise, old = noise.busy == null, warm = noise.warm || 0;
       this.sides = setup.sides.map(team => {
-        const men = team.players, minutes = drawMinutes(r, men), shift = team.shot + noise.shot * normal(r);
+        const men = team.players, minutes = drawMinutes(r, men), shift = team.shot + noise.shot * normal(r), due = 240 / Math.max(total(men, p => p.minutes * p.play * p.fit), 1);
         const first = new Set(top(5, men.map((p, i) => minutes[i] > 0 ? Math.pow(r(), 1 / clamp(p.starter ** 2 / (1.0001 - p.starter), 1e-3, 1e3)) : -1)));
         return { team, players: men.map((p, i) => {
-          const rate = [...p.rates], bump = (sd, ...which) => { const f = Math.exp(sd * normal(r) - sd * sd / 2); for (const k of which) rate[k] *= f; };
-          bump(noise.use, TWO, THREE, TRIP, TOV); bump(noise.use * .6, THREE); bump(noise.use * .8, TRIP);
+          const rate = [...p.rates], steady = (24 / clamp(p.minutes, 8, 40)) ** (noise.fade || 0), bump = (sd, ...which) => { const f = Math.exp(sd * normal(r) - sd * sd / 2); for (const k of which) rate[k] *= f; };
+          if (!old) bump(noise.busy * steady, TWO, THREE, TRIP, TOV, AST, ORB, DRB);
+          bump(noise.use * steady, TWO, THREE, TRIP, TOV);
+          if (old) { bump(noise.use * .6, THREE); bump(noise.use * .8, TRIP); }  // files from before 31 December 2026
           for (const k of [AST, STL, BLK, ORB]) bump(noise.skill, k);
           bump(noise.skill * .8, DRB);
-          const form = noise.form * normal(r) + shift;
+          const usual = Math.max(p.minutes * due, 1), form = noise.form * normal(r) + shift + warm * Math.max(1 - (usual / 38) ** 2, 0) * (minutes[i] - usual - p.spread ** 2 / usual / 2);  // whoever shoots well stays on court
           for (const k of [FG2, FG3]) rate[k] = expit(logit(clamp(rate[k], .02, .98)) + form);
           // Chance of being on court in each two-minute stretch, given target minutes and whether he starts.
           const curves = first.has(i) ? setup.shape.starters : setup.shape.bench, level = clamp((minutes[i] - 2.5) / 5, 0, 8.999), low = Math.floor(level), part = level - low;
@@ -79,7 +81,9 @@ const NbaEngine = (() => {
     }
     // Five a side: planned minutes for this stretch, plus whatever he is behind or ahead of plan.
     lineups() {
-      const { r, segment: seg, setup: { shape } } = this, extra = seg >= SEGMENTS;
+      const { r, rules, segment: seg, setup: { shape } } = this, extra = seg >= SEGMENTS;
+      // Fouls at which a coach sits a man down for now. Files from before 31 December 2026 have no such rule.
+      const most = seg < SEGMENTS - 3 ? Math.floor(seg / 6) + 1 : 9, trouble = rules.trouble || 0;
       // Blowouts: both coaches empty the bench, and it stays empty unless the game gets close again.
       if (seg >= SEGMENTS - 6 && !extra) {
         const now = seg - 18, lead = Math.abs(this.score[0] - this.score[1]);
@@ -94,6 +98,7 @@ const NbaEngine = (() => {
           if (this.garbage) v = -p.minutes / 30 + .25 * normal(r);
           else if (extra) v = p.minutes / 30 + .25 * normal(r);
           else { let due = 0; for (let k = 0; k < seg; k++) due += p.want[k]; v = p.want[seg] + .55 * (due - p.sec / 120) + .18 * normal(r); }
+          if (p.pf > most) v -= trouble;
           return p.pf >= 6 ? v - 20 : v;
         })).map(i => s.players[i]);
       });
@@ -104,7 +109,8 @@ const NbaEngine = (() => {
       return men[4];
     }
     foul(p) { p.pf++; if (p.pf >= 6) this.segment = -1; }  // fouled out: new lineup before the next chance
-    personal(side, men) { this.foul(this.pick(men, p => p.pf < 6 ? p.rate[PF] : 0)); this.fouls[side]++; }
+    // A man with four or five fouls is careful with the next one.
+    personal(side, men) { const c = this.rules.careful ?? 1; this.foul(this.pick(men, p => p.pf < 6 ? p.rate[PF] * (p.pf < 4 ? 1 : c ** (p.pf - 3)) : 0)); this.fouls[side]++; }
     // Takes the shots and says whether the last one was missed.
     freeThrows(side, p, shots) {
       let made = 0, hit = false;

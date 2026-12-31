@@ -13,6 +13,12 @@ FACTS = ("fast", "slow", "mean", "started", "moved", "away_days", "gone_same", "
          "new_same", "new_other", "old_same", "old_other", "back_same", "back_other", "own_away", "ahead", "regulars", "same_group", "favored", "gap")
 
 
+STARTS = PATH.with_name("starts.json.gz")
+ROLE = ("run", "run_before", "older", "unsteady", "with_team")  # features.Player.role
+USUAL_FACTS, START_FACTS = (*FACTS, *ROLE), (*FACTS, "last_start", "run", "run_before")
+DRAW = .7  # power on the odds with which a draw of five starts each man as often as he is said to
+
+
 def flat(info):
     """The `tree_info` of LightGBM models as arrays: {feature, cut, left, right, value}, one row a tree. A leaf points at itself."""
     trees = []
@@ -45,8 +51,8 @@ def unpack(path, facts):
 
 
 @cache
-def load(path=PATH):
-    return unpack(path, FACTS)
+def load(path=PATH, facts=USUAL_FACTS):
+    return unpack(path, facts)
 
 
 def run(trees, x, depth):
@@ -62,5 +68,25 @@ def run(trees, x, depth):
 def usual(feats, named, trees=None):
     """Minutes for each player of one team before the 240 are shared out. `named`: this game's five are known."""
     trees = trees or load()
-    x = np.array([[float(f[k]) for k in FACTS] + ([float(f["first"])] if named else []) for f in feats])
+    x = np.array([[float(f[k]) for k in USUAL_FACTS] + ([float(f["first"])] if named else []) for f in feats])
     return run(trees["lineup" if named else "usual"], x, trees["depth"]) / trees["models"]
+
+
+def starting(feats, trees=None):
+    """Chance to start for each player of one team, from trees fitted by nba/fit_minutes.py. They add up to five over those who will more likely play than not."""
+    trees = trees or load(STARTS, START_FACTS)
+    odds = run(trees["starts"], np.array([[float(f[k]) for k in START_FACTS] for f in feats]), trees["depth"])
+    here = np.array([f.get("chance", 1.) >= .5 for f in feats])
+    for _ in range(30):
+        p = 1 / (1 + np.exp(-odds))
+        odds = odds + np.clip((5 - p[here].sum()) / max((p * (1 - p))[here].sum(), .05), -1, 1)
+    return np.clip(1 / (1 + np.exp(-odds)), .001, .999)
+
+
+def lineups(rng, chance, here):
+    """[n, players]: who starts. chance is what `starting` gives, here [n, players] who can play. Always five, each man about as often as he is said to."""
+    w = np.clip((chance / (1 - chance)) ** DRAW, 1e-3, 1e3)
+    key = np.where(here, rng.random(here.shape) ** (1 / w), -1)
+    out = np.zeros(here.shape, bool)
+    np.put_along_axis(out, np.argpartition(-key, 5, -1)[:, :5], True, -1)
+    return out

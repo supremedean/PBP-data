@@ -179,6 +179,16 @@ def official(at=None, path=None):
         return {}
 
 
+def reported(team, tip, at=None, path=None):
+    """Whether a team's word on the game at `tip` is in the NBA's report. False when the report is missing, old or not readable."""
+    try:
+        d, day = json.loads((path or REPORT).read_text(encoding="utf-8")), tip.astimezone(EASTERN).date().isoformat()
+        fresh = timedelta(minutes=-5) <= (at or datetime.now(timezone.utc)) - moment(d["at"]) <= FRESH
+        return fresh and (team in d["days"].get(day, {}) or day in d["waiting"] and team not in d["waiting"][day])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
 def word(entry, day):
     """(status, what, expected return, whether it is the NBA's report that says so) for one player and the game on `day`.
 

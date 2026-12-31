@@ -9,12 +9,13 @@ Each league has a module here with
     results(pages) -> {(game, player id or "", stat): actual or "void"}   finished games; margin (home minus away) and total under "" and SPREAD, TOTAL, ML
     kickoffs(pages) -> {game: time}     optional, when start times can change
     rework(now, pages) -> [page]        optional: games to make again because of major news, as `make` gives them, each with `why`, a list of
-                                        {player, name, team, from, to, seen, by, url}. `pages` are saved games no book has posted yet
+                                        {player, name, team, from, to, seen, by, url}, or without it when they only know more games or reports.
+                                        `pages` are saved games no book has posted yet
     rework_props(now, pages) -> [page]  optional: the same for games that are up, where each prop can still change until a book has that prop
     GRADE_EVERY                         optional, seconds between calls of `results`
     RECHECK                             optional, seconds after the start in which a graded game is looked at once a day for stat corrections
 
-and this file does the rest: it saves a line of ours once, lets only major news replace it and only until a book has the game up, writes down what each book opened and closed at (lines.py), and
+and this file does the rest: it saves a line of ours once, lets only `rework` replace it and only until a book has the game up, writes down what each book opened and closed at (lines.py), and
 grades (record.py). Files, on a branch of their own: <league>/index.json, <league>/games/<game>.json, <league>/record.json,
 <league>/top.json, <league>/log.json (log.py),
 <league>/bets/<month>.json. The simulators read none of it.
@@ -94,6 +95,8 @@ def merge(old, page):
     new = old or {"schema": SCHEMA, **{k: page[k] for k in ("league", "game", "espn", "season", "week", "kickoff", "home", "away")}, "trust": TRUST.get(page["league"], {}), "ours": {"at": None, "props_at": None}, "market": {}, "props": []}
     if ours.get("who") and ("who" not in new["ours"] or ours.get("props") and not new["props"]):   # the props know today's chances to play
         new["ours"]["who"] = ours["who"]
+    if "knew" in ours and not new["market"]:
+        new["ours"]["knew"] = ours["knew"]
     if "rest" in ours and not new["props"]:
         new["ours"]["rest"] = ours["rest"]
     if ours.get("market") and not new["market"]:
@@ -138,7 +141,9 @@ def who_rests(page, ours):
 
 
 def rework(page, fresh):
-    """Replaces our lines with ones that know the news, and keeps the old ones in `versions`. False when a book was up after all."""
+    """Replaces our lines with ones that know the news, and keeps the old ones in `versions`. False when a book was up after all.
+
+    Without `why` it is a refresh: a team has played or reported since. Then the old lines are only kept until a book is up, for `undo`."""
     ours, new = fresh["ours"], merge(None, fresh)
     if ours.get("early") or ours.get("props_early") or any(x.get("early") for x in ours.get("props") or []):
         return False
@@ -147,12 +152,14 @@ def rework(page, fresh):
     if not parts:
         return False
     mine = {"market": ("at", "model", "early"), "props": ("props_at", "props_model", "props_early")}
-    page["ours"] = {**old["ours"], **{k: new["ours"][k] for part in parts for k in mine[part]}, **({"who": new["ours"]["who"]} if "who" in new["ours"] else {})}
+    page["ours"] = {**old["ours"], **{k: new["ours"][k] for part in parts for k in mine[part]}, **{k: new["ours"][k] for k in ("who", "knew") if k in new["ours"]}}
     page |= {k: new[k] for k in (*parts, "first") if k in new}
     if "props" in parts:
         who_rests(page, ours)
     brief = lambda rows: {k: [v["line"], v["over"]] for k, v in rows.items()}
-    page.setdefault("versions", []).append(old)
+    page.setdefault("versions", []).append(old if fresh.get("why") else {**old, "refreshed": True})
+    if not fresh.get("why"):
+        return True
     page.setdefault("reworked", []).append({"at": ours.get("at") or ours["props_at"], "why": fresh["why"], "before": brief(old["market"]), "after": brief(page["market"])})
     return True
 
@@ -215,9 +222,12 @@ def undo(page, at):
     """A book turned out to have been up before we reworked, so the lines from before that count again."""
     while page.get("versions") and at <= newest(page["ours"]):
         old = page["versions"].pop()
+        refreshed = old.pop("refreshed", False)
         if "first" not in old:
             page.pop("first", None)
         page |= old
+        if refreshed:
+            continue
         next(x for x in reversed(page["reworked"]) if not x.get("undone") and x.get("part") != "props")["undone"] = True
 
 
@@ -232,7 +242,7 @@ def watch(page, prices, now):
     begun = page.get("versions") and not posted(page, None) and posted(page, prices)
     if begun:
         undo(page, at)
-        page["versions"] = page["versions"][:1]          # the first one is followed too, to see whether the news helped
+        page["versions"] = [v for v in page["versions"] if not v.get("refreshed")][:1]          # the first one from before news is followed too, to see whether the news helped
     swap_back(page, prices)
     last = not page.get("closed_at") or stamp(page["kickoff"]) - now <= CLOSE or at - stamp(page["closed_at"]) >= APART
     changed, shapes = False, SHAPES.get(page["league"], {})
