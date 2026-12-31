@@ -56,9 +56,12 @@ var ProfilePage = (() => {
   // ---------- player ----------
   // c: { file, costs, id, held, heldText, name, names (stat → market name), values(stat) → his results newest first or [],
   //      opp ("vs Miami Heat"), when, readAt, open (stat of the open row), all (show every row), simHref(stat) }
+  const OUT = /^out|injured reserve|suspen/i, sitting = c => !!c.hurt && OUT.test(c.hurt.status);
+  // No side, edge or slip link is shown for a player listed out, or before the injury list has been read.
+  const quiet = c => sitting(c) || !!c.wait;
   function playerRows(c) {
-    const d = SimPage.current(c.file, c.costs), p = d.players.find(p => p.id === c.id);
-    return SimPage.playerLines(c.file, c.costs, c.id, c.held).filter(r => c.names[r.stat]).map(r => {
+    const d = SimPage.current(c.file, c.costs), p = d.players.find(p => p.id === c.id), bare = quiet(c);
+    return SimPage.playerLines(c.file, c.costs, c.id, c.held).filter(r => c.names[r.stat]).map(r => bare ? { stat: r.stat, line: r.line, books: r.books } : r).map(r => {
       const x = p?.stats?.[r.stat], yes = SimPage.yesOnly(r.stat, r.books);
       return { ...r, x, yes, name: c.names[r.stat], tier: r.side ? tierOf(r) : null, needs: r.side ? SimPage.implied(r.price) : null, values: yes ? [] : c.values(r.stat) };
     });
@@ -66,9 +69,10 @@ var ProfilePage = (() => {
   const title = r => r.yes ? r.name : `${r.side ? sideWord(r.side) + " " : ""}${r.line} ${r.name}`;
   function callCard(c, rows) {
     const e = esc, ranked = rows.filter(r => r.side && !r.late), best = ranked[0], kicker = `<p class="ppKicker">The call${c.opp ? ` · ${e(c.opp)}` : ""}${c.when ? ` · ${e(c.when)}` : ""}</p>`;
-    const pl = c.file.players.find(p => p.id === c.id), sits = c.hurt && /^out|injured reserve|suspen/i.test(c.hurt.status);
+    const pl = c.file.players.find(p => p.id === c.id), sits = sitting(c);
     const doubt = sits ? "" : c.hurt ? `<p class="ppWarn"><b>${e(c.hurt.status)}</b>${c.hurt.injury ? " · " + e(c.hurt.injury) : ""}${pl?.p_play != null && pl.p_play < .97 ? `. The model gives him a ${Math.round(pl.p_play * 100)}% chance to play` : ""}. Check that he's playing before you bet.</p>` : pl?.p_play != null && pl.p_play < .97 ? `<p class="ppWarn">The model gives him a <b>${Math.round(pl.p_play * 100)}%</b> chance to play. Check that he's playing before you bet.</p>` : "";
     if (sits) return `<section class="panel ppCall none">${kicker}<div class="ppHead"><strong>No call: listed ${e(c.hurt.status.toLowerCase())}</strong></div><p class="ppSay">ESPN lists ${e(c.name)} as ${e(c.hurt.status.toLowerCase())}${c.hurt.injury ? ` (${e(c.hurt.injury.toLowerCase())})` : ""} for this game. The lines below are from the model's last run and may come down.</p></section>`;
+    if (c.wait) return `<section class="panel ppCall none">${kicker}<div class="ppHead"><strong>${c.wait === "loading" ? "Checking who's playing" : "No call: injuries not checked"}</strong></div><p class="ppSay">${c.wait === "loading" ? "Reading ESPN's injury list for this game before the model's call is shown." : "ESPN's injury list for this game couldn't be read, so the page can't tell whether he plays. Refresh to try again. The lines below are prices only until then."}</p></section>`;
     if (c.held) return `<section class="panel ppCall none">${kicker}<div class="ppHead"><strong>No call right now</strong></div><p class="ppSay">${e(c.heldText)} The model runs this game again before it compares a price.</p></section>`;
     if (!best) return `<section class="panel ppCall none">${kicker}<div class="ppHead"><strong>No call yet</strong></div><p class="ppSay">${rows.some(r => r.late) ? "DraftKings moved his lines after the model last ran, which often means news it hasn't seen. The call comes back when the model runs again." : "The books have prices up, but the model doesn't put a chance on these markets."}</p></section>`;
     const t = best.tier, from = leanFrom(best.chance), hits = best.values.slice(0, 10), n = hits.filter(v => best.side === "over" ? v > best.line : v < best.line).length;
@@ -88,7 +92,7 @@ var ProfilePage = (() => {
     const edge = r.side ? `<span class="ppEdge ${r.tier}"><b>${r.late ? "—" : pts(r.edge)}</b><small>${WORD[r.tier]}</small></span>` : `<span class="ppEdge"><small>Price only</small></span>`;
     const agree = SimPage.agreeOf(c.costs.agree, c.id, r.stat, k => (c.costs.books?.[k] || k)), from = r.side && !r.late ? leanFrom(r.chance) : null;
     const more = `<div id="pp-${i}" class="ppMore"${open ? "" : " hidden"}>
-      ${r.side ? `<p>${r.late ? `DraftKings moved this line from ${r.was} after the model last ran, which often means news it hasn't seen, so the model doesn't call it. ` : ""}The model has ${e(title(r).toLowerCase())} hitting <b>${p1(r.chance)}</b> of the time. ${Odds.show(r.price)} at ${e(r.book)} needs <b>${p1(r.needs)}</b>.${from != null && r.tier === "none" ? ` It becomes a lean at <b>${Odds.show(from)}</b> or better.` : ""}</p>` : `<p>${r.x && !r.yes ? `The model projects ${num(r.x.mean, r.stat)} against a line of ${r.line}, but it doesn't put a chance on this market, so no edge is shown.` : "The model doesn't put a chance on this market, so there is nothing to compare the price with."}</p>`}
+      ${r.side ? `<p>${r.late ? `DraftKings moved this line from ${r.was} after the model last ran, which often means news it hasn't seen, so the model doesn't call it. ` : ""}The model has ${e(title(r).toLowerCase())} hitting <b>${p1(r.chance)}</b> of the time. ${Odds.show(r.price)} at ${e(r.book)} needs <b>${p1(r.needs)}</b>.${from != null && r.tier === "none" ? ` It becomes a lean at <b>${Odds.show(from)}</b> or better.` : ""}</p>` : `<p>${sitting(c) ? "ESPN lists him as out, so no side is shown." : c.wait ? "No side is shown until ESPN's injury list has been read." : r.x && !r.yes ? `The model projects ${num(r.x.mean, r.stat)} against a line of ${r.line}, but it doesn't put a chance on this market, so no edge is shown.` : "The model doesn't put a chance on this market, so there is nothing to compare the price with."}</p>`}
       ${agree && agree.state !== "agree" ? `<p class="flag">${SimPage.agreeNote(agree)}</p>` : ""}
       <div class="ppTwo">${r.x && !r.yes && r.side ? `<div><h3>10,000 simulated games</h3>${spread(r.x, r.line, side, r.stat)}</div>` : ""}${r.side ? stepsHtml(c.file, c.id, r.stat) : ""}</div>
       ${r.values.length ? `<p class="ppPast">${sideWord(side)} ${r.line} in his games: ${[["last 5", 5], ["last 10", 10], ["season", 999]].map(([n, k]) => `${n} <b>${count(k)}</b>`).join(", ")}. <button type="button" class="ppLink" data-line-stat="${e(r.stat)}" data-line="${r.line}">Chart it</button></p>` : ""}
@@ -99,7 +103,7 @@ var ProfilePage = (() => {
   function linesCard(c, rows) {
     if (!rows.length) return "";
     const model = rows.filter(r => r.side), rest = rows.filter(r => !r.side), order = [...model, ...rest], shown = c.all || order.length <= 7 ? order.length : Math.max(5, model.length);
-    return `<section class="panel lineCard bestProps ppLines"><h2>Every line</h2><p class="ppLead">${model.length ? "The side the model leans to on each line, at the best price for it. Biggest edge first." : "Prices only. The model doesn't put a chance on these markets."}</p>
+    return `<section class="panel lineCard bestProps ppLines"><h2>Every line</h2><p class="ppLead">${model.length ? "The side the model leans to on each line, at the best price for it. Biggest edge first." : sitting(c) ? "Prices only, because ESPN lists him as out. These may come down." : c.wait ? "Prices only until ESPN's injury list has been read." : "Prices only. The model doesn't put a chance on these markets."}</p>
       <ul>${order.map((r, i) => lineRow(c, r, i, shown)).join("")}</ul>${order.length > shown ? `<button type="button" class="moreRows" data-all-props>Show ${order.length - shown} more${rest.length ? " with prices only" : ""}</button>` : ""}
       <p class="quiet">Edge is the model's chance minus the chance the best price needs, in points. A lean is 2 points or more. Edges haven't been shown to win: see the <a href="#sim/record/edges" data-pp-record>Record page</a>. Squares are his last ten games, newest on the right. Prices read ${esc(c.readAt)}, so check the book before you bet.</p></section>`;
   }
@@ -152,6 +156,7 @@ var ProfilePage = (() => {
   }
   function teamCall(c, props) {
     const e = esc, kicker = `<p class="ppKicker">The call · ${e(c.opp)}${c.when ? ` · ${e(c.when)}` : ""}</p>`;
+    if (c.wait) return `<section class="panel ppCall none wide">${kicker}<div class="ppHead"><strong>${c.wait === "loading" ? "Checking who's playing" : "No call: injuries not checked"}</strong></div><p class="ppSay">${c.wait === "loading" ? "Reading ESPN's injury list for this game before the model's call is shown." : "ESPN's injury list for this game couldn't be read, so the page can't tell who plays. Refresh to try again."}</p></section>`;
     if (c.held) return `<section class="panel ppCall none wide">${kicker}<div class="ppHead"><strong>No call right now</strong></div><p class="ppSay">${e(c.heldText)} The model runs this game again before it compares a price.</p></section>`;
     const lines = gameLines(c), all = [...lines.filter(l => l.pick).map(l => ({ what: l.pick.what, ...l.pick, tier: l.tier })), ...props.map(r => ({ what: `${r.p.name} ${sideWord(r.side)} ${r.line} ${c.names[r.stat]}`, edge: r.edge, chance: r.chance, price: r.price, at: r.book, tier: tierOf(r) }))].sort((a, b) => b.edge - a.edge);
     const top = all[0], leans = all.filter(a => a.tier === "lean");
@@ -173,7 +178,7 @@ var ProfilePage = (() => {
     const e = esc, d = SimPage.current(c.file, c.costs), nba = d.meta.league === "nba", cols = BOX[nba ? "nba" : "nfl"], side = c.home ? "home" : "away";
     const edges = new Map(every.map(r => [r.p.id + "|" + r.stat, r]));
     const weight = p => nba ? p.stats.MIN?.mean || 0 : (p.stats.PASSY?.mean || 0) / 3 + (p.stats.RUSHY?.mean || 0) + (p.stats.RECY?.mean || 0);
-    const people = d.players.filter(p => p.team === side && p.p_play >= .5 && !c.gone?.has(p.name.toLowerCase()) && weight(p) > (nba ? 8 : 12)).sort((a, b) => weight(b) - weight(a)).slice(0, nba ? 10 : 11);
+    const people = d.players.filter(p => p.team === side && p.p_play >= .5 && !c.gone?.has(p.name) && weight(p) > (nba ? 8 : 12)).sort((a, b) => weight(b) - weight(a)).slice(0, nba ? 10 : 11);
     if (!people.length) return "";
     const cell = (p, s) => {
       const x = p.stats[s]; if (!x) return "<td></td>";
@@ -188,14 +193,15 @@ var ProfilePage = (() => {
   }
   // Who the model left out, and what that took away.
   function outCard(c, hurt) {
-    const e = esc, d = c.file, side = c.home ? "home" : "away", model = new Map((d.meta.out || []).filter(o => o.team === side).map(o => [o.name, o]));
-    const list = hurt.map(h => ({ ...h, m: model.get(h.name) })).sort((a, b) => (b.m?.per_game || 0) - (a.m?.per_game || 0));
+    const e = esc, d = c.file, side = c.home ? "home" : "away", same = c.same || ((a, b) => a === b), model = (d.meta.out || []).filter(o => o.team === side);
+    const list = hurt.map(h => ({ ...h, m: model.find(o => same(o.name, h.name)) })).sort((a, b) => (b.m?.per_game || 0) - (a.m?.per_game || 0));
     return `<section class="panel ppOut"><h2>Who's out</h2>${list.length ? `<ul>${list.map(h => `<li><span><b>${e(h.name)}</b>${h.pos ? ` <small>${e(h.pos)}</small>` : ""}</span><span>${e([h.status, h.injury].filter(Boolean).join(" · "))}${h.m?.per_game ? `<small>${h.m.per_game} min a game</small>` : ""}</span></li>`).join("")}</ul>${list.some(h => h.m) ? `<p class="quiet">The model's numbers above leave out the players it has as out.</p>` : ""}` : `<p class="quiet">ESPN lists no injuries for the next game.</p>`}</section>`;
   }
   function team(c, hurt) {
     const side = c.home ? "home" : "away", d = SimPage.current(c.file, c.costs), games = new Map([[d.meta.game, c.costs]]);
     // A player ESPN lists as out is never called, even if the model's last run still had him playing.
-    const gone = new Set((hurt || []).filter(h => /^out|injured reserve|suspen/i.test(h.status || "")).map(h => h.name.toLowerCase())), plays = r => !gone.has(r.p.name.toLowerCase());
+    if (c.wait) return { call: teamCall(c, []), box: "", out: "" };
+    const same = c.same || ((a, b) => a.toLowerCase() === b.toLowerCase()), sat = (hurt || []).filter(h => OUT.test(h.status || "")), gone = { has: n => sat.some(h => same(h.name, n)) }, plays = r => !gone.has(r.p.name);
     const every = c.held ? [] : SimPage.against([d], null, games, Date.now(), true).filter(r => r.p.team === side && plays(r));
     const props = SimPage.teamLines(c.file, c.costs, side, c.held, Date.now(), 12).filter(plays).slice(0, 6);
     c = { ...c, gone };
