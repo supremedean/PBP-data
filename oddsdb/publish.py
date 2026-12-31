@@ -13,6 +13,7 @@ usage.json at the top holds {"at", "left"}: the requests PropLine said are left 
 The game's own markets are in "game", with the same rows: TOTAL is book, line, over, under. SPREAD is book, the home team's line, home price,
 away price, and ML is book, null, home price, away price. A price nobody shows is null, and a game without props has empty "players".
 
+"q1" is {player id: {stat: rows}}, the same rows as "players", for first quarter lines.
 "links" is {book: its page for this game}. "slips" holds the same shape as the rows' places, {"players": {id: {stat: {book: [over, under]}}},
 "game": {stat: {book: [first, second]}}}, with links that put that pick on the book's bet slip (FanDuel and DraftKings).
 
@@ -180,11 +181,30 @@ def _page(look, game, books):
     return rows, players, {b: name for b, name in books.items() if b in used}, taps
 
 
+def _quarter(look, game, books):
+    """{player id: {stat: [[book, line, over, under]]}} for first quarter player lines, under the full game's stat names.
+    They are kept apart from "players", so nothing that reads that takes a quarter's line for the game's."""
+    people, shown, props = People(game["players"]), {p["id"]: set(p["stats"]) for p in game["players"]}, {}
+    for q in look.quotes:
+        known = registry.lookup(look.source, look.league, q.raw_market)
+        if not known or known[1] != "1Q" or known[2] or known[0] in YES or q.price is None or q.book not in books or q.side not in SIDES or not q.player:
+            continue
+        who = people.find(q.player) or people.find(ALIASES.get((look.league, q.player), q.player))
+        if who is not None and known[0] in shown[who]:
+            props.setdefault(((who, known[0]), q.book), {}).setdefault(q.line, [None, None])[SIDES[q.side]] = q.price
+    out = {}
+    for (who, stat), found in _rows(props, books).items():
+        out.setdefault(who, {})[stat] = found
+    return out
+
+
 def game_file(look, row, game):
     """What the site needs from one game's prices. The extra books and pick apps go under "more", apart from the rest."""
     lines, players, books, slips = _page(look, game, registry.BOOKS)
     at = datetime.fromtimestamp(look.seen_at, timezone.utc)
     page = {"v": 1, "at": iso(at), "kickoff": row["kickoff"], "books": books, "game": lines, "players": players}
+    if q1 := _quarter(look, game, books):
+        page["q1"] = q1
     if links := {b: url for b, url in look.links.items() if b in books}:
         page["links"] = links
     if slips["game"] or slips["players"]:
@@ -245,7 +265,8 @@ def read(root, out, source, now, asked=None, marks=None):
             games += further(root, now, games)
         if not games or left is not None and left <= STOP:
             continue
-        markets = [m for m, (key, period, alternate) in registry.SOURCES[source.name][league].items() if period == "game" and not alternate and (key in GAME or registry.subject_kind(key) == "player")]
+        markets = [m for m, (key, period, alternate) in registry.SOURCES[source.name][league].items() if not alternate and (period == "game" and (key in GAME or registry.subject_kind(key) == "player")
+                   or period == "1Q" and source.name == "propline" and registry.subject_kind(key) == "player" and key not in YES)]
         if asked is not None:
             asked.append(league)
         try:

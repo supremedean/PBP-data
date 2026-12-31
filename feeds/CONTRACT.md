@@ -39,7 +39,8 @@ reads it: `saved.books()` turns a file into records. Don't write a second file o
      "game":    {"SPREAD": [[book, home line, home price, away price]], "TOTAL": [[book, line, over, under]], "ML": [[book, null, home, away]]},
      "players": {player id: {market: [[book, line, over, under]]}}}
 
-- One row per book, its main line only. No alternates, periods, history or opening lines.
+- One row per book, its main line only. No alternates, history or opening lines. `players` and `game` are the full game.
+- `q1`, when present, is `{player id: {market: [[book, line, over, under]]}}`: first quarter player lines from the nine books, under the full game's market names. It is apart from `players` so a quarter's line is never read as the game's.
 - Player ids are the ones in the simulator's game file: gsis for the NFL, ESPN athlete id for the NBA.
 - The first price of a row is over, yes or home; the second is under, no or away. Either can be null.
 - A yes-only market such as `FIRST_TD`, `FIRST_BASKET` or `DOUBLE_DOUBLE` has a null line, and its yes price stands where the over's does. Anytime TD is line 0.5.
