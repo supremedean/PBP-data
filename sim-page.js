@@ -8,7 +8,7 @@ const SimPage = (() => {
   const label = s => STAT[s], small = s => s === "TD" ? "Touchdowns" : Prices.SHORT[s] || STAT[s];
   // Phones show four of the Board's columns. A drop-down spanning more than are on screen makes the browser add empty ones and squeeze the rest.
   const WIDE = typeof matchMedia === "function" ? matchMedia("(min-width:900px)") : null;
-  WIDE?.addEventListener("change", () => document.querySelectorAll("tr.smMore td[data-wide]").forEach(td => { td.colSpan = WIDE.matches ? +td.dataset.wide : 4; }));
+  WIDE?.addEventListener("change", () => document.querySelectorAll("tr.smMore td[data-wide]").forEach(td => { td.colSpan = +td.dataset.wide - (WIDE.matches ? 0 : 2); }));
   const SIDES = ["home", "away"], SMALL = ["TD", "PASSTD", "RUSHTD", "RECTD", "INT", "FGM"], isNba = m => m.league === "nba";
   const sum = l => l.reduce((a, b) => a + b, 0), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -1166,6 +1166,21 @@ const SimPage = (() => {
   // Each sportsbook shows its own site icon, over a coloured badge with initials that stays if the icon can't load. The name is still read out.
   const BADGES = { DraftKings: ["DK", "#2f7d1e", "draftkings.com"], FanDuel: ["FD", "#1267c4", "fanduel.com"], BetMGM: ["MGM", "#85682c", "betmgm.com"], BetRivers: ["BR", "#1f3c88", "betrivers.com"], Fanatics: ["FAN", "#b3001b", "sportsbook.fanatics.com"], "Hard Rock Bet": ["HR", "#6b2fbf", "hardrock.bet"], "Hard Rock": ["HR", "#6b2fbf", "hardrock.bet"], "theScore (ON)": ["SC", "#b4471f", "thescore.bet"], theScore: ["SC", "#b4471f", "thescore.bet"], Pinnacle: ["PIN", "#0a3d62", "pinnacle.com"], Bovada: ["BOV", "#8f1111", "bovada.lv"], Betr: ["BTR", "#4c1d95", "betr.app"], BetOnline: ["BOL", "#8a1c1c", "betonline.ag"], LowVig: ["LV", "#1d5e8a", ""], "Bally Bet": ["BLY", "#b3123c", "ballys.com"], Novig: ["NV", "#155e4b", "novig.us"], ProphetX: ["PX", "#2b3a67", "prophetx.co"], Polymarket: ["PM", "#2452d8", "polymarket.com"], "Polymarket (US)": ["PMU", "#2452d8", "polymarket.com"], Underdog: ["UD", "#1f2937", "underdogfantasy.com"], Sleeper: ["SL", "#343a5e", "sleeper.com"], Dabble: ["DAB", "#5b21b6", "dabble.com"], ParlayPlay: ["PP", "#0f766e", "parlayplay.io"] };
   const badgeFor = name => { const [short, color, site] = BADGES[name] || [name.slice(0, 3).toUpperCase(), "#4b5563"]; return `<span class="smLogo" style="--club:${color}" title="${esc(name)}" aria-hidden="true">${esc(short)}${site ? `<img src="https://www.google.com/s2/favicons?domain=${site}&amp;sz=64" alt="" width="28" height="28" loading="lazy" referrerpolicy="no-referrer">` : ""}</span><span class="smSr">${esc(name)}</span>`; };
+  // The reader's own order of the book columns, set by dragging on a computer or with the arrow keys. Books not moved follow, by name.
+  const bookOrder = () => { try { const v = JSON.parse(localStorage.getItem("pbp-book-order")); return Array.isArray(v) ? v : []; } catch { return []; } };
+  const inOrder = (list, name = x => x) => { const at = new Map(bookOrder().map((n, i) => [n, i])), rank = x => at.get(name(x)) ?? 1e3; return [...list].sort((a, b) => rank(a) - rank(b) || name(a).localeCompare(name(b))); };
+  const DRAGS = typeof matchMedia === "function" && matchMedia("(pointer:fine)").matches;
+  const orderAttr = name => `data-bkorder="${esc(name)}"${DRAGS ? ' draggable="true"' : ""}`;
+  const orderButton = name => `<button type="button" class="smOrder" ${orderAttr(name)} aria-label="${esc(name)} column. ${DRAGS ? "Drag, or use the" : "Use the"} left and right arrow keys to move it.">${badgeFor(name)}</button>`;
+  // Puts one book before or after another and keeps that order.
+  function moveBook(name, target, after) {
+    const shown = [...root.querySelectorAll("[data-bkorder]")].map(x => x.dataset.bkorder), all = inOrder([...new Set([...bookOrder(), ...shown])]).filter(n => n !== name), i = all.indexOf(target);
+    if (name === target || i < 0) return;
+    all.splice(i + (after ? 1 : 0), 0, name);
+    try { localStorage.setItem("pbp-book-order", JSON.stringify(all)); } catch {}
+    say(`${name} moved ${after ? "after" : "before"} ${target}`);
+    return draw();
+  }
   let boardRows = null;  // redraws the Board's rows alone, so typing in its search box keeps the cursor
   // League chips, then drop-downs that each take any number of picks, then search. The Board and Openers share it.
   function filterBar(leagues, lists) {
@@ -1201,7 +1216,10 @@ const SimPage = (() => {
     const extras = new Map();
     for (const c of costs.values()) for (const stats_ of Object.values(c.more?.players || {})) for (const rows of Object.values(stats_)) for (const [k] of rows) if (k !== "prizepicks") extras.set(k, bookName({ books: c.more.books || {} }, k));
     const moreFor = (game, id, s) => (costs.get(game)?.more?.players?.[id]?.[s] || []).filter(([k]) => extras.has(k)).map(([k, line, over, under]) => ({ key: k, book: extras.get(k), line, over, under }));
-    const every_ = new Map([...names, ...extras]);
+    // A book with no line for any projection here gets no button and no column.
+    const has = new Set();
+    for (const d of shown) for (const p of d.players) for (const s of PROPS[leagueOf(d.meta)]) if (p.stats[s]) { for (const b of booksFor(costs.get(d.meta.game), p.id, s)) has.add(b.book); for (const [k] of costs.get(d.meta.game)?.more?.players?.[p.id]?.[s] || []) has.add(extras.get(k)); }
+    const every_ = new Map([...names, ...extras].filter(([, name]) => has.has(name)));
     const picks = new Set([...myBooks()].filter(k => every_.has(k))), mine = new Set([...picks].filter(k => names.has(k))), ok = new Set([...mine].map(k => names.get(k)));
     // Only my books' prices go in. A row left with DraftKings' saved price is dropped when DraftKings isn't one of them.
     const usable = !mine.size ? costs : new Map([...costs].map(([game, c]) => [game, { ...c, players: Object.fromEntries(Object.entries(c.players || {}).map(([id, s]) => [id, Object.fromEntries(Object.entries(s).map(([k, rows]) => [k, rows.filter(r => mine.has(r[0]))]))])) }]));
@@ -1220,14 +1238,15 @@ const SimPage = (() => {
     const head = (k, t) => `<th scope="col" aria-sort="${sort === k ? "descending" : "none"}">${preset === "hot" ? t : `<button type="button" data-sort="${k}">${t}${sort === k ? " ▾" : ""}</button>`}</th>`;
     const percent = v => `${Math.round(v * 100) > 0 ? "+" : Math.round(v * 100) < 0 ? "−" : ""}${Math.abs(Math.round(v * 100))}%`;
     const row = r => {
-      const span = 7 + columns.length + moreColumns.length, m = r.d.meta, key = `${m.game}|${r.p.id}|${r.stat}`, open = st.row === key, hit = recent.get(r), other = m[r.p.team === "home" ? "away" : "home"].abbr;
+      const span = 7 + columns.length, m = r.d.meta, key = `${m.game}|${r.p.id}|${r.stat}`, open = st.row === key, hit = recent.get(r), other = m[r.p.team === "home" ? "away" : "home"].abbr;
       const player = `data-player="${esc(r.p.id)}" data-stat="${esc(r.stat)}" data-in="${esc(m.game)}" data-lg="${leagueOf(m)}"`, side = r.side === "over" ? "Over" : "Under";
       const c = split(r.x, r.line), chance = c[r.side] / (c.over + c.under), books = booksFor(usable.get(m.game), r.p.id, r.stat), best = bestAt(books, r.line, r.side);
-      const cells = columns.map(name => { const k = books.find(x => x.book === name) || (!books.length && name === r.book ? { line: r.line, [r.side]: r.price } : null);
-        return `<td class="w smAt">${k && isPrice(k[r.side]) ? `<small>${k.line}</small>${linked(betLink(m.game, r.p.id, r.stat, name, r.side), `<span class="${k.line !== r.line ? "other" : best && k[r.side] === best[r.side] ? "best" : ""}">${odds(k[r.side])}</span>`, name, k[r.side])}` : ""}</td>`; }).join("");
-      const beside = moreFor(m.game, r.p.id, r.stat), moreCells = moreColumns.map(([k]) => { const b = beside.find(x => x.key === k);
-        return `<td class="w smAt">${b ? `<small>${b.line ?? ""}</small>${isPrice(b[r.side]) ? `<span class="${b.line != null && b.line !== r.line ? "other" : ""}">${odds(b[r.side])}</span>` : ""}` : ""}</td>`; }).join("");
-      return `<tr class="smRow" data-open="${esc(key)}"><th scope="row"><button type="button" class="smName" data-row="${esc(key)}" aria-expanded="${open}">${esc(r.p.name)} <i aria-hidden="true">${open ? "▴" : "▾"}</i></button><small>${esc(m[r.p.team].abbr)} v ${esc(other)}<span class="n"> · ${esc(small(r.stat))}</span>${r.p.p_play < .97 ? ` · ${pct(r.p.p_play)} to play` : ""}</small><small class="w">${esc(when(m.kickoff))}</small></th><td class="w">${esc(small(r.stat))}</td><td class="w">${side}</td><td><b>${num(middle(r), Number.isInteger(middle(r)) ? 0 : 1)}</b><small>${side} ${r.line}</small></td><td class="w"><span class="smOdds${r.edge >= .005 ? " up" : ""}">${Math.round(chance * 100)}%</span><small>${fairPrice(chance) === "+100" ? "−100" : fairPrice(chance)}</small></td><td class="smHits"><b>${hit && hit.of >= 5 ? `${hit.n}/${hit.of}` : "—"}</b></td><td><button type="button" class="smAll" data-take="${esc(key)}" data-row="${esc(key)}" aria-expanded="${open}"><span class="smTake"><b class="n">${odds(r.price)}</b><em${r.edge >= .005 ? ' class="up"' : ""}>${percent(r.edge)}</em></span><small class="n">${esc(r.book)}</small></button></td>${cells}${moreCells}</tr>${open ? `<tr class="smMore"><td colspan="${WIDE?.matches ? span : 4}" data-wide="${span}">${shop(r, side, player)}</td></tr>` : ""}`;
+      const beside = moreFor(m.game, r.p.id, r.stat), cells = columns.map(({ k: key_, name, extra }) => {
+        if (extra) { const b = beside.find(x => x.key === key_);
+          return `<td class="smAt">${b ? `<small>${b.line ?? ""}</small>${isPrice(b[r.side]) ? `<span class="${b.line != null && b.line !== r.line ? "other" : ""}">${odds(b[r.side])}</span>` : ""}` : ""}</td>`; }
+        const k = books.find(x => x.book === name) || (!books.length && name === r.book ? { line: r.line, [r.side]: r.price } : null);
+        return `<td class="smAt">${k && isPrice(k[r.side]) ? `<small>${k.line}</small>${linked(betLink(m.game, r.p.id, r.stat, name, r.side), `<span class="${k.line !== r.line ? "other" : best && k[r.side] === best[r.side] ? "best" : ""}">${odds(k[r.side])}</span>`, name, k[r.side])}` : ""}</td>`; }).join("");
+      return `<tr class="smRow" data-open="${esc(key)}"><th scope="row"><button type="button" class="smName" data-row="${esc(key)}" aria-expanded="${open}">${esc(r.p.name)} <i aria-hidden="true">${open ? "▴" : "▾"}</i></button><small>${esc(m[r.p.team].abbr)} v ${esc(other)}<span class="n"> · ${esc(small(r.stat))}</span>${r.p.p_play < .97 ? ` · ${pct(r.p.p_play)} to play` : ""}</small><small class="w">${esc(when(m.kickoff))}</small></th><td class="w">${esc(small(r.stat))}</td><td class="w">${side}</td><td><b>${num(middle(r), Number.isInteger(middle(r)) ? 0 : 1)}</b><small>${side} ${r.line}</small></td><td class="smHits"><b>${hit && hit.of >= 5 ? `${hit.n}/${hit.of}` : "—"}</b></td><td><button type="button" class="smAll" data-take="${esc(key)}" data-row="${esc(key)}" aria-expanded="${open}"><span class="smTake"><b class="n">${odds(r.price)}</b><em${r.edge >= .005 ? ' class="up"' : ""}>${percent(r.edge)}</em></span><small class="n">${esc(r.book)}</small></button></td><td><span class="smOdds${r.edge >= .005 ? " up" : ""}">${Math.round(chance * 100)}%</span><small>${fairPrice(chance) === "+100" ? "−100" : fairPrice(chance)}</small></td>${cells}</tr>${open ? `<tr class="smMore"><td colspan="${WIDE?.matches ? span : span - 2}" data-wide="${span}">${shop(r, side, player)}</td></tr>` : ""}`;
     };
     // The drop-down under a player: every ticked book's line and price for the side picked. The row's line comes first, best price first.
     const shop = (r, side, player) => {
@@ -1245,7 +1264,7 @@ const SimPage = (() => {
     // Market and Game each take any number of picks. Everything is picked until something is switched off.
     const lists = { bm: ["Market", stats.map(v => [v, label(v)]), markets], bg: ["Game", all.map(d => [d.meta.game, `${d.meta.away.abbr} at ${d.meta.home.abbr}`]), played], bt: ["Team", clubs.map(v => [v, v]), teams], bo: ["Over/Under", [["over", "Over"], ["under", "Under"]], sides] };
     const filters = filterBar([["all", "All"], ["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => chip("bl", k, want, t)).join(""), lists);
-    const mineRow = every_.size > 1 ? `<div class="smChips smBooks" role="group" aria-label="Sportsbooks"><span>Books</span>${[["", "All"], ...[...every_].sort((a, b) => a[1].localeCompare(b[1]))].map(([k, name]) => `<button type="button" data-mybook="${esc(k)}" aria-pressed="${k ? picks.has(k) : !picks.size}">${k ? badgeFor(name) : name}</button>`).join("")}</div>` : "";
+    const mineRow = every_.size > 1 ? `<div class="smChips smBooks" role="group" aria-label="Sportsbooks"><span>Books</span>${[["", "All"], ...inOrder(every_, x => x[1])].map(([k, name]) => `<button type="button" ${k ? orderAttr(name) : ""} data-mybook="${esc(k)}" aria-pressed="${k ? picks.has(k) : !picks.size}">${k ? badgeFor(name) : name}</button>`).join("")}</div>` : "";
     // How old the numbers are, up where the rows are read.
     const runs = all.map(d => d.meta.as_of).sort(), reads = [...costs.values()].map(c => c.at).sort();
     const age = runs.length ? `<p class="smAge${now - Date.parse(runs[0]) > 432e5 ? " old" : ""}">Oldest sim run ${esc(when(runs[0]))}${reads.length ? ` · prices read ${esc(when(reads[0], false))}` : ""}</p>` : "";
@@ -1257,11 +1276,12 @@ const SimPage = (() => {
       const want_ = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
       const found = !want_.length ? list : list.filter(r => { const m = r.d.meta, text = `${r.p.name} ${m.away.abbr} ${m.home.abbr} ${m.away.name} ${m.home.name} ${label(r.stat)} ${small(r.stat)} ${r.side}`.toLowerCase(); return want_.every(w => text.includes(w)); });
       if (!found.length) return want_.length && list.length ? `<p class="smNote">Nothing matches that search.</p>` : `<p class="smNote">${!all.length ? failed ? "Couldn't load the board. Check your connection and reload." : "No coming games are simulated right now." : !markets.length || !played.length ? "Pick at least one market and one game." : preset === "edges" ? "No price is better than the model's numbers right now." : shown.every(d => holds.has(d.meta.game)) ? "Nothing to show until then." : "No priced props for this choice right now."}</p>`;
-      return `<div class="smWideBox"><table class="smPlays smVs smBoard smProps smGridBoard" data-say="${esc(`Board sorted by ${{ gap: "middle against the line", hit: "Last 10", edge: "edge" }[sort]}, ${found.length} ${found.length === 1 ? "row" : "rows"}`)}"><caption class="smSr">Player props</caption><thead><tr><th scope="col">Player</th><th scope="col" class="w">Stat</th><th scope="col" class="w">O/U</th>${head("gap", "Model")}<th scope="col" class="w">Odds to hit</th>${head("hit", "Last 10")}${head("edge", `<span class="n">Price / edge</span><span class="w">Edge</span>`)}${columns.map(name => `<th scope="col" class="w">${badgeFor(name)}</th>`).join("")}${moreColumns.map(([, name]) => `<th scope="col" class="w">${badgeFor(name)}</th>`).join("")}</tr></thead><tbody>${found.slice(0, count).map(row).join("")}</tbody></table></div>${found.length > count ? `<button type="button" class="smBack" data-board="${count + 40}">Show more (${found.length - count} left)</button>` : ""}`;
+      return `<div class="smWideBox"><table class="smPlays smVs smBoard smProps smGridBoard" data-say="${esc(`Board sorted by ${{ gap: "middle against the line", hit: "Last 10", edge: "edge" }[sort]}, ${found.length} ${found.length === 1 ? "row" : "rows"}`)}"><caption class="smSr">Player props</caption><thead><tr><th scope="col">Player</th><th scope="col" class="w">Stat</th><th scope="col" class="w">O/U</th>${head("gap", "Model")}${head("hit", "Last 10")}${head("edge", `<span class="n">Price / edge</span><span class="w">Edge</span>`)}<th scope="col">Odds to hit</th>${columns.map(c => `<th scope="col">${orderButton(c.name)}</th>`).join("")}</tr></thead><tbody>${found.slice(0, count).map(row).join("")}</tbody></table></div>${found.length > count ? `<button type="button" class="smBack" data-board="${count + 40}">Show more (${found.length - count} left)</button>` : ""}`;
     };
-    const columns = [...names].filter(([k]) => !picks.size || picks.has(k)).map(([, name]) => name).sort((a, b) => a.localeCompare(b));
-    // Only extras with a line for a row on the list get a column.
-    const moreColumns = [...extras].filter(([k]) => (!picks.size || picks.has(k)) && list.some(r => moreFor(r.d.meta.game, r.p.id, r.stat).some(b => b.key === k))).sort((a, b) => a[1].localeCompare(b[1]));
+    // Only books with a line for a row on the list get a column, in the reader's order. A row with only DraftKings' saved price counts for DraftKings.
+    const onList = new Set();
+    for (const r of list) { const books = booksFor(usable.get(r.d.meta.game), r.p.id, r.stat); if (!books.length) onList.add(r.book); for (const b of books) onList.add(b.book); for (const b of moreFor(r.d.meta.game, r.p.id, r.stat)) onList.add(extras.get(b.key)); }
+    const columns = inOrder([...names, ...extras].filter(([k, name]) => (!picks.size || picks.has(k)) && onList.has(name)).map(([k, name]) => ({ k, name, extra: !names.has(k) })), c => c.name);
     boardRows = table_;
     const table = `<div data-rows>${table_(st.q || "")}</div>`;
     const html = `<h1 class="smSr">Prop board</h1>${presets}${filters}${mineRow}${age}${failed && all.length ? `<p class="smAlert">Some games couldn't be loaded, so their players are missing.</p>` : ""}${unlined}<section class="smCard wide">${heldNote(shown, holds)}${table}<p class="smNote">Tap a player for every book. <b>Edge</b> is the model's chance for that side minus the price's, and hasn't been shown to win. <b>Last 10</b> is how often the player landed on that side, shown from five games up. <b>Odds to hit</b> is the model's chance after it leans on the book, with the same chance written as a price. <b>Model</b> is the simulator's middle result before it leans on the book: half the sims land above it and half below. Neither <b>Last 10</b> nor <b>Hot streaks</b> has been tested as a way to win.</p>${foot}</section><p class="smMoreLinks"><button type="button" class="smBack" data-top="matchups">Matchups</button>${LEADERS_TAB ? `<button type="button" class="smBack" data-top="lists">Projected leaders and past results</button>` : ""}</p>`;
@@ -1459,9 +1479,9 @@ const SimPage = (() => {
     const num = v => money ? opPrice(v, side) : `${opLine(r, side, v[1])} ${opPrice(v, side)}`;
     const perBook = cols.map(k => {
       const b = r.books.find(x => x.book === k), v = b?.open, label = `<i class="smSr">${esc(bookTitle(k))} opened </i>`;
-      if (!v) return `<span class="w opBk">${label}<b>—</b></span>`;
+      if (!v) return `<span class="opBk">${label}<b>—</b></span>`;
       const now_ = view === "moves" && b.close && num(b.close) !== num(v) ? `<small>now ${esc(num(b.close))}</small>` : "";
-      return `<span class="w opBk${view === "diff" && k === r.best.book ? " best" : ""}">${label}<b>${esc(money ? opPrice(v, side) : opLine(r, side, v[1]))}</b>${money ? "" : `<small>${esc(opPrice(v, side))}</small>`}${now_}${b.early ? "<small>early</small>" : ""}</span>`;
+      return `<span class="opBk${view === "diff" && k === r.best.book ? " best" : ""}">${label}<b>${esc(money ? opPrice(v, side) : opLine(r, side, v[1]))}</b>${money ? "" : `<small>${esc(opPrice(v, side))}</small>`}${now_}${b.early ? "<small>early</small>" : ""}</span>`;
     }).join("");
     const cells = view === "diff" ? ours + only("n", book(r.best.open, bookTitle(r.best.book))) + gap + perBook
       : ours + only("n", book(...quote(r.open, "open"))) + only("n", book(...quote(r.close, "close"), word)) + only("w", cell(word, r.open?.[1] != null && r.close?.[1] !== r.open[1] ? `${opLine(r, side, r.open[1])} → ${opLine(r, side, r.close[1])}` : "")) + perBook;
@@ -1514,10 +1534,10 @@ const SimPage = (() => {
     const real = rows.some(hasPrices);
     const lead = view === "diff" ? "The book openers furthest from the model's, biggest gap first, one line a player before anyone's second. Tap a line to see every book." : "Where the books started and finished, biggest move first. Once a game starts, latest is the close.";
     const shown = rows.slice(0, count), seenBooks = new Set(shown.flatMap(r => r.books.filter(b => b.open).map(b => b.book)));
-    const cols = [...seenBooks].sort((a, b) => bookTitle(a).localeCompare(bookTitle(b)));
-    const colHead = cols.map(k => `<span class="w">${badgeFor(bookTitle(k))}</span>`).join("");
+    const cols = inOrder(seenBooks, bookTitle);
+    const colHead = cols.map(k => `<span class="opBkHead">${orderButton(bookTitle(k))}</span>`).join("");
     const list = shown.map(r => opRow(r, view, now, cols)).join("").replace(/data-fold="([^"]*)"/g, (m, k) => open?.has(k) ? `${m} open` : m);
-    return `<section class="smCard wide"><p class="smLead">${lead}</p>${rows.length ? `<div class="smWideBox"><div class="opGrid" style="--n:${cols.length || 1}"><div class="opHead" aria-hidden="true"><span>Player</span><span class="w">Stat</span><span class="w">O/U</span>${view === "diff" ? `<span>Model</span><span class="n">Book opened</span><span>Gap</span>` : `<span>Model</span><span class="n">Opened</span><span class="n">Latest</span><span class="w">Move</span>`}${colHead}</div>${list}</div></div>${rows.length > count ? `<button type="button" class="smBack" data-more="${count + 25}">Show more (${rows.length - count} left)</button>` : ""}<p class="smNote opBkNote">Each book's column is its opening number, ${view === "diff" ? "with the book furthest from the model outlined" : "with its latest underneath when it changed"}. A dash means no opening number is saved for that book on that line.</p>` : `<p class="smNote">${keep ? "Nothing matches these filters." : view === "diff" ? "No book has opened a line on a coming game yet." : "No lines to compare yet."}</p>`}${rest.length ? `<p class="smNote">No model player props for ${esc(rest.join(", "))} in the last week: they have little left to play for, and most such teams rest their regulars. The model's game lines don't know this.</p>` : ""}<p class="smNote">${view === "diff" ? "<b>Gap</b> is the model's chance for that side at the book's line minus the book's own chance. " : ""}${view === "diff" && rows.some(r => opCorrected(r, r.best.open) != null) ? "<b>Corrected</b> shrinks that gap to what gaps like it have been worth in past games. It doesn't show a profit. " : ""}${real ? "" : "Book prices have the book's margin taken out for now. "}These aren't picks, and the model's openers haven't been shown to beat a sportsbook.</p></section>`;
+    return `<section class="smCard wide"><p class="smLead">${lead}</p>${rows.length ? `<div class="smWideBox"><div class="opGrid" style="--n:${cols.length || 1}"><div class="opHead"><span>Player</span><span class="w">Stat</span><span class="w">O/U</span>${view === "diff" ? `<span>Model</span><span class="n">Book opened</span><span>Gap</span>` : `<span>Model</span><span class="n">Opened</span><span class="n">Latest</span><span class="w">Move</span>`}${colHead}</div>${list}</div></div>${rows.length > count ? `<button type="button" class="smBack" data-more="${count + 25}">Show more (${rows.length - count} left)</button>` : ""}<p class="smNote opBkNote">Each book's column is its opening number, ${view === "diff" ? "with the book furthest from the model outlined" : "with its latest underneath when it changed"}. A dash means no opening number is saved for that book on that line.</p>` : `<p class="smNote">${keep ? "Nothing matches these filters." : view === "diff" ? "No book has opened a line on a coming game yet." : "No lines to compare yet."}</p>`}${rest.length ? `<p class="smNote">No model player props for ${esc(rest.join(", "))} in the last week: they have little left to play for, and most such teams rest their regulars. The model's game lines don't know this.</p>` : ""}<p class="smNote">${view === "diff" ? "<b>Gap</b> is the model's chance for that side at the book's line minus the book's own chance. " : ""}${view === "diff" && rows.some(r => opCorrected(r, r.best.open) != null) ? "<b>Corrected</b> shrinks that gap to what gaps like it have been worth in past games. It doesn't show a profit. " : ""}${real ? "" : "Book prices have the book's margin taken out for now. "}These aren't picks, and the model's openers haven't been shown to beat a sportsbook.</p></section>`;
   }
   // Flat one-unit bets: how many, won and lost, units, and a 95% range that counts a game as one piece of evidence, as openers/record.py does.
   function tallyBets(rows) {
@@ -1622,7 +1642,7 @@ const SimPage = (() => {
     const rows = openerRows(games), stats = [...new Set(rows.map(r => r.stat))], ids = [...new Set(rows.map(r => r.g.game))];
     const clubs = [...new Set(rows.flatMap(r => [r.g.away.abbr, r.g.home.abbr]))].sort(), picked = (saved, list) => saved ? saved.filter(v => list.includes(v)) : list;
     const markets = picked(st.om, stats), played = picked(st.og, ids), teams = picked(st.ot, clubs), sides = picked(st.oo, ["over", "under"]);
-    const names = [...new Set(rows.flatMap(r => r.books.map(b => b.book)))].sort((a, b) => bookTitle(a).localeCompare(bookTitle(b)));
+    const names = inOrder(new Set(rows.flatMap(r => r.books.filter(b => b.open || b.close).map(b => b.book))), bookTitle);
     const mine = new Set([...myBooks()].filter(k => names.includes(k)));
     // Only my books go in, so the biggest gap is worked out from them.
     const only = books => Object.fromEntries(Object.entries(books || {}).filter(([k]) => mine.has(k)));
@@ -1638,7 +1658,7 @@ const SimPage = (() => {
     const narrowed = q => mine.size || words(q).length || [st.om, st.og, st.ot, st.oo].some(Boolean);
     const chip = (k, t) => `<button type="button" data-bl="${k}" aria-pressed="${k === want}">${t}</button>`;
     const lists = { om: ["Market", stats.map(v => [v, opStat(v)]), markets], og: ["Game", ids.map(id => { const g = games.find(x => x.game === id); return [id, `${g.away.abbr} at ${g.home.abbr}`]; }), played], ot: ["Team", clubs.map(v => [v, v]), teams], oo: ["Over/Under", [["over", "Over"], ["under", "Under"]], sides] };
-    const bookRow = names.length > 1 ? `<div class="smChips smBooks" role="group" aria-label="Sportsbooks"><span>Books</span>${[["", "All"], ...names.map(k => [k, bookTitle(k)])].map(([k, name]) => `<button type="button" data-mybook="${esc(k)}" aria-pressed="${k ? mine.has(k) : !mine.size}">${k ? badgeFor(name) : name}</button>`).join("")}</div>` : "";
+    const bookRow = names.length > 1 ? `<div class="smChips smBooks" role="group" aria-label="Sportsbooks"><span>Books</span>${[["", "All"], ...names.map(k => [k, bookTitle(k)])].map(([k, name]) => `<button type="button" ${k ? orderAttr(name) : ""} data-mybook="${esc(k)}" aria-pressed="${k ? mine.has(k) : !mine.size}">${k ? badgeFor(name) : name}</button>`).join("")}</div>` : "";
     const filters = filterBar([["all", "All"], ["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => chip(k, t)).join(""), lists);
     const late = used.filter(g => g.ours?.early || g.ours?.props_early).length;
     const behind = late ? `<p class="smAlert">The books had lines up before the model on ${late === games.length ? "these games" : `${late} of these ${games.length} games`}. Those don't count in the record.</p>` : "";
@@ -1736,7 +1756,7 @@ const SimPage = (() => {
     if (mine !== turn) return;
     const focus = document.activeElement && root.contains(document.activeElement) ? Object.entries(document.activeElement.dataset)[0] : null;
     // The Books row stays where the reader scrolled it.
-    const booksAt = root.querySelector(".smBooks")?.scrollLeft || 0;
+    const booksAt = root.querySelector(".smBooks")?.scrollLeft || 0, wideAt = root.querySelector(".smWideBox")?.scrollLeft || 0;
     root.innerHTML = `${st.game && st.top === "games" ? "" : topBar()}${sampleBar(sample)}${head}${body}<p class="smNote smEnd">Every number is a chance or a range from simulated games, not a sure thing. Data: ${onBoard() ? "nflverse, SportsDataverse (CC BY 4.0), FTN Data, ESPN, DraftKings, Open-Meteo" : st.league === "nba" ? `<a href="https://sportsdataverse.org" rel="noopener">SportsDataverse</a> (CC BY 4.0), ESPN, DraftKings` : "nflverse, FTN Data, ESPN, Open-Meteo"}.</p>`;
     if (focus) root.querySelector(`[data-${focus[0]}="${CSS.escape(focus[1])}"]`)?.focus({ preventScroll: true });
     const edges = root.querySelector("[data-edges]");
@@ -1751,6 +1771,8 @@ const SimPage = (() => {
     for (const b of root.querySelectorAll(":is(.smChips:not(.smBooks),.smSlots) [aria-pressed=true], .smTabs.main [aria-current=page]")) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 40;
     const bookRow = root.querySelector(".smBooks");
     if (bookRow) bookRow.scrollLeft = booksAt;
+    const wideBox = root.querySelector(".smWideBox");
+    if (wideBox) wideBox.scrollLeft = wideAt;
     if (top) window.scrollTo(0, 0);
   }
   // A screen reader hears what a sort or filter did. The box stays outside the page, which is rebuilt on every change.
@@ -1841,6 +1863,19 @@ const SimPage = (() => {
   function mount(element, options) {
     schedule = options.schedule || (() => []); scores = options.scores || null;
     root = element; load = options.load; hub = options.hub || null; gameLog = options.log || null; holding = options.hold || null; changed = options.onChange; renew = options.renew || null; firstTd = options.firstTd || null; news = options.news || null; openers = options.openers || null; prices = options.prices || null; root.classList.add("sim");
+    let dragged = null;
+    const orderAt = e => e.target.closest?.("[data-bkorder]");
+    root.addEventListener("dragstart", e => { const x = orderAt(e); if (!x) return; dragged = x.dataset.bkorder; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragged); });
+    root.addEventListener("dragover", e => { if (dragged && orderAt(e)) e.preventDefault(); });
+    root.addEventListener("drop", e => { const x = orderAt(e); if (!dragged || !x) return; e.preventDefault(); const box = x.getBoundingClientRect(); moveBook(dragged, x.dataset.bkorder, e.clientX > box.left + box.width / 2); dragged = null; });
+    root.addEventListener("dragend", () => { dragged = null; });
+    root.addEventListener("keydown", e => {
+      const x = orderAt(e), step = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+      if (!x || !step || e.altKey || e.ctrlKey || e.metaKey) return;
+      const name = x.dataset.bkorder, row = x.closest("thead tr, .opHead, .smBooks"), list = [...row.querySelectorAll("[data-bkorder]")], next = list[list.indexOf(x) + step];
+      e.preventDefault();
+      if (next) moveBook(name, next.dataset.bkorder, step > 0)?.then(() => root.querySelector(`${row.matches(".smBooks") ? ".smBooks " : row.matches(".opHead") ? ".opHead " : "thead "}[data-bkorder="${CSS.escape(name)}"]`)?.focus());
+    });
     root.addEventListener("click", onClick); root.addEventListener("error", e => { if (e.target.matches?.(".smLogo img")) e.target.remove(); }, true); root.addEventListener("input", onInput); root.addEventListener("change", onInput);
     root.addEventListener("pointermove", onPoint); root.addEventListener("pointerdown", onPoint); root.addEventListener("pointerleave", onPoint);
     root.addEventListener("toggle", e => { const k = e.target.dataset?.fold; if (k) st.open[e.target.open ? "add" : "delete"](k); }, true);
