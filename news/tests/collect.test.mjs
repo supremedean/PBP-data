@@ -6,7 +6,7 @@ import path from "node:path";
 import http from "node:http";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { addNotes, due, listed, nap, pause, pressing, stillThere, watched, write } from "../collect.mjs";
+import { addNotes, due, listed, nap, pause, pressing, stillThere, stuck, untilReport, watched, write } from "../collect.mjs";
 import { boards, compare } from "../clock.mjs";
 import { pdf } from "./report-pdf.mjs";
 
@@ -20,13 +20,14 @@ async function site() {
     const url = req.url.split("?")[0], nfl = url.startsWith("/football/nfl/"), kind = url.split("/").at(-1);
     let body = answer[url];
     if (body === undefined && url.startsWith("/report/")) body = 403;
+    if (body === undefined && url === "/nflcom") body = "";
     if (body === undefined) body = url === "/club" ? file("club.csv") : kind === "news" ? nfl ? file("news.json") : '{"articles":[]}' : kind === "injuries" ? nfl ? file("injuries.json") : '{"injuries":[]}' : nfl ? file("transactions.json") : '{"transactions":[]}';
     if (typeof body === "number") { res.statusCode = body; return res.end("no"); }
     res.end(body);
   });
   await new Promise(r => server.listen(0, r));
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "news-")), base = `http://127.0.0.1:${server.address().port}/`;
-  const run = (now, args = ["--out", out], env = {}) => new Promise(done => execFile(process.execPath, [COLLECT, ...args], { env: { ...process.env, GITHUB_ACTIONS: "", ESPN_API: base, CLUB_URL: base + "club", REPORT_URL: base + "report/", PBP_DATA: path.join(here, "fixtures/data"), NOW: String(now), ...env } }, (err, stdout, stderr) => done({ code: err?.code || 0, stdout, stderr })));
+  const run = (now, args = ["--out", out], env = {}) => new Promise(done => execFile(process.execPath, [COLLECT, ...args], { env: { ...process.env, GITHUB_ACTIONS: "", ESPN_API: base, CLUB_URL: base + "club", INJURY_URL: base + "nflcom", REPORT_URL: base + "report/", PBP_DATA: path.join(here, "fixtures/data"), NOW: String(now), ...env } }, (err, stdout, stderr) => done({ code: err?.code || 0, stdout, stderr })));
   const doc = lg => JSON.parse(fs.readFileSync(path.join(out, lg + ".json"), "utf8"));
   const close = () => { server.close(); fs.rmSync(out, { recursive: true, force: true }); };
   return { answer, out, run, doc, close };
@@ -61,6 +62,20 @@ test("first read, then a change, the club's report and no comment text", async (
     assert.equal(log.length, 1);
     const everything = fs.readdirSync(s.out, { recursive: true }).filter(f => f.includes(".")).map(f => fs.readFileSync(path.join(s.out, f), "utf8")).join("");
     assert.ok(!/elephant|Zebra/.test(everything));
+  } finally { s.close(); }
+});
+
+test("NFL.com's report comes before nflverse's file, and a changed page falls back to it", async () => {
+  const s = await site();
+  try {
+    s.answer["/nflcom"] = file("nfl-injuries.html");
+    await s.run(NOW);
+    const club = () => { const { status, practice } = s.doc("nfl").players[101].club; return [status, practice]; };
+    assert.deepEqual(club(), ["Doubtful", "Did Not Participate In Practice"]);
+    assert.equal(s.doc("nfl").players[101].status, "Questionable");
+    s.answer["/nflcom"] = "<html>new layout</html>";
+    assert.match((await s.run(NOW + 10 * MIN)).stdout, /NFL.com's report skipped/);
+    assert.deepEqual(club(), ["Out", "Limited Participation in Practice"]);
   } finally { s.close(); }
 });
 
@@ -132,7 +147,7 @@ test("the NBA's report makes a change before ESPN has it, and a bad one changes 
   const at = m => `/report/Injury-Report_2026-12-26_11_${m}AM.pdf`, title = m => `Injury Report: 12/26/26 11:${m} AM`;
   try {
     s.answer["/basketball/nba/injuries"] = JSON.stringify({ injuries: [{ injuries: [{ status: "Out", date: "2026-12-20T16:00Z", athlete: { id: "9", displayName: "Al Able", team: { abbreviation: "OKC" } } }] }] });
-    s.answer["/basketball/nba/teams/undefined/roster"] = JSON.stringify({ athletes: [{ id: "8", displayName: "Bo Best", position: { abbreviation: "G" } }] });
+    s.answer["/basketball/nba/teams/undefined/roster"] = JSON.stringify({ athletes: [{ id: "8", displayName: "Bo Best", position: { abbreviation: "G" } }, { id: "9", displayName: "Al Able" }] });
     await s.run(NOW);
     assert.equal(s.doc("nba").changes.length, 0);
     s.answer[at("15")] = pdf(title("15"), [row("Best, Bo", "Out")]);
@@ -145,6 +160,12 @@ test("the NBA's report makes a change before ESPN has it, and a bad one changes 
     assert.match(r.stdout, /injury report was not read/);
     assert.deepEqual(s.doc("nba").players, d.players);
     assert.equal(s.doc("nba-report").at, "2026-12-26T16:15:00.000Z");
+    // ESPN drops Able as the league clears him: active at once, not after a second look at ESPN.
+    s.answer["/basketball/nba/injuries"] = '{"injuries":[]}';
+    s.answer[at("45")] = pdf(title("45"), [row("Able, Al", "Available")]);
+    await s.run(NOW + 45 * MIN);
+    assert.deepEqual(s.doc("nba").changes.filter(c => c.player === "9").map(c => [c.from, c.to, c.at, c.by]), [["out", "active", "2026-12-26T16:15:00.000Z", "the NBA's injury report"]]);
+    assert.equal(s.doc("nba").players[9], undefined);
   } finally { s.close(); }
 });
 
@@ -169,6 +190,12 @@ test("publishing is refused outside Actions", async () => {
     assert.notEqual(r.code, 0);
     assert.match(r.stderr, /only in GitHub Actions/);
   } finally { s.close(); }
+});
+
+test("three failures in a row are a fault, one or two are not", () => {
+  const held = {};
+  assert.deepEqual([true, true, false, true, true, true].map(f => stuck(held, "publish", f)), [false, false, false, false, false, true]);
+  assert.equal(stuck(held, "nfl", true), false);
 });
 
 test("when to commit, how long to sleep, and the size of a file", () => {
@@ -279,6 +306,30 @@ test("a changed injury list ends the wait, an unchanged or broken one doesn't", 
     assert.ok(await report() > 1000);
     assert.equal(listed({ 7: { level: "active", status: "Active" } }), "[]");
   } finally { globalThis.fetch = was; fs.rmSync(out, { recursive: true, force: true }); }
+});
+
+test("the NBA's report is looked for from seconds after the quarter hour, not once a minute", async () => {
+  const slot = Date.parse("2026-12-26T16:15:00Z"), at = (s, last = {}) => untilReport(slot + s * 1000, last);
+  assert.deepEqual([at(-60), at(0), at(3), at(29)], [63000, 3000, 3000, 3000]);
+  assert.equal(at(31), 15 * MIN - 28000, "then it is left to the look of each minute");
+  assert.equal(at(5, { report: slot }), 15 * MIN - 2000, "found already");
+  // A wait that begins just before the quarter hour asks until the report is there, and no other page twice.
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "report-")), was = globalThis.fetch, now = Date.now, began = now(), asked = [], last = {};
+  const sched = { nba: { games: [{ startUtc: "2026-12-27T01:00Z", statusName: "STATUS_SCHEDULED" }] } };
+  try {
+    Date.now = () => slot + 2500 + now() - began;
+    globalThis.fetch = async url => {
+      asked.push(String(url).split("/").at(-1).split("?")[0]);
+      if (!String(url).endsWith(".pdf")) return { ok: true, text: async () => '{"injuries":[]}' };
+      return Date.now() < slot + 5000 ? { ok: false, status: 403 } : { ok: true, arrayBuffer: async () => new ArrayBuffer(8) };
+    };
+    last.early = Date.now();   // a list that changed seconds ago doesn't hold the report up
+    await pause(40000, sched, last, out);
+    assert.ok(Date.now() - slot < 10000);
+    assert.deepEqual(asked, ["injuries", ...Array(asked.length - 1).fill("Injury-Report_2026-12-26_11_15AM.pdf")]);
+    assert.ok(asked.length <= 4);
+    assert.equal(last.report, slot);
+  } finally { Date.now = now; globalThis.fetch = was; fs.rmSync(out, { recursive: true, force: true }); }
 });
 
 test("a player pushed off the page is dropped once he left his team", async () => {
