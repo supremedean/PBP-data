@@ -113,9 +113,11 @@
     if (!S().length) { parlayTyped = null; body.innerHTML = `<div class="card"><p class="empty">Nothing to check yet. Paste a slip above, tap <b>Try an example</b>, add legs one at a time, or tap <b>Add</b> on any row in Alt lines or the Scanner.</p></div>`; return; }
     if (fromBook && fromBook !== BDSgp.key(S())) { parlayTyped = null; fromBook = null; }   // another slip: its price no longer applies
     const f = figures(), n = f.legs.length, multi = n > 1;
+    const say = r => r == null ? ["counted as unrelated", ""] : Math.abs(r) < .08 ? ["barely linked", ""] : r > 0 ? [r > .45 ? "win together often" : r > .2 ? "tend to win together" : "lean the same way", "good"] : [r < -.45 ? "rarely both win" : r < -.2 ? "tend to work against each other" : "lean against each other", "warnt"];
     const legHtml = (x, i) => { const { l, m, q } = x, g = BD.game(m.gid), of = offers(m, l), val = x.price != null && q.market != null ? BD.ev(q.market, x.price) : null, valM = x.price != null && q.model != null ? BD.ev(q.model, x.price) : null;
       const links = ["fanduel", "draftkings"].map(b => [b, slipLink(m, l, b)]).filter(x => x[1]);
-      return `<li class="leg">
+      const up = i > 0 && f.legs[i - 1].m.gid === m.gid && m.key && f.legs[i - 1].m.key ? BD.link(f.legs[i - 1].m, m) * (f.legs[i - 1].l.side === l.side ? 1 : -1) : 0, tie = Math.abs(up) > .2 ? say(up) : null;
+      return `<li class="leg ${tie ? "tied" : ""}">${tie ? `<span class="tag ${tie[1]} tieTag">${tie[0]} with the leg above</span>` : ""}
         <div class="legTop"><div class="grow"><h3>${legName(m, l)}</h3><p class="note">${BD.esc(BD.title(g))}, ${BD.when(g.kick)}${m.kind === "player" && m.pp < .9 ? ` · ${BD.pct(m.pp, 0)} to play` : ""}</p></div><button type="button" class="x" data-drop="${i}" aria-label="Remove ${legName(m, l)}">×</button></div>
         <div class="legNums">
           <label class="field"><span>Price</span>${of.length ? `<select id="legBook${i}" data-book="${i}">${of.map(o => `<option value="${o.book}" ${!x.typed && o.book === x.book ? "selected" : ""}>${BD.show(o.price)} ${BD.esc(BD.bookName(o.book))}</option>`).join("")}<option value="~" ${x.typed ? "selected" : ""}>${x.typed ? BD.show(x.price) + " typed" : "Type a price…"}</option></select>` : `<input id="legTyped${i}" data-typed="${i}" inputmode="text" placeholder="-110" value="${x.typed ? BD.show(x.price) : ""}" aria-label="Book's price for this leg">`}</label>
@@ -131,35 +133,50 @@
 
     // How same-game legs lean on each other.
     const pairs = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const a = f.legs[i], b = f.legs[j]; if (a.m.gid !== b.m.gid) continue; const known = a.m.key && b.m.key, r = known ? BD.link(a.m, b.m) * (a.l.side === b.l.side ? 1 : -1) : null; pairs.push({ a, b, r }); }
-    const say = r => r == null ? ["counted as unrelated", ""] : Math.abs(r) < .08 ? ["barely linked", ""] : r > 0 ? [r > .45 ? "win together often" : r > .2 ? "tend to win together" : "lean the same way", "good"] : [r < -.45 ? "rarely both win" : r < -.2 ? "tend to work against each other" : "lean against each other", "warnt"];
     const sameGame = pairs.length > 0, dec = sameGame && parlayTyped == null ? null : f.slipDec, chanceM = f.market?.p, chanceS = f.model?.p, use = basis === "market" ? chanceM : basis === "model" ? chanceS : half(chanceM, chanceS);
     const a = dec ? BD.toAmerican(dec) : null, evOf = p => p == null || !dec ? null : p * (dec - 1) - (1 - p);
     const k = use != null && dec ? Math.max(0, (use * (dec - 1) - (1 - use)) / (dec - 1)) : null, stake = k == null ? null : Math.min(k * state.frac, state.cap) * state.bank;
     const need = use != null ? BD.fairPrice(use) : null;
     const books = BDApp.bookKeys().map(b => { const ps = f.legs.map(x => BD.priceAt(x.m.rows, b, x.m.noLine ? null : x.l.line, x.l.side)); const miss = ps.filter(p => p == null).length; return { b, miss, dec: miss ? null : ps.reduce((t, p) => t * BD.dec(p), 1) }; }).sort((x, y) => x.miss - y.miss || y.dec - x.dec);
 
+    const gids = [...new Set(f.legs.map(x => x.m.gid))], fd = BDSgp.answer(S()), bet = state.tool.slipStake > 0 ? state.tool.slipStake : 25;
+    const keeps = dec && chanceM != null ? 1 - chanceM * dec : null;
+    // What the stub's big price is, and where it came from.
+    const ticket = fd && fromBook === BDSgp.key(S()) && parlayTyped === fd.price ? ["FanDuel's own price", "Asked" + (fd.at ? " at " + new Date(fd.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : " just now")]
+      : multi && parlayTyped != null ? ["Your book's price", "The parlay price you typed"]
+      : sameGame ? ["Parlay price", "No price yet for these legs together"]
+      : multi ? ["Legs multiplied", "The best price on each leg"] : ["Price", f.legs[0].price == null ? "This leg needs a price" : f.legs[0].book ? BD.esc(BD.bookName(f.legs[0].book)) : "The price you typed"];
     body.innerHTML = `${checkHtml(f, dec, sameGame)}
-      <div class="cols wide-left">
-        <div class="card"><header><h2>${n} leg${multi ? "s" : ""}</h2><button type="button" class="btn ghost sm" data-clear>Clear slip</button></header><ul class="legs">${f.legs.map(legHtml).join("")}</ul></div>
-        <div class="card"><header><h2>${multi ? "The slip" : "The bet"}</h2></header>
-          <div class="tiles">
-            <div class="tile key"><span>${multi ? "Legs multiplied" : "Price"}</span><b>${f.mult ? BD.show(BD.toAmerican(f.mult)) : "–"}</b><small>${f.priced ? sameGame ? "not what a book pays on same-game legs" : multi ? "best price on each leg" : f.legs[0].book ? BD.esc(BD.bookName(f.legs[0].book)) : "typed" : "a leg needs a price"}</small></div>
-            <div class="tile"><span>Market fair</span><b>${BD.show(BD.fairPrice(chanceM))}</b><small>${chanceM == null ? "a leg has no market chance" : "wins " + BD.pct(chanceM)}</small></div>
-            <div class="tile"><span>Model fair</span><b>${BD.show(BD.fairPrice(chanceS))}</b><small>${chanceS == null ? "" : "wins " + BD.pct(chanceS)}</small></div>
-          </div>
-          ${multi ? `<label class="field"><span>Parlay price your book shows</span><input id="parlayTyped" inputmode="text" placeholder="${f.mult ? BD.show(BD.toAmerican(f.mult)) : "+600"}" value="${parlayTyped != null ? BD.show(parlayTyped) : ""}"><span class="hint">${sameGame ? "Books price same-game parlays themselves, usually below the legs multiplied. Type what the slip shows." : "Leave empty to use the legs multiplied."}</span></label>` : ""}
-          ${BDSgp.html(f.legs, S(), fromBook)}
+      <article class="stub" aria-label="Your slip">
+        <div class="stubMain">
+          <div class="stubHead"><b>${sameGame && gids.length === 1 ? "Same game parlay" : multi ? "Parlay" : "Single bet"}${multi ? ` · ${n} legs` : ""}</b><span>${gids.length === 1 ? `${BD.esc(BD.title(BD.game(gids[0])))} · ${BD.when(BD.game(gids[0]).kick)}` : `${gids.length} games`}</span><button type="button" class="btn ghost sm" data-clear>Clear slip</button></div>
+          <ul class="legs">${f.legs.map(legHtml).join("")}</ul>
           ${BDPast.html(f.legs, BDSgp.answer(S()), drawBody)}
           ${sameGame && f.market ? `<div class="together"><h3>Same-game legs, counted together</h3><p class="note">Multiplying the legs gives ${BD.show(BD.fairPrice(f.market.alone))} as the market's fair price. Counting how they move together gives <b>${BD.show(BD.fairPrice(f.market.p))}</b>${f.market.p > f.market.alone * 1.02 ? ", shorter, because these legs help each other" : f.market.p < f.market.alone * .98 ? ", longer, because these legs work against each other" : ", about the same"}.</p><ul class="links">${pairs.map(p => { const [t, c] = say(p.r); return `<li><span class="tag ${c}">${t}</span> ${legName(p.a.m, p.a.l)} and ${legName(p.b.m, p.b.l)}</li>`; }).join("")}</ul></div>` : ""}
-          <table class="t plain"><tbody>
-            <tr><td>Average result per $100, if the market is right</td><td class="num ${evOf(chanceM) > 0 ? "up" : ""}">${evOf(chanceM) == null ? "–" : BD.money(evOf(chanceM) * 100)}</td></tr>
-            <tr><td>Average result per $100, if the model is right</td><td class="num ${evOf(chanceS) > 0 ? "up" : ""}">${evOf(chanceS) == null ? "–" : BD.money(evOf(chanceS) * 100)}</td></tr>
-            ${sameGame && parlayTyped == null ? `<tr><td colspan="2">Type the parlay price your book shows to see what this slip is worth. Books pay less than the legs multiplied when legs help each other.</td></tr>` : ""}<tr><td>Price at ${a == null ? "–" : BD.show(a)} needs to win</td><td class="num">${dec ? BD.pct(1 / dec) : "–"}</td></tr>
-          </tbody></table>
         </div>
-      </div>
+        <div class="stubTear">
+          <span class="stubLab">${ticket[0]}</span>
+          <span class="stubBig num">${a == null ? "–" : BD.show(a)}</span>
+          <span class="note">${ticket[1]}</span>
+          ${multi ? `<label class="field"><span>Parlay price your book shows</span><input id="parlayTyped" inputmode="text" placeholder="${f.mult ? BD.show(BD.toAmerican(f.mult)) : "+600"}" value="${parlayTyped != null ? BD.show(parlayTyped) : ""}"><span class="hint">${sameGame ? "Books price same-game parlays themselves, usually below the legs multiplied." : "Leave empty to use the legs multiplied."}</span></label>` : ""}
+          ${BDSgp.html(f.legs, S(), fromBook)}
+          <dl class="stubNums">
+            ${multi ? `<dt>Legs multiplied</dt><dd class="num">${f.mult ? BD.show(BD.toAmerican(f.mult)) : "–"}</dd>` : ""}
+            <dt>Should pay, by the market</dt><dd class="num">${BD.show(BD.fairPrice(chanceM))}</dd>
+            <dt>Should pay, by the model</dt><dd class="num">${BD.show(BD.fairPrice(chanceS))}</dd>
+            ${keeps == null ? "" : `<dt>The book keeps</dt><dd class="num">${keeps <= 0 ? "nothing" : Math.round(keeps * 100) + "¢ of each $1"}</dd>`}
+            <dt>Per $100, if the market is right</dt><dd class="num ${evOf(chanceM) > 0 ? "up" : ""}">${evOf(chanceM) == null ? "–" : BD.money(evOf(chanceM) * 100)}</dd>
+            <dt>Per $100, if the model is right</dt><dd class="num ${evOf(chanceS) > 0 ? "up" : ""}">${evOf(chanceS) == null ? "–" : BD.money(evOf(chanceS) * 100)}</dd>
+            <dt>Needs to win</dt><dd class="num">${dec ? BD.pct(1 / dec) : "–"}</dd>
+          </dl>
+          <div class="row"><label class="field stubStake"><span>Stake</span><input id="slipStake" type="number" inputmode="decimal" min="1" step="1" value="${bet}"></label>
+            <div class="chips" role="group" aria-label="Quick stakes">${[10, 25, 50, 100].map(v => `<button type="button" class="chip" data-stake="${v}" aria-pressed="${v === bet}">$${v}</button>`).join("")}</div></div>
+          <div class="stubPays"><span class="stubLab">Pays</span><b class="num">${dec ? BD.money(bet * dec) : "–"}</b></div>
+          ${dec ? "" : `<p class="note">${sameGame ? "Ask FanDuel or type the parlay price your book shows to see what this pays." : "A leg needs a price first."}</p>`}
+        </div>
+      </article>
       <div class="cols">
-        <div class="card"><header><h2>Stake</h2></header>
+        <div class="card"><header><h2>Stake size by bankroll</h2></header>
           <div class="fields">
             <label class="field"><span>Bankroll</span><input id="bank" type="number" inputmode="decimal" min="1" step="any" value="${state.bank}"></label>
             <label class="field"><span>Most on one bet</span><select id="cap">${[.01, .02, .03, .05, .1].map(v => `<option value="${v}" ${state.cap === v ? "selected" : ""}>${v * 100}% of bankroll</option>`).join("")}</select></label>
@@ -167,7 +184,7 @@
           <div class="row"><span class="small muted">Trust</span><div class="seg" role="group" aria-label="Which chance sizes the bet">${[["market", "Market"], ["half", "Halfway"], ["model", "Model"]].map(([k2, t]) => `<button type="button" data-basis="${k2}" aria-pressed="${basis === k2}">${t}</button>`).join("")}</div>
             <span class="small muted">Kelly</span><div class="seg" role="group" aria-label="Share of the Kelly stake">${[[.25, "Quarter"], [.5, "Half"], [1, "Full"]].map(([v, t]) => `<button type="button" data-frac="${v}" aria-pressed="${state.frac === v}">${t}</button>`).join("")}</div></div>
           <div class="tiles">
-            <div class="tile ${stake > 0 ? "good" : ""}"><span>Stake</span><b>${stake == null ? "–" : stake > 0 ? BD.money(stake, 0) : "$0"}</b><small>${stake == null ? sameGame && parlayTyped == null ? "type the book's parlay price first" : "needs a price and a chance" : stake > 0 ? `${BD.pct(stake / state.bank)} of bankroll${k * state.frac > state.cap ? ", held at your limit" : ""}` : `No bet. Needs ${BD.show(need)} or better.`}</small></div>
+            <div class="tile ${stake > 0 ? "good" : ""}"><span>Kelly stake</span><b>${stake == null ? "–" : stake > 0 ? BD.money(stake, 0) : "$0"}</b><small>${stake == null ? sameGame && parlayTyped == null ? "type the book's parlay price first" : "needs a price and a chance" : stake > 0 ? `${BD.pct(stake / state.bank)} of bankroll${k * state.frac > state.cap ? ", held at your limit" : ""}` : `No bet. Needs ${BD.show(need)} or better.`}</small></div>
             <div class="tile"><span>To win</span><b>${stake > 0 ? BD.money(stake * (dec - 1), 0) : "–"}</b><small>${stake > 0 ? "at " + BD.show(a) : ""}</small></div>
             <div class="tile"><span>Average result</span><b>${stake > 0 ? BD.money(stake * evOf(use)) : "–"}</b><small>${stake > 0 ? "if that chance is right" : ""}</small></div>
           </div>
@@ -191,6 +208,7 @@
     else if ("paste" in d) paste();
     else if (d.drop != null) { parlayTyped = null; BDApp.dropLeg(+d.drop); }
     else if ("clear" in d) { state.slip.length = 0; parlayTyped = null; BDApp.emit("slip"); }
+    else if (d.stake) { state.tool.slipStake = +d.stake; BDApp.save(); drawBody(); }
     else if (d.basis) { basis = d.basis; drawBody(); }
     else if (d.frac) { state.frac = +d.frac; BDApp.save(); drawBody(); }
   }
@@ -216,6 +234,7 @@
     else if (d.book != null) { const l = S()[+d.book]; if (t.value === "~") { const m = BD.market(l.mid); l.typed = price(m, l).price; } else { l.book = t.value; l.typed = null; } BDApp.emit("slip"); }
     else if (d.typed != null) { const l = S()[+d.typed], a = BD.readPrice(t.value); if (t.value.trim() && a == null) { t.classList.add("bad"); BDApp.toast("Type a price like -110 or +250."); return; } l.typed = a; BDApp.emit("slip"); }
     else if (t.id === "parlayTyped") { const a = BD.readPrice(t.value); if (t.value.trim() && a == null) { t.classList.add("bad"); BDApp.toast("Type a price like +650."); return; } parlayTyped = a; fromBook = null; drawBody(); }
+    else if (t.id === "slipStake") { const v = parseFloat(t.value); if (v > 0 && v <= 1e6) { state.tool.slipStake = Math.round(v * 100) / 100; BDApp.save(); drawBody(); } }
     else if (t.id === "bank") { const v = parseFloat(t.value); if (v > 0) { state.bank = v; BDApp.emit("bank"); drawBody(); } }
     else if (t.id === "cap") { state.cap = +t.value; BDApp.save(); drawBody(); }
   }

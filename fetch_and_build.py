@@ -436,8 +436,13 @@ def build_page():
     page = lock_scripts(tpl.replace("__PBP_HISTORY_MONTHS__", json.dumps(months)))
     # A browser keeps a stylesheet for a while, so a new page could be drawn with old styles. Naming the file by its contents stops that.
     page = re.sub(r'(<link rel="stylesheet" href=")([\w-]+\.css)"', lambda m: f'{m[1]}{m[2]}?v={content_tag(m[2])}"', page)
+    # The main site's browser tab and home screen icons. The work page is written from `page` below, so it gets none.
+    title = "<title>Play by Play</title>"
+    if title not in page:
+        raise SystemExit("template.html: the title tag changed, so the icons can't be added")
+    icons = '\n  <link rel="icon" href="phone/icon.svg" type="image/svg+xml">\n  <link rel="icon" href="phone/icon-192.png" sizes="192x192">\n  <link rel="apple-touch-icon" href="phone/icon-180.png">'
     with open(OUT_HTML, "w", encoding="utf-8") as f:
-        f.write(page)
+        f.write(page.replace(title, title + icons, 1))
     # The work page: same code and data, with a flag that leaves out the simulator and everything about betting.
     mark = '<body data-game-tab="plays"'
     # Without the flag work.html would quietly be the full site, so stop the build instead.

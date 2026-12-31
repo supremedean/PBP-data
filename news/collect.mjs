@@ -305,18 +305,23 @@ export function write(doc) {
     if (changes.length > items.length) changes.splice(Math.floor(changes.length * .9)); else items.splice(Math.floor(items.length * .9));
   }
 }
-const writeReport = r => `{"schema":1,"at":${row(r.at)},"url":${row(r.url)},"waiting":${row(r.waiting)},"days":{${Object.entries(r.days).map(([d, teams]) => `\n${row(d)}:{${Object.entries(teams).map(([t, list]) => `\n${row(t)}:${row(list)}`).join(",")}}`).join(",")}\n}}\n`;
+const writeReport = r => `{"schema":1,"at":${row(r.at)},"url":${row(r.url)},"waiting":${row(r.waiting)},"told":${row(r.told || {})},"days":{${Object.entries(r.days).map(([d, teams]) => `\n${row(d)}:{${Object.entries(teams).map(([t, list]) => `\n${row(t)}:${row(list)}`).join(",")}}`).join(",")}\n}}\n`;
 const writePractice = r => `{"schema":1,"season":${r.season},"week":${r.week},"teams":{${Object.entries(r.teams).sort(([a], [b]) => a < b ? -1 : 1).map(([t, list]) => `\n${row(t)}:[${list.map(v => `\n{"at":${row(v.at)},"rows":[${v.rows.map(x => "\n" + row(x)).join(",")}]}`).join(",")}]`).join(",")}\n}}\n`;
 // What a file says, apart from when it was read.
 const substance = doc => doc && row({ ...doc, updated: 0, sources: Object.fromEntries(Object.entries(doc.sources).map(([k, s]) => [k, { ...s, at: !!s.at, tried: 0 }])), items: doc.items, players: doc.players });
 
 export async function read(out, now = clock(), last = {}) {
-  const began = Date.now(), count = { requests: 0, failed: 0, bytes: 0, slowest_ms: 0 }, sched = schedule(), changed = [], urgent = [], crashed = [];
+  const began = Date.now(), count = { requests: 0, failed: 0, bytes: 0, slowest_ms: 0 }, sched = schedule(), changed = [], urgent = [], crashed = [], reported = [];
   await Promise.all(Object.keys(LEAGUES).map(async lg => {
     const file = path.join(out, lg + ".json"), old = readJson(file, null), saved = path.join(out, "nba-report.json"), week = path.join(out, "nfl-report.json");
     try {
       const { doc, changes, notes, report, practice } = await league(lg, old, sched, now, count, lg === "nba" ? readJson(saved, null) : null, last, lg === "nfl" ? readJson(week, null) : null), text = write(doc);
-      if (report) save(saved, writeReport(report));
+      if (report) {
+        const teams = Report.fresh(readJson(saved, null), report);
+        if (teams.length) console.log(`nba: first report of ${teams.map(t => t.team).join(", ")}`);
+        reported.push(...pressing(lg, teams, sched[lg].games, now));
+        save(saved, writeReport(report));
+      }
       if (lg === "nfl" && practice) save(week, writePractice(practice));
       if (!old || substance(old) !== substance(JSON.parse(text)) || now - Date.parse(old.updated) >= 30 * MIN) save(file, text);
       if (changes.length) {
@@ -338,7 +343,7 @@ export async function read(out, now = clock(), last = {}) {
   const ms = Date.now() - began;
   usage(out, now, { reads: 1, requests: count.requests, failed: count.failed, bytes: count.bytes, ms, slowest_ms: count.slowest_ms });
   console.log(`read: ${count.requests} requests, ${count.failed} failed, ${Math.round(count.bytes / 1024)} KB, ${ms} ms`);
-  return { changes: changed, urgent, crashed, count: { ...count, ms }, sched };
+  return { changes: changed, urgent: [...urgent, ...reported], reported, crashed, count: { ...count, ms }, sched };
 }
 
 export function pressing(lg, players, games, now) {
@@ -380,7 +385,7 @@ function simulators(changes) {
 }
 
 // Puts this run's files on the newest main. Nothing else writes data/news, so writing ours again is safe.
-export async function publish(changes, now) {
+export async function publish(changes, now, reported = []) {
   const folder = path.join(ROOT, "data/news");
   const files = fs.readdirSync(folder, { recursive: true }).map(f => path.join(folder, f)).filter(f => /\.(json|jsonl)$/.test(f)).map(f => [f, fs.readFileSync(f, "utf8")]);
   const restore = () => { for (const [f, text] of files) save(f, text); };
@@ -390,7 +395,7 @@ export async function publish(changes, now) {
       git("reset", "-q", "--hard", "origin/main");
       restore();
       // Asked before the commit, so that the count of runs started is saved with it.
-      const start = simulators(changes);
+      const start = simulators([...changes, ...reported]);
       usage(folder, now, { commits: 1, runs_started: start.length }, { committed: stamp(now) });
       git("add", "data/news");
       if (!git("diff", "--staged", "--name-only").trim()) return;
@@ -491,7 +496,7 @@ async function main(argv) {
   }
   const end = Date.now() + minutes * MIN;
   const last = {};
-  let pending = [], urgent = [], lines = 0, wrong = null;
+  let pending = [], urgent = [], reported = [], lines = 0, wrong = null;
   const held = {};
   const code = () => { try { return git("rev-parse", "HEAD:news"); } catch { return ""; } }, began = publishing ? code() : "";
   // The fresh job waits in the queue until this one has ended.
@@ -503,11 +508,12 @@ async function main(argv) {
     const now = clock(), r = await read(out, now, last);
     pending.push(...r.changes);
     urgent.push(...r.urgent);
+    reported.push(...r.reported);
     for (const lg of Object.keys(LEAGUES)) if (stuck(held, lg, r.crashed.includes(lg))) wrong = `${lg} could not be read three times in a row`;
     if (publishing && due(urgent, readJson(path.join(out, "usage.json"), {}).committed, now)) {
       try {
-        await publish(pending, now);
-        pending = []; urgent = []; lines = 0;
+        await publish(pending, now, reported);
+        pending = []; urgent = []; reported = []; lines = 0;
         stuck(held, "publish", false);
       } catch (err) {
         console.log(err.message);

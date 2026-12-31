@@ -134,13 +134,42 @@ def liked(game, score):
     return [{k: b[k] if k in ("market", "side", "line", "price") else r(float(b[k]), 4) for k in ("market", "side", "line", "price", "sim", "book", "said")} for b in rows if b["said"] > 0]
 
 
-def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=None, starts=None, prices=None, health=None, who=None):
+DOUBT, REGULAR = (.1, .9), 15  # chances to play that leave a man in doubt (a probable one isn't), and the minutes from which his teammates wait for the answer
+
+
+def in_doubt(chance):
+    return DOUBT[0] <= chance < DOUBT[1]
+
+
+def waiting(sides, facts, told, minutes):
+    """(what each team still has to say, {player id: why his numbers can still move}). With both lineups out nothing is left to say.
+
+    told: {"home": whether the team's word on this game is in the NBA's report, "away": ...}; minutes: {player id: projected minutes when he plays}.
+    On 442 games of 2026-27 replayed 18 hours ahead DraftKings' close beat us about four times as much on waiting props as on settled ones (nba/REPORTS.md)."""
+    teams, why = {}, {}
+    final = all(any(f.get("first") for f in feats) for _, _, feats in sides)
+    for w, (_, rows, _) in zip(("home", "away"), sides):
+        chance = {r["player"]: facts[r["player"]]["chance"] for r in rows if r["player"] in minutes}
+        silent = not final and not told.get(w)
+        open_ = [] if final else [p for p, c in chance.items() if in_doubt(c) and minutes[p] >= REGULAR]
+        names = {r["player"]: r["name"] for r in rows}
+        teams[w] = {"report": silent, "players": [{"id": str(p), "name": names[p]} for p in open_]}
+        for p, c in chance.items():
+            # A doubtful man's own numbers wait too, but his teammates' already count him as out.
+            found = [k for k, yes in (("report", silent), ("own", not final and c < DOUBT[1]), ("teammate", any(q != p for q in open_))) if yes]
+            if found:
+                why[p] = found
+    return teams, why
+
+
+def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=None, starts=None, prices=None, health=None, who=None, told=None):
     """(game file, index entry, replay file, record of every prop for grading). x is (game, sides, context), as nba.features.walk yields it.
 
     starts is a first.History and prices what feed.specials gives. Without starts there are no first basket chances.
     health is the injury reports this run saw, from nba.health.seen, kept in the record.
     who is {"home": [[player id, name, position, chance to play, first or None]], "away": [...]}, the players this run took as available.
-    With it the record also keeps `inputs`, what the run knew, for nba.challenger.shadow."""
+    With it the record also keeps `inputs`, what the run knew, for nba.challenger.shadow.
+    told is {"home": whether the team has reported for this game, "away": ...}. Without it the file says nothing about what is still open."""
     game, sides, _ = x
     available, means, minutes = who, {}, {}
     sim, who = simulate([x], p, seed, sims, trials=(250, 250, 500, 5000), log=True)
@@ -163,9 +192,11 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
         if on.mean() < .02 or box[on, B["SEC"]].mean() / 60 < LEAST_MINUTES and not found:
             continue
         f, name = feats[pid], str(pid)
+        # Before a report some men on no list miss sims (nba/early.py). What we show stays the chance his status gives: nothing is known against him.
+        plays = min(1., on.mean() * f.get("sure", 1.) / f["chance"]) if f.get("sure") else on.mean()
         shift = [b[2][pid]["MIN"] for b in before[:2]] if all(pid in b[2] for b in before[:2]) else None
         minutes[name] = r(box[on, B["SEC"]].mean() / 60, 2)
-        entry = {"id": name, "name": row["name"], "team": ("home", "away")[j], "pos": "GFC"[f["group"]], "status": facts[pid].get("status"), "p_play": r(on.mean()),
+        entry = {"id": name, "name": row["name"], "team": ("home", "away")[j], "pos": "GFC"[f["group"]], "status": facts[pid].get("status"), "p_play": r(plays),
                  "minutes": {"projected": r(box[on, B["SEC"]].mean() / 60, 1), "recent": r(f["slow"], 1)}, "season": season(f), "reasons": reasons(f, None if shift is None else shift[1] - shift[0], usual[sides[j][0]]), "stats": {}}
         for s in PLAYER:
             v, (line, book, alts), raw = values(box, s), found.get(s, (None, None, [])), None
@@ -195,6 +226,12 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
             entry["double_double"] = {"p": r(double.shown(mine, price, twice), 4), "raw": r(mine, 4), "price": price}
         players.append(entry)
         seated[name], plain_box[name] = on, {s: values(box, s) for s in entry["stats"]}
+    news = None
+    if told is not None:
+        news, why = waiting(sides, facts, told, {int(k): v for k, v in minutes.items()})
+        for entry in players:
+            if int(entry["id"]) in why:
+                entry["waiting"] = why[int(entry["id"])]
     side = lambda v: {"home": dist(v[:, 0]), "away": dist(v[:, 1])}
     quarters = sim.quarters.astype(int)
     band = np.clip((score - START) // STEP, 0, BANDS - 1)
@@ -205,7 +242,7 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
     club = lambda t: {k: t[k] for k in ("abbr", "name", "color")}
     meta = {"league": "nba", "game": key, "espn": str(game["game_id"]), "season": game["season"], "kickoff": game["tip"].strftime("%Y-%m-%dT%H:%M:%SZ"), "as_of": at, "sims": sims, "seed": seed,
             "versions": versions or {}, "neutral": game["neutral"], "venue": game["venue"], "home": club(game["home"]), "away": club(game["away"]),
-            "market": {"home_by": home_by, "total": game["total"], "at": at, "book": game["book"]}, "trust": {"trust": pull}, "lineups": named,
+            "market": {"home_by": home_by, "total": game["total"], "at": at, "book": game["book"]}, "trust": {"trust": pull}, "lineups": named, **({"waiting": news} if news else {}),
             "out": [{"team": w, "name": o["name"], "status": o["status"], "injury": o["injury"], "minutes": r(o.get("usual", 0), 0), "per_game": r(o["per_game"], 0) if o.get("per_game") else None} for w in ("away", "home") for o in outs[w]]}
     main = {
         "schema": SCHEMA, "sample": False, "meta": meta,

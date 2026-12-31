@@ -54,6 +54,17 @@ def test_a_prop_is_saved_for_the_side_the_simulator_likes(run):
     assert x["price"] is None and x["book"] is None and x["open"] == 55.5
 
 
+def test_what_still_waited_on_news_is_kept(run):
+    go, home = run
+    head = lambda: json.loads((home / "nfl/2026-wk16/A.json").read_text())
+    go(KICK - hours(6), game())
+    assert "waiting" not in head()
+    go(KICK - hours(5), game(players=[player("1", .7) | {"waiting": ["report"]}, player("2", .4)], waiting={"home": {"report": True, "players": []}}))
+    assert head()["waiting"] == {"1": ["report"]} and len(saved(home)) >= 2
+    go(KICK - hours(4), game(waiting={"home": {"report": False, "players": []}}))
+    assert head()["waiting"] == {}
+
+
 def test_prices_give_the_books_chance_and_pushes_are_kept_apart(run, monkeypatch):
     go, home = run
     go(KICK - hours(5), game(players=[player("1", .6, push=.1, price=[-150, 130])]))

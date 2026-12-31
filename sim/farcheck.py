@@ -11,6 +11,7 @@ once for each new case (a player in a game), however often that case comes and g
 """
 import json
 import statistics
+import time
 import urllib.error
 import urllib.request
 from datetime import timedelta
@@ -26,6 +27,8 @@ CLOSE = timedelta(hours=3)
 PRICES_OLD = timedelta(hours=6)
 PASSING = ("PASSY", "CMP", "ATT", "PASSTD", "INT")
 KEEP = timedelta(weeks=8)
+MOST = 100          # cases kept on the issue: GitHub refuses a body over 65,536 characters, about 150 of them
+SECONDS = 90        # for all the price files together, so a slow host can't use up the watcher's ten minutes
 
 
 def cases(league, game, page, at):
@@ -60,7 +63,7 @@ def cases(league, game, page, at):
 
 def fetch(league, espn):
     try:
-        with urllib.request.urlopen(PRICES.format(league, espn), timeout=30) as r:
+        with urllib.request.urlopen(PRICES.format(league, espn), timeout=10) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
         if e.code == 404:          # no book has this game up
@@ -68,12 +71,15 @@ def fetch(league, espn):
         raise
 
 
-def find(at, folders, get=fetch):
+def find(at, folders, get=fetch, clock=time.monotonic):
     """folders: {league: the folder with its index.json}. Returns ({key: sentence}, games that could not be read)."""
-    out, bad = {}, []
+    out, bad, until = {}, [], clock() + SECONDS
     for league, folder in folders.items():
         for g in json.loads((folder / "index.json").read_text(encoding="utf-8"))["games"]:
             if utc(g["kickoff"]) <= at:
+                continue
+            if clock() >= until:
+                bad.append(f"{league} {g['espn']}: not read, out of time")
                 continue
             try:
                 page = get(league, g["espn"])
@@ -111,6 +117,7 @@ def report(found, at, call, owner=None):
     if not new:
         return "no change"
     seen = {k: v for k, v in seen.items() if k in found or at - utc(v[0]) < KEEP} | {k: [iso(at), found[k]] for k in new}
+    seen = dict(sorted(seen.items(), key=lambda x: x[1][0], reverse=True)[:MOST])
     if not old:
         call("issues", "POST", title="Projections far from the books", body=body_of(seen, at), labels=[LABEL], assignees=[owner] if owner else [])
         return "opened"

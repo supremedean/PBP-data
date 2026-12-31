@@ -16,7 +16,7 @@ import subprocess
 import sys
 import time
 import traceback
-from collections import namedtuple
+from collections import Counter, namedtuple
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -137,16 +137,31 @@ def saw(rows, facts):
     return [[r["player"], r["name"], r["pos"], facts[r["player"]]["chance"], facts[r["player"]].get("first")] for r in rows]
 
 
+def expected(state, team, facts, told, second, games, season_type):
+    """The facts to simulate with. Before a team has reported, some of its men on no list will sit out too (nba/early.py). Not in the playoffs, and not once the starters are marked.
+    `facts` itself, with the chances by status, is what the site shows and the record keeps."""
+    from . import early, features
+    if told or season_type == features.PLAYOFFS or any(f.get("first") is not None for f in facts.values()):
+        return facts
+    return early.chances(state, team, facts, second, games)
+
+
 def prepare(games, at):
     """Everything known about each game right now: [(game, sides, context), extra facts, who is out, prop lines, what `export.build` takes as extras]."""
-    from . import feed, features, first, health, ingest
+    from . import early, feed, features, first, health, ingest
     seasons = range(ingest.CURRENT - 2, ingest.CURRENT + 1)
     ingest.download(seasons, names=("players", "schedule"))
-    known = features.load([ingest.CURRENT])[0]["game_id"].to_list()
-    extra = feed.finished(at, set(known))
+    known = features.load([ingest.CURRENT])[0]
+    extra = feed.finished(at, set(known["game_id"].to_list()))
     state, _ = features.latest(seasons, extra)
     hurt, (props_at, board) = feed.injuries(), feed.board()
     reads = feed.read_times()
+    try:
+        near = feed.close(at)
+    except Exception as e:  # without it only a finished game counts as the night before, as in the state
+        print(f"::warning::the games in between were not read: {type(e).__name__}", flush=True)
+        near = []
+    played = Counter(t for x in [*known.iter_rows(named=True), *(x for x, _ in extra)] if x["season"] == ingest.CURRENT for t in (x["home_id"], x["away_id"]))
     try:
         ingest.download([ingest.CURRENT], names=("pbp",))
         starts = first.current(ingest.CURRENT)
@@ -155,7 +170,7 @@ def prepare(games, at):
         starts = None
     out = []
     for g in games:
-        lines, sides, facts, missing, reports, who = board.get(g["game_id"], {}), [], {}, {}, {}, {}
+        lines, sides, facts, missing, reports, who, told = board.get(g["game_id"], {}), [], {}, {}, {}, {}, {}
         read = reads.get(g["game_id"], props_at)
         # A book drops a player's props when he is ruled out, so only a fresh board can tell who it still expects to play.
         offered = lines if lines_fresh(read, at) else {}
@@ -164,7 +179,13 @@ def prepare(games, at):
         for w in ("home", "away"):
             team = g[w + "_id"]
             rows, more, gone = feed.available(g, team, hurt, offered)
-            feats = state.expected(g, team, rows, more)
+            told[w] = feed.reported(g[w]["abbr"], g["tip"], at)
+            # A game that is still to come, or still on, can be the night before this one.
+            between = any(team in (x["home_id"], x["away_id"]) and timedelta(0) < g["tip"] - x["tip"] < early.SECOND for x in near)
+            second = between or team in state.last and g["tip"] - state.last[team] < early.SECOND
+            feats = state.expected(g, team, rows, expected(state, team, more, told[w], second, played[team], g.get("season_type")))
+            if between:
+                feats = [f | {"back_to_back": True} for f in feats]
             usual = state.regulars(team)
             missing[w] = sorted(({**o, "usual": usual.get(o["player"], 0.), "per_game": state.per_game(o["player"], ingest.CURRENT)} for o in gone), key=lambda o: -o["usual"])
             sides.append((team, rows, feats)); facts |= more
@@ -174,7 +195,7 @@ def prepare(games, at):
         # Lines from before a regular was ruled out would hold his teammates where they were.
         old = {f["player"] for w, (_, _, feats) in zip(("home", "away"), sides) if w in changes.outdated("nba", g["game_id"], DATA, at) for f in feats}
         lines = {k: v for k, v in lines.items() if k[0] not in old}
-        out.append(((g, sides, context), facts, missing, lines, {"starts": starts, "prices": feed.specials(g["game_id"]), "health": reports, "props_at": read, "who": who}))
+        out.append(((g, sides, context), facts, missing, lines, {"starts": starts, "prices": feed.specials(g["game_id"]), "health": reports, "props_at": read, "who": who, "told": told}))
     print(f"{len(known)} games in the release files, {len(extra)} newer ones from ESPN", flush=True)
     return out, props_at
 

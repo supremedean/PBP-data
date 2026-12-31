@@ -271,6 +271,15 @@ def test_the_run_follows_flagged_bets_and_splits_them_up(tmp_path):
     assert [b[1]["bets"] for b in total["bands"]] == [0, 1, 0] and total["days"] == [[record.day(p), {"bets": 1, "scored": 1, "value": total["value"], "beat": 1, "graded": 1, "units": 1.0}]]
 
 
+def test_a_flagged_bet_says_whether_its_projection_still_waited_on_news():
+    rows = [["fanduel", 8.5, -120, 100]]
+    look = lambda **head: flag({**saved_picks(), **head}, rows)
+    [old], [settled], [waits] = look(), look(waiting={"8": ["own"]}), look(waiting={"7": ["report", "teammate"]})
+    assert (old["waiting"], settled["waiting"], waits["waiting"]) == (None, [], ["report", "teammate"])
+    split = log.split_up([old, settled, waits, waits])
+    assert (split["settled"]["bets"], split["waiting"]["bets"]) == (1, 2)
+
+
 def test_the_one_answer_stays_as_it_was():
     bet = lambda g, gain, result=1: {"group": "H", "game": str(g), "close": {"ok": True, "gain": gain}, "result": result, "units": 1}
     slow = [bet(500, -.9, None) for _ in range(20)]          # flagged first, settled last

@@ -32,7 +32,7 @@
   <header>
     <div class="bar">
       <button id="btnBackScores" type="button" class="iconBtn hidden" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <button id="btnGoHome" type="button" aria-label="Play by Play, today's games"><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 16V7.500M16 16l6 4" stroke="var(--now)" stroke-width="3.500" stroke-linecap="round"/></svg><span>Play by Play</span></button>
+      <button id="btnGoHome" type="button" aria-label="Play by Play, today's games"><svg class="oldMark" aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 16V7.500M16 16l6 4" stroke="var(--now)" stroke-width="3.500" stroke-linecap="round"/></svg><svg class="gcMark" aria-hidden="true" viewBox="66 118 398 298"><path d="M96 386V148h56a60 60 0 0 1 0 120H96" fill="none" stroke="currentColor" stroke-width="46"/><path d="M318 386V148h56a60 60 0 0 1 0 120H318" fill="none" stroke="currentColor" stroke-width="46"/><path d="M240 196h38v38h-38zM240 290h38v38h-38z" fill="var(--now)" stroke="none"/></svg><span class="wmOld">Play by Play</span><span class="wmNew" aria-hidden="true">Play<i></i>by<i></i>Play</span></button>
       <!-- The four sections. A bar along the bottom on phones, part of this header on wider screens. -->
       <nav id="phoneTabs" aria-label="Main">
         <button type="button" data-go="games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM12 6v12M7.500 10v4M16.500 10v4"/></svg>Games</button>
@@ -3609,7 +3609,7 @@ function drawTeamPanels(x){
   const people=previewPlayers(lg,team,x.roster);
   for(const [k,label] of previewStats[lg].slice(0,3)){const p=[...people].sort((a,b)=>b.season[k]-a.season[k])[0];if(p&&p.season[k]>0)leaders.push({p,k,label});}
  }
- const nextHtml=first?(()=>{const h=first.home.abbr===team,o=h?first.away:first.home,live=startedGame(first),sp=first.odds&&!WORK?fmtSpreadPair(first):null;return `<strong>${h?"vs":"@"} ${e(o.name||o.abbr)}</strong><p class="when">${e(whenText(first))}${o.rec?" · "+e(o.rec):""}</p>${sp&&first.odds.ou!=null?`<p class="when">${e(team)} ${h?sp.home:sp.away} · Total ${Number(first.odds.ou)}</p>`:""}<button type="button" class="go" data-up="0">${live?"Open live game":"Game preview"}</button>${next.length>1?`<div style="margin-top:12px">${next.slice(1,4).map((g,i)=>{const hh=g.home.abbr===team;return `<button type="button" class="upRow" data-up="${i+1}"><b>${hh?"vs":"@"} ${e((hh?g.away:g.home).name)}</b><span>${e(whenText(g))}</span></button>`}).join("")}</div>`:""}`;})():'<p class="quiet">No upcoming game in the schedule yet.</p>';
+ const nextHtml=first?(()=>{const h=first.home.abbr===team,o=h?first.away:first.home,live=startedGame(first),sp=first.odds&&!WORK?fmtSpreadPair(first):null;return `<strong>${h?"vs":"@"} ${e(o.name||o.abbr)}</strong><p class="when">${e(whenText(first))}${o.rec?" · "+e(o.rec):""}</p>${sp&&first.odds.ou!=null&&!(x.lines?.game&&profileOn())?`<p class="when">${e(team)} ${h?sp.home:sp.away} · Total ${Number(first.odds.ou)}</p>`:""}<button type="button" class="go" data-up="0">${live?"Open live game":"Game preview"}</button>${next.length>1?`<div style="margin-top:12px">${next.slice(1,4).map((g,i)=>{const hh=g.home.abbr===team;return `<button type="button" class="upRow" data-up="${i+1}"><b>${hh?"vs":"@"} ${e((hh?g.away:g.home).name)}</b><span>${e(whenText(g))}</span></button>`}).join("")}</div>`:""}`;})():'<p class="quiet">No upcoming game in the schedule yet.</p>';
  const hurt=(x.report||[]).filter(n=>n.team===team),up=x.lines?.game,made=up&&profileOn()?(()=>{const h=up.home.abbr===team,o=h?up.away:up.home;return ProfilePage.team({...x.lines,heldText:heldWords(x.lines.file,x.lines.held),team,wait:reportWait(x),same:(a,b)=>pfNormalize(a)===pfNormalize(b),home:h,opp:(h?"vs ":"@ ")+(o.name||o.abbr),when:whenText(up),color:club.color,names:priceNames,readAt:readAt(x.lines.costs),ranAt:ranAt(x.lines.file),badge:n=>nameBadge(n,club.color)},x.report?hurt:null);})():null;
  top.classList.toggle("ppOn",!!made);
  top.innerHTML=`${made?made.call+made.box+made.out:""}<section class="panel nextUp"><h2>${first&&startedGame(first)?"Playing now":made?"Coming games":"Next game"}</h2>${nextHtml}</section>
@@ -6430,7 +6430,8 @@ function extractInjuriesAndDnps(data) {
     (ti.injuries || []).forEach(it => {
       const ath = it.athlete || {};
       const det = it.details || {};
-      const parts = [det.side, det.type, det.detail].filter(p => p && p !== "Not Specified");
+      // ESPN sometimes gives the same word as type and detail ("Concussion Concussion").
+      const parts = [det.side, det.type, det.detail].filter((p, i, all) => p && p !== "Not Specified" && all.findIndex(q => String(q).toLowerCase() === String(p).toLowerCase()) === i);
       injuries.push({
         team: tabbr,
         teamColor: tcolor,

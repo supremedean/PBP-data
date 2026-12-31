@@ -2,7 +2,7 @@
 // with each other would have. desk/past.json holds which legs went over an ordinary line in every NFL game since 2015 (desk/past_build.py);
 // the count is made here, for the exact mix on the slip. Past hit rates, not an edge.
 var BDPast = (() => {
-  const FEW = 200;
+  const FEW = 200, SHOWN = 120;
   let table = null, asked = false, failed = false;
   // A game's players by the backtest's names: the passer, two backs by carries, three wideouts and a tight end by catches.
   function roles(players) {
@@ -26,15 +26,15 @@ var BDPast = (() => {
   // picks: [{name, side}], side 0 over and 1 under. Counts the games from `from` on that have every leg.
   function count(t, picks, from = 0) {
     const legs = picks.map(p => ({ has: bytes(t.legs[p.name][0]), over: bytes(t.legs[p.name][1]), side: p.side, hits: 0 }));
-    let games = 0, all = 0;
+    let games = 0, all = 0; const last = [];        // last: how many legs hit in each counted game, oldest first
     for (let i = from; i < t.games; i++) {
       const at = i >> 3, bit = 1 << (i & 7); if (legs.some(l => !(l.has[at] & bit))) continue;
       games++; let every = true;
-      for (const l of legs) { if (!!(l.over[at] & bit) === (l.side === 0)) l.hits++; else every = false; }
-      if (every) all++;
+      let n = 0; for (const l of legs) { if (!!(l.over[at] & bit) === (l.side === 0)) { l.hits++; n++; } else every = false; }
+      if (every) all++; last.push(n);
     }
     const apart = games ? legs.reduce((a, l) => a * l.hits / games, 1) : 0;
-    return { games, all, rate: games ? all / games : 0, apart, times: apart ? all / games / apart : null };
+    return { games, all, rate: games ? all / games : 0, apart, times: apart ? all / games / apart : null, last: last.slice(-SHOWN) };
   }
   const pct = p => (p * 100).toFixed(p < .095 ? 1 : 0) + "%";
   // legs: the slip's figures. fanduel: {price, apart} when FanDuel has priced this slip. again: draws the slip once the table has arrived.
@@ -55,9 +55,11 @@ var BDPast = (() => {
     if (c.games < FEW || c.times == null) return card(`<p class="note">Too few past games had all of these players' roles to say anything.</p>${out}`);
     // The books' own view of the same thing: what they would pay if unrelated, over what they do pay.
     const whole = !left.length && used.length === legs.length, theirs = whole && fanduel?.apart != null ? BD.dec(fanduel.apart) / BD.dec(fanduel.price) : null;
-    return card(`<p>${who} hit together in <b class="num">${pct(c.rate)}</b> of ${c.games.toLocaleString("en-US")} past games. Legs with nothing to do with each other would have hit ${pct(c.apart)}, so these came in <b class="num">${c.times.toFixed(2)} times</b> as often.</p>
+    const full = c.last.filter(v => v === used.length).length;
+    const code = `<div class="pastBars" role="img" aria-label="The last ${c.last.length} of those games. ${who} hit in ${full} of them.">${c.last.map(v => `<i class="${v === used.length ? "all" : ""}" style="height:${Math.round(12 + 88 * v / used.length)}%"></i>`).join("")}</div>`;
+    return card(`${code}<p>${who} hit together in <b class="num">${pct(c.rate)}</b> of ${c.games.toLocaleString("en-US")} past games. Legs with nothing to do with each other would have hit ${pct(c.apart)}, so these came in <b class="num">${c.times.toFixed(2)} times</b> as often.</p>
       <p class="note">${recent.games >= FEW && recent.times != null ? `Since 2025 alone: ${recent.times.toFixed(2)} times, from ${recent.games.toLocaleString("en-US")} games. ` : ""}${theirs ? `FanDuel's price treats them as ${theirs.toFixed(2)} times as likely as unrelated legs. ` : ""}</p>
-      <p class="note">Counted from NFL games since 2015, matching each player by role, at a line that player cleared about half the time. Your lines and players differ, so this is history and not an edge.</p>${out}`);
+      <p class="note">Counted from NFL games since 2015, matching each player by role, at a line that player cleared about half the time. Each bar is one of the last ${c.last.length} of those games, newest on the right: taller means more legs hit, and the marked bars are games where every counted leg did. Your lines and players differ, so this is history and not an edge.</p>${out}`);
   }
   return { html, count, name, roles };
 })();
