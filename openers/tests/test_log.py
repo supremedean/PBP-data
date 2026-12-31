@@ -226,3 +226,54 @@ def test_the_run_reads_the_days_list_and_follows_it(tmp_path):
     log.settle(kept["bets"], {("G", "", "TOTAL"): 12, ("G", "7", "PTS"): 12})
     [x] = kept["bets"]
     assert x["close"]["ok"] and x["close"]["gain"] > -.05 and x["units"] == -1 and log.build(kept["bets"], {}, kept["listed"])["D"]["scored"] == 1
+
+
+WEEK_18 = utc(log.WEEK_18).timestamp() + 3600
+
+
+def catch_page(over=.35, line=3.5):
+    x = {**page(kickoff=WEEK_18 + 90 * 3600, at=WEEK_18 - 7200), "league": "nfl"}
+    base = x["ours"]["props"][0]
+    x["ours"]["props"] = [{**base, "stat": "REC", "line": line, "over": over, "ladder": [[line - 1, over + .2], [line, over], [line + 1, over - .2]]}]
+    return run.merge(None, x)
+
+
+def catch_look(at, rows):
+    return {**prices(at, []), "kickoff": iso(WEEK_18 + 90 * 3600), "players": {"7": {"REC": rows}}}
+
+
+def test_catches_unders_go_in_at_the_first_draftkings_price(tmp_path):
+    p, kept = catch_page(), book()
+    take(p, catch_look(WEEK_18, [["fanduel", 3.5, -110, -110]]), WEEK_18 + 30, kept, tmp_path)
+    assert not [b for b in kept["bets"] if b["group"] == "F"]          # DraftKings isn't up yet
+    take(p, catch_look(WEEK_18 + 600, [["draftkings", 3.5, 110, -140], ["fanduel", 3.5, 100, -120], ["betmgm", 4.5, -120, -110]]), WEEK_18 + 630, kept, tmp_path)
+    [b] = [b for b in kept["bets"] if b["group"] == "F"]
+    assert (b["side"], b["line"], b["book"], b["price"], b["chance"]) == ("under", 3.5, "draftkings", -140, pytest.approx(.65)) and b["best"][1] in (-120, -140)
+    take(p, catch_look(WEEK_18 + 1200, [["draftkings", 3.5, 150, -190]]), WEEK_18 + 1230, kept, tmp_path)
+    assert len([b for b in kept["bets"] if b["group"] == "F"]) == 1
+    log.settle(kept["bets"], {("G", "", "TOTAL"): 40, ("G", "7", "REC"): 3})
+    assert log.build(kept["bets"], {})["F"]["graded"] == 1 and b["units"] == pytest.approx(100 / 140, abs=1e-3)
+
+
+@pytest.mark.parametrize("over, line", [(.41, 3.5), (.3, .5)])
+def test_other_catches_stay_out(tmp_path, over, line):
+    p, kept = catch_page(over, line), book()
+    take(p, catch_look(WEEK_18, [["draftkings", line, -110, -110]]), WEEK_18 + 30, kept, tmp_path)
+    assert not [b for b in kept["bets"] if b["group"] == "F"]
+
+
+def wind(kickoff, blows=20.0, roof="outdoor", age=3):
+    return {"meta": {"roof": roof, "weather": {"wind_kmh": blows, "at": iso(kickoff - (20 + age) * 3600)}}}
+
+
+def test_the_under_on_a_windy_game_goes_in_once_a_day_ahead():
+    kickoff = WEEK_18 + 90 * 3600
+    p = catch_page()
+    look = lambda hours: {**catch_look(kickoff - hours * 3600, []), "game": {"TOTAL": [["draftkings", 41.5, -110, -110], ["fanduel", 42.5, -108, -112], ["betmgm", 42.5, -115, -105], ["pinnacle", 43.5, -110, -110]]}}
+    [b] = log.windy(p, wind(kickoff), look(20), [], "c0de")
+    assert (b["group"], b["side"], b["line"], b["book"], b["price"], b["wind"]) == ("G", "under", 42.5, "betmgm", -105, 20.0)
+    assert log.windy(p, wind(kickoff), look(19), [b], "c0de") == [] and log.windy(p, wind(kickoff), look(30), [], "c0de") == []
+    for s in (wind(kickoff, 15), wind(kickoff, roof="retractable"), wind(kickoff, age=10), {"meta": {"roof": "dome"}}):
+        assert log.windy(p, s, look(20), [], "c0de") == []
+    assert log.settle([b], {("G", "", "TOTAL"): 40}) and b["units"] == pytest.approx(100 / 105, abs=1e-3)
+    assert log.build([b], {})["G"]["graded"] == 1 and not log.follow([b], p, look(.2))
