@@ -239,13 +239,13 @@
  #boxScoreBody table{width:100%;font-size:14px}#boxScoreBody :is(th,td){height:42px;padding:0 9px;border-top:1px solid var(--line);text-align:right;white-space:nowrap;font-stretch:88%}
  #boxScoreBody thead th{font-size:var(--t1);font-weight:650;color:var(--muted);background:var(--surface-2)}
  #boxScoreBody :is(th,td):first-child{position:sticky;left:0;z-index:1;max-width:172px;padding-left:14px;overflow:hidden;text-overflow:ellipsis;text-align:left;background:var(--surface)}#boxScoreBody thead th:first-child{background:var(--surface-2)}
- #boxScoreBody td[colspan]{max-width:none}
+ #boxScoreBody td[colspan]{max-width:none}#boxScoreBody .pf-profile{max-width:126px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
  .box-player-row{cursor:pointer}#boxScoreBody .box-player-row[aria-selected] td{background:var(--soft)}#boxScoreBody .total td{font-weight:750;background:var(--surface-2)}
  .dot{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;box-shadow:0 0 0 1px var(--line)}
  #boxScoreBody .pf-profile{min-height:44px}.playerPosition,#boxScoreBody small{font-size:var(--t1);color:var(--muted)}
  .starterCue{display:inline-block;min-width:16px;border-radius:3px;background:var(--muted);color:var(--surface);font-size:11px;font-weight:750;line-height:16px;text-align:center}.starterNote{padding:0 14px 8px;font-size:var(--t1);color:var(--muted)}#clubLeaders .starterNote{padding-left:0}
  .boxTeams>div+div{margin-top:14px}
- #btnToggleInjury{display:flex;align-items:center;gap:10px;width:100%;min-height:30px}#injuryToggleLabel{margin-left:auto;color:var(--accent);font-size:14px;font-weight:650}#injuryReportBody{margin-top:10px}
+ #btnToggleInjury{display:flex;align-items:center;gap:10px;width:100%;min-height:30px}#injuryToggleLabel{margin-left:auto;white-space:nowrap;color:var(--accent);font-size:14px;font-weight:650}#injuryReportBody{margin-top:10px}
  .hurtList li{display:grid;grid-template-columns:1fr 1.1fr;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}.hurtList li>:last-child{text-align:right}.hurtList small{display:block;color:var(--muted);font-size:var(--t1)}
  #nflBigPlaysList{display:grid;gap:0;margin-top:8px}.bigPlayCard{padding:9px 0;border-top:1px solid var(--line)}.bigTop{display:flex;align-items:center;gap:8px;font-size:var(--t2)}.bigTop .mono{font-size:17px;font-weight:720;font-stretch:80%}.bigTop span{margin-left:auto;color:var(--muted)}.bigPlayCard .textBtn{padding-left:0}
  body[data-game-tab=plays] #explorerView :is(#propTracker,#liveProps,#gameSummary,#boxScoreSection,#injuryReportSection),
