@@ -22,6 +22,7 @@ Every prediction with a bet behind it, saved before the game starts and graded a
 - **A game's top props** (`rank`) follow the same rule, up to ten.
 - **Missing prices stay null.** ESPN has no NFL prop prices. Those come from The Odds API (`sim/prices.py`), for as many props as the free credits allow and only for the exact line of the pick. `props_at` in the header says when they were read. `book` is null without a price.
 - **NFL prices don't choose picks yet.** `side`, `gap` and `rank` count every NFL line as even, with or without a price, and `days` holds 0.5 as `book`. So a pick's own `book` can be above its `sim`.
+- **`waiting`** (NBA, since 2026-12-31) is `{player id: ["report", "own", "teammate"]}`, the players whose numbers still waited on news when this was saved, as in the game file (`sim/export/FORMAT.md`). `{}` means none did. Without the key the file is older.
 - **`how`** is `live`, or `rebuilt` for games that started before this existed. Their numbers come from the last file published before kickoff. They have no ranks and no game prices, because neither was saved. Replayed games are never stored here.
 
 ## Columns of a pick

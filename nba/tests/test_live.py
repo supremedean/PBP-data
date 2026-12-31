@@ -70,6 +70,30 @@ def test_lineups_and_doubts_reach_the_file(files):
     assert [o["name"] for o in first["meta"]["out"]] == ["Player B6", "Player A6"]
 
 
+def test_what_a_projection_still_waits_for(files):
+    first, second = files[0][0], files[1][0]
+    assert first["meta"]["waiting"] == {w: {"report": False, "players": []} for w in ("home", "away")} and not any("waiting" in p for p in first["players"])
+    open_ = second["meta"]["waiting"]
+    assert open_["home"]["report"] and not open_["away"]["report"]
+    assert all("report" in p["waiting"] for p in second["players"] if p["team"] == "home")
+    [name] = [p["name"] for p in open_["away"]["players"]]
+    away = {p["name"]: p.get("waiting") for p in second["players"] if p["team"] == "away"}
+    assert away.pop(name) == ["own"] and set(map(tuple, away.values())) == {("teammate",)}
+
+
+def test_waiting_by_chance_and_minutes():
+    def ask(told=True, lineups=False, minutes=None, **chance):
+        rows = [{"player": i, "name": n} for i, n in enumerate(chance)]
+        feats = [{"first": 1.} if lineups else {} for _ in rows]
+        facts = {i: {"chance": c} for i, c in enumerate(chance.values())}
+        sides = [(1, rows, feats), (2, [{"player": 9, "name": "Z"}], [{"first": 1.} if lineups else {}])]
+        return export.waiting(sides, facts | {9: {"chance": 1.}}, {"home": told, "away": True}, {i: 30 for i in facts} | {9: 30} | (minutes or {}))[1]
+    assert ask(A=1., B=.9) == {}                                      # probable is as good as sure
+    assert ask(A=1., B=.55) == {0: ["teammate"], 1: ["own"]} and ask(A=1., B=.55, minutes={1: 10}) == {1: ["own"]}
+    assert ask(A=1., B=.05) == {1: ["own"]}                           # his teammates already count him as out
+    assert ask(told=False, A=1.) == {0: ["report"]} and ask(told=False, lineups=True, A=1., B=.55) == {}
+
+
 def test_book_chances():
     line, book, alts = export.book_line({"line": 20.5, "open": 19.5, "over": -110, "under": -110, "alts": [[20, -150], [25, 200]]}, "now")
     assert line["value"] == 20.5 and book == .5 and alts == [(19.5, -150), (24.5, 200)]

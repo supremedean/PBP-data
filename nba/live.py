@@ -174,7 +174,7 @@ def prepare(games, at):
         # Lines from before a regular was ruled out would hold his teammates where they were.
         old = {f["player"] for w, (_, _, feats) in zip(("home", "away"), sides) if w in changes.outdated("nba", g["game_id"], DATA, at) for f in feats}
         lines = {k: v for k, v in lines.items() if k[0] not in old}
-        out.append(((g, sides, context), facts, missing, lines, {"starts": starts, "prices": feed.specials(g["game_id"]), "health": reports, "props_at": read, "who": who}))
+        out.append(((g, sides, context), facts, missing, lines, {"starts": starts, "prices": feed.specials(g["game_id"]), "health": reports, "props_at": read, "who": who, "told": {w: feed.reported(g[w]["abbr"], g["tip"], at) for w in ("home", "away")}}))
     print(f"{len(known)} games in the release files, {len(extra)} newer ones from ESPN", flush=True)
     return out, props_at
 
