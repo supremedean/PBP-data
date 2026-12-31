@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910229","kickoff":"2026-12-31T20:00:00Z","as_of":"2026-12-31T02:34:33Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910229","kickoff":"2026-12-31T20:00:00Z","as_of":"2026-12-31T02:35:13Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["2530530","T.J. McConnell","home","G","PTS",12,-0.0535,8.2,7.76,"Moderate",0.542],
 ["3133603","Kelly Oubre Jr.","home","G","PTS",12,-0.0535,13.87,13.13,"High",1],
 ["3149673","Pascal Siakam","home","F","PTS",12,-0.0535,23.69,22.42,"High",1],
