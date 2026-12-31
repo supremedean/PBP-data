@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="props-page.css">
   <link rel="stylesheet" href="firsttd-page.css">
   <link rel="stylesheet" href="sim-page.css">
+  <link rel="stylesheet" href="script-page.css">
   <link rel="stylesheet" href="tennis-page.css">
   <link rel="stylesheet" href="alerts.css">
   <link rel="stylesheet" href="news-page.css">
@@ -5062,7 +5063,7 @@ function drawShell(){
  document.getElementById("tzBtnFixed").setAttribute("aria-pressed",String(state.tzMode==="fixed_est"));
 }
 // The larger page scripts load after the first screen is up. Anything that needs one waits here.
-const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","live-sim.js","picks-card.js","soccer-page.js"],"tennis-page.js"];
+const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","script-core.js","script-page.js","live-sim.js","picks-card.js","soccer-page.js"],"tennis-page.js"];
 let pagesLoaded=false;
 const pagesReady=Promise.all(PAGE_SCRIPTS.map(src=>new Promise(done=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=s.onerror=done;setTimeout(()=>document.head.append(s),0);}))).then(()=>{pagesLoaded=true;if(state.view==="explorer"||state.view==="preview")render();});
 function withPages(f){if(pagesLoaded){f();return;}pagesReady.then(f);}

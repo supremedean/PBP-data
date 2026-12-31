@@ -1,0 +1,32 @@
+/* The Game script page (script-page.js). Colors and sizes come from tokens.css; green and red stay for results, so a move is ink and accent only. */
+.sim .gsGames button{display:grid;gap:1px;padding:5px 14px;text-align:left;line-height:1.3}.gsGames b{font-stretch:var(--narrow);font-size:15px;color:var(--ink)}.gsGames small{font-size:12px;font-weight:500}
+.sim .gsGames button[aria-pressed=true] b{color:var(--accent)}
+.gsBusy{margin:14px 0 6px}[data-gs-run] progress{display:block;width:100%;max-width:420px;height:8px;accent-color:var(--accent)}
+.sim .gsScript h2,.sim .gsTogether h2,.sim .gsMoves h2{margin:0 0 12px}
+.gsPick{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;gap:4px 10px;margin-bottom:8px}.gsPick>span{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.gsPick .smChips{margin:0;flex-wrap:wrap}.sim .gsPick .smChips button{display:inline-flex;align-items:center;gap:7px;padding:0 12px}.gsPick button small{font-size:12px;font-weight:500;font-stretch:var(--narrow);color:var(--muted);font-variant-numeric:tabular-nums}
+.gsLegs{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}
+.gsLegs li{display:flex;align-items:center;gap:2px;padding-left:12px;border-radius:var(--radius);background:var(--action);color:var(--on);font-size:14px;font-weight:650}
+.sim .gsLegs button{min-width:40px;min-height:40px;border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.gsLegs li.clear{background:none;padding:0}.sim .gsLegs li.clear button{font-size:13px;font-weight:650;color:var(--muted);text-decoration:underline;padding:0 8px}
+.gsTogether .smTiles{margin-top:0}.gsYours input{display:block;width:100%;min-height:38px;margin:2px 0;padding:0 8px;border:1px solid var(--rule);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:800 20px var(--font);font-stretch:var(--narrow)}
+.gsTogether .smLead{margin-top:10px}
+.gsSet{grid-template-columns:repeat(3,minmax(0,220px))}
+.gsScroll{overflow-x:auto}.gsTable{width:100%;border-collapse:collapse}
+.sim .gsTable :is(th,td){text-align:left;vertical-align:top;padding:9px 8px;border-bottom:1px solid var(--line)}.sim .gsTable thead th{font-size:12px;color:var(--muted);font-weight:700;vertical-align:bottom}
+.gsTable small{display:block;font-size:12px;line-height:1.4;font-weight:500;color:var(--muted)}.gsTable td b{font-stretch:var(--narrow);font-variant-numeric:tabular-nums;font-size:15px}
+.gsTable tbody th{font-weight:650}.gsTable small.n{display:none}.gsTable small.n b{color:var(--ink);font-size:13px}.sim .gsTable .smName{padding:0;border:0;background:none;color:var(--accent);font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.gsTable tr.mine{background:var(--soft)}.gsTable tr:not(.moved) .gsChance b{color:var(--muted)}.gsTable tr.moved .gsChance b{font-size:17px}
+.gsChance{min-width:128px}.gsBar{display:block;position:relative;height:6px;margin:3px 0;max-width:150px;border-radius:3px;background:var(--surface-2)}
+.gsBar::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--rule)}.gsBar>i{position:absolute;top:0;bottom:0;background:var(--accent);border-radius:3px}.gsBar.quiet>i{background:var(--rule)}
+.gsAdd{white-space:nowrap;text-align:right}.sim .gsAdd button{min-width:40px;min-height:40px;margin-left:4px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--muted);font-weight:800;font-size:14px;cursor:pointer}
+.sim .gsAdd button[aria-pressed=true]{background:var(--action);border-color:var(--action);color:var(--on)}
+.gsWarn{color:var(--warn);font-weight:700}.gsWarnNote{background:var(--warn-bg);border:1px solid var(--warn-line);margin-top:12px}
+.sim .gsMore{display:block;width:100%;min-height:var(--tap);margin-top:10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--accent);font-weight:700;cursor:pointer}
+.gsHow summary{font-weight:700;cursor:pointer;min-height:28px}
+.sim :is(.gsPick,.gsLegs,.gsAdd,.gsGames) button:focus-visible,.gsYours input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:760px){
+ .gsPick{grid-template-columns:1fr}.gsSet{grid-template-columns:1fr 1fr}.gsSet label:last-child{grid-column:1/-1}
+ .sim .gsTable :is(.w,.d){display:none}.gsTable small.n{display:block}.sim .gsTable :is(th,td){padding:9px 4px}.gsChance{min-width:104px;width:34%}
+ .sim .gsAdd button{min-width:36px;margin-left:2px}.gsTogether .smTiles{grid-template-columns:1fr 1fr}.gsTogether .smTiles.two{grid-template-columns:1fr 1fr}
+}
