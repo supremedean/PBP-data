@@ -20,6 +20,7 @@ test("split gives Python's numbers", () => {
 
 test("the same line uses the close's own chance", () => {
   const over = on(bet("RUSHY", "over", 49.5, 100)), under = on(bet("RUSHY", "under", 49.5, 100));
+  assert.ok(B.result(bet("RECY", "under", 20.5, -110, { player: { id: "00-3", name: "C", team: "NYG" } }), { ...report, box: { home: [["00-3", "C", {}]], away: [] } }).ask);
   near(over.chance, .504); near(over.value, .008); assert.equal(over.verdict, "better"); assert.equal(over.moved, false);
   near(under.value, -.008); assert.equal(under.verdict, "worse");
   const ml = on(bet("ML", "home", null, -150)); near(ml.value, 0); assert.equal(ml.verdict, "even");
