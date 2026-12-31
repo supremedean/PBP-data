@@ -114,3 +114,15 @@ def test_no_betting_line_is_read():
         gone = h.missing(view, [g])
         out.append(h.margin(*((g[f"{w}_team"], None, gone[g["game_id"], g[f"{w}_team"]], g["week"]) for w in ("home", "away"))))
     assert out[0] == out[1] and abs(out[0]) < 25
+
+
+def test_only_the_named_side_plays_its_backup():
+    from types import SimpleNamespace
+
+    from sim.whatif import Instead
+    squad = pl.DataFrame({"gsis_id": ["q1", "q2", "r1"], "p_active": [1.0, .9, .8]})
+    usage = SimpleNamespace(table={}, team=lambda game, team: (squad, 2))
+    today = SimpleNamespace(usage=usage, games={t: {"game_id": "g"} for t in "AB"}, table={})
+    swapped = Instead(today, 1, {("A-B", "A")})
+    assert swapped.team("A-B", "A")[0]["p_active"].to_list() == [0, 1, .8] and swapped.team("A-B", "B")[0]["p_active"].to_list() == [1, .9, .8]
+    assert Instead(today, 2, {("A-B", "A")}).team("A-B", "A")[0].equals(squad)          # no third one
