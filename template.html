@@ -190,7 +190,7 @@
     <section id="boxScoreSection" class="panel">
       <div class="panelHead"><h2>Box score</h2><div id="boxTeamTabs" class="seg"></div></div>
       <div id="boxSplitPills" class="chips"></div>
-      <p class="quiet">Computed from the play-by-play. Tap a name for the player's page, or a stat to filter the plays.</p>
+      <p class="quiet"><span id="boxSource">Computed from the play-by-play.</span> Tap a name for the player's page, or a stat to filter the plays.</p>
       <div id="boxScoreBody"></div>
     </section>
 
@@ -475,6 +475,7 @@ function quarterLabel(q, lg = state.league) {
     if (q === 5) return "SO";
     return `OT${q - 3}`;
   }
+  if (lg === "cbb") return q <= 2 ? `${q}H` : q === 3 ? "OT" : `OT${q - 2}`;
   if (q <= 4) return `Q${q}`;
   return q === 5 ? "OT" : `OT${q - 4}`;
 }
@@ -528,6 +529,12 @@ function extractNbaPlayers(tx, roster) {
     const p2 = matchCanonical(m[2], roster) || m[2].trim();
     return { player: p1, secondary: p2, secRole: "OUT" };
   }
+
+  // College plays name one player each: "A Steal.", "A Block.", "Foul on A."
+  m = clean.match(/^(.+?)\s+(Steal|Block)\.$/);
+  if (m) return { player: matchCanonical(m[1], roster) || m[1].trim(), secondary: "", secRole: "", own: m[2] === "Steal" ? "STL" : "BLK" };
+  m = clean.match(/^Foul on (.+?)\.$/);
+  if (m) return { player: matchCanonical(m[1], roster) || m[1].trim(), secondary: "", secRole: "" };
 
   // Blocks: "A blocks B 's ..."
   m = clean.match(/^(.+?)\s+blocks\s+(.+?)\s*'s\b/);
@@ -965,7 +972,10 @@ function computeEnrichedPlays(game) {
     let sStatTotal = null,thirdTotal=null;
 
     if (isBasketball()) {
-      if (p.sc && scoreDelta > 0 && extracted.player) {
+      if (extracted.own && extracted.player) {
+        pStatLabel = extracted.own;
+        pStatTotal = bumpStat(stats, extracted.player, extracted.own, 1);
+      } else if (p.sc && scoreDelta > 0 && extracted.player) {
         playPts = scoreDelta;
         pStatLabel = "PTS";
         pStatDelta = scoreDelta;
@@ -2122,7 +2132,7 @@ function drawMoments(x,hits){
  const shown=found.slice(0,150);
  box.innerHTML=`<div class="mmHead"><h2>${escapeHtml(label)} <small>${found.length}</small></h2><button type="button" data-clear>Clear</button></div>${found.length?"":`<p>${x.remaining||x.busy&&!x.checked?"Looking through game logs…":"No matching plays in the game logs we have."}</p>`}<ol>${shown.map(({g,r},i)=>{
   const ms=Date.parse(r[0]),time=r.timeWindow?r.timeWindow.display+" "+r.timeWindow.tz:Number.isFinite(ms)?fmtAuto.format(new Date(ms)):"Time unavailable";
-  return `<li><button type="button" data-moment="${i}"><b class="mono">${escapeHtml(time)}</b><small>${escapeHtml(pfDate.format(new Date(g.startUtc)))} · ${escapeHtml(g.away.abbr)} @ ${escapeHtml(g.home.abbr)} · ${escapeHtml(x.lg==="cbb"?"H"+r[1]:quarterLabel(r[1]))} ${escapeHtml(r[2]||"")}</small><span>${escapeHtml(r[3])}</span></button></li>`;}).join("")}</ol>${found.length>150?`<p>Showing the latest 150.</p>`:""}`;
+  return `<li><button type="button" data-moment="${i}"><b class="mono">${escapeHtml(time)}</b><small>${escapeHtml(pfDate.format(new Date(g.startUtc)))} · ${escapeHtml(g.away.abbr)} @ ${escapeHtml(g.home.abbr)} · ${escapeHtml(quarterLabel(r[1],x.lg))} ${escapeHtml(r[2]||"")}</small><span>${escapeHtml(r[3])}</span></button></li>`;}).join("")}</ol>${found.length>150?`<p>Showing the latest 150.</p>`:""}`;
  box.onclick=e=>{
   if(e.target.closest("[data-clear]")){delete x.query.moment;pfDraw(x);replaceAppHistory();return;}
   const hit=shown[e.target.closest("[data-moment]")?.dataset.moment];
@@ -2892,25 +2902,31 @@ function computeNbaMinClient(plays, starters, playerTeams, isLive, college=false
     const stintStart = {};
     Object.values(lineup).forEach(set => set.forEach(pl => { stintStart[pl] = qLen; }));
     const qp = plays.filter(p => p.q === q);
+    // College counts a live half only up to its latest play; NBA still counts the whole quarter.
     const endClk = (isLive && q === quarters[quarters.length - 1])
-      ? Math.min(...qp.map(p => clockToSec(p.clk)).filter(x => x < 9999), 0)
+      ? Math.min(...qp.map(p => clockToSec(p.clk)).filter(x => x < 9999), ...(college ? [] : [0]))
       : 0;
     qp.forEach(p => {
       if (p.cat === "sub") {
-        const m = p.tx.trim().match(/^(.+?)\s+enters the game for\s+(.+)$/);
-        if (!m) return;
-        const pIn = m[1].trim(), pOut = m[2].trim();
+        // NBA names both players in one play; college has one play each for going in and coming out.
+        const m = p.tx.trim().match(/^(.+?)\s+enters the game for\s+(.+)$/), c = !m && p.tx.trim().match(/^(.+?)\s+subbing (in|out) for\s/);
+        if (!m && !c) return;
+        const pIn = m ? m[1].trim() : c[2] === "in" ? c[1].trim() : "", pOut = m ? m[2].trim() : c[2] === "out" ? c[1].trim() : "";
         const clk = clockToSec(p.clk);
         const tm = p.tm || playerTeams[pIn] || playerTeams[pOut] || "";
-        if (stintStart[pOut] !== undefined) {
-          add(pOut, q, stintStart[pOut] - clk);
-          delete stintStart[pOut];
-        } else if (tm) {
-          add(pOut, q, qLen - clk);
+        if (pOut) {
+          if (stintStart[pOut] !== undefined) {
+            add(pOut, q, stintStart[pOut] - clk);
+            delete stintStart[pOut];
+          } else if (tm) {
+            add(pOut, q, qLen - clk);
+          }
+          if (tm && lineup[tm]) lineup[tm].delete(pOut);
         }
-        if (tm && lineup[tm]) lineup[tm].delete(pOut);
-        if (tm) { if (!lineup[tm]) lineup[tm] = new Set(); lineup[tm].add(pIn); }
-        stintStart[pIn] = clk;
+        if (pIn) {
+          if (tm) { if (!lineup[tm]) lineup[tm] = new Set(); lineup[tm].add(pIn); }
+          stintStart[pIn] = clk;
+        }
       }
     });
     Object.entries(stintStart).forEach(([pl, sc]) => add(pl, q, Math.max(0, sc - endClk)));
@@ -2919,6 +2935,19 @@ function computeNbaMinClient(plays, starters, playerTeams, isLive, college=false
     Object.keys(qSecs[pl]).forEach(qk => { qSecs[pl][qk] = Math.round(qSecs[pl][qk]); });
   });
   return qSecs;
+}
+
+function espnBoxLines(data) {
+  const out = {};
+  for (const t of data.boxscore?.players || []) for (const g of t.statistics || []) for (const a of g.athletes || []) {
+    const line = {};
+    for (const [key, label] of Object.entries({ MIN: "MIN", PTS: "PTS", REB: "REB", AST: "AST", STL: "STL", BLK: "BLK", TOV: "TO", PF: "PF" })) {
+      const v = a.stats?.[g.labels?.indexOf(label)];
+      if (/^\d+$/.test(v)) line[key] = Number(v);
+    }
+    if (a.athlete?.displayName && line.MIN !== undefined) out[a.athlete.displayName] = line;
+  }
+  return out;
 }
 
 async function openNbaDayGame(meta, opts = {}) {
@@ -3010,7 +3039,9 @@ async function openNbaDayGame(meta, opts = {}) {
     if (plays.length === 0 && (existing?.plays?.length || !/^(in|post)$/.test(comp.status?.type?.state))) throw new Error("No play-by-play data returned for this game.");
     const isLive = meta.statusName !== "STATUS_FINAL";
     if(_bTargetLeague==="nba")saveLineup(data,meta.id);
-    const minByQ = computeNbaMinClient(plays, starters, playerTeams, isLive);
+    const minByQ = computeNbaMinClient(plays, starters, playerTeams, isLive, _bTargetLeague === "cbb");
+    // College play-by-play can miss a substitution or a credit, so the full game shows ESPN's own box score.
+    const espnBox = _bTargetLeague === "cbb" ? espnBoxLines(data) : null;
     const _safeIsoDate = meta.date || (meta.startUtc ? getEtIsoDate(meta.startUtc) : "") || (opts.league === "cbb" ? state.cbbDate : state.scoreboardDate) || "";
     const sd = formatShortDay(_safeIsoDate);
     const seasonTz = meta.seasonTz || (meta.startUtc && formatWallClock(meta.startUtc, "auto").tz) || "EST";
@@ -3028,7 +3059,7 @@ async function openNbaDayGame(meta, opts = {}) {
       statusName: liveName(comp.status?.type) || meta.statusName || existing?.statusName,
       statusText: comp.status?.type?.shortDetail || meta.statusText || existing?.statusText,
       venue: (data.gameInfo && data.gameInfo.venue && data.gameInfo.venue.fullName) || meta.venue || "",
-      away, home, missingWc, minByQ, playerTeams, plays,gamePeople:peopleFromBox(data),
+      away, home, missingWc, minByQ, espnBox, playerTeams, plays,gamePeople:peopleFromBox(data),
       odds: extractOddsFromEspnSummary(data, meta.odds),
       ...extractInjuriesAndDnps(data),
     };
@@ -3870,6 +3901,14 @@ function renderPeriodMilestones(game, enriched) {
     }
     if (qStarts.has(3)) { const f = qStarts.get(3); cards.push({ label: "3P Start", sub: "3rd Period", time: f.display, tz: f.tz, tone: "slate" }); }
     if (qStarts.has(4)) { const f = qStarts.get(4); cards.push({ label: "OT Start", sub: "Overtime", time: f.display, tz: f.tz, tone: "rose" }); }
+  } else if (state.league === "cbb") {
+    if (qStarts.has(1)) { const f = qStarts.get(1); cards.push({ label: "1H Start", sub: "Tip-off", time: f.display, tz: f.tz, tone: "indigo" }); }
+    if (qEnds.has(1) && qStarts.has(2)) {
+      const a = qEnds.get(1), b = qStarts.get(2), dur = Math.max(0, (b.ms - a.ms) / 1000);
+      cards.push({ label: "Halftime", sub: b.ms < a.ms ? "Wallclock reversed" : `${formatDelta(dur).replace("+", "")} break`, time: `${a.short} → ${b.short}`, tz: a.tz, tone: "amber" });
+    }
+    if (qStarts.has(2)) { const f = qStarts.get(2); cards.push({ label: "2H Start", sub: "2nd Half", time: f.display, tz: f.tz, tone: "slate" }); }
+    if (qStarts.has(3)) { const f = qStarts.get(3); cards.push({ label: "OT Start", sub: "Overtime", time: f.display, tz: f.tz, tone: "rose" }); }
   } else {
   if (qStarts.has(1)) {
     const f = qStarts.get(1);
@@ -4175,7 +4214,7 @@ function drawHomeProps(){
 function drawLivePlay(game){
  if(!window.LiveCard)return;
  LiveCard.update(document.getElementById("livePlay"),{game,league:state.league,live:isLiveGame(game),win:gameExtras.get(state.league+game.id)?.win,
-  time:p=>{const t=formatWallClock(p.wc);const part=state.league==="cbb"?p.q<3?p.q+"H":"OT":quarterLabel(p.q);return [part+(p.clk?" "+p.clk:""),p.wc&&t.display+" "+t.tz].filter(Boolean).join(" · ");}});
+  time:p=>{const t=formatWallClock(p.wc);const part=quarterLabel(p.q);return [part+(p.clk?" "+p.clk:""),p.wc&&t.display+" "+t.tz].filter(Boolean).join(" · ");}});
 }
 // The rest of a live NFL game, played by the simulator in this browser. The card lives in live-sim.js.
 function drawLiveSim(game){
@@ -4260,10 +4299,13 @@ function renderGameSelector() {
   ).join("");
 }
 
+// The last period of regulation.
+const finalPeriod = () => isHockey() ? 3 : state.league === "cbb" ? 2 : 4;
 function renderQuarterPills(game) {
   const qs = [...new Set(game.plays.map(p => p.q))].filter(x => x > 0).sort((a, b) => a - b);
   const el = document.getElementById("quarterPills");
-  const pills = [{ id: "all", label: isHockey() ? "All periods" : "All quarters" }, ...qs.map(q => ({ id: String(q), label: quarterLabel(q) }))];
+  document.getElementById("btnLast2Min").textContent = "Last 2 min " + quarterLabel(finalPeriod());
+  const pills = [{ id: "all", label: isHockey() ? "All periods" : state.league === "cbb" ? "All halves" : "All quarters" }, ...qs.map(q => ({ id: String(q), label: quarterLabel(q) }))];
   el.innerHTML = pills.map(p => `<button type="button" data-q="${p.id}" class="q-pill" aria-pressed="${String(state.quarter) === p.id}">${p.label}</button>`).join("");
   el.querySelectorAll(".q-pill").forEach(btn => {
     btn.addEventListener("click", () => { state.quarter = btn.dataset.q; render(); });
@@ -4331,8 +4373,13 @@ function playMatchesSplit(q, split) {
   return q === Number(split);
 }
 
+// NaN means the minutes are unknown: the substitutions do not add up to ESPN's total.
 function getSplitMinutesSec(game, playerName, split) {
-  const qd = game.minByQ && game.minByQ[playerName];
+  const qd = game.minByQ && game.minByQ[playerName], espn = game.espnBox?.[playerName]?.MIN;
+  if (espn !== undefined) {
+    if (split === "full") return espn * 60;
+    if (Math.abs(Object.values(qd || {}).reduce((a, b) => a + b, 0) / 60 - espn) > 1) return espn ? NaN : 0;
+  }
   if (!qd) return 0;
   let total = 0;
   for (const [qk, secs] of Object.entries(qd)) {
@@ -4370,6 +4417,9 @@ function renderBoxScore(game, enriched) {
   const splits = isHockey() ? [
     { id: "full", label: "Full Game" },
     ...qs.filter(q=>q<5).map(q => ({ id: String(q), label: quarterLabel(q) })),
+  ] : state.league === "cbb" ? [
+    { id: "full", label: "Full Game" },
+    ...qs.map(q => ({ id: String(q), label: q === 1 ? "1st Half" : q === 2 ? "2nd Half" : quarterLabel(q) })),
   ] : [
     { id: "full", label: "Full Game" },
     ...qs.map(q => ({ id: String(q), label: quarterLabel(q) })),
@@ -4382,6 +4432,7 @@ function renderBoxScore(game, enriched) {
     btn.addEventListener("click", () => { state.boxSplit = btn.dataset.split; renderBoxScore(game, enriched); });
   });
 
+  document.getElementById("boxSource").textContent = state.boxSplit === "full" && state.league === "cbb" && game.espnBox ? "ESPN's box score." : "Computed from the play-by-play.";
   const splitPlays = enriched.filter(p => playMatchesSplit(p.q, state.boxSplit));
   const teamInfer = new Map();
   if (game.playerTeams) Object.entries(game.playerTeams).forEach(([name, tm]) => teamInfer.set(name, tm));
@@ -4503,6 +4554,8 @@ function renderBoxScore(game, enriched) {
   }
 
   const playerMap = new Map();
+  // ESPN gives college minutes in whole minutes; a half is timed from the substitutions.
+  const minText = sec => Number.isNaN(sec) ? "—" : state.league === "cbb" && state.boxSplit === "full" ? String(sec / 60) : formatMMSS(sec);
 
   const getRow = (name, tmGuess) => {
     if (!name) return null;
@@ -4522,7 +4575,7 @@ function renderBoxScore(game, enriched) {
 
   // Seed NBA players who logged minutes in this split even if 0 counting stats
   if (isBasketball() && game.minByQ) {
-    Object.keys(game.minByQ).forEach(name => {
+    Object.keys({ ...game.minByQ, ...game.espnBox }).forEach(name => {
       if (getSplitMinutesSec(game, name, state.boxSplit) > 0) getRow(name, teamInfer.get(name));
     });
   }
@@ -4562,6 +4615,11 @@ function renderBoxScore(game, enriched) {
     }
   });
 
+  if (isBasketball() && state.boxSplit === "full")
+    for (const [name, line] of Object.entries(game.espnBox || {})) {
+      const r = playerMap.get(name);
+      if (r) Object.assign(r, line, { MIN: line.MIN * 60 });
+    }
   const allRows = [...playerMap.values()];
   const teamsToShow = state.boxTeam === "both" ? [game.away, game.home] : [state.boxTeam === "away" ? game.away : game.home];
   const bodyEl = document.getElementById("boxScoreBody");
@@ -4585,7 +4643,7 @@ function renderBoxScore(game, enriched) {
             <td>
               <i class="dot" style="background:${team.color || "#334155"}"></i><button type="button" class="pf-profile" data-club="${escapeHtml(team.abbr)}" title="Open latest player game">${escapeHtml(r.name)}</button>
             </td>
-            <td>${formatMMSS(r.MIN)}</td>
+            <td>${minText(r.MIN)}</td>
             <td>${r.PTS}</td>
             <td>${r.REB}</td>
             <td>${r.AST}</td>
@@ -4617,7 +4675,7 @@ function renderBoxScore(game, enriched) {
             ${rowsHtml || `<tr><td colspan="10">No player stats in this period split.</td></tr>`}
             <tr class="total">
               <td>Team totals</td>
-              <td>${formatMMSS(tot.MIN)}</td>
+              <td>${minText(tot.MIN)}</td>
               <td>${tot.PTS}</td>
               <td>${tot.REB}</td>
               <td>${tot.AST}</td>
@@ -4857,7 +4915,7 @@ function latestDrive(game){return Math.max(0,...game.plays.map(p=>p.dr||0));}
 function driveOpen(game,n){return (isLiveGame(game)?n===latestDrive(game):n<=2)!==state.expandedDrives.has(n);}
 function renderTable(game, filtered) {
   const tbody = document.getElementById("tableBody"), plays = computeEnrichedPlays(game);
-  document.getElementById("tableHead").innerHTML = `<span>Eastern wall clock</span><span>Play</span>${WORK?`<span class="workCol">Player, this game</span><span class="workCol">${isHockey()?"Assist or other player":"Second player, this game"}</span>`:""}<span>Score</span><span>${isHockey() ? "Per" : "Qtr"} / clock</span>`;
+  document.getElementById("tableHead").innerHTML = `<span>Eastern wall clock</span><span>Play</span>${WORK?`<span class="workCol">Player, this game</span><span class="workCol">${isHockey()?"Assist or other player":"Second player, this game"}</span>`:""}<span>Score</span><span>${isHockey() ? "Per" : state.league === "cbb" ? "Half" : "Qtr"} / clock</span>`;
   document.getElementById("tableStatus").textContent = `Showing ${filtered.length.toLocaleString()} of ${game.plays.length.toLocaleString()} plays`;
   document.getElementById("logLatest").hidden = !isLiveGame(game) || !filtered.length;
   const activeFilters = [];
@@ -5431,7 +5489,7 @@ document.getElementById("btnToggleBox").addEventListener("click", e => {
   render();
 });
 document.getElementById("btnLast2Min").addEventListener("click", () => {
-  const finalReg = isHockey() ? 3 : 4;
+  const finalReg = finalPeriod();
   state.quarter = String(finalReg);
   const game = getCurrentGame();
   const q4End = game.plays.filter(p => p.q === finalReg && clockToSec(p.clk) <= 120);
@@ -5442,7 +5500,7 @@ document.getElementById("btnLast2Min").addEventListener("click", () => {
     state.timeTo = endFc.hhmm;
     document.getElementById("timeFrom").value = state.timeFrom;
     document.getElementById("timeTo").value = state.timeTo;
-    showToast(`Filtered to final 2 min of Q4 (${startFc.hhmm}–${endFc.hhmm})`);
+    showToast(`Filtered to final 2 min of ${quarterLabel(finalReg)} (${startFc.hhmm}–${endFc.hhmm})`);
   }
   render();
 });
