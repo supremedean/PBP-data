@@ -125,7 +125,7 @@
 ["4997526","Ousmane Dieng","REB",3.5,0.4996,3.769,7,7,0.0328,[]],
 ["4997526","Ousmane Dieng","R+A",7.5,0.4878,7.714,6,6,0.0264,[]]
 ]},
-"last":{"sim_at":"2026-12-31T17:00:08Z","at":"2026-12-31T18:51:33Z","saved":"2026-12-31T18:52:49Z","shapes":"2026-12-26","yes":[["4397475","AJ Green",0.0866,3,0.0793,"FIRST_BASKET"],["5082206","Brayden Burries",0.1251,3,0.1256,"FIRST_BASKET"],["5082206","Brayden Burries",0.1831,8,0.1667,"DOUBLE_DOUBLE"],["4869342","Dyson Daniels",0.1061,3,0.105,"FIRST_BASKET"],["4869342","Dyson Daniels",0.4049,8,0.367,"DOUBLE_DOUBLE"],["5105623","Kel'el Ware",0.1364,3,0.134,"FIRST_BASKET"],["5105623","Kel'el Ware",0.5989,8,0.5569,"DOUBLE_DOUBLE"],["5149077","Kingston Flemings",0.1162,3,0.1111,"FIRST_BASKET"],["5149077","Kingston Flemings",0.1285,8,0.1245,"DOUBLE_DOUBLE"],["4397020","Luguentz Dort",0.0995,3,0.0947,"FIRST_BASKET"],["4397020","Luguentz Dort",0.0278,5,0.0239,"DOUBLE_DOUBLE"],["5164559","Nate Ament",0.0854,3,0.0798,"FIRST_BASKET"],["5164559","Nate Ament",0.0428,6,null,"DOUBLE_DOUBLE"],["4278039","Nickeil Alexander-Walker",0.1419,3,0.1447,"FIRST_BASKET"],["4278039","Nickeil Alexander-Walker",0.0339,3,0.0315,"DOUBLE_DOUBLE"],["4431680","Onyeka Okongwu",0.134,3,0.134,"FIRST_BASKET"],["4431680","Onyeka Okongwu",0.3298,8,0.308,"DOUBLE_DOUBLE"],["4395725","Tyler Herro",0.1512,3,0.1401,"FIRST_BASKET"],["4395725","Tyler Herro",0.083,8,0.0801,"DOUBLE_DOUBLE"],["2490149","CJ McCollum",0.0272,4,0.0193,"DOUBLE_DOUBLE"],["5106262","Zuby Ejiofor",0.0925,5,null,"DOUBLE_DOUBLE"],["5214640","Kasparas Jakucionis",0.0283,3,0.0239,"DOUBLE_DOUBLE"],["4997526","Ousmane Dieng",0.0494,6,0.0414,"DOUBLE_DOUBLE"]],"rows":[
+"last":{"sim_at":"2026-12-31T17:00:08Z","at":"2026-12-31T18:57:38Z","saved":"2026-12-31T18:57:54Z","shapes":"2026-12-26","yes":[["4397475","AJ Green",0.0866,3,0.0793,"FIRST_BASKET"],["5082206","Brayden Burries",0.1251,3,0.1256,"FIRST_BASKET"],["5082206","Brayden Burries",0.1831,8,0.1667,"DOUBLE_DOUBLE"],["4869342","Dyson Daniels",0.1061,3,0.105,"FIRST_BASKET"],["4869342","Dyson Daniels",0.4049,8,0.367,"DOUBLE_DOUBLE"],["5105623","Kel'el Ware",0.1364,3,0.134,"FIRST_BASKET"],["5105623","Kel'el Ware",0.5989,8,0.5569,"DOUBLE_DOUBLE"],["5149077","Kingston Flemings",0.1162,3,0.1111,"FIRST_BASKET"],["5149077","Kingston Flemings",0.1285,8,0.1245,"DOUBLE_DOUBLE"],["4397020","Luguentz Dort",0.0995,3,0.0947,"FIRST_BASKET"],["4397020","Luguentz Dort",0.0278,5,0.0239,"DOUBLE_DOUBLE"],["5164559","Nate Ament",0.0854,3,0.0798,"FIRST_BASKET"],["5164559","Nate Ament",0.0428,6,null,"DOUBLE_DOUBLE"],["4278039","Nickeil Alexander-Walker",0.1419,3,0.1447,"FIRST_BASKET"],["4278039","Nickeil Alexander-Walker",0.0339,3,0.0315,"DOUBLE_DOUBLE"],["4431680","Onyeka Okongwu",0.134,3,0.134,"FIRST_BASKET"],["4431680","Onyeka Okongwu",0.3298,8,0.308,"DOUBLE_DOUBLE"],["4395725","Tyler Herro",0.1512,3,0.1401,"FIRST_BASKET"],["4395725","Tyler Herro",0.083,8,0.0801,"DOUBLE_DOUBLE"],["2490149","CJ McCollum",0.0272,4,0.0193,"DOUBLE_DOUBLE"],["5106262","Zuby Ejiofor",0.0925,5,null,"DOUBLE_DOUBLE"],["5214640","Kasparas Jakucionis",0.0283,3,0.0239,"DOUBLE_DOUBLE"],["4997526","Ousmane Dieng",0.0494,6,0.0414,"DOUBLE_DOUBLE"]],"rows":[
 ["4397475","AJ Green","PTS",10.5,0.472,10.995,9,5,0.1314,[]],
 ["4397475","AJ Green","3PM",2.5,0.583,3.117,8,5,0.0887,[]],
 ["4397475","AJ Green","P+R",12.5,0.5093,13.482,7,5,0.1092,[["betmgm","over",11.5,0.58,0.0633,true]]],
@@ -196,7 +196,7 @@
 ["4278039","Nickeil Alexander-Walker","REB",3.5,0.4234,3.367,8,8,0.0417,[]],
 ["4278039","Nickeil Alexander-Walker","AST",3.5,0.4278,3.375,9,9,0.0199,[]],
 ["4278039","Nickeil Alexander-Walker","P+A",26.5,0.4927,27.1,7,6,0.0461,[]],
-["4278039","Nickeil Alexander-Walker","PRA",29.5,0.5031,30.355,8,8,0.0398,[]],
+["4278039","Nickeil Alexander-Walker","PRA",29.5,0.5014,30.316,8,8,0.0373,[]],
 ["4278039","Nickeil Alexander-Walker","R+A",6.5,0.4919,6.752,7,7,0.0416,[]],
 ["4278039","Nickeil Alexander-Walker","STL",0.5,0.6368,1.048,1,1,null,[]],
 ["4278039","Nickeil Alexander-Walker","BLK",0.5,0.5,0.693,1,1,null,[]],
@@ -235,11 +235,11 @@
 ["5106262","Zuby Ejiofor","P+A",10.5,0.5197,11.522,2,2,0.0023,[]],
 ["5106262","Zuby Ejiofor","AST",1.5,0.4878,1.708,2,2,0.0326,[]],
 ["5106262","Zuby Ejiofor","R+A",6.5,0.5203,6.973,1,1,null,[]],
-["5214640","Kasparas Jakucionis","PTS",9.5,0.4604,9.855,7,4,0.0914,[]],
+["5214640","Kasparas Jakucionis","PTS",9.5,0.4604,9.855,7,4,0.0861,[]],
 ["5214640","Kasparas Jakucionis","3PM",1.5,0.3976,1.392,6,6,0.022,[]],
 ["5214640","Kasparas Jakucionis","AST",3.5,0.4295,3.383,7,7,0.0663,[]],
 ["5214640","Kasparas Jakucionis","P+A",12.5,0.4899,13.104,5,4,0.073,[]],
-["5214640","Kasparas Jakucionis","P+R",12.5,0.4636,12.78,6,3,0.1314,[["betmgm","over",10.5,0.6076,0.075,true]]],
+["5214640","Kasparas Jakucionis","P+R",12.5,0.4674,12.837,6,4,0.1365,[["betmgm","over",10.5,0.6125,0.0837,true]]],
 ["5214640","Kasparas Jakucionis","PRA",15.5,0.4846,16.025,6,5,0.0863,[]],
 ["5214640","Kasparas Jakucionis","REB",2.5,0.5505,3.01,6,6,0.0772,[["betmgm","over",2.5,0.5517,0.0313,false]]],
 ["5214640","Kasparas Jakucionis","R+A",5.5,0.5644,6.286,4,2,0.0418,[]],
