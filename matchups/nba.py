@@ -92,7 +92,9 @@ def usual(rows):
 
 
 def opponents(at, season, data=None):
-    """One row per team and stat: what opponents did against it this season over what they usually do. 1 is usual, place 1 is the highest."""
+    """One row per team and stat: what opponents did against it this season over what they usually do, next to the average defense. 1 is average, place 1 is the highest.
+
+    When scoring drops across the league, every defense holds players under their usual. That isn't the opponent's doing, so it is divided out."""
     data = shots(recent(season)) if data is None else data
     d = usual(data.filter(c("as_of") <= utc(at)).sort("tip", "game_id", "player")).filter(c("season") == season)
     long = pl.concat([d.select("game_id", "tip", c("opp").alias("team"), pl.lit(k).alias("stat"), c(k).cast(pl.Float64).alias("y"), c(f"e_{k}").alias("e")) for k in STATS]).drop_nulls(["y", "e"])
@@ -100,7 +102,7 @@ def opponents(at, season, data=None):
     g = g.with_columns((pl.lit(TEAM) ** (pl.len() - c("tip").rank("ordinal")).over("stat", "team")).alias("w"), c("e").mean().over("stat").alias("typical"),
                        c("stat").replace_strict(SLOWER, default=PULL, return_dtype=pl.Float64).alias("k"))
     out = g.group_by("stat", "team").agg((c("w") * c("y")).sum().alias("y"), (c("w") * c("e")).sum().alias("e"), c("w").sum(), c("typical").first(), c("k").first(), pl.len().alias("games"))
-    out = out.with_columns(((c("y") + c("k") * c("typical")) / (c("e") + c("k") * c("typical"))).fill_nan(1.0).alias("ratio"), pull.reliability(c("w"), c("k")).alias("reliability"))
+    out = out.with_columns(((c("y") + c("k") * c("typical")) / (c("e") + c("k") * c("typical"))).fill_nan(1.0).alias("ratio")).with_columns(c("ratio") / c("ratio").mean().over("stat"), pull.reliability(c("w"), c("k")).alias("reliability"))
     return out.with_columns(c("ratio").rank("min", descending=True).over("stat").alias("place")).select("team", "stat", "ratio", "place", "games", "reliability").sort("stat", "place", "team")
 
 

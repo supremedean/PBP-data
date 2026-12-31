@@ -121,6 +121,9 @@ Started 2026-12-27 at Dean's ask, with every game since the lists went live on 2
 - **Against his average:** how much the players' numbers changed, next to how much the lists said they would.
 - **The rules were written before any result was read.** Nothing here is evidence of an edge until the range is clear of zero. With about 50 lined matchups a day that takes weeks, and an edge of a few points takes months.
 
+- **NBA from 2026-12-31:** scores changed (see "NBA ratios" below), so `since` in the record counts those games apart.
+- **NFL Trap unders, one fixed test:** in weeks 1 to 16 of 2026, unders on Trap backs' runs and quarterbacks' attempts won 63.7% of 306 against 52.2% for everyone. It was the best of about 180 ideas and was found after looking, so it has to repeat on new games. Rules, fixed before Week 17: score 25 or less, one bet per player and game, at least 174 wins in the first 300 and a profit. Stopped early below 80 wins in 150. `trap_unders` in the NFL record; the wording is at the top of `track.py`.
+
 ## What the package does
 
 | File | Does |
@@ -141,6 +144,6 @@ python -m pytest -q matchups
 
 - **Never guessed.** Coverage for the season being played doesn't exist in free data. Those rows come from last season and say `observed last season only`, or are left out.
 - **The score's bands** were set from how opponent effects spread. It is only fed markets with a proof of 2 or more.
-- **NBA ratios** compare opponents with their own usual, not with the league, so the league average can sit a little below or above 1. Use `place` to compare teams.
+- **NBA ratios** compare opponents with their own usual, then with the average defense, so the league average is 1. Until 2026-12-31 the second step was missing. Scoring ran about 3% under players' usual, every defense got credit for it, and the average points score was 36 instead of 50. On 337 games of 2026-27 the evened ratios came closer to the real assists (z 4.6), threes (2.6) and points (2.2), and no different for blocks (0.2). Against book lines it made no edge.
 - **Found along the way:** `nba.backtest` stops with an error when a player has more than 80 points, rebounds and assists together, which happened once in 2025-26. Not fixed here, the NBA simulator has its own thread.
 - **Credit:** FTN Data via nflverse, CC BY-SA 4.0 (coverage, blitz, box). SportsDataverse, CC BY 4.0 (NBA play-by-play).
