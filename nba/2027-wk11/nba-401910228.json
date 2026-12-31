@@ -113,7 +113,7 @@
 ["4065778","Max Strus","3PM",1.5,0.5965,2.08,1,1,null,[]],
 ["4065778","Max Strus","P+R",14.5,0.5,15.338,1,1,null,[]]
 ]},
-"last":{"sim_at":"2026-12-31T17:00:08Z","at":"2026-12-31T18:06:08Z","saved":"2026-12-31T18:07:03Z","shapes":"2026-12-26","yes":[["3064290","Aaron Gordon",0.1061,3,0.1045,"FIRST_BASKET"],["3064290","Aaron Gordon",0.1308,8,0.1329,"DOUBLE_DOUBLE"],["5075626","Baba Miller",0.0824,3,0.0798,"FIRST_BASKET"],["5075626","Baba Miller",0.0579,6,0.0616,"DOUBLE_DOUBLE"],["3913176","Brandon Ingram",0.1339,3,0.1262,"FIRST_BASKET"],["3913176","Brandon Ingram",0.0957,8,0.0971,"DOUBLE_DOUBLE"],["3448","Brook Lopez",0.0995,3,0.0995,"FIRST_BASKET"],["3448","Brook Lopez",0.0504,6,0.0523,"DOUBLE_DOUBLE"],["4396907","Darius Garland",0.1091,3,0.105,"FIRST_BASKET"],["4396907","Darius Garland",0.1873,7,0.1812,"DOUBLE_DOUBLE"],["3908809","Donovan Mitchell",0.1431,3,0.1447,"FIRST_BASKET"],["3908809","Donovan Mitchell",0.1035,8,0.1044,"DOUBLE_DOUBLE"],["4432158","Evan Mobley",0.1782,3,0.1646,"FIRST_BASKET"],["4432158","Evan Mobley",0.414,8,0.3876,"DOUBLE_DOUBLE"],["3992","James Harden",0.0949,3,0.0995,"FIRST_BASKET"],["3992","James Harden",0.254,8,0.2332,"DOUBLE_DOUBLE"],["4066328","Jarrett Allen",0.1578,3,0.1503,"FIRST_BASKET"],["4066328","Jarrett Allen",0.3395,7,0.3162,"DOUBLE_DOUBLE"],["4066757","Sam Merrill",0.0903,3,0.0864,"FIRST_BASKET"],["4066757","Sam Merrill",0.0143,1,null,"DOUBLE_DOUBLE"],["4576087","Peyton Watson",0.0371,5,0.0375,"DOUBLE_DOUBLE"],["4701233","Craig Porter Jr.",0.0195,2,0.0239,"DOUBLE_DOUBLE"],["4065778","Max Strus",0.051,1,null,"DOUBLE_DOUBLE"]],"rows":[
+"last":{"sim_at":"2026-12-31T17:00:08Z","at":"2026-12-31T18:10:59Z","saved":"2026-12-31T18:12:07Z","shapes":"2026-12-26","yes":[["3064290","Aaron Gordon",0.1061,3,0.1045,"FIRST_BASKET"],["3064290","Aaron Gordon",0.1308,8,0.1329,"DOUBLE_DOUBLE"],["5075626","Baba Miller",0.0824,3,0.0798,"FIRST_BASKET"],["5075626","Baba Miller",0.0579,6,0.0616,"DOUBLE_DOUBLE"],["3913176","Brandon Ingram",0.1339,3,0.1262,"FIRST_BASKET"],["3913176","Brandon Ingram",0.0957,8,0.0971,"DOUBLE_DOUBLE"],["3448","Brook Lopez",0.0995,3,0.0995,"FIRST_BASKET"],["3448","Brook Lopez",0.0504,6,0.0523,"DOUBLE_DOUBLE"],["4396907","Darius Garland",0.1091,3,0.105,"FIRST_BASKET"],["4396907","Darius Garland",0.1873,7,0.1812,"DOUBLE_DOUBLE"],["3908809","Donovan Mitchell",0.1431,3,0.1447,"FIRST_BASKET"],["3908809","Donovan Mitchell",0.1035,8,0.1044,"DOUBLE_DOUBLE"],["4432158","Evan Mobley",0.1782,3,0.1646,"FIRST_BASKET"],["4432158","Evan Mobley",0.414,8,0.3876,"DOUBLE_DOUBLE"],["3992","James Harden",0.0949,3,0.0995,"FIRST_BASKET"],["3992","James Harden",0.254,8,0.2332,"DOUBLE_DOUBLE"],["4066328","Jarrett Allen",0.1578,3,0.1503,"FIRST_BASKET"],["4066328","Jarrett Allen",0.3395,7,0.3162,"DOUBLE_DOUBLE"],["4066757","Sam Merrill",0.0903,3,0.0864,"FIRST_BASKET"],["4066757","Sam Merrill",0.0143,1,null,"DOUBLE_DOUBLE"],["4576087","Peyton Watson",0.0371,5,0.0375,"DOUBLE_DOUBLE"],["4701233","Craig Porter Jr.",0.0195,2,0.0239,"DOUBLE_DOUBLE"],["4065778","Max Strus",0.051,1,null,"DOUBLE_DOUBLE"]],"rows":[
 ["3064290","Aaron Gordon","3PM",1.5,0.4077,1.423,9,9,0.0297,[]],
 ["3064290","Aaron Gordon","PTS",13.5,0.506,14.501,9,8,0.0634,[]],
 ["3064290","Aaron Gordon","REB",5.5,0.5143,5.875,9,9,0.0475,[]],
@@ -159,7 +159,7 @@
 ["4396907","Darius Garland","R+A",8.5,0.498,8.797,6,6,0.0408,[]],
 ["4396907","Darius Garland","REB",2.5,0.4057,2.353,5,5,0.0227,[]],
 ["4396907","Darius Garland","STL",0.5,0.6444,1.071,1,1,null,[]],
-["3908809","Donovan Mitchell","3PM",2.5,0.5263,2.847,9,9,0.049,[]],
+["3908809","Donovan Mitchell","3PM",2.5,0.5248,2.84,9,9,0.0493,[]],
 ["3908809","Donovan Mitchell","PTS",25.5,0.5219,26.908,9,6,0.0303,[]],
 ["3908809","Donovan Mitchell","REB",4.5,0.4385,4.402,9,9,0.0361,[]],
 ["3908809","Donovan Mitchell","AST",4.5,0.5745,5.202,9,6,0.0388,[]],
@@ -178,7 +178,7 @@
 ["4432158","Evan Mobley","R+A",12.5,0.4598,12.389,7,6,0.0427,[]],
 ["4432158","Evan Mobley","BLK",0.5,0.6473,1.042,1,1,null,[]],
 ["4432158","Evan Mobley","STL",0.5,0.5695,0.87,1,1,null,[]],
-["3992","James Harden","3PM",2.5,0.5195,2.816,9,9,0.0484,[]],
+["3992","James Harden","3PM",2.5,0.5209,2.823,9,9,0.0457,[]],
 ["3992","James Harden","PTS",19.5,0.5156,20.716,9,9,0.0421,[]],
 ["3992","James Harden","REB",4.5,0.4817,4.661,9,9,0.0437,[]],
 ["3992","James Harden","AST",7.5,0.4438,7.319,9,7,0.0344,[]],
