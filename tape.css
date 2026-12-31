@@ -279,3 +279,4 @@ html.tape.tapeLight :is(.panel,.smCard,.tile,.smGame){box-shadow:0 1px 2px #0b12
 html.tape.tapeLight #phoneTabs{border-top:1px solid var(--line)}
 html.tape.tapeLight .clubRun .won{color:#fff}html.tape.tapeLight .profileHead .clubRun .won{color:#06281b}
 html.tape.tapeLight body>header{background:#070c1a}
+html.tape.tapeLight :is(#gamesToday[aria-pressed=true],#leagueTabsBar button[aria-pressed=true],#leagueTabsBar .held){color:var(--clock-ink)}
