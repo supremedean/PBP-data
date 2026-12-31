@@ -137,10 +137,12 @@ var ProfilePage = (() => {
     const best = (rows, pick) => rows.map(pick).filter(r => r && SimPage.isPrice(r.price)).map(r => ({ ...r, edge: r.chance - SimPage.implied(r.price) })).sort((a, b) => b.edge - a.edge)[0] || null;
     const out = [];
     if (d.margin && g.SPREAD?.length) {
-      const m = d.margin.mean, fav = m >= 0 ? "home" : "away";
+      const m = d.margin.mean;
       const b = best(g.SPREAD.flatMap(([k, line, hp, ap]) => { const s = SimPage.split(d.margin, -line), live = s.over + s.under; return [{ side: "home", chance: s.over / live, price: hp, line, k }, { side: "away", chance: s.under / live, price: ap, line: -line, k }]; }), r => r);
       const main = g.SPREAD.find(r => r[0] === "draftkings") || g.SPREAD[0];
-      out.push({ kind: "Spread", book: `${name("home")} ${lineText(main[1])}`, model: Math.abs(m) < .25 ? "Even" : `${name(fav)} ${lineText(-Math.abs(Math.round(m * 2) / 2))}`, pick: b && { ...b, what: `${name(b.side)} ${lineText(b.line)}`, at: book(b.k), stat: "SPREAD" } });
+      // Both numbers are this team's line, so they read side by side.
+      const mine = Math.round((c.home ? -m : m) * 2) / 2;
+      out.push({ kind: "Spread", book: `${name(us)} ${lineText(c.home ? main[1] : -main[1])}`, model: `${name(us)} ${lineText(mine || 0)}`, pick: b && { ...b, what: `${name(b.side)} ${lineText(b.line)}`, at: book(b.k), stat: "SPREAD" } });
     }
     if (d.total && g.TOTAL?.length) {
       const b = best(g.TOTAL.flatMap(([k, line, op, up]) => { const s = SimPage.split(d.total, line), live = s.over + s.under; return [{ side: "over", chance: s.over / live, price: op, line, k }, { side: "under", chance: s.under / live, price: up, line, k }]; }), r => r);
