@@ -53,7 +53,7 @@ for (const width of [320, 390]) {
   await page.evaluate(() => { location.hash = "sim/plays"; }); await page.waitForSelector("[data-preset=all]"); await tap("[data-preset=all]"); await page.waitForSelector("[data-preset=all][aria-pressed=true]"); await fits("board");
   await tap("[data-top=lists]"); await page.waitForSelector(".smLeaders"); await fits("leaders");
   await tap(".smLeaders [data-player]"); await page.waitForSelector("[data-chart=player] svg"); await page.goBack(); await page.waitForSelector(".smLeaders");
-  await page.evaluate(() => { location.hash = "sim/record"; }); await page.waitForSelector("[data-chart=calibration] svg"); await fits("track record");
+  await page.evaluate(() => { location.hash = "sim/record/accuracy"; }); await page.waitForSelector("[data-chart=calibration] svg"); await fits("track record");
   await page.selectOption("[data-record]", "RECY"); await fits("one stat");
   await page.goBack(); await page.goBack(); await page.goBack(); await page.waitForSelector("[data-tab]");
   assert.deepEqual(errors, []);
