@@ -4,6 +4,7 @@
 
 The closing line is the teacher, not an input: what a team brings to a game is worked out from what was public an hour before kickoff. A line is less
 noisy than a score, so it says what a missing lineman is worth from far fewer games. Every season is scored with sizes learned from the others.
+The sizes that are saved never come from the newest season, so no line of a season under way is behind any number. Run it again after each season.
 """
 import argparse
 import json
@@ -72,7 +73,7 @@ if __name__ == "__main__":
         k = d.filter(pl.col("season") == s)
         y = k["margin"].to_numpy()
         print(s, len(k), "squared error of our spread", miss(expected(k, fit(d.filter(pl.col("season") != s))), y), "closing line", miss(k["spread_line"].to_numpy(), y))
-    b = fit(d)
+    b = fit(d.filter(pl.col("season") < d["season"].max()))
     out = {"home": round(float(b[0]), 3), "points": {k: round(float(v), 4) for k, v in zip(NAMES, b[1:])}}
     print(json.dumps(out, indent=1))
     if a.save:

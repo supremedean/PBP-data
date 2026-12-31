@@ -18,10 +18,10 @@ import polars as pl
 
 from . import whatif_players as players
 from .engine.cast import Cast
-from .engine.game import Game
+from .engine.game import QUALITY, Game
 from .ingest.store import Store
 from .models import absent
-from .models.strength import MARGIN_SCALE, TOTAL_SCALE, anchor
+from .models.strength import MARGIN_SCALE, RESPONSE, TOTAL_SCALE, anchor
 from .models.teams import matchup
 from .project import Models
 from .timeutil import UTC, iso
@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROUNDS = 12          # opponents each team is simulated against at home, and as many away
 SIMS = 600
 HOLD = .25           # pulls the injury numbers a little toward zero, in games
-PLACES = (1, 2, 1, None)   # which backup quarterback each round tries too
+SPARES = ((1, 0), (2, 0), (1, 1), (2, 1), (1, 0), (1, 1))   # which backup quarterback each round tries too, and on which side
 ROUNDS_ON = 2        # corrections from there to our own spread
 SHARED = {}
 
@@ -49,14 +49,14 @@ class Today:
 
 
 class Instead(Today):
-    """The same, with the quarterback listed `place` spots behind the starter playing, on teams that have one."""
+    """The same, with the quarterback listed `place` spots behind the starter playing in `where`, a set of (game, team)."""
 
-    def __init__(self, today, place):
-        self.usage, self.games, self.table, self.place = today.usage, today.games, today.table, place
+    def __init__(self, today, place, where):
+        self.usage, self.games, self.table, self.place, self.where = today.usage, today.games, today.table, place, where
 
-    def team(self, _, team):
-        d, n = super().team(_, team)
-        if self.place >= n:
+    def team(self, game, team):
+        d, n = super().team(game, team)
+        if (game, team) not in self.where or self.place >= n:
             return d, n
         k = pl.int_range(pl.len())
         return d.with_columns(pl.when(k < n).then((k == self.place).cast(pl.Float64)).otherwise("p_active").alias("p_active")), n
@@ -119,10 +119,10 @@ def simulate(shifts, cast, sims, seed):
 def play(task):
     """Each pair with today's players: ([(home, away, points, points, wins, quality, quality)], [(team, place, quality)]). A tie is half a win.
 
-    The second list is only made with `place`: what an offense needs on top when the quarterback that many spots behind the starter plays, so that the
-    score falls as far as our own spread says he costs.
+    The second list is only made with `spare`, (place, side): what an offense needs on top when the quarterback that many spots behind the starter plays
+    for the home (0) or away (1) team, so that the margin falls as far as our own spread says he costs. The other team keeps its starter.
     """
-    pairs, sims, seed, place = task
+    pairs, sims, seed, spare = task
     m, gone, power = SHARED["models"], SHARED["gone"], SHARED["power"]
     own, added = anchor(m.league, [matchup(m.effects, *p, False) for p in pairs], [rated(m, *p) for p in pairs], max(sims, SIMS), seed)
     shifts = []
@@ -140,13 +140,18 @@ def play(task):
     score = simulate(shifts, cast, sims, seed)
     wins = ((score[0] > score[1]) + .5 * (score[0] == score[1])).mean(1)
     rows = [(h, a, *score[:, j].mean(1), wins[j], *(added + more)[j]) for j, (h, a) in enumerate(pairs)]
-    if place is None:
+    if spare is None:
         return rows, []
-    there = lambda t: len(power[t][1]) > place
-    less = np.array([[power[t][1][place] - power[t][0] if there(t) else 0 for t in p] for p in pairs])
-    other = Cast(Instead(SHARED["usage"], place), *SHARED["effects"], lineup, sims, seed)
-    _, extra = anchor(m.league, shifts, np.maximum(score.mean(2).T + less, 1), sims, seed, ROUNDS_ON, other)
-    return rows, [(t, place, float(extra[j][i])) for j, p in enumerate(pairs) for i, t in enumerate(p) if there(t)]
+    place, side = spare
+    teams, sign = [p[side] for p in pairs], 1 - 2 * side
+    there = np.array([len(power[t][1]) > place for t in teams])
+    want = sign * (score[0] - score[1]).mean(1) + [power[t][1][place] - power[t][0] if ok else 0 for t, ok in zip(teams, there)]
+    other = Cast(Instead(SHARED["usage"], place, {(g, p[side]) for (g, *_), p in zip(lineup, pairs)}), *SHARED["effects"], lineup, sims, seed)
+    extra = np.zeros(len(pairs))
+    for r in range(ROUNDS_ON):
+        got = simulate([{k: s.get(k, np.zeros(2)) + QUALITY.get(k, 0) * q * np.eye(2)[side] for k in {*s, *QUALITY}} for s, q in zip(shifts, extra)], other, sims, seed)
+        extra += np.where(there, want - sign * (got[0] - got[1]).mean(1), 0) / RESPONSE
+    return rows, [(t, place, float(q)) for t, q, ok in zip(teams, extra, there) if ok]
 
 
 def roles(task):
@@ -202,7 +207,7 @@ def build(at, rounds=ROUNDS, sims=SIMS, workers=None, engine=None):
     os.environ.update(POLARS_MAX_THREADS="1", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
     prepare(at)      # polars can't be used in a forked process, so each worker prepares for itself too
     teams = SHARED["teams"]
-    tasks = [(sample(1 + k * 31 // rounds, teams), sims, k, PLACES[k % len(PLACES)] if engine else None) for k in range(rounds)]
+    tasks = [(sample(1 + k * 31 // rounds, teams), sims, k, SPARES[k % len(SPARES)] if engine else None) for k in range(rounds)]
     with get_context("spawn").Pool(workers or os.cpu_count(), prepare, (at,)) as pool:
         done = list(pool.imap(play, tasks))
         runs = pool.map(roles, players.asks(players.squads(SHARED)), chunksize=1) if engine else None

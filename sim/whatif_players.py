@@ -10,7 +10,7 @@ the share as a difference in log odds, the other two as log ratios per snap. A p
 himself too, because his part of the runs and throws is a guess while he is ruled out. Several changes at once are added up.
 
 When a backup quarterback starts, his own numbers cost his team less than the bookmakers have learned to take off. `backups` holds the extra
-quality his offense gets, so that the score falls as far as models/handicap.py says: {player: quality}.
+quality his offense gets, so that the margin falls as far as models/handicap.py says: {player: quality}.
 """
 import json
 from pathlib import Path

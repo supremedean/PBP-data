@@ -1736,7 +1736,7 @@ Where a game has no line, the engine was held at team ratings made of points alo
 rated apart from his team, the last two months, a backup starting, and who is missing on the offensive line, at receiver and on defense. The total stays what the engine gives. This touches our openers, Build a Line and games
 that have no line yet. Games with a line are aimed at the line as before.
 
-What each input is worth was learned from the closing lines of 2021 to 2026 (`python -m sim.backtest.handicap`), because a line says what a missing lineman costs with far less noise than a score. No line of the game, or of the season being played, is an input.
+What each input is worth was learned from the closing lines of 2021 to 2025 (`python -m sim.backtest.handicap`, to be run again after each season), because a line says what a missing lineman costs with far less noise than a score. No line of the game, or of the season being played, is an input.
 Squared error of the spread against real margins:
 
 | Games | Points ratings with players, as replayed before | New | Closing line |
@@ -1751,15 +1751,16 @@ Squared error of the spread against real margins:
 - **It is not an edge.** Where it was 3 or more off the closing line our side covered 55.2% of 281 games to 2020 and 51.1% of 305 since. Break-even is 52.4%.
 - The same method for totals failed (190.7 to 194.1), so totals did not change.
 - Week 17 of 2026, whose lines were not used: average distance from the books' spread 2.4 points with the ratings alone, 1.8 now.
-- In Build a Line a backup quarterback who starts now costs what this spread says he does (`backups` in whatif-players.json).
+- The table and the replays used sizes learned with 2026 in. Without it, as shipped, the figures are 172.4 (897 games) and 149.4 (440), and 2026 itself, which those sizes never saw, is 146.6 against 141.5 for the line.
+- In Build a Line a backup quarterback who starts now costs what this spread says he does (`backups` in whatif-players.json). All 32 teams at home and away, his team alone changed: the margin falls 2.2 points in the browser, 2.3 asked, typical difference 0.4, largest 1.1. The total falls 1.5.
 
-The full simulator with no line, old aim against new, same seeds, 2025 and 2026 (511 games). The sizes were learned with these seasons' closing lines, so this checks the rest of the simulator, not the spread itself:
+The full simulator with no line, old aim against new, same seeds, 2024 to 2026 (783 games). The sizes used here were learned with the closing lines of 2021 to 2026, so this checks the rest of the simulator, not the spread itself:
 
 | | Old | New | Closing line |
 |---|---|---|---|
-| Margin, squared error | 157.1 | 152.8 (z -2.0) | 146.3 |
-| Margin, average miss | 9.84 | 9.68 | 9.51 |
-| Average distance from the closing spread | 2.06 | 1.81 | |
-| Total, squared error | 183.9 | 183.8 (z -0.1) | 174.0 |
+| Margin, squared error | 159.2 | 154.9 (z -2.5) | 150.7 |
+| Margin, average miss | 9.86 | 9.70 | 9.55 |
+| Average distance from the closing spread | 2.19 | 1.91 | |
+| Total, squared error | 176.4 | 176.5 (z 0.2) | 168.3 |
 
-Player stats (CRPS, lower is better) moved by half a percent or less, and none got worse by more than chance: passing touchdowns -0.55%, passing yards -0.39%, completions -0.33%, carries -0.18%, rushing yards -0.14%, receptions -0.03%, receiving yards +0.06% (z 1.0).
+The margin was better in each season. Player stats (CRPS, lower is better) moved by less than half a percent, and none got worse by more than chance: passing touchdowns -0.39%, passing yards -0.32% (z -2.2), completions -0.19%, carries -0.09%, rushing yards -0.09%, receptions -0.01%, receiving yards +0.04% (z 0.8).
