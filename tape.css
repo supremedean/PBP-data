@@ -199,3 +199,53 @@ html.tape .sim .lr thead th{font-family:var(--disp);font-size:14px;font-weight:8
  html.tape .smGames{margin:0;gap:10px}
  html.tape .sim .smTitle h1{font-size:36px}
 }
+
+/* Score pages: each game is a card */
+html.tape .week-strip button{border:1px solid var(--line);border-radius:12px}
+html.tape .week-strip b{font:800 19px/1.1 var(--disp);letter-spacing:.03em;text-transform:uppercase}
+html.tape .week-strip [data-today]{border-color:var(--clock)}
+html.tape .week-strip button[aria-pressed=true]{background:var(--clock);border-color:var(--clock)}
+html.tape .week-strip button[aria-pressed=true] *{color:#070c1a}
+html.tape .tiles{gap:12px;overflow:visible;margin:0;background:none;border:0}
+html.tape .tile{border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,#131d36,var(--surface));transition:transform .15s,border-color .15s}
+html.tape .tile:hover{transform:translateY(-2px);border-color:var(--rule)}
+html.tape .tileTop b{font:800 15px/1.3 var(--disp);letter-spacing:.06em;text-transform:uppercase}
+html.tape .tileTop b.live,html.tape .tileTop>span:last-child{color:var(--clock)}
+html.tape .tileTeam{font:800 20px/1.2 var(--disp);letter-spacing:.03em;text-transform:uppercase}
+html.tape .tileTeam small{font-family:var(--font);letter-spacing:0;text-transform:none}
+html.tape .tileTeam strong{font-size:30px;font-weight:900}
+html.tape .tileTeam.lost{font-weight:800;color:#ffffff80}
+html.tape .tileFoot b{color:var(--clock)}
+html.tape .viewHead h1,html.tape #searchView>h1{font-size:clamp(38px,5.4vw,64px);font-weight:900;line-height:.95}
+
+/* Team and player pages */
+html.tape .profileHead{position:relative;overflow:hidden;border-bottom-width:6px;background:linear-gradient(100deg,color-mix(in srgb,var(--clubColor,#3a55a8) 55%,#0b1224) 0,#0b1224 55%)}
+html.tape .profileHead::before{content:"";position:absolute;inset:0;pointer-events:none;background:conic-gradient(from 140deg at 94% -12%,transparent 0 12deg,#ffd23f14 16deg 26deg,transparent 32deg)}
+html.tape .profileHead>*{position:relative}
+html.tape .nameLine h1{font-size:clamp(40px,6.4vw,84px);font-weight:900;line-height:.9}
+html.tape .nameLine .nameBadge{width:60px;height:60px;border-radius:14px;font:900 24px/1 var(--disp);letter-spacing:.03em}
+html.tape :is(.headStats,#clubForm) strong{font:900 30px/1.1 var(--disp);letter-spacing:.02em}
+html.tape .clubRun b{width:26px;height:26px;border-radius:6px;font-family:var(--disp);font-size:15px;font-weight:800}
+html.tape .clubRun .won{background:var(--hit);color:#06281b}.clubRun .lost{background:var(--miss);color:#3d0912}
+html.tape .pageTabs{background:#0b1224;border-bottom:1px solid var(--line)}
+html.tape .pageTabs [aria-selected=true]{color:var(--clock);box-shadow:inset 0 -3px 0 var(--clock)}
+html.tape .profileActions button{border-radius:999px}
+html.tape #pfLive[aria-pressed=true]{background:var(--clock);color:#070c1a}
+html.tape .leaderRow strong,html.tape .nextUp strong{font-family:var(--disp);font-weight:800;letter-spacing:.02em}
+html.tape .nextUp strong{font-size:28px;text-transform:uppercase}
+
+/* Players search */
+html.tape #pfName{min-height:56px;font-size:18px;border-radius:14px}
+html.tape #pfNames li,html.tape .recent{padding:9px 12px;border:1px solid var(--line);border-radius:12px;margin-top:8px;background:var(--surface)}
+html.tape #pfNames{border-top:0}
+html.tape #pfNames :is(li:hover,li[aria-selected=true]),html.tape .recent:hover{border-color:var(--clock);background:var(--surface-2)}
+
+/* Simulator and Record: chips, tabs and saved tables */
+html.tape .sim :is(.smTabs,.smChips,.smSeg) button{border-radius:999px}
+html.tape .sim :is(.smChips,.smSeg) button[aria-pressed=true],html.tape .sim .smTabs:not(.main) button[aria-current]{background:var(--clock);border-color:var(--clock);color:#070c1a}
+html.tape .sim .smTop .smTabs button{border-radius:0}
+html.tape .sim .smTop .smTabs button[aria-current]{color:var(--clock);box-shadow:inset 0 -3px 0 var(--clock)}
+html.tape .smTop{background:#0b1224}
+html.tape .sim table thead th{font-family:var(--disp);font-size:14px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+html.tape .smSaved td:nth-child(2){font:800 19px/1.2 var(--disp)}
+html.tape .smAlert{border-radius:10px;border-left:3px solid var(--warn-line)}
