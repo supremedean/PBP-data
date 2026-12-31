@@ -484,3 +484,19 @@ body:not([data-work]) #explorerView .lcDraw{width:100%;max-width:900px;margin-in
 .scAt b{display:block;font-variant-numeric:tabular-nums;white-space:nowrap}.scAt small{display:block;color:var(--muted)}
 .scType{display:block}.scType em{font-style:normal;font-weight:500;color:var(--muted);margin-left:8px}
 .scLine.goal{background:color-mix(in srgb,var(--accent) 12%,transparent)}.scLine.goal .scType{font-size:16px}
+
+/* Upcoming game: one row of tabs and a first card */
+.gameTabs.one{position:sticky;top:calc(55px + env(safe-area-inset-top));z-index:15;gap:0;margin:0 calc(50% - 50vw);padding:0 max(4px,calc(50vw - 611px));border:0;border-bottom:1px solid var(--rule);border-radius:0;background:var(--surface);overflow-x:auto;scrollbar-width:none}
+.gameTabs.one button{flex:1 0 auto;padding:0 5px;min-height:48px;border-radius:0;font-size:13px;white-space:nowrap}
+.gameTabs.one [aria-current]{background:none;color:var(--ink);box-shadow:inset 0 -3px 0 var(--accent)}
+.gameTabs.one .long{display:none}
+@media(min-width:620px){.gameTabs.one{top:61px}.gameTabs.one button{flex:0 0 auto;padding:0 16px;font-size:15px}.gameTabs.one .long{display:inline}.gameTabs.one .short{display:none}}
+.pvTop[hidden]{display:none!important}.pvTop{display:grid;grid-template-columns:minmax(0,1fr);gap:12px 28px}.pvTop>div>.pvNote:last-of-type{margin-bottom:0}
+.pvLineNow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}.pvLineNow small{margin-left:8px;color:var(--muted)}.pvLineNow b{font-size:16px}
+.pvOut{display:grid;grid-template-columns:1fr 1fr;gap:16px}.pvOut p{padding:6px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.35}.pvOut b{font-weight:640}.pvOut small{display:block;font-size:var(--t1);color:var(--muted)}
+.pvMore{min-height:var(--tap);color:var(--accent);font-size:14px;font-weight:650}
+.sim.pvSim{max-width:none;margin:0;padding:0}.sim.pvSim .smCard:last-child{margin-bottom:0}.pvSim[hidden]{display:none}
+@media(min-width:900px){.pvTop{grid-template-columns:1fr 1fr}}
+#simView>.pvHero:first-child:first-child{margin-top:0}#simView .pvTeams button{padding-top:9px;font-size:clamp(21px,3.4vw,34px);font-stretch:78%;font-weight:720;line-height:1.08;text-align:left}#simView .pvTeams button{border-top:5px solid color-mix(in srgb,var(--club) 74%,#fff)}#simView .gameTabs.one button{padding:0 5px;color:var(--muted);font-size:13px;font-weight:700}#simView .gameTabs.one [aria-current]{color:var(--ink)}@media(min-width:620px){#simView .gameTabs.one button{padding:0 16px;font-size:15px}}#simView>.gameTabs.one{margin-bottom:16px}#simView>h2.gap{margin:24px 0 12px}.smUnder{margin-top:16px}
+@media(max-width:619px){.pvTop .smOurs .smTeam>b,.pvTop .smOursFoot b{display:none}.pvTop .smOurs .smTeam{grid-template-columns:minmax(0,1fr) 54px 92px}.pvTop .smOurs .smBadge{display:inline-grid;justify-self:start}}
+.np>details:only-child>summary{min-height:var(--tap);display:flex;align-items:center;color:var(--accent);font-weight:650;cursor:pointer}

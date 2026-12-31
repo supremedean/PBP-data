@@ -400,10 +400,13 @@ var NewsPage = (() => {
   // A league with no list says so once, not once for each team.
   const noList = NO_LIST.includes(lg) && !view.report?.length;
   const hurt = o.view === "game" || o.view === "sim" || o.view === "team" ? noList ? `<h3>Injuries</h3><p class="npNote">ESPN keeps no injury list for ${NAMES[lg]}, so check the team.</p>` : `<div class="npTeams${teams.length > 1 ? " two" : ""}">${teams.map(t => `<div><h3>${teams.length > 1 ? `${esc(t.abbr)} injuries` : "Injuries"}</h3>${injuries(c, t)}</div>`).join("")}</div>` : "";
-  const html = `<h2>News &amp; Updates</h2>${o.view === "player" ? status(c) : ""}${o.view === "game" || o.view === "sim" ? facts(c) : ""}${hurt}${work() ? "" : effect(c) + scenarios(c)}${chips}
+  let html = `<h2>News &amp; Updates</h2>${o.view === "player" ? status(c) : ""}${o.view === "game" || o.view === "sim" ? facts(c) : ""}${hurt}${work() ? "" : effect(c) + scenarios(c)}${chips}
  ${cut.length ? `<ul class="npList">${cut.map(i => row(i, !!i.change && changed.has(i.change), now)).join("")}</ul>` : `<p class="npNote npEmpty" role="status">${empty}</p>`}
  ${shown.length > ROWS ? `<button type="button" class="moreRows" data-npmore aria-expanded="${s.more}">${s.more ? "Show fewer" : `Show ${shown.length - ROWS} more`}</button>` : ""}
  ${notes.map(n => `<p class="npNote npWarn">${esc(n)}</p>`).join("")}<p class="npFoot">${esc(footer.join(" "))}</p>`;
+  // On a game page with its own Who's out tab, the injury lists are there and the rest is on the first tab.
+  if (o.part === "news" && hurt) html = html.replace(hurt, "");
+  else if (o.part === "injuries") html = `<details data-npfold="report"><summary>ESPN injury report, with questionable players and return dates</summary>${hurt}</details>`;
   s.el.classList.toggle("npWaiting", loading);
   if (html === s.html) return;
   s.html = html;
