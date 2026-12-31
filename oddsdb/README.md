@@ -59,7 +59,7 @@ Whether a bet beat the market shows much sooner in the closing prices than in re
 - An offer taken down before the start isn't a price. Prices from a running game are refused.
 - Player props with an over and an under only.
 
-`python -m oddsdb.closing bets.jsonl` scores a list on the Mac, where prices were read about every minute. On GitHub the `prices` branch gives the same shape, 15 to 30 minutes old. On the first evening's 7 games, all 8,992 closing prices that counted scored -6.4% on average against their own close, which is the books' cut, as it should be.
+`python -m oddsdb.closing bets.jsonl` scores a list on the Mac, where prices were read about every minute. On GitHub the `prices` branch gives the same shape, 5 to 30 minutes old. On the first evening's 7 games, all 8,992 closing prices that counted scored -6.4% on average against their own close, which is the books' cut, as it should be.
 
 ## Storage
 
