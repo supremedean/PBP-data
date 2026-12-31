@@ -90,7 +90,9 @@ var BDApp = (() => {
   }
   async function start(kept) {
     restore(kept);
-    let data; try { data = await (await fetch("data.json")).json(); } catch (e) { $("#main").innerHTML = `<p class="warn" role="alert">The games and prices could not be loaded. Reload the page to try again.</p>`; return; }
+    // The newest copy is on the tools-data branch (tools-data.yml). The one beside the page is older and only for when that can't be read.
+    const read = async url => { const r = await fetch(url, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw Error(r.status); return r.json(); };
+    let data; try { data = await read(`https://raw.githubusercontent.com/supremedean/PBP-data/tools-data/desk/data.json?t=${Math.floor(Date.now() / 3e5)}`).catch(() => read("data.json")); } catch (e) { $("#main").innerHTML = `<p class="warn" role="alert">The games and prices could not be loaded. Reload the page to try again.</p>`; return; }
     // The saved copy can be older than its games, so games past their start are left out.
     data.games = data.games.filter(g => !(Date.parse(g.kick) <= Date.now()));
     if (!data.games.length) { $("#fresh").textContent = "No games ahead in the saved prices."; $("#main").innerHTML = `<p class="warn" role="status">Every game in the saved prices has already started. New games show here after the next update.</p>`; return; }

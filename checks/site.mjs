@@ -7,7 +7,7 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const site = process.argv[2] || "https://supremedean.github.io/PBP-data/", origin = new URL(site).origin;
 // [address] or [address, what to tap once it is there]. A tap whose target isn't on the page today is skipped, since games come and go.
 const VIEWS = [[""], ["#sim"], ["#sim/plays"], ["#sim/record"], ["#sim/whatif"], ["#sim/nba"], ["#sim/nba/plays"], ["#sim/nba/record"], ["#sim/nba/whatif"],
-  ["#tennis"], ["#research"], ["work.html"], ["phone.html"],
+  ["#tennis"], ["#research"], ["work.html"], ["phone.html"], ["lab/index.html"], ["desk/index.html"],
   ["#sim", "[data-game]"], ["#sim/nba", "[data-game]"],
   ...["nfl", "nba", "nhl", "cfb", "cbb", "soccer"].map(l => ["", `[data-league-tab=${l}]`]),
   ...["players", "record"].map(tab => ["", `[data-go=${tab}]`])];
