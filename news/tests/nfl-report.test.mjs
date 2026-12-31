@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { parse } from "../providers/nfl-report.mjs";
-import { clubPage, clubReport } from "../collect.mjs";
+import { clubPage, clubReport, practiceReport } from "../collect.mjs";
 
 // The page's own markup with made-up players, cut down to what is read.
 const PAGE = fs.readFileSync(new URL("./fixtures/nfl-injuries.html", import.meta.url), "utf8");
@@ -35,4 +35,19 @@ test("NFL.com's word counts over nflverse's for the same week, and an older page
   assert.equal(clubPage({ ...page, week: 15 }, file), file.players);
   assert.equal(clubPage({ ...page, week: 17 }, { week: 16, players: { "old|CHI": {} } })["old|CHI"], undefined);
   assert.deepEqual(Object.keys(clubPage(page, null)).length, 4);
+});
+
+test("every version of a club's report is kept with the time it was first seen", () => {
+  const page = parse(PAGE), day = 864e5, first = practiceReport(null, page, 0);
+  assert.deepEqual([first.season, first.week, Object.keys(first.teams), first.teams.CHI.length], [2026, 16, ["CHI", "WSH"], 1]);
+  assert.deepEqual(first.teams.CHI[0].rows[0], { name: "Alan Able", pos: page.rows[0].pos, injury: "Knee, Illness", practice: DNP, status: "Doubtful" });
+  assert.equal(practiceReport(first, page, day), null);
+  const next = { ...page, rows: page.rows.map(r => r.name === "Ben Baker" ? { ...r, practice: FULL } : r) }, second = practiceReport(first, next, day);
+  assert.deepEqual(second.teams.CHI.map(v => [v.at, v.rows[1].practice]), [["1970-01-01T00:00:00.000Z", LIMITED], ["1970-01-02T00:00:00.000Z", FULL]]);
+  assert.equal(second.teams.WSH.length, 1);
+  // A server that still has yesterday's page.
+  assert.equal(practiceReport(second, page, 2 * day), null);
+  assert.equal(practiceReport(second, { ...page, week: 15 }, 2 * day), null);
+  const week = practiceReport(second, { ...page, week: 17 }, 7 * day);
+  assert.deepEqual([week.week, week.teams.CHI.length], [17, 1]);
 });
