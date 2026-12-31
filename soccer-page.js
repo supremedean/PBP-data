@@ -32,21 +32,29 @@
     return `<ol class="scFeed">${list.map(l => { const t = l.at ? opts.time(l.at) : null;
       return `<li class="scLine${l.goal ? " goal" : ""}" data-line="${esc(l.id)}"><span class="scAt">${t ? `<b>${esc(t.display)}</b>` : "<b>—</b>"}<small>${esc(l.minute)}</small></span><span><b class="scType">${esc(l.type)}${l.team ? `<em>${esc(l.team)}</em>` : ""}</b>${esc(l.text)}</span></li>`; }).join("")}</ol>`;
   }
+  // The frame is built once, so a refresh never replaces the search box or a button someone is on.
+  const chip = (name, value, on, text) => `<button type="button" data-${name}="${value}" aria-pressed="${on}">${text}</button>`;
+  function frame() {
+    el.innerHTML = `<section class="panel match scHead"></section><details class="panel scStats"><summary>Team stats</summary><div></div></details>
+      <section class="panel scPlays"><h2>Play by play</h2><div class="scTools">${chip("show", "all", true, "Everything")}${chip("show", "big", false, "Key moments")}${chip("order", "flip", false, "")}<input type="search" aria-label="Search plays" placeholder="Search player or play"></div><p class="quiet scLate" role="status" hidden>Couldn't reach ESPN just now, so the newest plays may be missing. <button type="button" data-again>Try again</button></p><div data-rows></div><p class="quiet scFrom"></p></section>`;
+  }
   function draw() {
+    if (!el.querySelector(".scHead")) frame();
     const t = data.start ? opts.time(data.start) : null, team = s => `<div class="tileTeam"><i style="background:${esc(opts.color(s.color))}"></i><span class="tileName">${esc(s.name)}</span><strong>${data.state === "pre" ? "" : esc(s.score)}</strong></div>`;
-    const chip = (name, value, on, text) => `<button type="button" data-${name}="${value}" aria-pressed="${on}">${text}</button>`;
-    el.innerHTML = `<section class="panel match scHead"><div class="tileTop"><span><b>${esc(data.league)}</b> ${data.state === "in" ? `<b class="live">${esc(data.status)}</b>` : esc(data.state === "post" ? "FT" : data.status)}</span><span>${t ? `Kickoff ${esc(t.short)} ${esc(t.tz)}` : ""}</span></div>${team(data.away)}${team(data.home)}</section>
-      ${data.stats.length ? `<details class="panel scStats"><summary>Team stats</summary><table class="goals"><thead><tr><th>Stat</th><th>${esc(data.away.abbr)}</th><th>${esc(data.home.abbr)}</th></tr></thead><tbody>${data.stats.map(([n, a, h]) => `<tr><td>${n}</td><td>${esc(a)}</td><td>${esc(h)}</td></tr>`).join("")}</tbody></table></details>` : ""}
-      <section class="panel scPlays"><h2>Play by play</h2><div class="scTools">${chip("show", "all", show === "all", "Everything")}${chip("show", "big", show === "big", "Key moments")}${chip("order", "flip", false, newest ? "Newest first" : "Oldest first")}<input type="search" aria-label="Search plays" placeholder="Search player or play" value="${esc(find)}"></div><div data-rows>${rows()}</div><p class="quiet">Times are when each play happened, in ${esc(t?.tz || "Eastern time")}. From ESPN.</p></section>`;
+    el.querySelector(".scHead").innerHTML = `<div class="tileTop"><span><b>${esc(data.league)}</b> ${data.state === "in" ? `<b class="live">${esc(data.status)}</b>` : esc(data.state === "post" ? "FT" : data.status)}</span><span>${t ? `Kickoff ${esc(t.short)} ${esc(t.tz)}` : ""}</span></div>${team(data.away)}${team(data.home)}`;
+    const stats = el.querySelector(".scStats");
+    stats.hidden = !data.stats.length;
+    stats.lastElementChild.innerHTML = `<table class="goals"><thead><tr><th>Stat</th><th>${esc(data.away.abbr)}</th><th>${esc(data.home.abbr)}</th></tr></thead><tbody>${data.stats.map(([n, a, h]) => `<tr><td>${n}</td><td>${esc(a)}</td><td>${esc(h)}</td></tr>`).join("")}</tbody></table>`;
+    for (const b of el.querySelectorAll("[data-show]")) b.setAttribute("aria-pressed", String(b.dataset.show === show));
+    el.querySelector("[data-order]").textContent = newest ? "Newest first" : "Oldest first";
+    el.querySelector("[data-rows]").innerHTML = rows();
+    el.querySelector(".scFrom").textContent = `Times are when each play happened, in ${t?.tz || "Eastern time"}. From ESPN.`;
   }
   // Redraws without moving the line being read.
   function redraw() {
     const lines = [...el.querySelectorAll("[data-line]")], seen = lines.find(l => l.getBoundingClientRect().bottom > 120), moved = seen && lines[0].getBoundingClientRect().top < 0;
-    const was = seen?.getBoundingClientRect().top, unfolded = el.querySelector(".scStats")?.open, typing = document.activeElement?.type === "search" && el.contains(document.activeElement), focus = document.activeElement?.dataset?.show;
+    const was = seen?.getBoundingClientRect().top;
     draw();
-    if (unfolded) el.querySelector(".scStats").open = true;
-    if (typing) el.querySelector("input[type=search]").focus({ preventScroll: true });
-    if (focus) el.querySelector(`[data-show="${focus}"]`)?.focus({ preventScroll: true });
     const same = moved && el.querySelector(`[data-line="${seen.dataset.line}"]`);
     if (same) window.scrollBy(0, same.getBoundingClientRect().top - was);
   }
@@ -60,8 +68,9 @@
       if (res.ok) next = read(await res.json());
     } catch {}
     if (mine !== turn || !open()) return;
-    if (next) { data = next; newest ??= data.state === "in"; redraw(); }
+    if (next) { data = next; newest ??= data.state === "in"; redraw(); el.querySelector(".scLate").hidden = true; }
     else if (!data) el.innerHTML = `<p class="empty" role="status">Couldn't load this match from ESPN. <button type="button" data-again>Try again</button></p>`;
+    else el.querySelector(".scLate").hidden = false;
     // A live match is read every 15 seconds, one about to start every minute. A finished one is left alone.
     const wait = !data ? 0 : data.state === "in" ? 15000 : data.state === "pre" && Date.parse(data.start) - Date.now() < 6e5 ? 60000 : 0;
     if (wait) timer = setTimeout(() => document.hidden ? (timer = setTimeout(refresh, wait)) : refresh(), wait);
