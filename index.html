@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-U8VKz4ekCFdQ9DzIvp9HA5T7WO5Ji9u0t0Cvsv7Wlwo='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-wDvV2JPpp7o7US8v1DVWWmVEDLpUPGpUxJ1PFe0w/L8='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
   <meta name="theme-color" content="#1b3036">
@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="tennis-page.css?v=5c3ec1c3">
   <link rel="stylesheet" href="alerts.css?v=a415eb84">
   <link rel="stylesheet" href="news-page.css?v=cccafd33">
+  <link rel="stylesheet" href="tape.css?v=fa7de573">
 <link rel="preload" href="news/model.js" as="script" fetchpriority="low">
 <link rel="preload" href="news/providers/espn.js" as="script" fetchpriority="low">
 <link rel="preload" href="news-page.js" as="script" fetchpriority="low">
@@ -39,6 +40,7 @@
         <button type="button" data-go="lines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M6 20v-6M11 20V9M16 20v-8M20.500 20V4"/></svg>Board</button>
         <button type="button" data-go="sim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3-6.200M20 4v4h-4M10 9l5 3-5 3z"/></svg>Simulator</button>
         <button type="button" data-go="record"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 5-6"/></svg>Record</button>
+        <button type="button" data-go="desk" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/></svg>Bet desk</button>
       </nav>
       <div class="tools">
         <button type="button" id="alertsButton" aria-label="Big play alerts" aria-expanded="false" aria-controls="alertsPanel" data-count=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 1H4zM10 21h4"/></svg></button>
@@ -67,11 +69,12 @@
     </div>
   </div>
   <!-- The parts of Research. Filled from RESEARCH_PARTS. -->
+  <div id="playersBar" class="subbar" hidden><div class="seg" role="group" aria-label="Players"><button type="button" data-players="search">Search</button><button type="button" data-players="lab">Player Lab</button></div></div>
   <div id="researchBar" class="subbar" hidden><div class="seg" role="group" aria-label="Research tools"></div></div>
 
 <p id="openingNote" role="status">Opening the game…</p>
 <span id="main" tabindex="-1"></span>
-<main id="researchView" class="hidden"></main><main id="firsttdView" class="hidden"></main><main id="simView" class="hidden"></main><main id="tennisView" class="hidden"></main><main id="betsView" class="hidden"></main><main id="matchView" class="hidden"></main><main id="previewView" class="hidden"></main><main id="teamView" class="hidden"></main>
+<main id="researchView" class="hidden"></main><main id="firsttdView" class="hidden"></main><main id="simView" class="hidden"></main><main id="tennisView" class="hidden"></main><main id="betsView" class="hidden"></main><main id="labView" class="hidden toolView"></main><main id="deskView" class="hidden toolView"></main><main id="matchView" class="hidden"></main><main id="previewView" class="hidden"></main><main id="teamView" class="hidden"></main>
 
   <main id="searchView" class="hidden">
     <h1>Players</h1>
@@ -160,6 +163,7 @@
   <!-- GAME PAGE -->
   <main id="explorerView" class="hidden">
     <div id="phoneGame"><div id="phoneScore"></div><div id="phoneSections" role="tablist" aria-label="Game sections"><button type="button" role="tab" data-tab="plays">Plays</button><button type="button" role="tab" data-tab="box">Box score</button><button type="button" role="tab" data-tab="props">Props</button><button type="button" role="tab" data-tab="info">Info</button></div></div>
+    <section id="tapeBox" aria-label="The Tape" hidden></section>
     <section id="gameSummary" class="panel">
       <label for="gameSelect">Selected game</label>
       <select id="gameSelect"></select>
@@ -265,6 +269,9 @@
 const EMBEDDED_DATA = Object.assign({},...(window.PBP_DATA||[]));
 // work.html is the same page with this flag: scores, play-by-play, teams and players. No simulator, lines or picks.
 const WORK=document.body.hasAttribute("data-work");
+// The Tape look, the main site's look. ?look=off goes back to the earlier look on this device and ?look=tape returns. The work page never gets it.
+const TAPE=(()=>{if(WORK)return false;try{const q=new URLSearchParams(location.search).get("look");if(q==="off")localStorage.setItem("pbp-look","off");else if(q==="tape")localStorage.removeItem("pbp-look");return localStorage.getItem("pbp-look")!=="off";}catch{return true;}})();
+document.documentElement.classList.toggle("tape",TAPE);
 // Finished box scores and per-quarter splits, one file per month, loaded after the page.
 const historyMonths=["2026-09", "2026-10", "2026-11", "2026-12"];
 let historyReady=null,historyLoaded=false;
@@ -1891,7 +1898,7 @@ let activeTeam=null;
 const teamCache=new Map();
 const teamTheme=document.getElementById("themeSwitch");
 function applyTheme(dark){
- document.documentElement.classList.toggle("afterDark",dark);
+ document.documentElement.classList.toggle("afterDark",dark||TAPE);
  teamTheme.setAttribute("aria-checked",String(dark));
 }
 try{applyTheme(localStorage.getItem("pbp-appearance")==="dark");}catch{applyTheme(false);}
@@ -4324,8 +4331,20 @@ function drawLiveProps(game){
  window.LiveProps?.update(document.getElementById("liveProps"),{id:game.id,league:lg,live:isLiveGame(game),box:gameExtras.get(lg+game.id)?.box,get:names=>liveLines(lg,game,names),
   time:t=>{const c=formatWallClock(new Date(t).toISOString());return c.short+" "+c.tz;}});
 }
+// The Tape look's game timeline (tape.js). A finished game leads with it. A live game leads with the field and the tape sits under it.
+function drawTape(game,enriched,extra){
+ const box=document.getElementById("tapeBox");
+ if(!TAPE||!window.Tape){box.hidden=true;return;}
+ const live=isLiveGame(game),spot=document.getElementById("livePlay");
+ if(live){if(box.previousElementSibling!==spot)spot.after(box);}
+ else if(box.parentElement.id!=="explorerView")document.getElementById("phoneGame").after(box);
+ box.classList.toggle("tapeLive",live);
+ window.Tape.draw({box,game,plays:enriched,win:extra?.win,league:state.league,live,focus:id=>focusPlay(id)});
+}
+document.getElementById("tableBody").addEventListener("click",e=>{const row=TAPE&&e.target.closest(".pTime")?.closest(".logPlay");if(row)document.getElementById("tapeBox")._pick?.(row.id.replace("play-row-",""));});
 function renderGameExtras(game,enriched){
  const chart=document.getElementById("winChart"),clips=document.getElementById("gameClips"),extra=gameExtras.get(state.league+game.id);
+ drawTape(game,enriched,extra);
  if(!extra)ensureExtras(state.league,String(game.id));
  const videos=extra?.videos||[];
  clips.hidden=!videos.length;
@@ -5077,6 +5096,7 @@ phoneTabs.onclick=e=>{
  else if(go==="lines")withPages(()=>openSim(false,"#sim/plays"));
  else if(go==="sim")withPages(()=>openSim(false,"#sim"));
  else if(go==="record")withPages(()=>openSim(false,"#sim/record"));
+ else if(go==="desk")openTool("desk");
 };
 document.getElementById("gamesToday").onclick=()=>{if(state.view!=="home")document.getElementById("btnGoHome").click();};
 // The section that was open when the page was refreshed.
@@ -5135,10 +5155,10 @@ function renderPhone(){
 }
 // ---------- SECTIONS ----------
 // Four sections hold every page. The bar at the bottom of a phone and the one in the header are the same element.
-const SECTIONS={home:"games",scoreboard:"games",explorer:"games",preview:"games",player:"players",team:"games",tennis:"games",match:"games",sim:"lines",research:"lines",firsttd:"lines",search:"players",bets:"lines"};
+const SECTIONS={home:"games",scoreboard:"games",explorer:"games",preview:"games",player:"players",team:"games",tennis:"games",match:"games",sim:"lines",research:"lines",firsttd:"lines",search:"players",bets:"lines",lab:"players",desk:"desk"};
 // The simulator's pages sit in three sections: its games and What if under Simulator, its saved results in Record, its lists in Lines.
 const sectionNow=()=>{const top=state.view==="sim"&&typeof SimPage!=="undefined"&&SimPage.top();return top==="games"&&SimPage.inGame()?"games":top==="games"||top==="whatif"?"sim":top==="record"?"record":SECTIONS[state.view];};
-const VIEWS={home:"homeView",scoreboard:"scoreboardView",explorer:"explorerView",preview:"previewView",player:"playerView",team:"teamView",tennis:"tennisView",match:"matchView",sim:"simView",research:"researchView",firsttd:"firsttdView",search:"searchView",bets:"betsView"};
+const VIEWS={home:"homeView",scoreboard:"scoreboardView",explorer:"explorerView",preview:"previewView",player:"playerView",team:"teamView",tennis:"tennisView",match:"matchView",sim:"simView",research:"researchView",firsttd:"firsttdView",search:"searchView",bets:"betsView",lab:"labView",desk:"deskView"};
 const DETAIL=["explorer","preview","player","team","match"];
 const researchRoot=document.getElementById("researchView"),firsttdRoot=document.getElementById("firsttdView");
 // The parts of Research. A new part needs one entry here, its own <main> in VIEWS and SECTIONS, and an open function. on() hides or shows it everywhere.
@@ -5187,6 +5207,7 @@ function drawShell(){
  if(board){kept("pbp-league",lg);if(drawShell.at!==lg){drawShell.at=lg;centerPill(leagueButton(lg));}}else drawShell.at="";
  if(section==="lines"&&RESEARCH_PARTS.some(p=>p.view===state.view&&p.on()))kept("pbp-research",state.view);
  document.getElementById("btnBackScores").classList.toggle("hidden",!DETAIL.includes(state.view)&&!(state.view==="sim"&&SimPage.inGame()));
+ {const bar=document.getElementById("playersBar"),on=TAPE&&(state.view==="search"||state.view==="lab");bar.hidden=!on;for(const b of bar.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.players===state.view));}
  drawResearchBar();
  const show=state.view==="scoreboard"&&state.league==="soccer"?"soccerView":VIEWS[state.view];
  for(const id of [...Object.values(VIEWS),"soccerView"])document.getElementById(id).classList.toggle("hidden",id!==show);
@@ -5194,10 +5215,21 @@ function drawShell(){
  document.getElementById("tzBtnFixed").setAttribute("aria-pressed",String(state.tzMode==="fixed_est"));
 }
 // The larger page scripts load after the first screen is up. Anything that needs one waits here.
-const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","script-core.js","script-page.js","live-sim.js","picks-card.js","soccer-page.js"],"tennis-page.js"];
+const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","script-core.js","script-page.js","live-sim.js","picks-card.js","soccer-page.js"],"tennis-page.js",...TAPE?["tape.js"]:[]];
 let pagesLoaded=false;
 const pagesReady=Promise.all(PAGE_SCRIPTS.map(src=>new Promise(done=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=s.onerror=done;setTimeout(()=>document.head.append(s),0);}))).then(()=>{pagesLoaded=true;if(state.view==="explorer"||state.view==="preview")render();});
 function withPages(f){if(pagesLoaded){f();return;}pagesReady.then(f);}
+// Player Lab and Bet desk, part of the Tape look only. Each is its own small page (lab/, desk/) shown inside this one, and loads the first time it is opened.
+const TOOLS={lab:["lab/index.html","Player Lab"],desk:["desk/index.html","Bet desk"]};
+function openTool(name,restore=false){
+  if(!TAPE||!TOOLS[name]){document.getElementById("btnGoHome").click();return;}
+  state.view=name;const root=document.getElementById(VIEWS[name]);
+  if(restore)replaceAppHistory();else pushAppHistory();
+  render();window.scrollTo(0,0);
+  if(!root.firstChild)root.append(Object.assign(document.createElement("iframe"),{src:TOOLS[name][0],title:TOOLS[name][1]}));
+}
+phoneTabs.querySelector('[data-go="desk"]').hidden=!TAPE;
+document.getElementById("playersBar").onclick=e=>{const v=e.target.closest("[data-players]")?.dataset.players;if(v==="lab")openTool("lab");else if(v)openSearch();};
 // The bet log, a preview: nothing links to it yet, and its script and styles load the first time #bets is opened. To take it out, remove what says bets.
 let betLog=null,betFiles=null;
 function openBets(restore=false){
@@ -5218,7 +5250,7 @@ function render() {
   if(pfActive&&state.view!=="player")pfStop();
   if(typeof drawSimHost==="function")drawSimHost();
   if(typeof drawTennisHost==="function")drawTennisHost();
-  if(state.view==="sim"||state.view==="tennis"||state.view==="search"||state.view==="bets")return;
+  if(state.view==="sim"||state.view==="tennis"||state.view==="search"||state.view==="bets"||TOOLS[state.view])return;
   if(state.view==="research"){drawResearch();return;}
   if(state.view==="firsttd"){drawFirstTd();return;}
   if(state.view==="preview"){drawPreview();return;}
@@ -5388,6 +5420,7 @@ function buildHistoryHash() {
   if (state.view === "home") return `#home`;
   if (state.view === "search") return "#search";
   if (state.view === "bets") return "#bets";
+  if (TOOLS[state.view]) return "#" + state.view;
   if (state.view === "explorer" && state.gameId) {
     return `#${state.league}-game-${encodeURIComponent(state.gameId)}`;
   }
@@ -5455,6 +5488,7 @@ window.addEventListener("popstate", (e) => {
   try {
     if(st?.view==="search"||location.hash==="#search"){openSearch(true);return;}
     if(!WORK&&(st?.view==="bets"||location.hash==="#bets")){openBets(true);return;}
+    if(TOOLS[st?.view]||TOOLS[location.hash.slice(1)]){openTool(st?.view&&TOOLS[st.view]?st.view:location.hash.slice(1),true);return;}
     if(st?.view==="research"){withPages(()=>openResearch(true,st.prop));return;}
     if(st?.view==="firsttd"){withPages(()=>openFirstTd(true,st.firsttd));return;}
     if(st?.view==="sim"){withPages(()=>openSim(true,st.sim));return;}
@@ -6892,6 +6926,7 @@ function openLink(hash) {
   const fromLink=playPersonQuery(hash);if(fromLink){pfStart(fromLink,true);replaceAppHistory();return;}
   if(hash==="#search"){openSearch(true);return;}
   if(!WORK&&hash==="#bets"){openBets(true);return;}
+  if(hash==="#lab"||hash==="#desk"){openTool(hash.slice(1),true);return;}
   const link=hash,page=WORK&&!/^#tennis/.test(link)?null:/^#sim(?:\/|$)/.test(link)?["sim",()=>openSim(true,link)]:/^#tennis(?:\/|$)/.test(link)?["tennis",()=>openTennis(true,link)]:/^#(?:research|props)/.test(link)?["research",()=>openResearch(true,readPropsHash(link))]:/^#firsttd(?:\/|$)/.test(link)?["firsttd",()=>openFirstTd(true,readFirstTdHash(link))]:null;
   // Mark the section right away; the page itself follows when its script is in.
   if(page){for(const b of phoneTabs.children)if(b.dataset.go===SECTIONS[page[0]])b.setAttribute("aria-current","page");document.body.dataset.section=SECTIONS[page[0]];withPages(page[1]);return;}

@@ -1,0 +1,15 @@
+/* Calculators */
+@media (min-width:821px){.cols.calc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.calc-wide{grid-column:1/-1}.calc-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.calc-split{display:grid;gap:var(--s4);align-items:start}
+.calc-stack{display:flex;flex-direction:column;gap:var(--s3);min-width:0}
+.calc-fill{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3);background:var(--surface-2);border-radius:var(--radius)}
+.calc-err{color:var(--down);font-weight:650}
+.calc-err:empty{display:none}
+.calc-legs{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:var(--s2) var(--s3)}
+.calc-leg{display:flex;align-items:flex-end;gap:2px;min-width:0}
+.calc-leg .field{flex:1 1 auto}
+.calc-leg .x{flex:none;margin-bottom:4px}
+.calc-custom input[type=range]{padding:0;border:0;background:transparent;accent-color:var(--accent)}
+.calc-grid .t.plain td:first-child{position:static}
+.calc-grid .btn.sm,.calc-grid .x{min-height:36px}
+.calc-grid .t th:first-child,.calc-grid .t td:first-child{min-width:96px}

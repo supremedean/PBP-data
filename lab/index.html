@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../tool-look.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Player Lab preview</title>
+<meta name="claude:search" content="Player Lab is a preview of player research tools for NBA, NFL and NHL games. Pick a player, a line and a side to get one answer card with the Model's chance, the book's price, past results, who is out and the case against, or see how often it was beaten, game by game, with splits, teammates in and out, what each defense gives up, side by side comparisons and a slate table of every posted line. It reads saved box scores and DraftKings lines and shows counts of past results, not picks.">
+<link rel="stylesheet" href="lab.css">
+<link rel="stylesheet" href="../tape.css">
+<link rel="stylesheet" href="../tool-look.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><h1>Player Lab</h1><span class="tag">Preview</span></div>
+  <div class="seg" id="lgSeg" role="group" aria-label="League"></div>
+  <div class="search" id="mainSearch"><input type="search" id="q-main" data-search="main" placeholder="Search any player" autocomplete="off" aria-label="Search any player"><div class="results" id="res-main"></div></div>
+  <button type="button" id="darkBtn" class="iconBtn" data-act="dark" aria-label="Switch between light and dark">◐</button>
+</header>
+<nav class="tabs" id="tabs" aria-label="Tools"></nav>
+<main id="view"><p class="empty">Loading saved games…</p></main>
+<footer id="foot"></footer>
+<script src="lab-data.js"></script>
+<script src="lab-ui.js"></script>
+<script src="lab-views.js"></script>
+<script src="lab-answer.js"></script>
+<script src="lab-main.js"></script>
+</body>
+</html>

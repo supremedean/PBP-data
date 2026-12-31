@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../tool-look.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bet desk preview</title>
+<meta name="claude:search" content="A preview of betting decision tools for NFL and NBA games. Build a bet slip and see its fair price, look up the chance and fair price of any alternate line, scan nine sportsbooks for the best price, low hold and middles, and work out stake size and bankroll swings. Dark header with tool tabs and tables of American odds.">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tools.css">
+<link rel="stylesheet" href="scan.css">
+<link rel="stylesheet" href="calc.css">
+<link rel="stylesheet" href="bank.css">
+<link rel="stylesheet" href="lines.css">
+<link rel="stylesheet" href="../tape.css">
+<link rel="stylesheet" href="../tool-look.css">
+</head>
+<body>
+<div class="top"><div class="in">
+  <div class="eyebrow">Preview · not on the site</div>
+  <h1>Bet desk</h1>
+  <p id="fresh">Loading games and prices…</p>
+</div></div>
+<div class="sticky"><div class="in" style="max-width:1080px;margin:0 auto"><nav class="nav" id="nav" aria-label="Tools"></nav></div></div>
+<main class="wrap" id="main"></main>
+<footer class="foot"><p>Model chances come from the simulator's 10,000 games of each matchup. They have not been shown to beat the books, so a positive number here is a reason to look closer and never a pick. Market chances are the middle of nine books with their cut removed. Nothing you enter leaves this page.</p></footer>
+<div id="toast" role="status" hidden></div>
+<script src="core.js"></script>
+<script src="app.js"></script>
+<script src="parse.js"></script>
+<script src="slip.js"></script>
+<script src="lines.js"></script>
+<script src="scan.js"></script>
+<script src="calc.js"></script>
+<script src="bank.js"></script>
+<script>window.claude?.hot?.ready ? window.claude.hot.ready(d => BDApp.start(d)) : BDApp.start(window.claude?.hot?.data ?? {});</script>
+</body>
+</html>
