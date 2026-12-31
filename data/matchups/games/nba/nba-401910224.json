@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910224","kickoff":"2026-12-31T02:00:00Z","as_of":"2026-12-31T01:04:10Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910224","kickoff":"2026-12-31T02:00:00Z","as_of":"2026-12-31T01:25:04Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4066336","Lauri Markkanen","home","F","PTS",4,-0.0752,19.58,18.11,"High",1],
 ["4277961","Jaren Jackson Jr.","home","F","PTS",4,-0.0752,13.85,12.81,"High",1],
 ["4432174","Cam Thomas","home","G","PTS",4,-0.0752,12.65,11.7,"High",1],
