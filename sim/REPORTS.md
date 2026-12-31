@@ -1752,3 +1752,14 @@ Squared error of the spread against real margins:
 - The same method for totals failed (190.7 to 194.1), so totals did not change.
 - Week 17 of 2026, whose lines were not used: average distance from the books' spread 2.4 points with the ratings alone, 1.8 now.
 - In Build a Line a backup quarterback who starts now costs what this spread says he does (`backups` in whatif-players.json).
+
+The full simulator with no line, old aim against new, same seeds, 2025 and 2026 (511 games). The sizes were learned with these seasons' closing lines, so this checks the rest of the simulator, not the spread itself:
+
+| | Old | New | Closing line |
+|---|---|---|---|
+| Margin, squared error | 157.1 | 152.8 (z -2.0) | 146.3 |
+| Margin, average miss | 9.84 | 9.68 | 9.51 |
+| Average distance from the closing spread | 2.06 | 1.81 | |
+| Total, squared error | 183.9 | 183.8 (z -0.1) | 174.0 |
+
+Player stats (CRPS, lower is better) moved by half a percent or less, and none got worse by more than chance: passing touchdowns -0.55%, passing yards -0.39%, completions -0.33%, carries -0.18%, rushing yards -0.14%, receptions -0.03%, receiving yards +0.06% (z 1.0).

@@ -30,7 +30,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ROUNDS = 12          # opponents each team is simulated against at home, and as many away
 SIMS = 600
 HOLD = .25           # pulls the injury numbers a little toward zero, in games
-BACKUP_ROUNDS = 3    # the same for games started by a backup quarterback
+PLACES = (1, 2, 1, None)   # which backup quarterback each round tries too
+ROUNDS_ON = 2        # corrections from there to our own spread
 SHARED = {}
 
 
@@ -115,8 +116,13 @@ def simulate(shifts, cast, sims, seed):
     return game.score.reshape(2, len(shifts), sims)
 
 
-def aim(pairs, sims, seed):
-    """Shifts of each pair that bring today's players to our own spread, the quality that took, and the players."""
+def play(task):
+    """Each pair with today's players: ([(home, away, points, points, wins, quality, quality)], [(team, place, quality)]). A tie is half a win.
+
+    The second list is only made with `place`: what an offense needs on top when the quarterback that many spots behind the starter plays, so that the
+    score falls as far as our own spread says he costs.
+    """
+    pairs, sims, seed, place = task
     m, gone, power = SHARED["models"], SHARED["gone"], SHARED["power"]
     own, added = anchor(m.league, [matchup(m.effects, *p, False) for p in pairs], [rated(m, *p) for p in pairs], max(sims, SIMS), seed)
     shifts = []
@@ -126,32 +132,21 @@ def aim(pairs, sims, seed):
             for k, v in gone[rival][1].items():
                 out[side][k] = out[side].get(k, 0) + v
         shifts.append({k: s.get(k, np.zeros(2)) + np.array([o.get(k, 0) for o in out]) for k in {*s, *out[0], *out[1]}})
-    cast = Cast(SHARED["usage"], *SHARED["effects"], [(f"{h}-{a}", h, a) for h, a in pairs], sims, seed)
+    lineup = [(f"{h}-{a}", h, a) for h, a in pairs]
+    cast = Cast(SHARED["usage"], *SHARED["effects"], lineup, sims, seed)
     # The total stays what the engine gives with these players. The margin is our own spread.
     total, margin = simulate(shifts, cast, sims, seed).sum(0).mean(1), np.array([m.handicap.params["home"] + power[h][0] - power[a][0] for h, a in pairs])
-    shifts, more = anchor(m.league, shifts, np.stack([total + margin, total - margin], 1) / 2, sims, seed, cast=cast)
-    return shifts, added + more, cast
-
-
-def play(task):
-    """Simulated points and home wins (a tie counts half) of each pair, with today's players: [(home, away, points, points, wins, quality, quality)]."""
-    pairs, sims, seed = task
-    shifts, added, cast = aim(pairs, sims, seed)
+    shifts, more = anchor(m.league, shifts, np.stack([total + margin, total - margin], 1) / 2, sims, seed, ROUNDS_ON, cast)
     score = simulate(shifts, cast, sims, seed)
     wins = ((score[0] > score[1]) + .5 * (score[0] == score[1])).mean(1)
-    return [(h, a, *score[:, j].mean(1), wins[j], *added[j]) for j, (h, a) in enumerate(pairs)]
-
-
-def backups(task):
-    """[(team, place, quality)]: what a team's offense needs on top when a backup starts, so that the score falls as far as our own spread says he costs."""
-    pairs, sims, seed, place = task
-    m, power = SHARED["models"], SHARED["power"]
-    shifts, _, cast = aim(pairs, sims, seed)
-    first, other = simulate(shifts, cast, sims, seed).mean(2), Cast(Instead(SHARED["usage"], place), *SHARED["effects"], [(f"{h}-{a}", h, a) for h, a in pairs], sims, seed)
+    rows = [(h, a, *score[:, j].mean(1), wins[j], *(added + more)[j]) for j, (h, a) in enumerate(pairs)]
+    if place is None:
+        return rows, []
     there = lambda t: len(power[t][1]) > place
     less = np.array([[power[t][1][place] - power[t][0] if there(t) else 0 for t in p] for p in pairs])
-    _, more = anchor(m.league, shifts, np.maximum(first.T + less, 1), sims, seed, cast=other)
-    return [(t, place, float(more[j][i])) for j, p in enumerate(pairs) for i, t in enumerate(p) if there(t)]
+    other = Cast(Instead(SHARED["usage"], place), *SHARED["effects"], lineup, sims, seed)
+    _, extra = anchor(m.league, shifts, np.maximum(score.mean(2).T + less, 1), sims, seed, ROUNDS_ON, other)
+    return rows, [(t, place, float(extra[j][i])) for j, p in enumerate(pairs) for i, t in enumerate(p) if there(t)]
 
 
 def roles(task):
@@ -207,11 +202,11 @@ def build(at, rounds=ROUNDS, sims=SIMS, workers=None, engine=None):
     os.environ.update(POLARS_MAX_THREADS="1", OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1")
     prepare(at)      # polars can't be used in a forked process, so each worker prepares for itself too
     teams = SHARED["teams"]
-    tasks = [(sample(1 + k * 31 // rounds, teams), sims, k) for k in range(rounds)]
+    tasks = [(sample(1 + k * 31 // rounds, teams), sims, k, PLACES[k % len(PLACES)] if engine else None) for k in range(rounds)]
     with get_context("spawn").Pool(workers or os.cpu_count(), prepare, (at,)) as pool:
-        rows = [r for part in pool.imap(play, tasks) for r in part]
+        done = list(pool.imap(play, tasks))
         runs = pool.map(roles, players.asks(players.squads(SHARED)), chunksize=1) if engine else None
-        spare = [r for part in pool.imap(backups, [(sample(3 + 7 * k, teams), sims, 100 + k, place) for place in (1, 2) for k in range(BACKUP_ROUNDS)]) for r in part] if engine else None
+    rows, spare = ([r for part in done for r in part[i]] for i in (0, 1))
     return table(rows, at), rows, players.file(SHARED, rows, runs, engine, iso(at), spare) if engine else None
 
 

@@ -112,7 +112,7 @@ def quality(rows, teams):
 
 
 def file(shared, rows, runs, engine, as_of, spare=()):
-    """rows: from sim/whatif.py's `play`. runs: from `run`. spare: from sim/whatif.py's `backups`."""
+    """rows: from sim/whatif.py's `play`, its first list. runs: from `run`. spare: its second list."""
     teams, effects, gone = shared["teams"], shared["models"].effects, shared["gone"]
     base, home, qo, qd, miss = quality(rows, teams)
     r4 = lambda v: round(float(v), 4)
