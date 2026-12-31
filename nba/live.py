@@ -362,7 +362,10 @@ def main():
 
     if a.all:
         jobs = [Job(g, "by hand") for g in state(now())[0] if g["spread"] is not None]
-        sys.exit(0 if not jobs or len(work(jobs)) == len(jobs) else 1)
+        ok = not jobs or len(work(jobs)) == len(jobs)
+        if a.publish:
+            picks.stop_if_lost()
+        sys.exit(0 if ok else 1)
     failed = {}
     again = loop(a.minutes, work, state, feed.lineups_out, **(dict(version=code_version, idle=start_watch, news=lambda at: lineups.with_reruns("nba", changes.safe("nba", read_index(DATA)["games"], DATA, at), at)) if a.publish else {}), failed=failed)
     if os.environ.get("GITHUB_OUTPUT"):
@@ -371,6 +374,8 @@ def main():
     if lost := sorted(f"{game} ({kind})" for (game, kind), n in failed.items() if n >= 2):
         print(f"::error::not simulated after 2 tries (ESPN game id and kind of run): {', '.join(lost)}")
         sys.exit(1)
+    if a.publish:
+        picks.stop_if_lost()
 
 
 if __name__ == "__main__":

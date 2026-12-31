@@ -194,9 +194,57 @@ def test_rebuilt_games_are_marked_and_have_no_ranks(tmp_path):
     assert save.rebuild("nfl", KICK + hours(6), tmp_path / "picks", site) == 0
 
 
-def test_a_failure_does_not_stop_publishing(tmp_path, capsys):
+@pytest.fixture
+def lost(monkeypatch):
+    monkeypatch.setattr(save, "FAILED", {})
+    return save.FAILED
+
+
+def test_a_failure_does_not_stop_publishing(tmp_path, capsys, lost):
     (tmp_path / "index.json").write_text("broken")
     assert save.publish("nfl", [], None, tmp_path, tmp_path) == 0 and "::error" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as end:
+        save.stop_if_lost()
+    assert end.value.code == 1
+
+
+def test_one_bad_game_stops_neither_the_others_nor_the_list(run, tmp_path, monkeypatch, lost):
+    go, home = run
+    a, b = game("A", players=[player("1", .8)]), game("B", players=[player("2", .7)])
+    go(KICK - hours(5), a, b)
+    before = (home / "nfl/2026-wk16/A.json").read_text()
+    b2 = game("B", players=[player("2", .9), player("3", .6)])
+    publish(tmp_path / "site", a, b2)
+    (tmp_path / "site/wk/A.json").write_text("broken")
+    monkeypatch.setattr(save, "now", lambda: KICK - hours(4))
+    put = lambda *names: save.publish("nfl", [{"game": n} for n in names], None, home, tmp_path / "site")
+    assert put("A", "B") == 1 and list(lost) == [("nfl", "A")]
+    assert (home / "nfl/2026-wk16/A.json").read_text() == before and "prop|3|RECY" in saved(home, "B")
+    assert [(x["rank"], x["game"], x["player"]) for x in day(home)] == [(1, "B", "2"), (2, "A", "1"), (3, "B", "3")]          # A keeps a place
+    with pytest.raises(SystemExit):
+        save.stop_if_lost()
+    publish(tmp_path / "site", a, b2)
+    put("B")
+    assert lost          # A could be read again, but its new picks are still not saved
+    assert put("A") == 1 and not lost
+    save.stop_if_lost()
+
+
+def test_by_hand_it_fails_after_saving_the_rest(run, tmp_path):
+    go, home = run
+    publish(tmp_path / "site", game("A"), game("B"))
+    (tmp_path / "site/wk/A.json").unlink()
+    with pytest.raises(save.NotSaved, match="A: "):
+        save.save("nfl", KICK - hours(5), None, home, tmp_path / "site")
+    assert saved(home, "B") and {x["game"] for x in day(home)} == {"B"}
+
+
+def test_a_broken_list_does_not_stop_the_next_day(run, lost):
+    go, home = run
+    (home / "nfl/days").mkdir(parents=True)
+    (home / "nfl/days/2026-12-27.json").write_text("broken")
+    go(KICK - hours(5), game("A"), game("B", kickoff=KICK + hours(24)), failed=lost)
+    assert list(lost) == [("nfl", "2026-12-27")] and day(home, "2026-12-28") and saved(home, "A")
 
 
 def test_reads_espns_odds():

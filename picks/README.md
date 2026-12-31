@@ -15,6 +15,7 @@ Every prediction with a bet behind it, saved before the game starts and graded a
 ## Rules
 
 - **Locked at kickoff.** Each run before the game rewrites its file, so the last run before kickoff is the official pick. After kickoff nothing writes to it.
+- **One bad game stops nothing else.** The other games and the daily lists are still saved, and the simulator still publishes. A list keeps the places of a game it could not read. The run ends in red if a game or list is still not saved by then, and the run watcher reports it.
 - **First published.** `first` keeps the first line, our chance and the prices from the first time each bet was published. It is never replaced.
 - **The day's ten.** One prop per player, by how far the simulator on its own is from the book. A pick stays, with its rank, once its game starts. Later runs only fill the other places, so a day never has more than ten.
 - **Props the book reprices are left off.** On catches, passing touchdowns and interceptions the book often changes the price instead of the line, so without prices they can look like edges when they aren't. They are still saved and graded, but get no place on a list, even when they have a price, until `RANK_WITH_PRICES` in `sim/priced.py` is switched on. In force from the first run after 2026-12-26 04:00 UTC; picks locked before that keep their places.
