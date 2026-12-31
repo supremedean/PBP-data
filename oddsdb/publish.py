@@ -38,7 +38,8 @@ from .match import ALIASES, NEAR, ROOT, TEAMS, first_last, short
 
 FOLDERS = {"nfl": "sim", "nba": "sim-nba"}
 YES = ("TD", "FIRST_TD", "FIRST_BASKET", "DOUBLE_DOUBLE")          # shown without the page having a line for them
-SPARE = 60                   # requests left at which this stops for the day. The Mac's collector shares the key, keeps 50 back and slows down by itself
+SPARE = 60                   # below TIGHT it reads every half hour, so requests under this are few
+STOP = 20                    # left at which it stops for the day. The Mac's collector shares the key, stops asking at 50 and slows down by itself
 DAY, DAY_FULL, QUIET_OK = 86400, 1000, 150  # PropLine's requests a day, and so few left that the collector may rightly be waiting
 TIGHT = 200                  # with this few left it reads every half hour, even close to a game
 EVEN = 800                   # the 5-minute pace needs more than SPARE plus this much of the UTC day still to come, so busy days leave the collector its share
@@ -179,7 +180,7 @@ def read(root, out, source, now, asked=None):
         games = coming(root, league, now)
         if league == "nfl":
             games += further(root, now, games)
-        if not games or left is not None and left <= SPARE:
+        if not games or left is not None and left <= STOP:
             continue
         markets = [m for m, (key, period, alternate) in registry.SOURCES[source.name][league].items() if period == "game" and not alternate and (key in GAME or registry.subject_kind(key) == "player")]
         if asked is not None:
@@ -280,7 +281,7 @@ def usage(out):
 def spent(out, now):
     """Whether the last run stopped today because few requests were left."""
     last = usage(out)
-    return bool(last) and utc(last["at"]).date() == datetime.fromtimestamp(now, timezone.utc).date() and last["left"] <= SPARE
+    return bool(last) and utc(last["at"]).date() == datetime.fromtimestamp(now, timezone.utc).date() and last["left"] <= STOP
 
 
 def pause(root, now):
@@ -325,13 +326,18 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
         wait = pause(a.root, clock())
         if wait and left is not None and left <= TIGHT:
             wait = max(wait, SELDOM)
+            wait = min(wait, DAY - int(clock()) % DAY + 60)          # the count starts again at 00:00 UTC
         elif wait == OFTEN and left is not None and left <= SPARE + EVEN * (1 - clock() % DAY / DAY):
             wait = STEADY
         good, since = good or not fault, (clock() if since is None else since) if fault else None
         if since is not None and clock() - since >= PATIENCE:
             print(f"no good read for {PATIENCE // 60} minutes. {fault}")
             return 1
-        if left is not None and left <= SPARE:
+        if left is not None and left <= STOP:
+            reset = DAY - int(clock()) % DAY + 60
+            if wait and clock() + reset <= until:
+                sleep(reset)
+                continue
             print("the rest of today's requests are for the collector")
             return 0
         if wait is None or clock() + wait > until:

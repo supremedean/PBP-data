@@ -38,7 +38,7 @@ LABEL = "run-alert"
 # The two free price services. Warn with room to spare: PropLine's day resets at 00:00 UTC, The Odds API's month on the 1st.
 PROPLINE_DAY, PROPLINE_LOW, PROPLINE_LATE = 1000, 150, timedelta(hours=2)   # running low this close to the reset is no worry
 MAC_QUIET, MAC_FRESH = timedelta(hours=2), timedelta(hours=2)
-MAC_LEFT = 100   # the collector stops at 50 and the updater at 60, so above this a quiet collector isn't just holding back
+MAC_LEFT = 100   # the collector stops at 50 and the updater at 20, so above this a quiet collector isn't just holding back
 CREDITS_MONTH, CREDITS_LOW = 500, 150                                       # 50 of these are never spent
 REPO_LARGE = 700 * 1024            # KB. GitHub recommends a Pages repository stay under 1 GB, and every data commit adds to it
 QUEUED_LONG = timedelta(minutes=15)   # the free plan runs 20 jobs at once; a longer wait for a machine means they are full or GitHub is behind
