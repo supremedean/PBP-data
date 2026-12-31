@@ -424,6 +424,8 @@
 .workOnly{display:none}
 [data-work] .workOnly:not([hidden]){display:flex;max-width:420px;margin-bottom:10px}
 .pStats,#tableHead .workCol{display:none}
+/* Zoomed out or on a very wide screen, the play-by-play takes the extra room and the side column keeps its width. Delete this rule to undo. */
+@media(min-width:1500px){body:not([data-work]) #explorerView:not(.hidden){max-width:1900px;grid-template-columns:minmax(0,1fr) 460px}body:not([data-work]) #explorerView .lcDraw{width:100%;max-width:900px;margin-inline:auto}}
 /* Wide desktop: the game's summary and box score sit on top, and the plays use the whole width below them. */
 @media(min-width:1180px){
  [data-work] #explorerView:not(.hidden){display:flex;flex-direction:column;align-items:stretch;max-width:1680px}
