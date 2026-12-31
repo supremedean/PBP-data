@@ -192,9 +192,11 @@ def build(x, p, facts, outs, lines, at, sims, seed, trust, props_at, versions=No
         if on.mean() < .02 or box[on, B["SEC"]].mean() / 60 < LEAST_MINUTES and not found:
             continue
         f, name = feats[pid], str(pid)
+        # Before a report some men on no list miss sims (nba/early.py). What we show stays the chance his status gives: nothing is known against him.
+        plays = min(1., on.mean() * f.get("sure", 1.) / f["chance"]) if f.get("sure") else on.mean()
         shift = [b[2][pid]["MIN"] for b in before[:2]] if all(pid in b[2] for b in before[:2]) else None
         minutes[name] = r(box[on, B["SEC"]].mean() / 60, 2)
-        entry = {"id": name, "name": row["name"], "team": ("home", "away")[j], "pos": "GFC"[f["group"]], "status": facts[pid].get("status"), "p_play": r(on.mean()),
+        entry = {"id": name, "name": row["name"], "team": ("home", "away")[j], "pos": "GFC"[f["group"]], "status": facts[pid].get("status"), "p_play": r(plays),
                  "minutes": {"projected": r(box[on, B["SEC"]].mean() / 60, 1), "recent": r(f["slow"], 1)}, "season": season(f), "reasons": reasons(f, None if shift is None else shift[1] - shift[0], usual[sides[j][0]]), "stats": {}}
         for s in PLAYER:
             v, (line, book, alts), raw = values(box, s), found.get(s, (None, None, [])), None

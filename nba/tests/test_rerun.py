@@ -76,10 +76,13 @@ def nights():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
-@pytest.mark.parametrize("game", [0, 1], ids=["lineups announced", "a player in doubt"])
+@pytest.mark.parametrize("game", [0, 1, 2], ids=["lineups announced", "a player in doubt", "before the report"])
 def test_browser_games_match_the_engine(game, nights, tmp_path):
-    x = nights[game][0]
+    x = nights[min(game, 1)][0]
+    if game == 2:  # what nba/early.py adds: fairer chances, and one man for those nobody expects
+        x = x[0], [(t, rows, [f | {"chance": f["chance"] * .93, "sure": f["chance"], "others": 11.2} for f in feats]) for t, rows, feats in x[1]], x[2]
     sim, who = simulate([x], players.params(), 3, SIMS, trials=(250, 250, 500, 5000), log=True)
+    who = replay.everyone(sim, who)
     curve = replay.win_curve(replay.events(sim), (sim.score[:, 0] > sim.score[:, 1]).astype(float), SIMS)
     setup, n = rerun.setup(sim, who, curve), SIMS * TIMES
     assert any(p["fit"] < 1 for s in setup["sides"] for p in s["players"]) == bool(game)
