@@ -12,8 +12,8 @@ for (const [width, dark] of [[1440, false], [390, false], [390, true], [320, fal
   await page.route(/espn\.com|open-meteo|workers\.dev/, r => r.abort());
   await page.goto("about:blank"); await page.goto(url + (league === "nba" ? "#sim/nba/script" : "#sim/script"));
   if (dark) await page.evaluate(() => document.documentElement.classList.add("afterDark"));
-  await page.waitForSelector("[data-script] :is(.gsMoves, [role=status])", { timeout: 60000 });
-  await page.waitForFunction(() => !document.querySelector("[data-gs-run] progress"), null, { timeout: 90000 });
+  // "Loading" and "Playing" are notes too, so wait until neither is showing. Over a network the loading takes a while.
+  await page.waitForFunction(() => document.querySelector("[data-script]")?.children.length && !document.querySelector("[data-script] .gsBusy"), null, { timeout: 120000 });
   if (!await page.$(".gsMoves")) { console.log(`${league} ${width}: nothing to play, skipped`); await page.close(); continue; }
   const tag = `${league} at ${width}${dark ? " dark" : ""}`, text = sel => page.$eval(sel, n => n.innerText);
   // The tab is in the row, and the page opened on a game without picks.
@@ -21,15 +21,25 @@ for (const [width, dark] of [[1440, false], [390, false], [390, true], [320, fal
   assert.match(await text(".gsTogether"), /Nothing picked yet/, tag);
   const rows = await page.$$eval(".gsTable tbody tr", l => l.length); assert.ok(rows > 5, tag + ": player lines");
   // Pick a game result, then a player line. The address keeps both, and the numbers move.
-  await page.click(".gsPick button"); await page.waitForSelector(".gsLegs li");
+  assert.ok(await page.$$eval(".gsStories button", l => l.length) >= 3, tag + ": stories to start from");
+  await page.click(".gsStories button"); await page.waitForSelector(".gsLegs li");
+  assert.equal(await page.$eval(".gsStories button", b => b.getAttribute("aria-pressed")), "true", tag);
   assert.match(await page.evaluate(() => location.hash), /script\/[^/]+\/[a-z]\.[a-z]+$/, tag);
   assert.match(await text(".gsTogether"), /fair price/, tag);
-  assert.ok(await page.$$eval(".gsTable tr.moved", l => l.length) > 0, tag + ": something moves");
-  await page.click(".gsTable tr.moved .gsAdd button"); await page.waitForFunction(() => document.querySelectorAll(".gsLegs li:not(.clear)").length === 2);
+  // The biggest movers lead, and the full list is folded away until asked for.
+  assert.ok(await page.$$eval(".gsMovers li", l => l.length) > 0, tag + ": something moves");
+  assert.equal(await page.$eval("[data-gs-all]", d => d.open), false, tag + ": the long list is folded");
+  await page.click(".gsMovers .gsPlus"); await page.waitForFunction(() => document.querySelectorAll(".gsLegs li:not(.clear)").length === 2);
+  await page.click("[data-gs-all] > summary"); await page.waitForSelector(".gsMoves .gsTable tr.moved");
   assert.match(await text(".gsTogether"), /If you multiply the picks/, tag);
-  assert.ok(await page.$(".gsTable tr.mine"), tag + ": the picked line is marked");
+  assert.ok(await page.$(".gsMoves .gsTable tr.mine"), tag + ": the picked line is marked");
   // The other side of the same line replaces it rather than joining it.
-  await page.click(".gsTable tr.mine .gsAdd button[aria-pressed=false]"); await page.waitForFunction(() => document.querySelectorAll(".gsLegs li:not(.clear)").length === 2);
+  await page.click(".gsMoves .gsTable tr.mine .gsAdd button[aria-pressed=false]"); await page.waitForFunction(() => document.querySelectorAll(".gsLegs li:not(.clear)").length === 2);
+  assert.equal(await page.$eval("[data-gs-all]", d => d.open), true, tag + ": the list stays open once opened");
+  // The books' prices arrive after the page. When they do, the card says what it is and never calls anything a pick to make.
+  const offers = await page.waitForSelector(".gsOffers", { timeout: 8000 }).catch(() => null);
+  if (offers) assert.match(await text(".gsOffers"), /not a list of picks/, tag); else console.log(`${tag}: no price file, so no prices card`);
+  assert.ok(await page.$("[data-gs-copy]"), tag + ": a summary to copy");
   // A price is judged against the model, and never called a pick or a lock.
   await page.fill("#gsPrice", "+900"); assert.match(await text("#gsVerdict"), /break even/, tag);
   await page.fill("#gsPrice", "junk"); assert.match(await text("#gsVerdict"), /American odds/, tag);

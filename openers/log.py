@@ -1,4 +1,4 @@
-"""The forward log: groups of bets, each fixed before its first one and followed to its closing price and its result. A, B and C on 2026-12-27, D and E a day later.
+"""The forward log: groups of bets, each fixed before its first one and followed to its closing price and its result. A, B and C on 2026-12-27, D and E a day later, F and G for games from week 18.
 
 LOG.md has the rules. A bet is written down at the look that found it and is never changed or dropped; only its closing value, its result and
 its units are filled in later. Nothing is added afterwards, and a new idea needs a new group with its own start.
@@ -8,11 +8,11 @@ from oddsdb.probability import expected_value, implied, no_vig
 from sim.timeutil import utc
 
 from . import record
-from .lines import corrected, usable
+from .lines import corrected, ours_at, usable
 
 RULES = 1
 START = "2026-12-27T08:00:00Z"          # nothing read before this goes in, neither news nor prices
-NEED = {"A": {"games": 150, "bets": 500}, "B": {"news": 100}, "C": {"season": 2027}, "D": {"games": 50, "bets": 300}, "E": {"graded": 1000}}      # when a group may be judged, and not before
+NEED = {"A": {"games": 150, "bets": 500}, "B": {"news": 100}, "C": {"season": 2027}, "D": {"games": 50, "bets": 300}, "E": {"graded": 1000}, "F": {"graded": 400}, "G": {"graded": 100}}      # when a group may be judged, and not before
 OPENER_EDGE = .02                       # A: corrected edge
 NEWS_GAIN, NEWS_MINUTES = .10, 28       # B: expected profit by the simulator's own chance, and the usual minutes of the man who is out
 NEWS_STATS = ("PTS", "REB", "AST", "PRA", "P+R", "P+A", "R+A")
@@ -21,6 +21,9 @@ UNDER_STATS = ("ATT", "CMP", "PASSY", "RECY", "RUSHY", "LONGREC", "LONGRUSH", "R
 LATE = 3600                             # B: prices read longer than this after the simulator ran aren't a first look
 AWAY = ("out", "reserve")
 LIST_START = "2026-12-28T08:00:00Z"     # D: the same for the day's ten
+WEEK_18 = "2027-01-05T08:00:00Z"        # F and G: the same for these two
+CATCHES, CATCHES_LINE = .60, 1.5        # F: our chance of the under, and the smallest line
+WIND, WIND_HOURS = 10 * 1.609344, (26, 18)    # G: the forecast in km/h, and how many hours before kickoff the look may be. The forecast is no older than the first of these
 US = ("draftkings", "fanduel", "betmgm", "caesars", "fanatics", "betrivers", "hardrock")          # D: books that take bets in the US
 
 
@@ -55,6 +58,42 @@ def opened(page, at, log, code):
         if page["league"] == "nfl" and row["stat"] in UNDER_STATS and b[1] == "under" and b[4] >= UNDER_CHANCE:
             found.append(entry("C", page, row, b, fair, row.get("model") or page["ours"].get("props_model"), code))
     return one_each(found, log, (lambda x: x["corrected_edge"]) if page["league"] == "nba" else lambda x: x["chance"] - x["fair"])
+
+
+def catches(page, at, log, code):
+    """Group F: unders on catches at DraftKings' first price, whichever bet the page itself shows. `best` is the best US price for that line at the same look."""
+    found = []
+    for row in page["props"]:
+        b = row["books"].get("draftkings")
+        if page["league"] != "nfl" or row["stat"] != "REC" or not b or b.get("early") or b["open"][0] != at or utc(at) < utc(WEEK_18):
+            continue
+        _, line, fair, ours, over, under = b["open"]
+        if line < CATCHES_LINE or ours is None or 1 - ours < CATCHES:
+            continue
+        mine, push = ours_at(row, line)
+        chance = 1 - mine
+        less = None if (trust := page["trust"].get("REC", page["trust"].get("props"))) is None else corrected(1 - fair, chance, trust)
+        same = [(k, v["open"][5]) for k, v in row["books"].items() if k in US and v["open"][0] == at and v["open"][1] == line]
+        best = max(same, key=lambda x: -implied(x[1]))
+        bet = ["draftkings", "under", line, under, round(chance, 4), round(expected_value(under, chance, push), 4), at, round(chance - implied(under), 4), None if less is None else round(less, 4), None if less is None else round(less - implied(under), 4)]
+        found.append(entry("F", page, row, bet, 1 - fair, row.get("model") or page["ours"].get("props_model"), code, best=list(best)))
+    return one_each(found, log, lambda x: x["chance"])
+
+
+def windy(page, sim, prices, log, code):
+    """Group G: the under on a windy game's total, at the first look about a day ahead, at the highest line of the US books and the best price for it."""
+    air, at = sim["meta"].get("weather"), utc(prices["at"])
+    left = lambda t: (utc(page["kickoff"]) - utc(t)).total_seconds() / 3600
+    if page["league"] != "nfl" or at < utc(WEEK_18) or not WIND_HOURS[1] <= left(prices["at"]) <= WIND_HOURS[0] or any(x["group"] == "G" and x["game"] == page["game"] for x in log):
+        return []
+    if sim["meta"].get("roof") != "outdoor" or not air or not utc(air["at"]) <= at or left(air["at"]) > WIND_HOURS[0] or air["wind_kmh"] < WIND:
+        return []
+    sold = [r for r in usable(prices.get("game", {}).get("TOTAL", []), "TOTAL") if r[0] in US]
+    if not sold:
+        return []
+    book, line, over, under = max(sold, key=lambda r: (r[1], -implied(r[3])))
+    bet = [book, "under", line, under, None, None, prices["at"], None, None, None]          # the wind is the reason, not our own number
+    return [entry("G", page, {"player": "", "name": None, "team": None, "stat": "TOTAL"}, bet, no_vig(under, over), None, code, wind=air["wind_kmh"], forecast=air["at"])]
 
 
 def chance_over(dist, line):

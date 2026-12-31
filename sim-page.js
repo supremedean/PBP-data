@@ -2069,7 +2069,8 @@ const SimPage = (() => {
   async function mountScript(el) {
     const league = st.league, index = await get("index.json");
     if (!el.isConnected) return;
-    ScriptPage.mount(el, { league, index, game: st.sg, legs: st.sl, get, split, betAt, odds, pct, when, label, small, boxOf,
+    ScriptPage.mount(el, { league, index, game: st.sg, legs: st.sl, get, split, betAt, odds, pct, when, label, small, boxOf, booksFor, bestAt, isPrice, implied, pays,
+      prices: espn => prices ? prices(league, espn).then(goodPrices, () => null) : null,
       changed: (sg, sl) => { const before = hash(); Object.assign(st, { sg, sl: [...sl] }); if (hash() !== before) changed?.(hash()); } });
   }
   const scriptHtml = () => `${titleHtml("Game script", "Pick what happens in a game. See which player lines move.")}${scriptFor() ? `<div data-script></div>` : `<p class="smNote" role="status">This page couldn't load. Reload it and try again.</p>`}`;

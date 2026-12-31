@@ -1,6 +1,6 @@
 # The forward log
 
-Five groups of bets, each fixed before its first one went in: A, B and C on 27 December 2026, D and E for games from 28 December. The question is whether any of them would make money, and the answer is
+Seven groups of bets, each fixed before its first one went in: A, B and C on 27 December 2026, D and E for games from 28 December, F and G for NFL games from week 18 (from 5 January 2027, 3 am Eastern). The question is whether any of them would make money, and the answer is
 what they were worth at the closing price. `log.py` writes them down as they happen, on the `openers` branch in `<league>/log.json`. The totals are in `record.json` under `log`.
 
 | | Group | In when | Judged after |
@@ -10,6 +10,8 @@ what they were worth at the closing price. `log.py` writes them down as they hap
 | C | NFL unders | The opening bet is an under at 65% or more by our own chance, in ATT, CMP, PASSY, RECY, RUSHY, LONGREC, LONGRUSH, RUSHRECY or PASSRUSHY. One a player and game, the largest gap to that book's fair chance | Next season (2027). This season's bets are kept but settle nothing |
 | D | The simulator's daily ten, NBA and NFL apart | The prop is on its day's list (`data/picks/<league>/days`), at the first look at the books after that list was saved. The best price at a US book for exactly the listed line and side. One a player and game, the first one listed, also when it later leaves the list | 300 bets with a closing price from 50 games, in each league |
 | E | The picks we'd bet, NBA and NFL apart | Every saved player prop (`data/picks`, live, as locked at the start) whose own simulator chance is 6 points or more above the chance its saved price needs to break even. One unit at that price. Games that start from 28 December, 3 am Eastern | 1,000 settled bets in that league, then 2,000 and 4,000 |
+| F | NFL catches unders | At the first look with a DraftKings line on a player's catches, after our opener was saved, the line is 1.5 or more and our own chance of the under is 60% or more. DraftKings' price then. One a player and game | 400 settled bets |
+| G | NFL unders in wind | Outdoor stadium (movable roofs don't count), a forecast wind of 10 mph or more over the game, no older than 26 hours before kickoff. The under on the total at the first look at the books from 26 to 18 hours before kickoff at which that holds (a forecast that turns windy later doesn't count), at the highest line of the US books, best price. One a game | 100 settled bets |
 
 ## Rules
 
@@ -18,6 +20,16 @@ what they were worth at the closing price. `log.py` writes them down as they hap
 - Results (`units`) are shown beside it. They are far noisier and don't decide.
 - `code` is the version of this code, `model` that of our numbers. A model that changes doesn't start the count again, but the groups can then be split by it.
 - The limits, stats and marks above stay. A new idea is a new group with its own start, and `RULES` goes up if any rule has to be repaired.
+
+## Groups F and G
+
+What was left of about 240 ideas for game lines and props tested on 31 December 2026, and neither is proven. Both are judged on `units`, at the price taken.
+
+- F: unders on catches with our chance 10 points or more from even won 59.7% of 531 in weeks 1 to 9 of 2026 and 61.3% of 382 in weeks 10 to 16, and needed about 56%. It missed the mark set for the first half, and it was noticed as one of 145.
+  At the last line the same picks only broke even, so all of it lies in the first price. It pays when the average return is above zero by 1.65 standard errors and the closing value is above zero too. `best` is the best US price for that line at the same look,
+  and the bets priced -150 or better are counted apart as a second look.
+- G: 10 mph or more a day ahead returned +6.9% on 136 games of 2024 to 2026 (0.8 standard errors). Wind of 13 mph or more measured at the game returned +5.6% on 729 games of 1999 to 2016 (1.6). It pays when the return is above zero by 1.65 standard errors. There is no closing value, because
+  `oddsdb/closing.py` scores player lines only. Our own number has no part in it, so `chance` is empty.
 
 ## Changes to our numbers
 
