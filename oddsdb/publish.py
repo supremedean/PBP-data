@@ -16,6 +16,8 @@ away price, and ML is book, null, home price, away price. A price nobody shows i
 "links" is {book: its page for this game}. "slips" holds the same shape as the rows' places, {"players": {id: {stat: {book: [over, under]}}},
 "game": {stat: {book: [first, second]}}}, with links that put that pick on the book's bet slip (FanDuel and DraftKings).
 
+day/<league>/<ESPN id>.json is where the middle of the books stood through the day, with no book named (day.py).
+
 "more", when present, holds the extra books and pick apps in the same rows, apart from the rest; see feeds/CONTRACT.md.
 """
 import argparse
@@ -31,7 +33,7 @@ from pathlib import Path
 from sim.ingest.ids import normalize
 from sim.timeutil import iso, utc
 
-from . import registry
+from . import day, registry
 from .adapters.common import Error
 from .adapters.propline import PropLine
 from .match import ALIASES, NEAR, ROOT, TEAMS, first_last, short
@@ -167,10 +169,10 @@ def _even(price):
     return price - 100 if price > 0 else price + 100
 
 
-def read(root, out, source, now, asked=None):
+def read(root, out, source, now, asked=None, marks=None):
     """Asks once for each league with a coming game and writes its files. Returns (files written, requests left or None, fault).
 
-    fault says which league has no prices and why, or is None: its request failed, or a game is close and no file came out of the answer.
+    marks: what day.py keeps from one read to the next. fault says which league has no prices and why, or is None: its request failed, or a game is close and no file came out of the answer.
     """
     wrote, left, fault = 0, None, None
     names = [*registry.SOURCE_BOOKS[source.name].values()]
@@ -202,6 +204,10 @@ def read(root, out, source, now, asked=None):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(page, separators=(",", ":")), encoding="utf-8")
             written += 1
+            try:
+                day.add(out, league, row["espn"], page, {} if marks is None else marks)
+            except (ValueError, KeyError, TypeError, OSError) as e:      # the chart's file must not cost the site its prices
+                print(f"line's day {league} {row['espn']}: {type(e).__name__} {e}", flush=True)
         wrote += written
         if not written and any(utc(r["kickoff"]).timestamp() - now <= CLOSE for r, _ in games):
             fault = f"{league}: no prices for a game about to start"
@@ -311,11 +317,13 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
     if spent(out, clock()):                # a new start must not ask only to learn that
         print("the rest of today's requests are for the collector")
         return 0
+    marks = {}
     good, since = False, None              # whether any read worked, and when the reads began to fail
     while True:
         asked = []
-        wrote, left, fault = read(a.root, out, source, clock(), asked)
+        wrote, left, fault = read(a.root, out, source, clock(), asked, marks)
         tidy(out, clock())
+        day.tidy(out, clock())
         if left is not None:               # the run watcher warns when the day's requests run low
             now = clock()
             soon = any(utc(r["kickoff"]).timestamp() - now <= DAY for league in FOLDERS for r, _ in coming(a.root, league, now))
