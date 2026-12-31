@@ -14,6 +14,7 @@ import json
 import os
 import re
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -107,8 +108,10 @@ def fetch_core_odds(sport, league, gid):
             return None
         dk = next((x for x in items if (x.get("provider") or {}).get("name") == "DraftKings"), items[0])
         return parse_odds_obj(dk)
+    except urllib.error.HTTPError as err:
+        return None if err.code == 404 else False   # 404: ESPN has no odds for this game
     except Exception:
-        return None
+        return False   # not answered, which says nothing about whether there are odds
 
 def parse_scoreboard_event(ev, prev_odds_map=None):
     comp = (ev.get("competitions") or [{}])[0]
@@ -153,7 +156,8 @@ def parse_scoreboard_event(ev, prev_odds_map=None):
         out["odds"] = odds
     return out
 
-def backfill_missing_odds(targets):
+def backfill_missing_odds(targets, failed=None):
+    """failed: a set that gets the ids of games ESPN could not be asked about."""
     if not targets:
         return 0
     filled = 0
@@ -165,6 +169,8 @@ def backfill_missing_odds(targets):
             if odds:
                 g["odds"] = odds
                 filled += 1
+            elif odds is False and failed is not None:
+                failed.add(str(g["id"]))
     return filled
 
 NFL_LINES = "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"
@@ -246,6 +252,37 @@ def refresh_college_calendar(data, today, prev_odds):
     data["cbbDays"] = updated
 
 
+BOWLS = "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?seasontype=3&groups=80&limit=300"
+
+def refresh_bowls(data, prev_odds):
+    """Scores, lines and playoff teams for the bowl games already saved. Weeks 1-15 are over and are not asked for again."""
+    weeks = data.get("cfbWeeks") or {}
+    games = weeks.get("Bowls") or []
+    if all(g["statusName"] == "STATUS_FINAL" for g in games):
+        return
+    teams = {t["id"]: t for gs in weeks.values() for g in gs for t in (g["home"], g["away"])}
+    by_id = {str(g["id"]): g for g in games}
+    try:
+        for ev in fetch_json(BOWLS).get("events") or []:
+            game, old = parse_scoreboard_event(ev, prev_odds), by_id.get(str(ev.get("id")))
+            if not game or not old or not game["startUtc"] or old["statusName"] == "STATUS_FINAL" and game["statusName"] != "STATUS_FINAL":
+                continue
+            comp = ev["competitions"][0]
+            for c in comp["competitors"]:
+                team = game[c["homeAway"]]
+                before = teams.get(team["id"], {})
+                team["abbr"] = team["abbr"] or before.get("abbr") or team["id"]
+                team["rec"] = team["rec"] or before.get("rec", "")
+                rank = (c.get("curatedRank") or {}).get("current")
+                team["rank"] = int(rank) if str(rank).isdigit() and 1 <= int(rank) <= 25 else None
+                team["conf"] = before.get("conf", "")
+            game["confs"] = sorted({game[k]["conf"] for k in ("home", "away")} - {""})
+            game["top25"] = bool(game["home"]["rank"] or game["away"]["rank"])
+            by_id[game["id"]] = {**old, **game}
+    except Exception as err:
+        print(f"Bowl games skipped: {err}")
+    weeks["Bowls"] = sorted(by_id.values(), key=lambda g: g["startUtc"])
+
 # Playoff rounds follow week 18, numbered the way nflverse numbers them:
 # 19 wild card, 20 divisional, 21 conference championships, 22 Super Bowl.
 NFL_LAST_WEEK, NFL_PLAYOFF_ROUNDS = 18, 4
@@ -287,6 +324,7 @@ def main():
     today_et = (now_utc + et_offset).date()
 
     refresh_college_calendar(data, today_et, prev_odds)
+    refresh_bowls(data, prev_odds)
     odds_targets = []
 
     # 1. Refresh NBA (-3 to +7 days)
@@ -359,9 +397,10 @@ def main():
     seen = {str(g["id"]) for _, _, g in odds_targets}
     older = [t for t in finals_without_lines(data) if str(t[2]["id"]) not in seen]
     odds_targets += older
-    filled = backfill_missing_odds(odds_targets)
+    failed = set()
+    filled = backfill_missing_odds(odds_targets, failed)
     for _, _, g in older:
-        if not g.get("odds"):
+        if not g.get("odds") and str(g["id"]) not in failed:
             g["oddsTries"] = g.get("oddsTries", 0) + 1
     print(f"Backfilled {filled}/{len(odds_targets)} missing odds from ESPN core API")
 
