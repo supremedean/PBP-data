@@ -167,7 +167,7 @@
         ${ps.map((x, i) => `<tr><td>${BD.esc(names[i])}</td><td>${BD.show(x)}</td><td>${BD.pct(fair[i], 2)}</td><td>${BD.show(BD.fairPrice(fair[i]))}</td>${mid ? `<td>${BD.pct(i ? 1 - mid.p : mid.p, 2)}</td><td>${BD.show(BD.fairPrice(i ? 1 - mid.p : mid.p))}</td>` : ""}</tr>`).join("")}
       </tbody></table></div>
       <p class="note">The fair chance shares the cut across the sides in proportion to their prices. A price better than the fair price pays more than this book thinks the bet is worth.${r ? ` ${typedOver ? "The prices were changed by hand; the middle is still from" : "Filled from"} ${BD.esc(BD.title(g))}, ${BD.esc(m.kind === "player" ? m.who + " " + m.name : m.name)}${typedOver ? "" : " at " + BD.esc(BD.bookName(r[0]))}.` : ""}</p>
-      ${mid ? `<p class="note">Prices are a saved copy read ${BD.ago(g.pxAt)}. A book far from the middle may simply be out of date, so check it before reading anything into the gap.</p>` : r && c == null ? `<p class="note">No other book prices both sides at this line, so there is no middle to compare with.</p>` : ""}`;
+      ${mid ? `<p class="note">Prices were read ${BD.ago(g.pxAt)}. A book far from the middle may simply be out of date, so check it before reading anything into the gap.</p>` : r && c == null ? `<p class="note">No other book prices both sides at this line, so there is no middle to compare with.</p>` : ""}`;
   }
 
   // ---- 2. is this price worth it ------------------------------------------------------------------------------------------------

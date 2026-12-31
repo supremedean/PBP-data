@@ -38,19 +38,25 @@ let META = null;
 async function loadAll() {
   // The newest copy is on the tools-data branch (tools-data.yml). The one beside the page is older and only for when that can't be read.
   // All files come from the same place, since the player and game lists refer to each other by position.
-  const fresh = `?t=${Math.floor(Date.now() / 3e5)}`, remote = "https://raw.githubusercontent.com/supremedean/PBP-data/tools-data/lab/";
   const read = async url => { const r = await fetch(url, url.startsWith("https:") ? { signal: AbortSignal.timeout(8000) } : {}); if (!r.ok) throw Error(r.status); return r.json(); };
-  let base = remote, tail = fresh;
-  try { META = await read(base + "data/meta.json" + tail); } catch { base = ""; tail = ""; META = await read("data/meta.json"); }
-  await Promise.all(LEAGUES.map(async lg => {
-    const [games, players, model] = await Promise.all([
-      fetch(`${base}data/${lg}-games.json${tail}`).then(r => r.json()),
-      fetch(`${base}data/${lg}-players.json${tail}`).then(r => r.json()),
-      fetch(`${base}data/${lg}-model.json${tail}`).then(r => r.json()).catch(() => ({}))
-    ]);
+  const from = async (base, tail) => {
+    const meta = await read(`${base}data/meta.json${tail}`);
+    const got = await Promise.all(LEAGUES.map(async lg => {
+      const [games, players, model] = await Promise.all([
+        read(`${base}data/${lg}-games.json${tail}`),
+        read(`${base}data/${lg}-players.json${tail}`),
+        read(`${base}data/${lg}-model.json${tail}`).catch(() => ({}))
+      ]);
+      return [lg, games, players, model];
+    }));
+    return [meta, got];
+  };
+  const [meta, got] = await from("https://raw.githubusercontent.com/supremedean/PBP-data/tools-data/lab/", `?t=${Math.floor(Date.now() / 3e5)}`).catch(() => from("", ""));
+  META = meta;
+  for (const [lg, games, players, model] of got) {
     DB[lg] = index(lg, games, players);
     DB[lg].model = model;
-  }));
+  }
 }
 
 function dayNum(d) { return Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5; }

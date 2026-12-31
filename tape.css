@@ -252,3 +252,10 @@ html.tape .smTop{background:#0b1224}
 html.tape .sim table thead th{font-family:var(--disp);font-size:14px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 html.tape .smSaved td:nth-child(2){font:800 19px/1.2 var(--disp)}
 html.tape .smAlert{border-radius:10px;border-left:3px solid var(--warn-line)}
+
+/* A selected chip is yellow, so everything inside it reads dark. */
+html.tape .sim :is(.smChips,.smSeg) button[aria-pressed=true] :is(b,small,span){color:#070c1a}
+html.tape .sim .gsGames button{border-radius:14px}
+html.tape .gsGames b{font:800 18px/1.15 var(--disp);letter-spacing:.03em}
+html.tape :is(#tennisView,#soccerView,#matchView)>h1{font-size:clamp(38px,5.4vw,64px);font-weight:900;line-height:.95;margin-bottom:10px}
+html.tape #tennisView h2{font-size:26px}

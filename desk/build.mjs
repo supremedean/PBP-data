@@ -42,7 +42,7 @@ async function corr(lg, dir, f, keys) {
   return { keys: all, m: b64(out), sims: m, state: s };
 }
 
-const games = [], books = {}, checks = [];
+const games = [], books = {}, checks = [], broken = [];
 for (const [lg, dir] of [["nba", "sim-nba/"], ["nfl", "sim/"]]) {
   for (const g of load(dir + "index.json").games) {
     if (g.sample || g.kickoff <= now || !existsSync(REPO + "/data/" + dir + g.file)) continue;
@@ -59,13 +59,16 @@ for (const [lg, dir] of [["nba", "sim-nba/"], ["nfl", "sim/"]]) {
     }
     process.stderr.write(`${g.game} players ${players.length} keys ${keys.length} prices ${px ? px.at : "none"}\n`);
     const c = await corr(lg, dir, f, keys);
-    if (c) checks.push({ lg, f, c });
+    if (c) checks.push({ lg, f, c }); else if (f.setup) broken.push(`${g.game}: no engine`);
     const slips = px?.slips || {};
     games.push({ id: g.game, lg, espn: g.espn, kick: g.kickoff, simAt: g.as_of, pxAt: px?.at || null, home: g.home, away: g.away, win: { home: f.win.home, away: f.win.away },
       margin: trim(f.margin), total: trim(f.total), px: px?.game || {}, links: px?.links || {}, slips, players, ck: c?.keys || [], cm: c?.m || "", csims: c?.sims || 0 });
   }
 }
 games.sort((a, b) => a.kick < b.kick ? -1 : 1);
+// A half-empty copy must not replace a good one: the job turns red instead, and the last one stays on the branch.
+if (games.length && !games.some(g => g.pxAt)) broken.push("no game has prices");
+if (broken.length) { console.error("not written:", broken.join("; ")); process.exit(1); }
 writeFileSync(OUT, JSON.stringify({ made: now, books, games }));
 console.log("games", games.length, "bytes", readFileSync(OUT).length);
 globalThis.__checks = checks;
