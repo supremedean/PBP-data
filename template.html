@@ -5918,16 +5918,23 @@ function dayStatus(g){
  if(/IN_PROGRESS|HALFTIME|HALF_TIME|OVERTIME|END_PERIOD|FIRST_HALF|SECOND_HALF|BREAK|INTERMISSION/.test(g.statusName))return "Live"+(g.statusText&&g.statusText!=="Live"?" · "+g.statusText:"");
  return g.statusText||"Status unavailable";
 }
+// Asked thousands of times while a page draws, mostly about the same game times. A new Intl formatter each time was most of
+// that cost, so each zone keeps one and each answer is kept. var, because this is called before the script reaches these lines.
+var etFormats, etDates;
 function getEtIsoDate(utcStr) {
   if (!utcStr) return "";
   try {
+    const tz = state.tzMode === "fixed" ? "Etc/GMT+5" : "America/New_York", key = tz + utcStr, known = (etDates ||= new Map()).get(key);
+    if (known !== undefined) return known;
     const dt = new Date(utcStr);
     if (isNaN(dt.getTime())) return "";
-    const tz = state.tzMode === "fixed" ? "Etc/GMT+5" : "America/New_York";
-    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(dt);
+    const format = (etFormats ||= {})[tz] ||= new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
+    const parts = format.formatToParts(dt);
     const y = parts.find(p => p.type === "year").value;
     const m = parts.find(p => p.type === "month").value;
     const d = parts.find(p => p.type === "day").value;
+    if (etDates.size > 20000) etDates.clear();
+    etDates.set(key, `${y}-${m}-${d}`);
     return `${y}-${m}-${d}`;
   } catch (e) { return ""; }
 }
