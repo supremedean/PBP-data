@@ -17,6 +17,7 @@ away price, and ML is book, null, home price, away price. A price nobody shows i
 "game": {stat: {book: [first, second]}}}, with links that put that pick on the book's bet slip (FanDuel and DraftKings).
 
 day/<league>/<ESPN id>.json is where the middle of the books stood through the day, with no book named (day.py).
+close/<league>/<ESPN id>.json is where they stood just before the start, kept two months for the bet log (closes.py).
 
 "more", when present, holds the extra books and pick apps in the same rows, apart from the rest; see feeds/CONTRACT.md.
 """
@@ -34,7 +35,7 @@ from statistics import median
 from sim.ingest.ids import normalize
 from sim.timeutil import iso, utc
 
-from . import day, registry
+from . import closes, day, registry
 from .adapters.common import Error
 from .adapters.propline import PropLine
 from .match import ALIASES, NEAR, ROOT, TEAMS, first_last, short
@@ -241,6 +242,10 @@ def read(root, out, source, now, asked=None, marks=None):
                 day.add(out, league, row["espn"], page, {} if marks is None else marks)
             except Exception as e:      # whatever is wrong with it, the chart's file must not cost the site its prices
                 print(f"line's day {league} {row['espn']}: {type(e).__name__} {e}", flush=True)
+            try:
+                closes.add(out, league, row["espn"], page)
+            except Exception as e:
+                print(f"close {league} {row['espn']}: {type(e).__name__} {e}", flush=True)
         wrote += written
         if not written and any(utc(r["kickoff"]).timestamp() - now <= CLOSE for r, _ in games):
             fault = f"{league}: no prices for a game about to start"
@@ -358,8 +363,9 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
         tidy(out, clock())
         try:
             day.tidy(out, clock())
+            closes.tidy(out, clock())
         except OSError as e:
-            print(f"line's day: {e}", flush=True)
+            print(f"old files: {e}", flush=True)
         if left is not None:               # the run watcher warns when the day's requests run low
             now = clock()
             soon = any(utc(r["kickoff"]).timestamp() - now <= DAY for league in FOLDERS for r, _ in coming(a.root, league, now))
