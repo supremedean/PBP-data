@@ -119,6 +119,23 @@ export function clubPage(read, file) {
   return file?.week === read.week ? { ...file.players, ...mine } : mine;
 }
 
+// Every version of each club's report of this week, with the time we first saw it: who is on it, also when ESPN's page doesn't have him, and what he did on the days before.
+// null when nothing is new. An older page than the one we have, from a server that lags, changes nothing.
+export function practiceReport(old, page, now) {
+  const same = old && old.season === page.season && old.week === page.week;
+  if (old && !same && (page.season < old.season || page.season === old.season && page.week < old.week)) return null;
+  const teams = same ? { ...old.teams } : {}, by = {};
+  for (const { team, ...r } of page.rows) (by[team] ||= []).push(r);
+  let fresh = false;
+  for (const [team, rows] of Object.entries(by)) {
+    const had = teams[team] || [], text = JSON.stringify(rows);
+    if (had.some(v => JSON.stringify(v.rows) === text)) continue;
+    teams[team] = [...had, { at: stamp(now), rows }];
+    fresh = true;
+  }
+  return fresh ? { schema: 1, season: page.season, week: page.week, teams } : null;
+}
+
 // On reserve and out both mean he does not play, so they don't disagree.
 const same = (a, b) => a === b || [a, b].every(x => x === "out" || x === "reserve");
 
@@ -190,7 +207,7 @@ export async function stillThere(players, read, rosterOf, now) {
   return out;
 }
 
-export async function league(lg, old, sched, now, count, report = null, last = {}) {
+export async function league(lg, old, sched, now, count, report = null, last = {}, practice = null) {
   const spec = LEAGUES[lg], teams = sched[lg].teams;
   const sources = { news: source(old?.sources?.news), injuries: source(old?.sources?.injuries, spec.injuries ? "full" : "none"), moves: source(old?.sources?.moves, spec.moves ? "full" : "none") };
   let fresh = [], players = old?.players || {}, changes = [], notes = [];
@@ -245,11 +262,13 @@ export async function league(lg, old, sched, now, count, report = null, last = {
     try { file = clubReport(await get(CLUB.replace("{}", season), count, "text")); club = file.players; } catch (err) { console.log(`nfl club report skipped: ${err.message}`); }
     try {
       const page = NflReport.parse(await get(INJURY_PAGE, count, "text"));
-      if (page.season === season && page.rows.length) { club = clubPage(page, file); last.page = now; }
+      if (page.season === season && page.rows.length) { club = clubPage(page, file); last.page = now; practice = practiceReport(practice, page, now); }
+      else practice = null;
     } catch (err) {
       console.log(`NFL.com's report skipped: ${err.message}`);
       // A page that fails now and then must not bring yesterday's practice back, so what we had stays for a while.
       if (now - last.page < 6 * HOUR) club = null;
+      practice = null;
     }
     players = { ...players };
     addClub(players, old?.players || {}, club, now);
@@ -269,7 +288,7 @@ export async function league(lg, old, sched, now, count, report = null, last = {
   const items = M.mergeItems(old?.items, fresh, now);
   for (const i of items) i.breaking = M.breaking(i, now);
   const all = [...changes.slice().sort((a, b) => a.name.localeCompare(b.name)), ...(old?.changes || [])].filter(c => now - Date.parse(c.seen) <= 14 * DAY);
-  return { doc: { schema: 1, lg, updated: stamp(now), sources, items, players, changes: all }, changes, notes, report };
+  return { doc: { schema: 1, lg, updated: stamp(now), sources, items, players, changes: all }, changes, notes, report, practice };
 }
 
 // ---- files
@@ -287,16 +306,18 @@ export function write(doc) {
   }
 }
 const writeReport = r => `{"schema":1,"at":${row(r.at)},"url":${row(r.url)},"waiting":${row(r.waiting)},"days":{${Object.entries(r.days).map(([d, teams]) => `\n${row(d)}:{${Object.entries(teams).map(([t, list]) => `\n${row(t)}:${row(list)}`).join(",")}}`).join(",")}\n}}\n`;
+const writePractice = r => `{"schema":1,"season":${r.season},"week":${r.week},"teams":{${Object.entries(r.teams).sort(([a], [b]) => a < b ? -1 : 1).map(([t, list]) => `\n${row(t)}:[${list.map(v => `\n{"at":${row(v.at)},"rows":[${v.rows.map(x => "\n" + row(x)).join(",")}]}`).join(",")}]`).join(",")}\n}}\n`;
 // What a file says, apart from when it was read.
 const substance = doc => doc && row({ ...doc, updated: 0, sources: Object.fromEntries(Object.entries(doc.sources).map(([k, s]) => [k, { ...s, at: !!s.at, tried: 0 }])), items: doc.items, players: doc.players });
 
 export async function read(out, now = clock(), last = {}) {
   const began = Date.now(), count = { requests: 0, failed: 0, bytes: 0, slowest_ms: 0 }, sched = schedule(), changed = [], urgent = [], crashed = [];
   await Promise.all(Object.keys(LEAGUES).map(async lg => {
-    const file = path.join(out, lg + ".json"), old = readJson(file, null), saved = path.join(out, "nba-report.json");
+    const file = path.join(out, lg + ".json"), old = readJson(file, null), saved = path.join(out, "nba-report.json"), week = path.join(out, "nfl-report.json");
     try {
-      const { doc, changes, notes, report } = await league(lg, old, sched, now, count, lg === "nba" ? readJson(saved, null) : null, last), text = write(doc);
+      const { doc, changes, notes, report, practice } = await league(lg, old, sched, now, count, lg === "nba" ? readJson(saved, null) : null, last, lg === "nfl" ? readJson(week, null) : null), text = write(doc);
       if (report) save(saved, writeReport(report));
+      if (lg === "nfl" && practice) save(week, writePractice(practice));
       if (!old || substance(old) !== substance(JSON.parse(text)) || now - Date.parse(old.updated) >= 30 * MIN) save(file, text);
       if (changes.length) {
         const log = path.join(out, "log", `${lg}-${stamp(now).slice(0, 7)}.jsonl`);

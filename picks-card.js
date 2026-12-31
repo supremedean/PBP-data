@@ -58,10 +58,11 @@
       .map(x => likelier(picks, { kind: x.kind, team: x.team, side: x.side, line: x.line, price: x.price, other: x.other, chance: chance(x), result: graded.get(x.id || x.kind)?.result || bet(x.kind)?.result || null }));
     const ending = x => graded.has(x.id) ? graded.get(x.id) : report ? { got: actual(report, x), result: settle(actual(report, x), x) } : { got: null, result: null };
     let top = all.filter(x => x.kind === "prop" && x.rank).sort((a, b) => a.rank - b.rank).slice(0, 10)
-      .map(x => ({ name: x.name, team: x.team, stat: x.stat, side: x.side, line: x.line, price: x.price, chance: x.sim, ...ending(x) }));
-    // Games from before the lists were saved have only the report's five.
-    if (!top.length && report) top = report.leans.map(x => ({ name: x.name, team: report[x.team].abbr, stat: x.stat, side: x.side, line: x.line, price: x.price, chance: x.chance, got: x.actual, result: x.result }));
-    return lines.length || top.length ? { lines, top, done: !!report || graded.size > 0 } : null;
+      .map(x => ({ name: x.name, team: x.team, stat: x.stat, side: x.side, line: x.line, price: x.price, chance: chance(x), ...ending(x) }));
+    // Games from before the lists were saved have only the report's five, with the simulator's chance before it leans on the book.
+    const own = !top.length && !!report;
+    if (own) top = report.leans.map(x => ({ name: x.name, team: report[x.team].abbr, stat: x.stat, side: x.side, line: x.line, price: x.price, chance: x.chance, got: x.actual, result: x.result }));
+    return lines.length || top.length ? { lines, top, own, done: !!report || graded.size > 0 } : null;
   }
 
   async function load(lg, espn) {
@@ -80,6 +81,7 @@
   const badge = r => r ? `<b class="pkEnd pk-${r}">${WORD[r] || e(r)}</b>` : "";
   const price = p => p == null ? "" : ` <span class="pkPrice">${p > 0 ? "+" : ""}${p}</span>`;
   const pct = v => Math.round(v * 100) + "%";
+  const even = x => Math.round(x.chance * 100) < 53;   // as shown, so two rows at 53% read the same
   function record(list) {
     const n = r => list.filter(x => x.result === r).length;
     return `${n("won")} won, ${n("lost")} lost${n("push") ? `, ${n("push")} push` : ""}`;
@@ -98,9 +100,9 @@
     const names = global.Odds?.NAMES || {};
     const row = (label, pick, note, result) => `<li><span><small>${label}</small>${pick}</span><span class="pkRight">${note ? `<small>${note}</small>` : ""}${badge(result)}</span></li>`;
     return `${d.done ? headed ? "" : `<p class="pkRecord">${summary(d)}</p>` : started ? `<p class="pvNote">Won or Lost shows once the game is over and graded.</p>` : ""}
-      ${d.lines.length ? `<h3>Game lines</h3><ul class="pkList">${d.lines.map(x => row(KIND[x.kind], `<strong>${lineName(x)}${price(x.price)}</strong>`, `${pct(x.chance)}${x.chance < .53 ? ", toss-up" : ""}`, x.result)).join("")}</ul>` : ""}
-      ${d.top.length ? `<h3>Top ${d.top.length} props</h3><ul class="pkList">${d.top.map(x => row(`${e(x.name)} · ${e(x.team)}`, `<strong>${x.side === "over" ? "OVER" : "UNDER"} ${x.line} ${e(names[x.stat] || x.stat)}${price(x.price)}</strong>`, `${pct(x.chance)}${x.got == null ? "" : `, got ${x.got}`}`, x.result)).join("")}</ul>` : ""}
-      <p class="pvNote">The percent is our simulation's chance. Props are ranked by how far it is from the book's line, and these leans haven't been shown to make money.</p>`;
+      ${d.lines.length ? `<h3>Game lines</h3><ul class="pkList">${d.lines.map(x => row(KIND[x.kind], `<strong>${lineName(x)}${price(x.price)}</strong>`, `${pct(x.chance)}${even(x) ? ", toss-up" : ""}`, x.result)).join("")}</ul>` : ""}
+      ${d.top.length ? `<h3>Top ${d.top.length} props</h3><ul class="pkList">${d.top.map(x => row(`${e(x.name)} · ${e(x.team)}`, `<strong>${x.side === "over" ? "OVER" : "UNDER"} ${x.line} ${e(names[x.stat] || x.stat)}${price(x.price)}</strong>`, `${pct(x.chance)}${!d.own && even(x) ? ", toss-up" : ""}${x.got == null ? "" : `, got ${x.got}`}`, x.result)).join("")}</ul>` : ""}
+      <p class="pvNote">${d.own ? "Prop percents are the simulation's own, before it leans on the book, so they read bigger than the Board's." : "The percent is the model's chance after it leans on the book, the same as on the Board. Props are ranked by how far the simulation on its own is from the book, so they aren't in order of percent."} These leans haven't been shown to make money.</p>`;
   }
 
   global.PicksCard = { load, build, official, html, summary, folder, settle, actual };

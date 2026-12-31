@@ -142,7 +142,7 @@ for (const lg of ["nfl", "nba", "nhl", "cfb", "cbb"]) for (const [width, dark] o
       if (lg === "nfl") assert.match(body, /Inactives/);
     }
     if (w.row) {
-      assert.match(body, /Changed our projection|Our projection/, where);
+      assert.match(body, /Changed the projection|The projection/, where);
       if (view !== "player") {
         assert.match(body, /The betting line also moved from .* to .*, so not all of this is the injury/, where);
         assert.match(body, /Projected score[\s\S]*→[\s\S]*fair price/i, where);

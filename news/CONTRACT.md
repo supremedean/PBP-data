@@ -57,6 +57,9 @@ Rules that keep bad reads out:
 ## `data/news/log/<lg>-<YYYY-MM>.jsonl`
 Every change, one per line, kept for good and only added to. The NBA openers read it too (`openers/`), so `player`, `name`, `team`, `from`, `to`, `seen`, `by` and `url` keep their names and meaning. A backtest may use a change only from its `seen` time on.
 
+## `data/news/nfl-report.json`, the NFL clubs' practice reports
+Every version of each club's report of the current week, from NFL.com's injuries page: `{schema: 1, season, week, teams: {team: [{at, rows: [{name, pos, injury, practice, status}]}]}}`, oldest version first. `at` is when we first saw that version, so a backtest may use it only from then on. A new version comes with any change in a club's table, so a day can have two, and a day whose report equals an earlier one has none. `injury` is often empty until later in the week. Players ESPN's page doesn't list are here too. There are no player ids: match on name and team. A new week starts the file again; git keeps the old ones. Nothing reads it yet.
+
 ## `data/news/nba-report.json`, the NBA's official injury report
 The league puts out a PDF every quarter hour. Dean chose to use it on 2026-12-27, told that NBA.com's terms bar use of its statistics with gambling. On the night of 2026-12-26 it had 30 changes a median 23 minutes before our read of ESPN. We keep facts only, not the PDF:
 `{schema: 1, at: the report's time, url, waiting: {day: [teams that have not submitted]}, days: {day: {team: {espn id: {name, pos, status, to, reason, since, listed}}}}}`. `day` is the game's Eastern date and `team` ESPN's abbreviation. `to` is our level, `active` for Available and Probable. `since` is when the report first gave this status; after a gap, the last report that didn't have it, or three hours back. `listed` means ESPN has listed him since.

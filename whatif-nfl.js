@@ -49,6 +49,8 @@ const WhatifNfl = (() => {
     // Nobody left at quarterback: the last one listed plays.
     const passers = players.filter(p => p.group === "QB");
     if (passers.length && passers.every(p => p.active === 0)) passers.at(-1).active = 1;
+    // The simulator puts the first one listed in when nobody is healthy, so when he was ruled out someone else must always be ready.
+    else if (passers.length && of(passers[0]).play === "out") passers.findLast(p => p.active > 0).active = 1;
     const lead = passers.find(p => p.active > 0);
     if (lead) lead.lead = true;
     // Snaps typed in for one player come from, or go to, the others at his position.

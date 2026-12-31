@@ -527,7 +527,7 @@ test("the line's day: steps that hold, gaps where no line was up, and the model'
 test("books agree: a tag for each state, nothing without one, and a lone book's line ranks below the rest", () => {
   const all = { p: { PTS: ["agree", 20.5, 7, 7, null], REB: ["one", 5.5, 6, 7, "fanduel"], AST: ["split", 3.5, 3, 7, null], "3PM": ["agree", 1.5, 6, 7, null], PRA: ["new", 1, 1, 1, null], BLK: ["one", 1, 1, 2, null] } }, name = k => ({ fanduel: "<FD>" })[k];
   const tag = s => P.agreeTag(P.agreeOf(all, "p", s, name)).replace(/<[^>]*>/g, "");
-  assert.deepEqual(["PTS", "3PM", "REB", "AST", "PRA", "BLK", "STL"].map(tag), ["All 7 books agree", "6 of 7 books agree", "&lt;FD&gt; alone is off", "Books split", "", "", ""]);
+  assert.deepEqual(["PTS", "3PM", "REB", "AST", "PRA", "BLK", "STL"].map(tag), ["All 7 books agree", "6 of 7 books agree", "&lt;FD&gt; alone is off", "Books are split", "", "", ""]);
   assert.equal(P.agreeTag(P.agreeOf(undefined, "p", "PTS")), ""); assert.equal(P.agreeNote(null), "");
   assert.match(P.agreeNote(P.agreeOf(all, "p", "REB", name)), /6 of 7 books are at 5\.5 right now\. Only &lt;FD&gt;/);
   const prop = (player, stat, theirs) => ({ player, name: player, team: "HOM", stat, line: 5.5, over: .5, books: { fanduel: { open: ["t", 5.5, .5, theirs] } }, open: ["t", 5.5, .5, theirs] });
@@ -551,4 +551,20 @@ test("an upcoming game's own tabs have addresses, and its first card lists three
   const out = ["A", "B", "C", "D"].map((name, i) => ({ name, team: "away", status: "Out", per_game: 10 + i })), top = P.topOut({ meta: { league: "nba", out, away: {}, home: {} } });
   assert.deepEqual(top.away.list.map(p => p.name), ["D", "C", "B"]);
   assert.equal(top.count, 4); assert.deepEqual(top.home.list, []);
+});
+
+test("row layouts: the main site opens the dense table, ?v= picks another, and the work page keeps its own", () => {
+  assert.deepEqual(["", "?v=a", "?v=b", "?v=old", "?v=nonsense", "?x=1"].map(q => P.layoutFor(false, q)), ["a", "a", "b", "", "a", "a"]);
+  for (const q of ["", "?v=a", "?v=b"]) assert.equal(P.layoutFor(true, q), "");
+  // The same openers drawn by a page with the dense table.
+  const src = readFileSync(new URL("../../sim-page.js", import.meta.url), "utf8").split("\nif (typeof module")[0], box = { hasAttribute: () => false };
+  const page = search => new Function("require", "document", "location", `${src}; return SimPage;`)(p => need(`../../${p}`), { body: box, getElementById: id => id === "simView" ? box : null }, { search, pathname: "/" });
+  const entry = (line, theirs, price) => ["t", line, .5, theirs, price, -110];
+  const game = { game: "g", kickoff: "2030-01-01T00:00:00Z", home: { abbr: "HOM" }, away: { abbr: "AWY" }, market: {}, agree: { p: { REB: ["split", 5.5, 2, 5, null] } },
+    props: [{ player: "p", name: "Pat <X>", team: "HOM", stat: "REB", line: 6.5, over: .5, books: { fanduel: { open: entry(5.5, .8, 120), close: entry(6.5, .5, 105) } }, open: entry(5.5, .8), close: entry(6.5, .5) }] };
+  const draw = (q, view) => page(q).openerList([game], view, "all", 25, new Set(), Date.parse("2029-01-01T00:00:00Z")), a = draw("", "diff"), moves = draw("", "moves");
+  assert.match(a, /class="lr lrA/); assert.doesNotMatch(a, /opRow|undefined|NaN|<X>/); assert.match(a, /Books are split/); assert.match(a, /Very large gap, check the news/); assert.match(a, /data-bkorder="FanDuel"/); assert.match(a, /\+30%/);
+  // Open to close has the opening line and price beside the latest, and the model's price at the line it opened at.
+  assert.match(moves, />Opened</); assert.match(moves, /<b>5\.5 \+120<\/b><small>FanDuel/); assert.match(moves, /−400 at 5\.5/); assert.doesNotMatch(moves, /undefined|NaN|null/);
+  assert.match(draw("?v=b", "diff"), /class="lr lrB/); assert.match(draw("?v=old", "diff"), /class="opRow"/);
 });
