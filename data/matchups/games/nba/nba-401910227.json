@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910227","kickoff":"2026-12-31T20:00:00Z","as_of":"2026-12-31T19:02:53Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910227","kickoff":"2026-12-31T20:00:00Z","as_of":"2026-12-31T19:10:51Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["5149077","Kingston Flemings","home","G","PRA",90,0.0587,22.04,23.33,"High",1],
 ["2490149","CJ McCollum","home","G","PRA",90,0.0583,20.09,21.26,"High",1],
 ["4278039","Nickeil Alexander-Walker","home","G","PRA",90,0.0582,29.47,31.18,"High",1],
