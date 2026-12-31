@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-hJlLkxcseDe88yAXU4V/9MvNWhx0LrK/iwPKRU5MkAs='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-NA0OJZ7Lis0l2z7O6LBy/F8wwWX4l2+m/DCJeVdu2AM='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
   <link rel="icon" href="phone/icon.svg" type="image/svg+xml">
@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="alerts.css?v=a415eb84">
   <link rel="stylesheet" href="news-page.css?v=cccafd33">
   <link rel="stylesheet" href="profile-page.css?v=07f49f1a">
-  <link rel="stylesheet" href="tape.css?v=85bc2a3a">
+  <link rel="stylesheet" href="tape.css?v=e72a5ba2">
 <link rel="preload" href="news/model.js" as="script" fetchpriority="low">
 <link rel="preload" href="news/providers/espn.js" as="script" fetchpriority="low">
 <link rel="preload" href="news-page.js" as="script" fetchpriority="low">
@@ -138,6 +138,7 @@
       <div class="nightTop"><h1 id="nightTitle"></h1><p id="homeDateSubtitle"></p></div>
       <div id="nightLeagues" role="group" aria-label="Show league"></div>
       <select id="homeLeagueSelect" hidden aria-hidden="true"><option value="all">All</option><option value="nfl">NFL</option><option value="nba">NBA</option><option value="nhl">NHL</option><option value="cfb">CFB</option><option value="cbb">CBB</option><option value="soccer">Soccer</option></select>
+      <div id="nightLive" hidden></div>
       <div id="nightClock"></div>
     </section>
     <section id="homeChanged" aria-label="What changed" hidden></section>
@@ -5347,7 +5348,7 @@ function drawShell(){
  document.getElementById("tzBtnFixed").setAttribute("aria-pressed",String(state.tzMode==="fixed_est"));
 }
 // The larger page scripts load after the first screen is up. Anything that needs one waits here.
-const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","script-core.js","script-page.js","live-sim.js","picks-card.js","profile-page.js","soccer-page.js"],"tennis-page.js",...TAPE?["tape.js"]:[]];
+const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","script-core.js","script-page.js","live-sim.js","picks-card.js","profile-page.js","soccer-page.js"],"tennis-page.js",...TAPE?["tape.js","marquee.js"]:[]];
 let pagesLoaded=false;
 const pagesReady=Promise.all(PAGE_SCRIPTS.map(src=>new Promise(done=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=s.onerror=done;setTimeout(()=>document.head.append(s),0);}))).then(()=>{pagesLoaded=true;if(state.view==="explorer"||state.view==="preview")render();});
 function withPages(f){if(pagesLoaded){f();return;}pagesReady.then(f);}
@@ -6786,9 +6787,19 @@ function drawNight(){
  document.getElementById("homeDateSubtitle").textContent=!nightItems.length?"No games today":[live&&live+" live",later&&later+" still to start",done&&done+" finished"].filter(Boolean).join(", ");
  document.getElementById("nightLeagues").hidden=!nightCounts.length;
  document.getElementById("nightLeagues").innerHTML=[["all","All"],...Object.keys(HOME_LEAGUE_PRIORITY).sort((a,b)=>HOME_LEAGUE_PRIORITY[a]-HOME_LEAGUE_PRIORITY[b]).filter(k=>counts[k]||state.homeLeague===k).map(k=>[k,HOME_LEAGUE_LABEL[k]])].map(([k,n])=>`<button type="button" data-night-league="${k}" aria-pressed="${state.homeLeague===k}">${n}${k==="all"?"":` <small>${counts[k]||0}</small>`}</button>`).join("");
- if(!nightItems.length){root.innerHTML="";return;}
+ const stage=document.getElementById("nightLive");
+ if(!nightItems.length){root.innerHTML="";stage.innerHTML="";stage.hidden=true;return;}
  const LIMIT=10,off=g=>/POSTPONED|CANCEL|ABANDONED/.test(g.statusName||""),at=g=>Date.parse(g.startUtc)||0;
- const all=nightItems.map(({lg,g})=>({lg,g,stage:off(g)?2:gameStage(g,lg)})).sort((a,b)=>a.stage-b.stage||at(a.g)-at(b.g)),rows=nightOpen?all:all.slice(0,LIMIT),mixed=new Set(all.map(r=>r.stage)).size>1,soon=all.find(r=>r.stage===1&&!r.g.timeTbd&&at(r.g)>now);
+ const every=nightItems.map(({lg,g})=>({lg,g,stage:off(g)?2:gameStage(g,lg)})).sort((a,b)=>a.stage-b.stage||at(a.g)-at(b.g));
+ const openNight=r=>{
+  if(r.lg==="soccer"){state.league="soccer";state.view="scoreboard";state.soccerDate=getEtIsoDate(r.g.startUtc);pushAppHistory();render();return;}
+  teamOpenGame(r.lg,r.g);
+ };
+ // In the Tape look the live games leave the list for the Marquee above it: the hottest one on a stage, the rest as cards.
+ const marquee=TAPE&&globalThis.Marquee,onAir=marquee?every.filter(r=>r.stage===0):[],all=marquee?every.filter(r=>r.stage!==0):every;
+ if(marquee)Marquee.draw(stage,onAir.map(r=>({...r,league:HOME_LEAGUE_LABEL[r.lg]||r.lg.toUpperCase(),status:dayStatus({...r.g,daySport:r.lg}).replace(/^Live\W*/,"")||"Live",mq:bigPlayGames.get(r.lg+r.g.id)?.mq})),openNight,ms=>formatWallClock(new Date(ms).toISOString(),"auto").display);
+ else{stage.innerHTML="";stage.hidden=true;}
+ const rows=nightOpen?all:all.slice(0,LIMIT),mixed=onAir.length>0||new Set(all.map(r=>r.stage)).size>1,soon=all.find(r=>r.stage===1&&!r.g.timeTbd&&at(r.g)>now);
  const until=ms=>{const m=Math.round((ms-now)/60000);return m<1?"Starting now":m<60?`In ${m}m`:m<720?`In ${Math.floor(m/60)}h${m%60?` ${m%60}m`:""}`:"";};
  // Who was ruled out or came back, and how far the line moved since. It fills in once its script and files are here.
  const why=({lg,g,stage})=>!WORK&&stage===1&&(lg==="nfl"||lg==="nba")&&globalThis.NewsPage?NewsPage.reason(lg,g.id,g.odds,redrawNight):"";
@@ -6800,9 +6811,7 @@ function drawNight(){
   return `${head}<button type="button" class="slGame s${stage}" data-night="${i}" aria-label="${escapeHtml(`${g.away.name} at ${g.home.name}, ${stage===1?(time==="TBD"?"time not set":"starts "+fc.short+" "+fc.tz):played?g.away.score+" to "+g.home.score+", "+status:status}`)}${reason?", "+reason.replace(/<\/span><b>/,", ").replace(/<[^>]*>/g,""):""}"><span class="slTime"><b>${hour}</b>${half?`<small>${half}</small>`:""}</span><span class="slLeague">${escapeHtml(HOME_LEAGUE_LABEL[lg]||lg.toUpperCase())}</span><span class="slTeams">${side("away")}${side("home")}</span><span class="slInfo">${status?`<b class="${stage===0?"live":""}">${escapeHtml(status)}</b>`:""}${stage===1&&line(g).length?`<span class="slLine">${line(g).map(v=>`<span>${escapeHtml(v)}</span>`).join("")}</span>`:""}</span>${reason}</button>`;}).join("")+(all.length>LIMIT?`<button type="button" class="nightMore">${nightOpen?"Show fewer games":`Show all ${all.length} games`}</button>`:"");
  root.onclick=e=>{
   if(e.target.closest(".nightMore")){nightOpen=!nightOpen;drawNight();return;}
-  const r=rows[e.target.closest("[data-night]")?.dataset.night];if(!r)return;
-  if(r.lg==="soccer"){state.league="soccer";state.view="scoreboard";state.soccerDate=getEtIsoDate(r.g.startUtc);pushAppHistory();render();return;}
-  teamOpenGame(r.lg,r.g);
+  const r=rows[e.target.closest("[data-night]")?.dataset.night];if(r)openNight(r);
  };
 }
 document.getElementById("nightLeagues").onclick=e=>{const b=e.target.closest("[data-night-league]");if(!b)return;const k=b.dataset.nightLeague,sel=document.getElementById("homeLeagueSelect");nightOpen=false;sel.value=k;sel.dispatchEvent(new Event("change"));document.querySelector(`[data-night-league="${k}"]`)?.focus({preventScroll:true});};
@@ -6844,14 +6853,15 @@ async function loadBigPlays(lg,g){
  gameExtras.get(lg+g.id).share=gameShare(lg,plays.at(-1)?.q,plays.at(-1)?.clk);
  const picked=pickBigPlays(lg,g,plays),clips=matchClips(lg,plays.map(p=>({id:p.id,tx:p.tx,at:Date.parse(p.wc)})),gameExtras.get(lg+g.id).videos);
  for(const p of picked)p.clip=clips.get(p.id);
- return {plays:picked,final:Boolean(comp?.status?.type?.completed),end:Math.max(0,...plays.map(p=>Date.parse(p.wc)||0))||null,at:Date.now()};
+ // The Marquee at the top of the home page reads the same answer (marquee.js).
+ return {plays:picked,mq:TAPE&&globalThis.Marquee?Marquee.digest(lg,data):null,final:Boolean(comp?.status?.type?.completed),end:Math.max(0,...plays.map(p=>Date.parse(p.wc)||0))||null,at:Date.now()};
 }
 async function refreshBigPlays(){
  if(bigPlaysBusy||document.hidden||state.view!=="home")return;
  const due=bigPlayTargets().filter(({lg,g})=>{
   if(lg==="soccer")return false;
   const old=bigPlayGames.get(lg+g.id);
-  return !old||!old.final&&Date.now()-old.at>55000;
+  return !old||!old.final&&(Date.now()-old.at>55000||TAPE&&!old.mq&&!!globalThis.Marquee&&!old.failed);
  });
  if(!due.length)return;
  bigPlaysBusy=true;
