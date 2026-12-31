@@ -110,6 +110,13 @@ def test_game_lines_are_kept_from_the_home_side():
     assert even["game"]["SPREAD"] == [["fanduel", 0, -110, -110]]
 
 
+def test_first_quarter_lines_stay_apart_from_the_full_game():
+    quotes = [Q(market, side, price, line) for market, line in (("player_pass_yds", 220.5), ("player_pass_yds_q1", 55.5)) for side, price in (("over", -110), ("under", -112))]
+    page = publish.game_file(look(*quotes), ROW, GAME)
+    assert page["players"]["00-1"]["PASSY"] == [["fanduel", 220.5, -110, -112]] and page["q1"] == {"00-1": {"PASSY": [["fanduel", 55.5, -110, -112]]}}
+    assert "q1" not in publish.game_file(look(*quotes[:2]), ROW, GAME)
+
+
 def test_two_main_lines_keep_the_balanced_one():
     page = publish.game_file(look(*(Q("player_pass_yds", s, p, l) for l, o, u in ((200.5, -250, 190), (220.5, -112, -108), (240.5, 180, None)) for s, p in (("over", o), ("under", u)))), ROW, GAME)
     assert page["players"]["00-1"]["PASSY"] == [["fanduel", 220.5, -112, -108]]
