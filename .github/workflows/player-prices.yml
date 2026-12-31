@@ -6,7 +6,7 @@ name: Update player prices
 
 on:
   schedule:
-    # A start reads every 5 or 30 minutes for as long as games are coming. The others wait their turn, so a lost start costs little.
+    # A start reads every 5 to 30 minutes for as long as games are coming. The others wait their turn, so a lost start costs little.
     - cron: '13,43 * * * *'
   workflow_dispatch:
 
