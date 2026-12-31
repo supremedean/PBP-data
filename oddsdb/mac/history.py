@@ -250,7 +250,9 @@ class History:
         if not fine:
             raise Missing("the list of games has another shape")
         mine |= {str(g["id"]): g for g in got}
-        path.write_text(json.dumps(list(mine.values()), separators=(",", ":")))
+        part = path.with_suffix(".tmp")           # a cut off write leaves the last good list
+        part.write_text(json.dumps(list(mine.values()), separators=(",", ":")))
+        os.replace(part, path)
         starts = self.home / "books" / f"{sport}.json"
         if not starts.exists():
             starts.parent.mkdir(parents=True, exist_ok=True)
