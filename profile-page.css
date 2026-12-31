@@ -1,0 +1,93 @@
+/* The betting sections of the player and team pages (profile-page.js). Main site in The Tape look only; these classes never appear on the work page. */
+#pfOverview.ppOn>.ppCall,.teamTop.ppOn>:is(.ppCall,.ppBox){grid-column:1/-1}
+.ppCall{position:relative;padding:18px 18px 16px;border-left:4px solid var(--rule);overflow:hidden}
+.ppCall.lean{border-left-color:var(--accent);background:linear-gradient(100deg,color-mix(in srgb,var(--accent) 13%,var(--surface)),var(--surface) 62%)}
+.ppKicker{margin:0 0 8px;font-size:13px;font-weight:650;color:var(--muted)}
+.ppHead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.ppHead strong{font:900 clamp(30px,4.6vw,52px)/.98 var(--disp);letter-spacing:.015em;text-transform:uppercase}
+.ppCall.none .ppHead strong{font-size:clamp(26px,3.4vw,38px);color:var(--muted)}
+.ppTier{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:99px;font-size:13px;font-weight:750;white-space:nowrap;border:1px solid var(--rule);color:var(--muted)}
+.ppTier.lean{border-color:var(--accent);background:var(--accent);color:var(--on)}
+.ppPrice{margin-left:auto;text-align:right}.ppPrice b{display:block;font:800 clamp(30px,4vw,44px)/1 var(--disp);font-variant-numeric:tabular-nums}.ppPrice small{font-size:13px;color:var(--muted)}
+.ppNums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:16px 0 10px;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.ppNums>div{padding:10px 12px;border-left:1px solid var(--line)}.ppNums>div:first-child{border-left:0}
+.ppNums dt{font-size:12.5px;color:var(--muted)}.ppNums dd{margin:2px 0 0;font:800 26px/1 var(--disp);font-variant-numeric:tabular-nums}
+.ppNums .edge{background:color-mix(in srgb,var(--accent) 16%,transparent)}.ppNums .edge dd{color:var(--accent)}
+.ppMeter{position:relative;display:block;height:8px;border-radius:99px;background:var(--soft)}
+.ppMeter i{position:absolute;inset:0 auto 0 0;border-radius:99px;background:var(--accent)}
+.ppMeter u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink);text-decoration:none}
+.ppSay{margin:12px 0 0;max-width:74ch;font-size:15.5px;line-height:1.5}.ppSay b{font-variant-numeric:tabular-nums}
+.ppActs{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.ppActs>*{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--rule);font-weight:680;font-size:14.5px;text-decoration:none;color:var(--ink)}
+.ppActs .ppGo,.ppActs .primary{background:var(--action);border-color:var(--action);color:var(--on)}
+.ppMore .ppGo{color:var(--accent)}
+
+/* Every line: one row a market. */
+.ppLines .ppLead,.ppBox .ppLead{margin:-2px 0 10px;font-size:14px;color:var(--muted);max-width:80ch}
+.ppLines ul{margin:0 -14px;padding:0;list-style:none}
+.ppRow{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) auto 92px 76px 12px;gap:4px 14px;align-items:center;width:100%;min-height:64px;padding:10px 14px;border-top:1px solid var(--line);text-align:left}
+.ppRow small{display:block;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}.ppRow small b{color:var(--ink)}
+.ppWhat>b{display:block;font-size:16.5px;font-weight:700}
+.ppMid .ppMeter{margin-bottom:6px}
+.ppDots{display:flex;align-items:center;gap:3px;min-width:0}.ppDots i{width:9px;height:14px;border-radius:2px;background:var(--soft)}
+.ppDots i.hit{background:var(--hit)}.ppDots i.miss{background:color-mix(in srgb,var(--miss) 55%,var(--surface))}.ppDots small{margin-left:5px;white-space:nowrap}
+.ppPick{text-align:right}.ppPick>b{font-size:16.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ppEdge{text-align:right}.ppEdge>b{display:block;font:800 22px/1 var(--disp);font-variant-numeric:tabular-nums;color:var(--muted)}
+.ppEdge.lean>b{color:var(--accent)}.ppEdge.lean small{color:var(--accent);font-weight:700}
+.ppRow>i{width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}.ppRow[aria-expanded=true]>i{transform:translateY(2px) rotate(225deg)}
+.ppRow[aria-expanded=true]{background:var(--surface-2)}
+@media(hover:hover){.ppRow:hover,.ppProp:hover{background:var(--surface-2)}}
+.ppMore{padding:12px 14px 14px;font-size:14.5px;background:color-mix(in srgb,var(--surface-2) 55%,transparent);border-top:1px solid var(--line)}
+.ppMore p{margin:0 0 10px;max-width:76ch}.ppMore h3,.ppSetup h3,.ppSub{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--muted)}
+.ppTwo{display:grid;gap:14px;margin:4px 0 12px}
+.ppSpread{display:block;width:100%;max-width:420px;height:auto}.ppSpread rect.on{fill:var(--accent)}.ppSpread rect.off{fill:var(--rule)}
+.ppSpread .ref{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:3 3}.ppSpread .axis{stroke:var(--line)}.ppSpread .mean{fill:var(--ink)}
+.ppSpread text{font-size:10.5px;fill:var(--muted)}.ppSpread text.strong{fill:var(--ink);font-weight:700}
+.ppSteps{margin:0;padding:0;list-style:none;max-width:420px}.ppSteps li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-top:1px solid var(--line);font-size:13.5px}
+.ppSteps li:first-child{border-top:0}.ppSteps b{font-variant-numeric:tabular-nums;white-space:nowrap}.ppSteps .flat{color:var(--muted)}.ppSteps .flat b{font-weight:500}
+.ppLink{color:var(--accent);font-weight:650;text-decoration:underline;min-height:32px}
+
+/* What the model assumed. */
+.ppSetup h2+.when{margin:-4px 0 12px;font-size:14px;color:var(--muted)}.ppSetup .flag{display:block;margin:0 0 10px}
+.ppSetup dl{margin:0}.ppSetup dl>div{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-top:1px solid var(--line);font-size:14.5px}
+.ppSetup dt{color:var(--muted)}.ppSetup dd{margin:0;text-align:right;font-weight:650;font-variant-numeric:tabular-nums}.ppSetup dd small{display:block;font-weight:400;font-size:12.5px;color:var(--muted)}
+.ppSetup .warn dd,.ppBox .warn{color:var(--warn)}
+.ppNote{margin:10px 0 0;font-size:14px;color:var(--muted);max-width:76ch}.ppNote b{color:var(--ink)}
+
+/* Team: the three game lines, then props. */
+.ppGames{display:grid;gap:10px;margin-top:16px}
+.ppGame{padding:12px 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.ppGame.lean{border-color:var(--accent)}
+.ppGame h3{margin:0 0 8px;font:800 20px/1 var(--disp);letter-spacing:.03em;text-transform:uppercase}
+.ppGame dl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}.ppGame dt{font-size:12.5px;color:var(--muted)}
+.ppGame dd{margin:0;font:800 24px/1.05 var(--disp);font-variant-numeric:tabular-nums}.ppGame dd small{font:500 12.5px var(--font);color:var(--muted)}
+.ppGame p{margin:0 0 8px;font-size:14.5px}.ppGame p small{color:var(--muted)}
+.ppGameEdge{display:flex;justify-content:space-between;align-items:end;gap:10px;margin:8px 0 0!important;font-size:12.5px!important;color:var(--muted);font-variant-numeric:tabular-nums}
+.ppGameEdge .ppEdge{display:flex;align-items:baseline;gap:6px}.ppGameEdge .ppEdge small{font-size:12.5px}
+.ppSub{margin-top:18px}
+.ppProps{display:grid;gap:0 28px}
+.ppProp{display:grid;grid-template-columns:auto minmax(0,1fr) auto 70px;gap:4px 12px;align-items:center;width:100%;min-height:58px;padding:8px 6px;border-top:1px solid var(--line);text-align:left}
+.ppProp small{display:block;font-size:12.5px;color:var(--muted)}.ppProp .ppWhat>b{font-size:15.5px}
+
+/* The model's box score. */
+.ppBox table{width:100%;font-size:14px}.ppBox :is(th,td){padding:8px 9px;text-align:right;vertical-align:top;white-space:nowrap}
+.ppBox th:first-child{text-align:left}.ppBox tbody th button{font-weight:680;text-align:left;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px;min-height:24px}
+.ppBox tbody th small{display:block;font-weight:400;font-size:12.5px;color:var(--muted)}
+.ppBox td b{display:block;font-variant-numeric:tabular-nums}.ppBox td small{display:block;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ppBox td.lean{background:color-mix(in srgb,var(--accent) 15%,transparent)}.ppBox td.lean small{color:var(--accent);font-weight:700}
+.ppOut ul{margin:0;padding:0;list-style:none}.ppOut li{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid var(--line);font-size:14.5px}
+.ppOut li>span:last-child{text-align:right;color:var(--muted)}.ppOut small{display:block;font-size:12.5px;color:var(--muted)}
+
+@media(min-width:760px){.ppGames{grid-template-columns:repeat(3,minmax(0,1fr))}.ppProps{grid-template-columns:1fr 1fr}.ppTwo{grid-template-columns:1fr 1fr}}
+@media(min-width:1000px){#pfOverview.ppOn{grid-template-columns:1.7fr 1fr;grid-template-rows:none}#pfOverview.ppOn>.ppLines{grid-row:span 2}#pfOverview.ppOn>:last-child{grid-column:1/-1}}
+@media(max-width:759px){
+ .ppNums{grid-template-columns:1fr 1fr}.ppNums>div:nth-child(3){border-left:0}.ppNums>div:nth-child(n+3){border-top:1px solid var(--line)}
+ .ppRow{grid-template-columns:minmax(0,1fr) auto 62px 12px;row-gap:8px}.ppRow .ppMid{grid-column:1/3;grid-row:2}.ppRow .ppDots{grid-column:3/5;grid-row:2;justify-content:flex-end}.ppRow .ppDots small{display:none}
+ .ppRow .ppPick{grid-column:2;grid-row:1}.ppRow .ppEdge{grid-column:3;grid-row:1}.ppRow>i{grid-column:4;grid-row:1}
+ .ppRow.bare .ppMid,.ppRow.bare .ppDots{display:none}
+ .ppProp{grid-template-columns:auto minmax(0,1fr) 62px}.ppProp .ppPick{grid-column:2;text-align:left}.ppProp .ppPick>*{display:inline}.ppProp .ppEdge{grid-column:3;grid-row:1/3}
+ .ppPrice{margin-left:0}
+}
+.ppMore[hidden],.ppLines li[hidden]{display:none}
+.ppWarn{margin:12px 0 0;padding:8px 12px;border-radius:8px;border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn);font-size:14.5px;max-width:74ch}.ppWarn b{color:var(--warn)}
+.ppProp .ppPick small{margin-left:6px}
