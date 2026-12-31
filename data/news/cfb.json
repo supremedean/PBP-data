@@ -1,5 +1,5 @@
-{"schema":1,"lg":"cfb","updated":"2026-12-31T02:40:47.558Z",
-"sources":{"news":{"ok":true,"at":"2026-12-31T02:40:47.558Z","tried":"2026-12-31T02:40:47.558Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
+{"schema":1,"lg":"cfb","updated":"2026-12-31T03:15:56.982Z",
+"sources":{"news":{"ok":true,"at":"2026-12-31T03:15:56.982Z","tried":"2026-12-31T03:15:56.982Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
 "items":[
 {"tags":[],"teams":["UTAH","MIA"],"players":[],"game":null,"change":null,"id":"e50911590","kind":"news","title":"CFP quarterfinals live: Highlights, top players and analysis","at":"2026-12-31T02:08:59.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/college-football/story/_/id/50911590/cfp-quarterfinals-live"},"seen":"2026-12-30T22:55:42.196Z","breaking":false},
 {"tags":[],"teams":["WAKE","TEX"],"players":[],"game":null,"change":null,"id":"e50924550","kind":"news","title":"Rose Parade postponed, but game remains on as scheduled","at":"2026-12-31T01:36:15.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/college-football/story/_/id/50924550/rose-parade-postponed-game-remains-scheduled"},"seen":"2026-12-31T00:45:10.257Z","breaking":false},
