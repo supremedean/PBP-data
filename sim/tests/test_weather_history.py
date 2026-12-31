@@ -53,3 +53,10 @@ def test_over_the_limit_it_stops_asking(monkeypatch, tmp_path):
                          "stadium_id": [list(weather.stadiums())[i % len(weather.stadiums())] for i in range(40)]})
     assert len(weather.build(many, NOW)) == 0
     assert len(asked) <= 8   # the ones already running, not all of them
+
+
+def test_over_the_limit_it_stops_asking_for_coming_games_too(monkeypatch, tmp_path):
+    asked = stand_in(monkeypatch, tmp_path, fail=True)
+    week = pl.DataFrame({"game_id": [f"g{i}" for i in range(15)], "season": [2026] * 15, "kickoff": [NOW + timedelta(days=1)] * 15, "stadium_id": [PLACE] * 15})
+    assert len(weather.build(week, NOW, None)) == 0
+    assert len(asked) <= 8
