@@ -1,6 +1,6 @@
 # The forward log
 
-Seven groups of bets, each fixed before its first one went in: A, B and C on 27 December 2026, D and E for games from 28 December, F and G for NFL games from week 18 (from 5 January 2027, 3 am Eastern). The question is whether any of them would make money, and the answer is
+Eight groups of bets, each fixed before its first one went in: A, B and C on 27 December 2026, D and E for games from 28 December, F and G for NFL games from week 18 (from 5 January 2027, 3 am Eastern), H for games from 1 January 2027, 3 am Eastern. The question is whether any of them would make money, and the answer is
 what they were worth at the closing price. `log.py` writes them down as they happen, on the `openers` branch in `<league>/log.json`. The totals are in `record.json` under `log`.
 
 | | Group | In when | Judged after |
@@ -12,6 +12,7 @@ what they were worth at the closing price. `log.py` writes them down as they hap
 | E | The picks we'd bet, NBA and NFL apart | Every saved player prop (`data/picks`, live, as locked at the start) whose own simulator chance is 6 points or more above the chance its saved price needs to break even. One unit at that price. Games that start from 28 December, 3 am Eastern | 1,000 settled bets in that league, then 2,000 and 4,000 |
 | F | NFL catches unders | At the first look with a DraftKings line on a player's catches, after our opener was saved, the line is 1.5 or more and our own chance of the under is 60% or more. DraftKings' price then. One a player and game | 400 settled bets |
 | G | NFL unders in wind | Outdoor stadium (movable roofs don't count), a forecast wind of 10 mph or more over the game, no older than 26 hours before kickoff. The under on the total at the first look at the books from 26 to 18 hours before kickoff at which that holds (a forecast that turns windy later doesn't count), at the highest line of the US books, best price. One a game | 100 settled bets |
+| H | Every flagged bet, NBA and NFL apart | A saved player prop (`data/picks`, live) whose own simulator chance is 6 points or more above what the best US price for exactly its line and side needs to break even, at the first look at the books after the run where that holds, up to the start. One a player and stat | 1,000 bets with a closing price from 100 games, in that league |
 
 ## Rules
 
@@ -31,6 +32,15 @@ What was left of about 240 ideas for game lines and props tested on 31 December 
 - G: 10 mph or more a day ahead returned +6.9% on 136 games of 2024 to 2026 (0.8 standard errors). Wind of 13 mph or more measured at the game returned +5.6% on 729 games of 1999 to 2016 (1.6). It pays when the return is above zero by 1.65 standard errors. There is no closing value, because
   `oddsdb/closing.py` scores player lines only. Our own number has no part in it, so `chance` is empty.
 
+## Group H
+
+Dean asked on 31 December to track every bet we'd flag against the closing line. D follows ten a day and E the last price before the start, where the closing value is little more than the book's cut. H takes the price at the moment a bet is first flagged, which is when someone would make it.
+
+- `value` decides, as in the rules above, and it is looked at once: when its range is above zero at the first save with 1,000 closed bets from 100 games, flagged bets beat the close. Anything else is no. That answer is written into `log.json` as `judged` (`look` in `record.json`) and never worked out again, whatever settles or is corrected later.
+- What it is up against: replayed on the prices saved from 26 to 30 December 2026, the same rule gave -2.2% on 1,340 NBA bets (32 games) and -3.0% on 278 NFL bets (11 games). Any prop at the best US price gave -4.5%. Those games chose nothing here, but they don't count.
+- Left out because nothing says what they were worth at the close: touchdowns, first baskets and double-doubles (mostly sold on one side), and spreads, totals and winners, none of which had reached 6 points by 31 December.
+- `split_up` shows it by size of edge (6 to 10, 10 to 15, 15 or more) and by day. Those are for looking and settle nothing.
+
 ## Changes to our numbers
 
 - 2026-12-31: NFL openers are aimed at a better spread of our own (`sim/models/handicap.py`). Bets already in the log stay as they are, and `code` on each says which version made it. The rules didn't change.
@@ -39,7 +49,7 @@ What was left of about 240 ideas for game lines and props tested on 31 December 
 
 `group`, `rules`, `league`, `season`, `game`, `espn`, `kickoff`, `player`, `name`, `team`, `stat`, `side`, `line`, `book`, `price`, `at` (when the price was read), `chance` (ours, pushes left out),
 `fair` (that book's, its cut removed), `gain` (expected profit per unit), `edge`, `corrected`, `corrected_edge`, `model`, `code`, `close` (null, or what `oddsdb/closing.py` says at the newest
-look in the last 45 minutes; it counts when `ok` is true), `result` (his number, or "void" when he didn't play), `units`, in D `listed` (its rank, when the simulator ran, when the list was saved and the price shown on it), and in B `news` with who was out, when ESPN dated it, when we read it and when the simulator ran.
+look in the last 45 minutes; it counts when `ok` is true), `result` (his number, or "void" when he didn't play), `units`, in D `listed` (its rank, when the simulator ran, when the list was saved and the price shown on it), in H `as_of` (when the simulator ran), and in B `news` with who was out, when ESPN dated it, when we read it and when the simulator ran.
 
 `news` at the end of the file has every piece of news that was acted on: the prices seen and the bets made, which can be none. `late: true` means the first prices after the run came more than an hour later, so it doesn't count.
 

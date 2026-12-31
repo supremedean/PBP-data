@@ -57,6 +57,8 @@ OFTEN, STEADY, SELDOM = 5 * 60, 15 * 60, 30 * 60
 # A paid plan shows as more requests left than the free one's whole day. Its data limit (100 GB a day) is far away, and a read a minute is
 # kept to the last hours. Going back to a small plan brings the paces above back by itself.
 BIG, FAST = 20_000, 60
+# A paid plan also reads often while books are opening player lines, so the first price is seen soon after it appears.
+OPENING, OPENS, NEW_FOR = 120, 36 * 3600, 2 * 3600      # the pace, how long before a start to watch, and how long a game counts as just opened
 PATIENCE = 3600              # how long reads may fail before the run ends red. The site drops prices after 3 hours
 AGREE = 3                    # books with a line needed before saying whether they agree
 OFF_LINE = 0.05              # a line this share away from the usual one, and at least 1, puts a book off
@@ -391,6 +393,25 @@ def pause(root, now, big=False):
     return soon if gap <= SOON else close if gap <= CLOSE else later
 
 
+def opening(root, out, now, marks):
+    """Whether a game within OPENS has no player lines in its file yet, or got its first ones within NEW_FOR.
+
+    marks keeps, per game, None while waiting and then when the first ones came. Lines already there when a run starts don't count as new.
+    """
+    seen, found = marks.setdefault(("opening",), {}), False
+    for league in FOLDERS:
+        for row, _ in coming(root, league, now):
+            if utc(row["kickoff"]).timestamp() - now > OPENS:
+                continue
+            key, path = (league, row["espn"]), Path(out) / league / f"{row['espn']}.json"
+            if not (path.exists() and json.loads(path.read_text(encoding="utf-8")).get("players")):
+                seen[key] = None
+            elif seen.setdefault(key, 0) is None:
+                seen[key] = now
+            found = found or seen[key] is None or now - seen[key] < NEW_FOR
+    return found
+
+
 def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
     ap = argparse.ArgumentParser(prog="python -m oddsdb.publish", description=__doc__.split("\n")[0])
     ap.add_argument("--out", required=True)
@@ -428,7 +449,10 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
             (out / "usage.json").write_text(json.dumps({"at": iso(datetime.fromtimestamp(int(now), timezone.utc)), "left": left, "others_at": seen}), encoding="utf-8")
         if a.branch and (wrote or left is not None):
             fault = tried(push, a.root, out, a.branch, sleep=sleep) or fault      # the files stay in `out`, so the next push has them
-        wait = pause(a.root, clock(), left is not None and left > BIG)
+        big = left is not None and left > BIG
+        wait = pause(a.root, clock(), big)
+        if opening(a.root, out, clock(), marks) and big and wait:
+            wait = min(wait, OPENING)
         if wait and left is not None and left <= TIGHT:
             wait = max(wait, SELDOM)
             wait = min(wait, DAY - int(clock()) % DAY + 60)          # the count starts again at 00:00 UTC

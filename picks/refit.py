@@ -81,7 +81,7 @@ def step(path, current, at, fit, score):
 
 def nfl(path, current, at, d, refit):
     """d: finished props with game_id, kickoff, stat, p_raw (the chance of the over before the correction) and hit. refit(d) returns lift, trust, priced, props and last_kickoff."""
-    shape = lambda s: {**{k: s[k] for k in ("lift", "trust", "priced") if k in s}, "props": s["props"], "last": iso(utc(s["last_kickoff"]))}
+    shape = lambda s: {**{k: s[k] for k in ("lift", "trust", "priced", "price") if k in s}, "props": s["props"], "last": iso(utc(s["last_kickoff"]))}
 
     def score(new, old, since):
         x = d.filter(d["kickoff"] > since)
@@ -92,8 +92,10 @@ def nfl(path, current, at, d, refit):
             return sigmoid(lift + trust * raw)
         return compare(p(new), p(old), x["hit"].to_numpy().astype(float), x["game_id"].to_numpy())
     fresh = refit(d)
-    switch = step(path, shape(current), at, lambda: fresh and shape(fresh), score)
-    return switch and {**{k: v for k, v in switch.items() if k != "last"}, "last_kickoff": switch["last"]}
+    # The pull toward a price was fitted once (sim/REPORTS.md) and finished props are kept without prices, so it stays as it is.
+    kept = {"price": current["price"]} if "price" in current else {}
+    switch = step(path, shape(current), at, lambda: fresh and shape({**fresh, **kept}), score)
+    return switch and {**{k: v for k, v in switch.items() if k != "last"}, **kept, "last_kickoff": switch["last"]}
 
 
 # ---- NBA: trust toward the chance in the price, once with announced lineups and once without

@@ -302,6 +302,8 @@ def forward(page, prices, book, root, now):
     picks = Path(root) / "data/picks" / page["league"] / "days" / f"{record.day(page)}.json"
     if picks.exists():
         book["bets"] += log.daily(page, json.loads(picks.read_text(encoding="utf-8")), prices, listed, version)
+    if mine := next((Path(root) / "data/picks" / page["league"]).glob(f"*-wk*/{page['game']}.json"), None):
+        book["bets"] += log.flagged(page, read(mine), prices, book["bets"], version)
     return log.follow(book["bets"], page, prices) or size != (len(book["bets"]), len(book["news"]), len(listed))
 
 
@@ -435,6 +437,7 @@ def once(league, module, prices, out, now, results=True, root=ROOT):
         found = attempt(module.results, {}, league, over)
         changed |= {p["game"] for p in settle(over, found, now)}
         log.settle(book["bets"], found)
+    noted |= log.judge(book, iso(datetime.fromtimestamp(now, timezone.utc)))
     changed |= {p["game"] for p in pages.values() if now - stamp(p["kickoff"]) > ODDS and forget(p)}
     for game in changed:
         dump(Path(out) / league / "games" / f"{game}.json", pages[game])
@@ -450,9 +453,9 @@ def once(league, module, prices, out, now, results=True, root=ROOT):
         dump(path, book)
     if changed or noted or len(days) > known or not (Path(out) / league / "record.json").exists():
         index(out, league, pages, now)
-        for month, bets in record.ledger(pages.values(), [x for x in book["bets"] if x["group"] not in "DEFG"]).items():
+        for month, bets in record.ledger(pages.values(), [x for x in book["bets"] if x["group"] not in "DEFGH"]).items():
             dump(Path(out) / league / "bets" / f"{month}.json", {"schema": SCHEMA, "columns": record.BET, "bets": bets})
-        totals = log.build(book["bets"], book["news"], book.get("listed"))
+        totals = log.build(book["bets"], book["news"], book.get("listed"), book.get("judged"))
         totals["E"]["looks"] = picked.looks([x for x in book["bets"] if x["group"] == "E"])
         dump(Path(out) / league / "record.json", {"league": league, "updated": iso(datetime.fromtimestamp(now, timezone.utc)), **record.build(pages.values(), days), "first_basket": first.build(pages.values()), "log": totals})
     return len(changed) + len(days) - known + noted

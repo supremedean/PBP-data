@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-h3JBMJM1bqTpxsWN7iY0PCTw1ih8MFUNuq+WVZU74ew='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-SDa4tvndz05rUXTnZCUmm1zPk0zLmfWMm45r314y0Ho='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
   <meta name="theme-color" content="#1b3036">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css?v=a5287e47">
-  <link rel="stylesheet" href="site.css?v=f50d9e63">
+  <link rel="stylesheet" href="site.css?v=21a9ec1e">
   <link rel="stylesheet" href="props-page.css?v=b2d6b15f">
   <link rel="stylesheet" href="firsttd-page.css?v=103877e8">
   <link rel="stylesheet" href="sim-page.css?v=be942cec">
@@ -108,6 +108,7 @@
         <option value="1">First Quarter</option><option value="2">Second Quarter</option><option value="3">Third Quarter</option><option value="4">Fourth Quarter</option><option value="ot">Overtime</option>
       </select></label><label>Stat <select id="pfMarket"></select></label>
           <label>Line <input id="pfLine" type="number" inputmode="decimal" step="0.5" value="0.5"></label></div>
+          <button type="button" id="pfBook" class="pfBook" hidden></button>
         </div>
         <div class="pf-charts"><div><div id="pfGraph"></div><input id="pfSlider" type="range" aria-label="Adjust comparison line" step="0.5" value="0.5"></div>
         <div><div id="pfSummary" aria-live="polite"></div><div id="pfResults"></div></div></div>
@@ -2433,6 +2434,34 @@ new ResizeObserver(([entry])=>{
  const w=Math.round(entry.contentRect.width);
  if(w&&w!==trendWidth&&state.view==="player"&&pfActive?.previous){trendWidth=w;pfTrendDraw(pfActive)}
 }).observe(pfEl("Graph"));
+// The book's line for a stat in the player's next game: DraftKings, else FanDuel. Full games are under players, first quarters under q1,
+// where neither may have one, so Hard Rock or BetRivers stands in. None of this shows on the work site.
+function pfBookLine(x,market,period){
+  const from=period==="all"?"players":period==="1"?"q1":null;
+  if(!from||WORK)return null;
+  const rows=x.prices?.costs[from]?.[x.prices.id]?.[market]||[];
+  for(const [key,book] of [["draftkings","DraftKings"],["fanduel","FanDuel"],...from==="q1"?[["hardrock","Hard Rock"],["betrivers","BetRivers"]]:[]]){
+    const r=rows.find(r=>r[0]===key&&Number.isFinite(r[1]));
+    if(r)return {book,line:r[1],over:r[2],under:r[3],at:x.prices.costs.at};
+  }
+  const saved=period==="all"&&x.bookLines?.find(l=>l.stat===market);
+  return saved?{book:"DraftKings",line:saved.line}:null;
+}
+function pfShowBook(x,line,market){
+  const button=pfEl("Book"),period=pfEl("Period");
+  button.hidden=WORK||!line&&!x.prices&&!x.bookLines?.length;
+  if(button.hidden)return;
+  button.disabled=!line;
+  const price=(side,v)=>Number.isFinite(v)?" · "+side+" "+Odds.show(v):"";
+  const what=(period.value==="all"?"":period.selectedOptions[0].textContent+" ")+(pfEl("Market").selectedOptions[0]?.textContent||market);
+  button.textContent=line?line.book+" line "+line.line+price("Over",line.over)+price("Under",line.under)+(line.at?" · read "+readAt({at:line.at}):""):"No sportsbook line for "+what+" right now";
+}
+pfEl("Book").onclick=()=>{
+  const x=pfActive,line=pfBookLine(x,pfEl("Market").value,pfEl("Period").value);
+  if(!line)return;
+  x.lines[x.scope]=pfEl("Line").value=line.line;
+  pfTrendDraw(x);
+};
 function pfTrendDraw(x){
   if(!x.previous)return;
   const market=pfEl("Market").value,field=pfEl("Line"),slider=pfEl("Slider");
@@ -2446,11 +2475,13 @@ function pfTrendDraw(x){
   const scope=[x.currentId,pfEl("Window").value,pfEl("Venue").value,pfEl("Period").value,market].join("/");
   const avg=values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
   x.scope=scope;
+  const book=pfBookLine(x,market,pfEl("Period").value);
   if(document.activeElement!==field || x.lastScope!==scope){
     if(x.wantLine!=null){x.lines[scope]=x.wantLine;x.wantLine=null;}
-    field.value=x.lines[scope]??(avg===null?"":Math.round(avg));
+    field.value=x.lines[scope]??book?.line??(avg===null?"":Math.round(avg));
   }
   x.lastScope=scope;
+  pfShowBook(x,book,market);
   slider.disabled=field.disabled=!values.length;
   document.getElementById("trendRate").textContent="";
   if(!values.length){
@@ -3347,6 +3378,7 @@ async function loadPlayerPrices(x,next){
  if(found.length!==1||!got.costs.players[found[0].id])return;
  x.prices={...got,id:found[0].id};
  drawPlayerOverview(x);
+ pfTrendDraw(x);
 }
 const readAt=costs=>(t=>t.short+" "+t.tz)(formatWallClock(costs.at,"auto"));
 // The edge as the Board writes it: the model's chance less the price's.
@@ -3428,7 +3460,7 @@ async function loadPlayerExtras(x){
  if(propTypes[x.lg]&&Date.parse(next.startUtc)>Date.now())loadProps(x.lg,next).then(list=>{
   if(x!==pfActive)return;
   x.bookLines=list.filter(l=>l.team===x.clubs[0]&&pfNormalize(l.name)===pfNormalize(x.name));
-  if(x.bookLines.length)drawPlayerOverview(x);
+  if(x.bookLines.length){drawPlayerOverview(x);pfTrendDraw(x);}
   // Our own price for each line, from the props model. The page works without it.
   if(x.bookLines.length&&["nba","nfl"].includes(x.lg))withPages(()=>fairLines(x.lg,next,x.clubs[0],x.name,x.bookLines).then(f=>{if(x===pfActive&&f){x.fair=f;drawPlayerOverview(x);}}).catch(()=>{}));
  }).catch(()=>{});
