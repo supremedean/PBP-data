@@ -144,7 +144,9 @@ var LiveCard = (() => {
     const w = win?.findLast(x => x.id === id) || win?.at(-1);
     if (!w) return "";
     const home = Math.round(w.home * 1000) / 10, tie = Math.round((w.tie || 0) * 1000) / 10, away = Math.round((100 - home - tie) * 10) / 10, lead = home >= away ? 0 : 1, say = v => v.toFixed(1) + "%", odds = typeof Odds === "undefined" ? require("./odds.js") : Odds;
-    return `<div class="lcWin"><span>Fair to win, ESPN</span>${badge(teams[lead])}${odds.html((lead ? away : home) / 100)}<span class="lcOther">${esc(teams[1 - lead].abbr)} ${odds.text((lead ? home : away) / 100)}</span><div class="lcBar" role="img" aria-label="${esc(teams[1].abbr)} ${say(away)}, ${esc(teams[0].abbr)} ${say(home)}, from ESPN"><i style="width:${away}%;background:${color(teams[1])}"></i><i style="width:${home}%;background:${color(teams[0])}"></i></div></div>`;
+    // Past 99% or under 1% a price means nothing ("-99900"), so only the chance is shown.
+    const far = p => p > .99 || p < .01, big = p => far(p) ? `<span class="price"><b>${odds.pct(p).replace("<", "&lt;").replace(">", "&gt;")}</b></span>` : odds.html(p), small = p => far(p) ? odds.pct(p).replace("<", "&lt;") : odds.text(p);
+    return `<div class="lcWin"><span>Fair to win, ESPN</span>${badge(teams[lead])}${big((lead ? away : home) / 100)}<span class="lcOther">${esc(teams[1 - lead].abbr)} ${small((lead ? home : away) / 100)}</span><div class="lcBar" role="img" aria-label="${esc(teams[1].abbr)} ${say(away)}, ${esc(teams[0].abbr)} ${say(home)}, from ESPN"><i style="width:${away}%;background:${color(teams[1])}"></i><i style="width:${home}%;background:${color(teams[0])}"></i></div></div>`;
   }
   function paint(host, model, i, { game, teams, win, time }, move) {
     const p = model.items[i], head = model.head(i), last = i === model.items.length - 1, where = model.where(i), w = Math.min(document.body.hasAttribute("data-work") ? Infinity : 900, Math.floor(host.clientWidth - 2 * parseFloat(getComputedStyle(host).paddingLeft)));
@@ -182,7 +184,7 @@ var LiveCard = (() => {
   }
   const redraw = () => { if (lastArgs && !timer) update(lastArgs.host, lastArgs); };
   if (typeof addEventListener === "function") addEventListener("resize", redraw);
-  return { update, redraw, football, basketball, hockey, footballPlay, hoopPlay };
+  return { update, redraw, football, basketball, hockey, footballPlay, hoopPlay, winHtml };
 })();
 
 // Live player lines on NBA and NFL game pages. ESPN passes on DraftKings' live odds; the NFL lines come without prices.

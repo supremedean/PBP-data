@@ -184,7 +184,7 @@
 .sim table.smFirsts th:first-child{width:40%}.sim .smPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
 .sim .smFirsts .price small,.smFirsts .price small{display:inline}.smFirsts td{white-space:nowrap}
 /* Finished games: the report, and the real box score next to our averages */
-.smFinalScore b{font-size:16px;color:var(--ink)}
+.smFinalScore b{font-size:16px;color:var(--ink)}.smFinalScore .hit{color:var(--hit);font-weight:700}.smFinalScore .miss{color:var(--miss);font-weight:700}
 .smFinal small,.smEvery small,.smPicked small{display:block;font-size:12px;line-height:1.4;font-weight:500;color:var(--muted)}.smFinal td b{font-size:15px}
 .smQuarters{margin-bottom:6px}.smQuarters td b{font-size:16px}
 .smStrips{list-style:none;margin:0;padding:0}.smStrips li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(90px,1fr) 86px;gap:4px 14px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
