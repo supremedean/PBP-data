@@ -97,7 +97,8 @@ html.tape .tpTrack.noWin .tpLane{top:8px}
 html.tape .tpTick{position:absolute;bottom:0;width:2px;height:26px;margin-left:-1px;border-radius:1px}
 html.tape .tpTick.sc{height:58px;width:4px;margin-left:-2px}
 html.tape .tpTick.sc::after{content:"";position:absolute;top:-5px;left:-3px;width:10px;height:10px;border-radius:50%;background:var(--clock);border:2px solid var(--bg)}
-html.tape .tpStop{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(-45deg,#ff9f4333 0 5px,#ff9f4312 5px 10px);border-left:1px solid #ff9f4388;border-right:1px solid #ff9f4388}
+html.tape .tpStop{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(-45deg,#ff9f4333 0 5px,#ff9f4312 5px 10px);border-left:1px solid #ff9f4388;border-right:1px solid #ff9f4388;container-type:inline-size}
+@container (max-width:29px){html.tape .tpStop u{display:none}}
 html.tape .tpStop u{position:absolute;top:3px;left:50%;transform:translateX(-50%);text-decoration:none;font-style:normal;font-size:10px;font-weight:700;color:var(--warn);white-space:nowrap}
 html.tape .tpQ{position:absolute;top:-98px;bottom:-34px;width:0;border-left:1px dashed #fff5}
 html.tape .tpQ u{position:absolute;top:100px;left:4px;text-decoration:none;font:800 12px var(--disp);font-style:normal;letter-spacing:.05em;color:#fff9}
