@@ -203,6 +203,16 @@ def _even(price):
     return price - 100 if price > 0 else price + 100
 
 
+def _stale(league, page, path):
+    """The books that haven't moved since the file at `path`. A fault here must never cost the prices themselves."""
+    try:
+        from . import stale                      # needs numpy and scipy, which the prices themselves don't
+        return stale.flags(league, page, json.loads(path.read_text(encoding="utf-8")) if path.exists() else None)
+    except Exception as e:
+        print(f"{league}: no stale flags, {type(e).__name__}: {e}", flush=True)
+        return {}
+
+
 def read(root, out, source, now, asked=None, marks=None):
     """Asks once for each league with a coming game and writes its files. Returns (files written, requests left or None, fault).
 
@@ -236,6 +246,8 @@ def read(root, out, source, now, asked=None, marks=None):
                 continue
             path = Path(out) / league / f"{row['espn']}.json"
             path.parent.mkdir(parents=True, exist_ok=True)
+            if found := _stale(league, page, path):
+                page["stale"] = found
             path.write_text(json.dumps(page, separators=(",", ":")), encoding="utf-8")
             written += 1
             try:
