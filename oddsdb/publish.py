@@ -45,8 +45,8 @@ TIGHT = 200                  # with this few left it reads every half hour, even
 EVEN = 800                   # the 5-minute pace needs more than SPARE plus this much of the UTC day still to come, so busy days leave the collector its share
 GAME = ("SPREAD", "TOTAL", "ML")
 AHEAD = 7 * 86400            # games further off have no props
-# How long before a start each pace begins, and the paces. A read is about 13 MB, links included, of PropLine's 5 GB a day, shared with
-# the collector's 1.5 GB, so the fastest pace is kept to the last hours.
+# How long before a start each pace begins, and the paces. A read is about 3 MB on the wire, links included, so of PropLine's limits the
+# 1,000 requests a day, shared with the collector, bind first. The fastest pace is kept to the last hours.
 SOON, CLOSE = 3 * 3600, 6 * 3600
 OFTEN, STEADY, SELDOM = 5 * 60, 15 * 60, 30 * 60
 PATIENCE = 3600              # how long reads may fail before the run ends red. The site drops prices after 3 hours
