@@ -378,6 +378,15 @@
 {"name":"Colby Parkinson","pos":"TE","injury":"","practice":"Limited Participation in Practice","status":null},
 {"name":"David Quessenberry","pos":"T","injury":"","practice":"Limited Participation in Practice","status":null},
 {"name":"Omar Speights","pos":"LB","injury":"","practice":"Did Not Participate In Practice","status":null},
+{"name":"Matthew Stafford","pos":"QB","injury":"","practice":"Full Participation in Practice","status":null}]},
+{"at":"2026-12-31T23:21:17.631Z","rows":[
+{"name":"Davante Adams","pos":"WR","injury":"","practice":"Did Not Participate In Practice","status":null},
+{"name":"Aaron Donald","pos":"DT","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Emmanuel Forbes","pos":"CB","injury":"","practice":"Limited Participation in Practice","status":null},
+{"name":"Myles Garrett","pos":"LB","injury":"","practice":"Did Not Participate In Practice","status":null},
+{"name":"Colby Parkinson","pos":"TE","injury":"","practice":"Did Not Participate In Practice","status":null},
+{"name":"David Quessenberry","pos":"T","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Omar Speights","pos":"LB","injury":"","practice":"Did Not Participate In Practice","status":null},
 {"name":"Matthew Stafford","pos":"QB","injury":"","practice":"Full Participation in Practice","status":null}]}],
 "LV":[
 {"at":"2026-12-31T06:00:32.663Z","rows":[
