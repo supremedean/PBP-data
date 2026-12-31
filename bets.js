@@ -79,6 +79,8 @@ const BetsPage = (() => {
     if (/^FIRST_/.test(bet.stat)) return { ask: "Our box scores don't say who scored first. Mark it below." };
     const box = [...report.box?.home || [], ...report.box?.away || []].find(x => x[0] === bet.player.id)?.[2];
     if (!box) return { ask: "He isn't in our final box score, so he may not have played. Mark it below." };
+    // Dressed with nothing recorded: a book voids it if he never got on, which the report can't show.
+    if (!Object.values(box).some(v => v)) return { ask: "He has no stats in our box score, so he may not have played. Mark it below." };
     const n = k => box[k] || 0;
     // The report counts rushing and receiving touchdowns only, so none there doesn't settle a lost bet.
     if (bet.stat === "TD") return n("TD") > 0 ? { v: "won", got: `${n("TD")} TD` } : { ask: "No rushing or receiving touchdown. Our box scores leave out returns and recoveries, so mark it below." };
