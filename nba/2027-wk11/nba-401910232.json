@@ -1,0 +1,7 @@
+{"schema":1,"league":"nba","game":"nba-401910232","espn":"401910232","season":2027,"week":11,"kickoff":"2027-01-01T01:00:00Z","columns":["player","name","stat","line","over","mean","books","same","apart","flags"],"flagged":[],
+"paired":{"sim_at":"2026-12-31T01:03:45Z","at":"2026-12-31T04:05:14Z","saved":"2026-12-31T04:08:05Z","shapes":"2026-12-26","yes":[["4066457","Austin Reaves",0.1667,1,null,"FIRST_BASKET"],["3442","DeAndre Jordan",0.0714,1,null,"FIRST_BASKET"],["4592691","Jake LaRavia",0.0769,1,null,"FIRST_BASKET"],["4437244","Jalen Green",0.1053,1,null,"FIRST_BASKET"],["5144091","Jeremiah Fears",0.1053,1,null,"FIRST_BASKET"],["3945274","Luka Doncic",0.2083,1,null,"FIRST_BASKET"],["3907498","Matisse Thybulle",0.0667,1,null,"FIRST_BASKET"],["4433136","Walker Kessler",0.1176,1,null,"FIRST_BASKET"],["4395628","Zion Williamson",0.1176,1,null,"FIRST_BASKET"]],"rows":[
+
+]},
+"last":{"sim_at":"2026-12-31T01:03:45Z","at":"2026-12-31T04:05:14Z","saved":"2026-12-31T04:08:05Z","shapes":"2026-12-26","yes":[["4066457","Austin Reaves",0.1667,1,null,"FIRST_BASKET"],["3442","DeAndre Jordan",0.0714,1,null,"FIRST_BASKET"],["4592691","Jake LaRavia",0.0769,1,null,"FIRST_BASKET"],["4437244","Jalen Green",0.1053,1,null,"FIRST_BASKET"],["5144091","Jeremiah Fears",0.1053,1,null,"FIRST_BASKET"],["3945274","Luka Doncic",0.2083,1,null,"FIRST_BASKET"],["3907498","Matisse Thybulle",0.0667,1,null,"FIRST_BASKET"],["4433136","Walker Kessler",0.1176,1,null,"FIRST_BASKET"],["4395628","Zion Williamson",0.1176,1,null,"FIRST_BASKET"]],"rows":[
+
+]}}
