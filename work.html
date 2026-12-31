@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-n7wFekuz99CRUUgPkgb8O5K3BwL2hy6ed8kJ2YcY4JM='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-hJlLkxcseDe88yAXU4V/9MvNWhx0LrK/iwPKRU5MkAs='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Scores</title>
   <meta name="theme-color" content="#1b3036">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css?v=a5287e47">
-  <link rel="stylesheet" href="site.css?v=21a9ec1e">
+  <link rel="stylesheet" href="site.css?v=04e36ac3">
   <link rel="stylesheet" href="props-page.css?v=b2d6b15f">
   <link rel="stylesheet" href="firsttd-page.css?v=103877e8">
   <link rel="stylesheet" href="sim-page.css?v=be942cec">
@@ -3610,7 +3610,7 @@ function drawTeamPanels(x){
   const people=previewPlayers(lg,team,x.roster);
   for(const [k,label] of previewStats[lg].slice(0,3)){const p=[...people].sort((a,b)=>b.season[k]-a.season[k])[0];if(p&&p.season[k]>0)leaders.push({p,k,label});}
  }
- const nextHtml=first?(()=>{const h=first.home.abbr===team,o=h?first.away:first.home,live=startedGame(first),sp=first.odds&&!WORK?fmtSpreadPair(first):null;return `<strong>${h?"vs":"@"} ${e(o.name||o.abbr)}</strong><p class="when">${e(whenText(first))}${o.rec?" · "+e(o.rec):""}</p>${sp&&first.odds.ou!=null?`<p class="when">${e(team)} ${h?sp.home:sp.away} · Total ${Number(first.odds.ou)}</p>`:""}<button type="button" class="go" data-up="0">${live?"Open live game":"Game preview"}</button>${next.length>1?`<div style="margin-top:12px">${next.slice(1,4).map((g,i)=>{const hh=g.home.abbr===team;return `<button type="button" class="upRow" data-up="${i+1}"><b>${hh?"vs":"@"} ${e((hh?g.away:g.home).name)}</b><span>${e(whenText(g))}</span></button>`}).join("")}</div>`:""}`;})():'<p class="quiet">No upcoming game in the schedule yet.</p>';
+ const nextHtml=first?(()=>{const h=first.home.abbr===team,o=h?first.away:first.home,live=startedGame(first),sp=first.odds&&!WORK?fmtSpreadPair(first):null;return `<strong>${h?"vs":"@"} ${e(o.name||o.abbr)}</strong><p class="when">${e(whenText(first))}${o.rec?" · "+e(o.rec):""}</p>${sp&&first.odds.ou!=null&&!(x.lines?.game&&profileOn())?`<p class="when">${e(team)} ${h?sp.home:sp.away} · Total ${Number(first.odds.ou)}</p>`:""}<button type="button" class="go" data-up="0">${live?"Open live game":"Game preview"}</button>${next.length>1?`<div style="margin-top:12px">${next.slice(1,4).map((g,i)=>{const hh=g.home.abbr===team;return `<button type="button" class="upRow" data-up="${i+1}"><b>${hh?"vs":"@"} ${e((hh?g.away:g.home).name)}</b><span>${e(whenText(g))}</span></button>`}).join("")}</div>`:""}`;})():'<p class="quiet">No upcoming game in the schedule yet.</p>';
  const hurt=(x.report||[]).filter(n=>n.team===team),up=x.lines?.game,made=up&&profileOn()?(()=>{const h=up.home.abbr===team,o=h?up.away:up.home;return ProfilePage.team({...x.lines,heldText:heldWords(x.lines.file,x.lines.held),team,wait:reportWait(x),same:(a,b)=>pfNormalize(a)===pfNormalize(b),home:h,opp:(h?"vs ":"@ ")+(o.name||o.abbr),when:whenText(up),color:club.color,names:priceNames,readAt:readAt(x.lines.costs),ranAt:ranAt(x.lines.file),badge:n=>nameBadge(n,club.color)},x.report?hurt:null);})():null;
  top.classList.toggle("ppOn",!!made);
  top.innerHTML=`${made?made.call+made.box+made.out:""}<section class="panel nextUp"><h2>${first&&startedGame(first)?"Playing now":made?"Coming games":"Next game"}</h2>${nextHtml}</section>
@@ -6431,7 +6431,8 @@ function extractInjuriesAndDnps(data) {
     (ti.injuries || []).forEach(it => {
       const ath = it.athlete || {};
       const det = it.details || {};
-      const parts = [det.side, det.type, det.detail].filter(p => p && p !== "Not Specified");
+      // ESPN sometimes gives the same word as type and detail ("Concussion Concussion").
+      const parts = [det.side, det.type, det.detail].filter((p, i, all) => p && p !== "Not Specified" && all.findIndex(q => String(q).toLowerCase() === String(p).toLowerCase()) === i);
       injuries.push({
         team: tabbr,
         teamColor: tcolor,
