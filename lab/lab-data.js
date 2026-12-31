@@ -36,12 +36,17 @@ const DB = {};   // league -> { games, players, byName, teamGames, roster, meta 
 let META = null;
 
 async function loadAll() {
-  META = await (await fetch("data/meta.json")).json();
+  // The newest copy is on the tools-data branch (tools-data.yml). The one beside the page is older and only for when that can't be read.
+  // All files come from the same place, since the player and game lists refer to each other by position.
+  const fresh = `?t=${Math.floor(Date.now() / 3e5)}`, remote = "https://raw.githubusercontent.com/supremedean/PBP-data/tools-data/lab/";
+  const read = async url => { const r = await fetch(url, url.startsWith("https:") ? { signal: AbortSignal.timeout(8000) } : {}); if (!r.ok) throw Error(r.status); return r.json(); };
+  let base = remote, tail = fresh;
+  try { META = await read(base + "data/meta.json" + tail); } catch { base = ""; tail = ""; META = await read("data/meta.json"); }
   await Promise.all(LEAGUES.map(async lg => {
     const [games, players, model] = await Promise.all([
-      fetch(`data/${lg}-games.json`).then(r => r.json()),
-      fetch(`data/${lg}-players.json`).then(r => r.json()),
-      fetch(`data/${lg}-model.json`).then(r => r.json()).catch(() => ({}))
+      fetch(`${base}data/${lg}-games.json${tail}`).then(r => r.json()),
+      fetch(`${base}data/${lg}-players.json${tail}`).then(r => r.json()),
+      fetch(`${base}data/${lg}-model.json${tail}`).then(r => r.json()).catch(() => ({}))
     ]);
     DB[lg] = index(lg, games, players);
     DB[lg].model = model;

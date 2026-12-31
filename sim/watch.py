@@ -48,7 +48,7 @@ BAD = ("failure", "timed_out", "startup_failure")
 # These stay up for hours and GitHub often drops the start that should follow, so one that has ended is started again. None publishes the site.
 LONG = ("player-prices.yml", "price-run.yml", "openers.yml")
 # Short jobs on a timetable GitHub may not keep: started when the newest run is this old.
-EVERY = {"nba-challenger.yml": timedelta(hours=3), "site-check.yml": timedelta(hours=3)}
+EVERY = {"nba-challenger.yml": timedelta(hours=3), "site-check.yml": timedelta(hours=3), "tools-data.yml": timedelta(hours=1)}
 # What each workflow does, and how old its last good run may get. The simulators have no limit here: their games are checked one by one.
 WORKFLOWS = {
     "sim-run.yml": ("NFL simulator or its grading", None),
@@ -64,6 +64,7 @@ WORKFLOWS = {
     "game-reports.yml": ("Reports on finished games", None),
     "feed-check.yml": ("Play feed check", None),
     "site-check.yml": ("Check of the live site at phone width", None),
+    "tools-data.yml": ("Player Lab and Bet desk data", timedelta(hours=9)),
     "watch-runs.yml": ("This check", None),
 }
 

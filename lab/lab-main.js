@@ -18,6 +18,7 @@ function restore(extra) {
 
 const view = () => document.getElementById("view");
 function render(keepScroll) {
+  if (!META || LEAGUES.some(l => !DB[l]?.model)) return;   // a phone can fire `resize` while the files are still arriving
   const el = view(), old = keepScroll ? [...el.querySelectorAll(".scroll,.scrollX")].map(x => x.scrollLeft) : null;
   document.documentElement.classList.toggle("afterDark", S.dark ?? matchMedia("(prefers-color-scheme: dark)").matches);
   document.getElementById("lgSeg").innerHTML = LEAGUES.map(l => `<button type="button" data-act="lg" data-v="${l}" aria-pressed="${l === S.lg}">${LG_NAME[l]}</button>`).join("");
@@ -31,7 +32,7 @@ function render(keepScroll) {
     else { const on = x.querySelector('[aria-pressed="true"]'); if (on && x.classList.contains("scroll")) x.scrollLeft = Math.max(0, on.getBoundingClientRect().left - x.getBoundingClientRect().left - 60); }
   });
   const m = META.leagues[S.lg];
-  document.getElementById("foot").innerHTML = `${LG_NAME[S.lg]}: ${m.games} finished games and ${m.players} players through ${new Date(m.through + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" })}. Lines are DraftKings' last listed line for each game. Built ${new Date(META.built.replace("Z", ":00Z")).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET from the site's saved data. This preview does not update on its own.`;
+  document.getElementById("foot").innerHTML = `${LG_NAME[S.lg]}: ${m.games} finished games and ${m.players} players through ${new Date(m.through + "T12:00:00").toLocaleDateString("en-US", { month: "long", day: "numeric" })}. Lines are DraftKings' last listed line for each game. Built ${new Date(META.built.replace("Z", ":00Z")).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET from the site's saved data. It is rebuilt several times a day.`;
   save();
 }
 function go(tab) {

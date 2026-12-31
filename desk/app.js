@@ -74,14 +74,16 @@ var BDApp = (() => {
   function badge() { const b = $("#slipCount"); if (b) { b.textContent = state.slip.length || ""; b.hidden = !state.slip.length; } }
   async function start(kept) {
     restore(kept);
-    let data; try { data = await (await fetch("data.json")).json(); } catch (e) { $("#main").innerHTML = `<p class="warn" role="alert">The games and prices could not be loaded. Reload the page to try again.</p>`; return; }
+    // The newest copy is on the tools-data branch (tools-data.yml). The one beside the page is older and only for when that can't be read.
+    const read = async url => { const r = await fetch(url, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw Error(r.status); return r.json(); };
+    let data; try { data = await read(`https://raw.githubusercontent.com/supremedean/PBP-data/tools-data/desk/data.json?t=${Math.floor(Date.now() / 3e5)}`).catch(() => read("data.json")); } catch (e) { $("#main").innerHTML = `<p class="warn" role="alert">The games and prices could not be loaded. Reload the page to try again.</p>`; return; }
     // The saved copy can be older than its games, so games past their start are left out.
     data.games = data.games.filter(g => !(Date.parse(g.kick) <= Date.now()));
     if (!data.games.length) { $("#fresh").textContent = "No games ahead in the saved prices."; $("#main").innerHTML = `<p class="warn" role="status">Every game in the saved prices has already started. New games show here after the next update.</p>`; return; }
     BD.use(data);
     state.slip = state.slip.filter(l => BD.market(l.mid));
     const pxAt = data.games.map(g => g.pxAt).filter(Boolean).sort().pop(), n = { nba: data.games.filter(g => g.lg === "nba").length, nfl: data.games.filter(g => g.lg === "nfl").length };
-    $("#fresh").innerHTML = `${n.nba} NBA and ${n.nfl} NFL games. Book prices read <b>${pxAt ? new Date(pxAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "never"}</b> (${pxAt ? BD.ago(pxAt) : ""}). This preview is a saved copy and does not refresh, so check the book before you bet.`;
+    $("#fresh").innerHTML = `${n.nba} NBA and ${n.nfl} NFL games. Book prices read <b>${pxAt ? new Date(pxAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "never"}</b> (${pxAt ? BD.ago(pxAt) : ""}). This is a copy taken every half hour or so, so check the book before you bet.`;
     $("#nav").innerHTML = tabs.map(t => `<button type="button" data-tab="${t.id}">${t.name}${t.id === "slip" ? `<b id="slipCount" class="count" hidden></b>` : ""}</button>`).join("");
     $("#main").innerHTML = tabs.map(t => `<section id="tab-${t.id}" class="tool" hidden aria-label="${t.name}"></section>`).join("");
     $("#nav").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) go(b.dataset.tab); };

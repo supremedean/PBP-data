@@ -1,0 +1,52 @@
+name: Player Lab and Bet desk data
+
+# Rebuilds what the two tool pages show, from files already saved: the site's data and the `prices` branch. It asks no odds service.
+# The result goes to the `tools-data` branch, which holds one commit and is replaced every time, so the repository doesn't grow
+# and the site isn't rebuilt.
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Simulate NFL games', 'Simulate NBA games', 'Update PBP Data']
+    types: [completed]
+  push:
+    branches: [main]
+    paths: ['lab/build.py', 'desk/build.mjs', '.github/workflows/tools-data.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tools-data
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: git fetch --depth 1 origin prices:refs/remotes/origin/prices
+      - run: python3 lab/build.py
+      - run: node desk/build.mjs
+      - name: Replace the tools-data branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/index"
+          git add --force lab/data desk/data.json
+          commit=$(git commit-tree "$(git write-tree)" -m "Player Lab and Bet desk data")
+          for wait in 5 20 60; do
+            git push --force origin "$commit:refs/heads/tools-data" && exit 0
+            sleep "$wait"
+          done
+          exit 1
