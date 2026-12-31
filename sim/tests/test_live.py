@@ -163,6 +163,25 @@ def test_a_crash_does_not_end_a_run_that_later_games_wait_for():
     assert failed == {("1", utc("2026-12-27T13:00Z")): 2}   # this is what turns the finished run red
 
 
+def test_news_ends_a_wait_but_not_the_run():
+    # The run waits for the end of its time, to hand over. News in between is answered and the wait goes on.
+    clock, last, runs, told = Clock("2026-12-27T01:40Z"), {"1": utc("2026-12-27T01:35Z")}, [], utc("2026-12-27T02:00:05Z")
+    heard = []
+
+    def work(jobs):
+        runs.append((jobs[0].kind, clock()))
+        last["1"] = clock()
+        return {"1": {}}
+
+    def news(at):
+        heard[:] = [told] if told <= at else []
+        return {"1": [{"seen": iso(told)}]} if last["1"] < told <= at else {}
+    state = lambda at: [Game("1", utc("2026-12-27T13:30Z"), last["1"])]
+    assert live.loop(320, work, state, clock, clock.sleep, news=news, arrived=lambda: told <= clock() and not heard) is True
+    assert [k for k, _ in runs] == ["news"] and told <= runs[0][1] <= told + live.changes.POLL
+    assert clock() > utc("2026-12-27T06:30Z")
+
+
 def test_new_code_hands_over_to_a_fresh_run():
     versions, work = iter(["a", "b"]), []
     clock = Clock("2026-12-27T13:37Z")

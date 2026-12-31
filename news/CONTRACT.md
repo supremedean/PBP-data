@@ -82,7 +82,8 @@ A coming game is simulated again, by itself, when all of these hold:
 3. The simulator reads such a change. For the NFL one side of it must be doubtful, out or reserve, because the clubs' reports decide who is questionable.
 4. The published projection doesn't have it yet, and that projection is at least 10 minutes old.
 5. In the NFL it is the team's next game, because a report is about one week.
-A planned run always comes first. `LIVE = False` in `changes.py` stops runs for news and nothing else.
+A planned run always comes first. An NBA game simulated within 5 minutes of a regular going out or coming back runs once more 10 minutes later, because the books may not have moved yet (`settling`). NFL games don't, because each of their runs buys player prices.
+A simulator run that waits asks git every 10 seconds whether the collector pushed news for its league (`Arrivals`), and looks every 10 minutes in any case. `LIVE = False` in `changes.py` stops runs for news and nothing else.
 
 ## How fresh
 Old is judged from the source's `at`: over 3 hours is `stale`, over 45 minutes is `stale` for the NFL and NBA when that team plays within 6 hours, and never read is `unavailable`.

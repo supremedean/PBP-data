@@ -1,4 +1,5 @@
 import json
+import subprocess
 from datetime import timedelta
 
 import pytest
@@ -250,3 +251,45 @@ def test_a_doubtful_player_is_called_doubtful_not_out(site):
     # Listed as out but due back by this game: he is still among the players, with a chance.
     assert ask(man(1., None), man(.66, "Out (right hamstring)")) == [] and ask(man(1., None), man(.08, "Out (left hip)")) == [("active", "doubtful")]
     assert ask(man(1., None), man(0., "Out (left hip)")) == [("active", "out")]
+
+
+def test_a_run_made_right_after_the_news_gets_one_more(site):
+    out = main([MATE], AT, [("Star Man", {"minutes": 30})])
+    def again(seen, at, **k):
+        folder, home, row = site(out, [change(seen=seen, **k)], "nba")
+        return list(changes.safe("nba", [row], folder, at, home))
+    assert again(AT - minutes(1), AT + minutes(10)) == ["1"]
+    assert not again(AT - minutes(1), AT + minutes(9)), "not before the books had their time"
+    assert not again(AT - minutes(6), AT + minutes(10)), "the run came late enough, as the second one will"
+    assert not again(AT - minutes(1), utc(KICK)), "the game has begun"
+    assert not again(AT - minutes(1), AT + minutes(10), was="active", to="questionable"), "a doubt moves little"
+    folder, home, row = site(out, [change(seen=AT - minutes(1))])
+    assert not changes.safe("nfl", [row], folder, AT + minutes(10), home), "an NFL run buys prices"
+
+
+def test_a_waiting_run_hears_of_its_own_league_only(tmp_path):
+    def git(*command, cwd=tmp_path / "far"):
+        subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x@x", *command], cwd=cwd, check=True, capture_output=True)
+
+    def push(file, text):
+        (tmp_path / "far/data/news" / file).write_text(text)
+        git("add", "."); git("commit", "-qm", "x")
+    notes = lambda to, **more: json.dumps({"players": {"7": {"note": {"day": "2026-12-27", "to": to, "seen": "x"}}, "8": {}}, **more})
+    (tmp_path / "far/data/news/log").mkdir(parents=True)
+    git("init", "-qb", "main")
+    push("log/nba-2026-12.jsonl", "1\n"); push("log/nfl-2026-12.jsonl", "1\n"); push("nba.json", notes("questionable"))
+    git("clone", "-q", str(tmp_path / "far"), str(tmp_path / "near"), cwd=tmp_path)
+    nba_news, nfl_news = (changes.Arrivals(lg, tmp_path / "near") for lg in ("nba", "nfl"))
+    assert not nba_news(), "nothing was read yet"
+    nba_news.mark(); nfl_news.mark()
+    push("nba.json", notes("questionable", items=["a headline"]))
+    assert not nba_news() and not nfl_news()
+    push("nba.json", notes("out"))
+    assert nba_news() and not nfl_news(), "a note about tonight counts"
+    push("log/nfl-2026-12.jsonl", "1\n2\n")
+    assert nfl_news() and nfl_news(), "until the run has read it"
+    git("reset", "-q", "--hard", "origin/main", cwd=tmp_path / "near")
+    nba_news.mark()
+    assert not nba_news()
+    (tmp_path / "far").rename(tmp_path / "gone")
+    assert not nba_news(), "git can't be reached"
