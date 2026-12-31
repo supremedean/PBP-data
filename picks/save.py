@@ -262,6 +262,9 @@ def save_game(league, main, odds, at, home=HOME, site=None, how="live"):
     v = m.get("versions") or {}
     head = {"schema": 1, "league": league, "game": m["game"], "espn": m["espn"], "season": season, "week": week, "kickoff": m["kickoff"], "home": m["home"]["abbr"], "away": m["away"]["abbr"], "how": how, "as_of": m["as_of"], "saved": iso(at),
             "sims": m["sims"], "model": {"code": v.get("code"), "params": v.get("params"), "trust": m.get("trust")}, "aimed": m.get("market") and {k: m["market"].get(k) for k in ("home_by", "total")}, "odds_at": (odds or {}).get("at"), "props_at": m.get("prices_at"), "columns": COLUMNS}
+    # NBA files say which projections still waited on news. {} means none did, and without the key nobody asked.
+    if m.get("waiting"):
+        head["waiting"] = {p["id"]: p["waiting"] for p in main["players"] if p.get("waiting")}
     # Only what this file knew before: rows it had that are missing now, with their first line, price and side.
     now = {x["id"] for x in rows}
     known = {**saved.get("gone", {}), **{x["id"]: x["first"] for x in rows_of(saved)}} if saved else {}
