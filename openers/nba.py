@@ -2,7 +2,7 @@
 
 Major news makes a game again until a book has it up: a player who usually plays REGULAR minutes turns out to be out, or back.
 
-The spread and total come from nba/rating.py. The simulator is then aimed at those two instead of at a book's, and its own chances are kept: the
+The spread and total come from nba/rating.py and nba/strength.py, which knows who is missing. The simulator is then aimed at those two instead of at a book's, and its own chances are kept: the
 pull toward DraftKings' price that the site's NBA pages have is left out, and so is the guess at who plays that uses DraftKings' list of props.
 """
 import os
@@ -12,7 +12,7 @@ from multiprocessing import get_context
 
 import numpy as np
 
-from nba import features, feed, first, ingest, players, rating
+from nba import features, feed, first, ingest, players, rating, strength
 from nba.engine import B
 from nba.export import LEAST_MINUTES
 from nba.project import PROPS, simulate
@@ -24,7 +24,7 @@ AHEAD, LATEST = timedelta(hours=36), timedelta(hours=1)
 SIMS, TRIALS, ROUGH = 10_000, (250, 250, 500, 5000), 3000
 STARTS = .05        # nobody less likely than this to start gets a first basket chance
 TAIL = .02          # rungs of the ladder with a smaller chance than this on either side are left out
-MODEL = "2026-12-30-form"
+MODEL = "2026-12-31-lineups"
 REGULAR, SHIFT = 20, .5         # news is major when someone with this many usual minutes is this much more, or less, likely to play
 WAIT = timedelta(hours=12)      # how long a finished game waits for its plays, which say who made the first basket
 RECHECK = 3 * 86400             # the league corrects box scores in the days after a game
@@ -79,11 +79,11 @@ def page(x, own, p, at, early, who_plays=None, starts=None):
 
 
 def price(job):
-    """Our spread and total from the ratings and a rough simulation, then the full simulation aimed at them."""
-    x, p, expected, rest, at, early, who, starts = job
+    """Our spread and total from the ratings, who plays and a rough simulation, then the full simulation aimed at them."""
+    x, p, change, luck, expected, rest, at, early, who, starts = job
     g = x[0]
     sim, _ = simulate([x], p, g["game_id"] % 2 ** 31, ROUGH, anchored=False)
-    own = rating.lines(rating.params(), expected, sim.score.mean(0, dtype=float), rest, g["neutral"], g["season_type"] == features.PLAYOFFS)
+    own = strength.lines(strength.params(), change, luck, expected, sim.score.mean(0, dtype=float), rest, g["neutral"], g["season_type"] == features.PLAYOFFS)
     out = page(x, own, p, at, early, who, starts)
     print(f"{g['away']['abbr']} at {g['home']['abbr']}: ours {own[0]:+.1f} and {own[1]:.1f}, {len(out['ours']['props'])} props{', a book was first' if early else ''}", flush=True)
     return out
@@ -188,7 +188,7 @@ def build(games, coming, now):
             # A game may still be on, or to come, before this one.
             sides.append((t, ready, [f | {"back_to_back": rest[-1] < 1.6} for f in state.expected(g, t, ready, facts)]))
         x = ({**g, "spread": None, "total": None}, sides, [(t, state.team(state.made, t), state.team(state.allowed, t)) for t, _, _ in sides])
-        jobs.append((x, p, ratings.expect(g["home_id"], g["away_id"], g["neutral"]), rest, now, g["spread"] is not None, who, starts))
+        jobs.append((x, p, [strength.change(state, t, feats, p) for t, _, feats in sides], [ratings.luck(t) for t, *_ in sides], ratings.expect(g["home_id"], g["away_id"], g["neutral"]), rest, now, g["spread"] is not None, who, starts))
     with ProcessPoolExecutor(min(os.cpu_count(), len(jobs)), mp_context=get_context("spawn")) as pool:
         return list(pool.map(price, jobs))
 

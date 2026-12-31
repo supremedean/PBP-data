@@ -54,8 +54,8 @@ def ours(world, home, away, neutral, change, own, rest=(2, 2)):
 def model_lines(world, x, sims, rest=(2, 2)):
     """nba/strength.py's spread and total for a game, given a rough simulation's average score."""
     state, ratings = world[:2]
-    change = [strength.today(feats, players.params()) - strength.usual(state, t) for t, _, feats in x[1]]
-    return strength.lines(strength.params(), change, ratings.expect(x[0]["home_id"], x[0]["away_id"], x[0]["neutral"]), sims, rest, x[0]["neutral"], False)
+    change = [strength.change(state, t, feats, players.params()) for t, _, feats in x[1]]
+    return strength.lines(strength.params(), change, [ratings.luck(t) for t, *_ in x[1]], ratings.expect(x[0]["home_id"], x[0]["away_id"], x[0]["neutral"]), sims, rest, x[0]["neutral"], False)
 
 
 def page(folder, tasks):

@@ -225,6 +225,6 @@ Written by `nba/whatif.py` after each NBA run, for the Build a Line page (`whati
 from these files and `nba-engine.js` plays the games, all in the reader's browser. It is a second copy of `nba/players.py`, `nba/minutes.py`, `nba/rates.py` and
 `nba/strength.py`, so a change there must be made in both; `nba/tests/test_whatif.py` compares them. Nothing a reader builds is saved with the openers or graded.
 
-- `index.json`: `as_of`, `model` (the id of the model file it goes with), `base` (each position's box score a minute), `rating` (points of an average game, home court) and `teams`: `name`, `color`, and points `scores` and `allows` against an average team.
+- `index.json`: `as_of`, `model` (the id of the model file it goes with), `base` (each position's box score a minute), `rating` (points of an average game, home court) and `teams`: `name`, `color`, and points `scores` and `allows` against an average team, and `luck` (what evening out three point shooting does to its half of the total).
 - `<TEAM>.json`: `players`, everyone on the roster as `features.State.before` sees him, with `chance` to play, `note`, and `worth` (points of margin and of total a minute, `nba/strength.py`). `usual` is the worth of the lineups the team has been playing. `missing`, `absent` and `left` say what the team has lately been without.
 - `model.json`: the trees and settings. About 4 MB (1 MB sent) and the same until the model changes. All three have `format`, which must match `FORMAT` in `whatif-nba.js`.

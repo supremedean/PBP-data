@@ -113,7 +113,7 @@ const WhatifNba = (() => {
   // What the ratings, a rough simulation and the lineups say together, as [home spread, total]. set is the setup of the rough simulation.
   function lines(m, home, clubs, teams, set, sims, neutral, rest = [home.rest, home.rest]) {
     const { average, home: court } = home.rating, edge = neutral ? 0 : court / 2, h = average + clubs[0].scores + clubs[1].allows + edge, a = average + clubs[1].scores + clubs[0].allows - edge, late = rest.map(r => +(r < 1.6)), [x, y] = [0, 1].map(j => change(m, teams[j], set.sides[j].players));
-    return [-dot(m.rating.margin, [+!neutral, h - a, sims[0] - sims[1], ...late, Math.min(rest[0], 4) - Math.min(rest[1], 4)]) - x[0] + y[0], dot(m.rating.total, [1, h + a, sims[0] + sims[1], late[0] + late[1], 0]) + x[1] + y[1]];
+    return [-dot(m.rating.margin, [+!neutral, h - a, sims[0] - sims[1], ...late, Math.min(rest[0], 4) - Math.min(rest[1], 4)]) - x[0] + y[0], dot(m.rating.total, [1, h + a, sims[0] + sims[1], late[0] + late[1], 0]) + x[1] + y[1] + (m.rating.luck || 0) * ((clubs[0].luck || 0) + (clubs[1].luck || 0))];
   }
 
   // ---------- playing ----------
