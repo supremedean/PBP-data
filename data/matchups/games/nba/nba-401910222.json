@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910222","kickoff":"2026-12-31T01:00:00Z","as_of":"2026-12-31T00:31:50Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910222","kickoff":"2026-12-31T01:00:00Z","as_of":"2026-12-31T00:42:38Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["2595516","Norman Powell","home","G","PTS",3,-0.0857,19.88,18.18,"High",1],
 ["2990984","Buddy Hield","home","G","PTS",3,-0.0857,8.56,7.83,"High",0.995],
 ["4278067","Nic Claxton","home","C","PTS",3,-0.0857,8.77,8.02,"High",1],
