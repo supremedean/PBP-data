@@ -52,6 +52,10 @@ reads it: `saved.books()` turns a file into records. Don't write a second file o
 - `links` is `{book: url}`, the book's page for the game. `slips` is `{"players": {id: {stat: {book: [over, under]}}}, "game": {stat: {book: [first, second]}}}`: links that put that pick, at the row's line, on the bet slip (FanDuel and DraftKings). Either can be missing for any book. They are only ever https addresses on the book's own site.
 - A game's file leaves when the game starts. A missing file doesn't mean the books took the game down: PropLine drops a team's next game while that team is playing.
 
+`day/<league>/<ESPN id>.json` on the same branch is for a chart of each line's day: `{v, kickoff, from, game: {stat: [point]}, players: {id: {stat: [point]}}}`, a point being
+`[minutes since from, line, chance of the over in percent]`, the home team's chance for a spread or moneyline. It holds until the next point; two nulls are a gap. Player ids and
+stat names are those of the price files. It is the middle of the books, never one book. Format and rules: `oddsdb/day.py`.
+
 ## Who changes what
 
 | Part | Owner thread |
