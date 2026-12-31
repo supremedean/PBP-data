@@ -159,8 +159,14 @@ def test_the_loop_waits_by_kickoff_and_stops_for_the_collector(root, tmp_path, m
     clock[0] = utc(ROW["kickoff"]).timestamp() - 3600
     assert run(Source([priced], left=publish.TIGHT), 40) == 0 and naps == [1800]       # few left, so less often
     naps.clear()
-    assert run(Source([], left=publish.SPARE), 300) == 0 and naps == []
-    assert json.loads((tmp_path / "out/usage.json").read_text())["left"] == publish.SPARE
+    assert run(Source([priced], left=publish.SPARE), 40) == 0 and naps == [1800]       # the last few go on at the same pace
+    naps.clear()
+    clock[0] = utc("2026-12-26T23:50:00Z").timestamp()
+    assert run(Source([priced], left=publish.TIGHT), 20) == 0 and naps == [660]        # reads again as the count starts over
+    naps.clear()
+    clock[0] = utc(ROW["kickoff"]).timestamp() - 3600
+    assert run(Source([], left=publish.STOP), 300) == 0 and naps == []
+    assert json.loads((tmp_path / "out/usage.json").read_text())["left"] == publish.STOP
     again = Source([priced])
     assert run(again, 0) == 0 and again.asked == []                                   # the next start leaves the rest alone
     day = clock[0] // 86400 * 86400
