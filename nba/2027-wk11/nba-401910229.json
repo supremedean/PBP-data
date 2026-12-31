@@ -123,9 +123,9 @@
 ["2530530","T.J. McConnell","PRA",14.5,0.4954,15.207,6,6,0.0206,[]],
 ["2530530","T.J. McConnell","R+A",6.5,0.498,6.799,5,5,0.0274,[]]
 ]},
-"last":{"sim_at":"2026-12-31T17:00:08Z","at":"2026-12-31T18:10:59Z","saved":"2026-12-31T18:12:07Z","shapes":"2026-12-26","yes":[["4396909","Aaron Nesmith",0.0878,3,0.0864,"FIRST_BASKET"],["4396909","Aaron Nesmith",0.0285,6,0.0239,"DOUBLE_DOUBLE"],["4395712","Andrew Nembhard",0.1159,3,0.1111,"FIRST_BASKET"],["4395712","Andrew Nembhard",0.2341,8,0.2188,"DOUBLE_DOUBLE"],["4066320","Desmond Bane",0.1747,3,0.1709,"FIRST_BASKET"],["4066320","Desmond Bane",0.0369,6,0.0316,"DOUBLE_DOUBLE"],["4017837","Ivica Zubac",0.1442,3,0.1348,"FIRST_BASKET"],["4017837","Ivica Zubac",0.4912,7,0.4592,"DOUBLE_DOUBLE"],["4432165","Jalen Suggs",0.1104,3,0.1176,"FIRST_BASKET"],["4432165","Jalen Suggs",0.1267,8,0.1243,"DOUBLE_DOUBLE"],["3133603","Kelly Oubre Jr.",0.1011,3,0.0995,"FIRST_BASKET"],["3133603","Kelly Oubre Jr.",0.0486,7,0.0375,"DOUBLE_DOUBLE"],["6478","Nikola Vucevic",0.0917,3,0.0947,"FIRST_BASKET"],["6478","Nikola Vucevic",0.1975,8,0.1892,"DOUBLE_DOUBLE"],["3149673","Pascal Siakam",0.1447,3,0.1401,"FIRST_BASKET"],["3149673","Pascal Siakam",0.0916,8,0.0968,"DOUBLE_DOUBLE"],["4702382","Tristan da Silva",0.1049,3,0.105,"FIRST_BASKET"],["4702382","Tristan da Silva",0.0307,5,null,"DOUBLE_DOUBLE"],["4277847","Wendell Carter Jr.",0.1191,3,0.1172,"FIRST_BASKET"],["4277847","Wendell Carter Jr.",0.2301,8,0.2127,"DOUBLE_DOUBLE"],["4712849","Anthony Black",0.0946,7,0.0798,"DOUBLE_DOUBLE"],["4397140","Kevin Porter Jr.",0.0327,7,0.0316,"DOUBLE_DOUBLE"],["4278355","Obi Toppin",0.0395,6,null,"DOUBLE_DOUBLE"],["2530530","T.J. McConnell",0.0582,7,0.0631,"DOUBLE_DOUBLE"]],"rows":[
+"last":{"sim_at":"2026-12-31T17:00:08Z","at":"2026-12-31T18:16:51Z","saved":"2026-12-31T18:17:12Z","shapes":"2026-12-26","yes":[["4396909","Aaron Nesmith",0.0878,3,0.0864,"FIRST_BASKET"],["4396909","Aaron Nesmith",0.0285,6,0.0239,"DOUBLE_DOUBLE"],["4395712","Andrew Nembhard",0.1159,3,0.1111,"FIRST_BASKET"],["4395712","Andrew Nembhard",0.2341,8,0.2188,"DOUBLE_DOUBLE"],["4066320","Desmond Bane",0.1747,3,0.1709,"FIRST_BASKET"],["4066320","Desmond Bane",0.0369,6,0.0316,"DOUBLE_DOUBLE"],["4017837","Ivica Zubac",0.1442,3,0.1348,"FIRST_BASKET"],["4017837","Ivica Zubac",0.4912,7,0.4592,"DOUBLE_DOUBLE"],["4432165","Jalen Suggs",0.1104,3,0.1176,"FIRST_BASKET"],["4432165","Jalen Suggs",0.1267,8,0.1245,"DOUBLE_DOUBLE"],["3133603","Kelly Oubre Jr.",0.1011,3,0.0995,"FIRST_BASKET"],["3133603","Kelly Oubre Jr.",0.0486,7,0.0375,"DOUBLE_DOUBLE"],["6478","Nikola Vucevic",0.0917,3,0.0947,"FIRST_BASKET"],["6478","Nikola Vucevic",0.1975,8,0.1892,"DOUBLE_DOUBLE"],["3149673","Pascal Siakam",0.1447,3,0.1401,"FIRST_BASKET"],["3149673","Pascal Siakam",0.0916,8,0.0968,"DOUBLE_DOUBLE"],["4702382","Tristan da Silva",0.1049,3,0.105,"FIRST_BASKET"],["4702382","Tristan da Silva",0.0307,5,null,"DOUBLE_DOUBLE"],["4277847","Wendell Carter Jr.",0.1191,3,0.1172,"FIRST_BASKET"],["4277847","Wendell Carter Jr.",0.2301,8,0.2127,"DOUBLE_DOUBLE"],["4712849","Anthony Black",0.0946,7,0.0798,"DOUBLE_DOUBLE"],["4397140","Kevin Porter Jr.",0.0327,7,0.0316,"DOUBLE_DOUBLE"],["4278355","Obi Toppin",0.0395,6,null,"DOUBLE_DOUBLE"],["2530530","T.J. McConnell",0.0582,7,0.0631,"DOUBLE_DOUBLE"]],"rows":[
 ["4396909","Aaron Nesmith","3PM",2.5,0.4094,2.346,9,9,0.0257,[]],
-["4396909","Aaron Nesmith","PTS",14.5,0.4894,15.221,9,8,0.049,[]],
+["4396909","Aaron Nesmith","PTS",14.5,0.4908,15.246,9,8,0.0513,[]],
 ["4396909","Aaron Nesmith","REB",3.5,0.5594,4.106,8,8,0.029,[]],
 ["4396909","Aaron Nesmith","AST",2.5,0.4328,2.455,7,7,0.0307,[]],
 ["4396909","Aaron Nesmith","P+A",16.5,0.5136,17.487,7,6,0.0169,[]],
@@ -143,7 +143,7 @@
 ["4395712","Andrew Nembhard","R+A",10.5,0.4827,10.646,7,7,0.046,[]],
 ["4395712","Andrew Nembhard","STL",0.5,0.6399,1.057,1,1,null,[]],
 ["4066320","Desmond Bane","3PM",3.5,0.4758,3.612,9,9,0.03,[]],
-["4066320","Desmond Bane","PTS",19.5,0.5014,20.433,9,9,0.0344,[]],
+["4066320","Desmond Bane","PTS",19.5,0.4997,20.399,9,9,0.0219,[]],
 ["4066320","Desmond Bane","REB",3.5,0.4804,3.666,9,9,0.0419,[]],
 ["4066320","Desmond Bane","AST",3.5,0.4734,3.606,9,9,0.0588,[]],
 ["4066320","Desmond Bane","P+A",23.5,0.4748,23.748,7,4,0.0382,[]],
@@ -168,7 +168,7 @@
 ["4432165","Jalen Suggs","R+A",10.5,0.4585,10.412,7,6,0.0419,[]],
 ["4432165","Jalen Suggs","STL",1.5,0.4384,1.51,3,3,0.0222,[]],
 ["3133603","Kelly Oubre Jr.","3PM",1.5,0.5329,1.837,9,9,0.0472,[]],
-["3133603","Kelly Oubre Jr.","PTS",13.5,0.5076,14.528,9,9,0.0503,[]],
+["3133603","Kelly Oubre Jr.","PTS",13.5,0.5073,14.524,9,9,0.0505,[]],
 ["3133603","Kelly Oubre Jr.","REB",4.5,0.4316,4.361,9,9,0.038,[]],
 ["3133603","Kelly Oubre Jr.","AST",1.5,0.3878,1.379,5,5,0.0198,[]],
 ["3133603","Kelly Oubre Jr.","P+A",15.5,0.4797,15.922,6,5,0.0385,[]],
@@ -240,10 +240,10 @@
 ["4278355","Obi Toppin","R+A",5.5,0.4898,5.743,2,2,0.0406,[]],
 ["4278355","Obi Toppin","AST",1.5,0.4881,1.709,2,2,0.0476,[]],
 ["2530530","T.J. McConnell","PTS",7.5,0.5102,8.523,9,9,0.0098,[]],
-["2530530","T.J. McConnell","REB",2.5,0.404,2.345,7,7,0.0489,[]],
+["2530530","T.J. McConnell","REB",2.5,0.4059,2.354,6,6,0.049,[]],
 ["2530530","T.J. McConnell","AST",4.5,0.4664,4.546,9,9,0.0516,[]],
 ["2530530","T.J. McConnell","P+A",11.5,0.5362,12.774,6,3,0.0388,[]],
-["2530530","T.J. McConnell","P+R",9.5,0.522,10.634,7,6,0.0262,[]],
+["2530530","T.J. McConnell","P+R",9.5,0.5203,10.611,6,5,0.0267,[]],
 ["2530530","T.J. McConnell","PRA",14.5,0.493,15.168,7,7,0.0302,[]],
 ["2530530","T.J. McConnell","R+A",6.5,0.5,6.815,5,5,0.0372,[]]
 ]}}
