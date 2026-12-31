@@ -1544,6 +1544,14 @@ const SimPage = (() => {
     return `<h3>By book</h3>${opTable(["Book", ...TALLY], books.map(k => { const own = bets.filter(b => b.book === k), t = tallyBets(own); return opCells(esc(bookTitle(k)), tallyCells(new Set(own.map(b => b.game)).size < 5 ? { ...t, range: null } : t)); }))}<p class="smNote">Each bet sits with one book, the one whose opening price promised the most. So this shows where the model's best bets came from, not how good each book's openers were. A range needs five games.</p>`;
   }
   const betText = (stat, bet) => { const [book, side, line, price] = bet, game = stat in OP_GAME && stat !== "TOTAL"; return `${game ? side === "over" ? "Home" : "Away" : SIDE[side]} ${line == null ? "" : stat === "SPREAD" ? signedLine(side === "over" ? line : -line) : line}<small>${odds(price)} ${esc(bookTitle(book))}</small>`; };
+  // Each book's opener against the model on the same lines (record.json's by_book, from openers/record.py). Books sell different lines, so only the lead compares them.
+  function bookOpeners(x) {
+    const list = [...(x.by_book || [])].sort((a, b) => bookTitle(a.book).localeCompare(bookTitle(b.book))), fixed2 = v => v == null ? "—" : `${v > .004 ? "+" : v < -.004 ? "−" : ""}${Math.abs(v).toFixed(2)}`;
+    const tables = [["props", "Player props"], ["game", "Game lines"]].map(([k, t]) => { const rows = list.filter(b => b[k]?.graded);
+      return rows.length ? `<h3>${t}</h3>${opTable(["Book", "Model miss", "Book’s miss", "Model lead"], rows.map(b => { const v = b[k], [lead, low, high] = v.lead || [];
+        return opCells(`${esc(bookTitle(b.book))}<small>${v.graded.toLocaleString("en-US")} ${v.graded === 1 ? "line" : "lines"}, ${v.games} ${v.games === 1 ? "game" : "games"}</small>`, [v.miss?.ours == null ? "—" : v.miss.ours.toFixed(2), v.miss?.open == null ? "—" : v.miss.open.toFixed(2), `${fixed2(lead)}<small>${low == null || high == null ? "" : `${fixed2(low)} to ${fixed2(high)}`}</small>`]); }))}` : ""; }).join("");
+    return tables ? `<section class="smCard wide"><h2>Each book’s openers against the model</h2>${tables}<p class="smNote">Miss is how far the line or average was from what happened, on the same lines for both. Lead above zero means the model was closer; the range under it allows for luck, and one that includes zero proves nothing. Books sell different lines, so compare books by lead, not by miss.</p></section>` : "";
+  }
   // bets is every graded bet from bets/<month>.json, or null for a record saved without them. names gives "AWY at HOM" for a game id.
   function openerRecord(x, bets = null, edge = 0, names = new Map(), basis = "raw") {
     const fixed = !!bets?.some(b => b.corrected_edge != null), use = fixed ? basis : "raw";
@@ -1560,6 +1568,7 @@ const SimPage = (() => {
     const stats = Object.entries(x.stats || {}).filter(([, v]) => v.bets?.["0%"]?.n);
     const latest = (x.bets || []).slice(0, 15).map(b => opCells(who(b), [betText(b.stat, b.bet), units(b.units)]));
     return `<section class="smCard wide"><h2>Us against the books</h2>${close}<p class="smNote">Miss is how far the line or average was from what happened, on average. Lower is better. Only lines the books opened after ours was saved count.</p></section>
+    ${bookOpeners(x)}
     <section class="smCard wide"><h2>If we had bet the openers</h2>${betting}</section>${tops}${extra}
     ${stats.length ? `<section class="smCard wide"><h2>By stat</h2>${opTable(["Stat", "Bets", "Units", "Likely range"], stats.map(([s, v]) => opCells(esc(opStat(s)), [v.bets["0%"].n, units(v.bets["0%"].units), rangeText(v.bets["0%"].range)])))}</section>` : ""}
     ${latest.length ? `<section class="smCard wide"><h2>Latest tracked bets</h2>${opTable(["Player or game", "Bet", "Units"], latest)}</section>` : ""}`;
