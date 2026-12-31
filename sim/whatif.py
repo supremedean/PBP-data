@@ -2,9 +2,9 @@
 
     python -m sim.whatif [--out data/sim/whatif.json]
 
-Team ratings already give expected points for any pair. What they miss is who is hurt now, so a sample of pairs is
-simulated with today's players, and what that adds or takes away is split into one number for each team's offense and
-one for its defense. The file is a few kilobytes and the page works out every pair from it (`price` shows how).
+Team ratings already give expected points for any pair. What they miss is who is hurt now and how well teams have played beyond the
+score, so a sample of pairs is simulated with today's players, aimed at our own spread (models/handicap.py), and what that adds or takes away
+is split into one number for each team's offense and one for its defense. The file is a few kilobytes and the page works out every pair from it (`price` shows how).
 """
 import argparse
 import json
@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROUNDS = 12          # opponents each team is simulated against at home, and as many away
 SIMS = 600
 HOLD = .25           # pulls the injury numbers a little toward zero, in games
+BACKUP_ROUNDS = 3    # the same for games started by a backup quarterback
 SHARED = {}
 
 
@@ -44,6 +45,20 @@ class Today:
 
     def kicker(self, _, team):
         return self.usage.kicker(self.games[team]["game_id"], team)
+
+
+class Instead(Today):
+    """The same, with the quarterback listed `place` spots behind the starter playing, on teams that have one."""
+
+    def __init__(self, today, place):
+        self.usage, self.games, self.table, self.place = today.usage, today.games, today.table, place
+
+    def team(self, _, team):
+        d, n = super().team(_, team)
+        if self.place >= n:
+            return d, n
+        k = pl.int_range(pl.len())
+        return d.with_columns(pl.when(k < n).then((k == self.place).cast(pl.Float64)).otherwise("p_active").alias("p_active")), n
 
 
 def next_games(view, season):
@@ -66,12 +81,25 @@ def missing(view, games):
     return out
 
 
+def power(view, models, usage, games):
+    """{team: (points better than an average team today by our own spread, [the same with each of its quarterbacks, the starter first])}."""
+    out, h = models.handicap.missing(view, list({g["game_id"]: g for g in games.values()}.values())), models.handicap
+    lines = {t: [(r["gsis_id"], r["p_active"]) for r in usage.team(g["game_id"], t)[0].iter_rows(named=True) if r["group"] == "QB"] for t, g in games.items()}
+    return {t: (h.with_passers(t, lines[t], out[g["game_id"], t]), [h.points(t, q, out[g["game_id"], t]) for q, _ in lines[t]]) for t, g in games.items()}
+
+
+def rated(models, home, away):
+    """Points by the team ratings alone, with the home field of our own spread."""
+    (h, a), edge = models.strength.expect(home, away, True), models.handicap.params["home"]
+    return h + edge / 2, a - edge / 2
+
+
 def prepare(at):
     view = Store().view(at)
     season = view.latest("schedule", ["game_id"]).filter(pl.col("kickoff") <= at)["season"].max()
     models, games = Models(view, season), next_games(view, season)
     usage, *effects = models.lineups(view)
-    SHARED.update(view=view, season=season, models=models, usage=Today(usage, games), effects=effects, gone=missing(view, games), teams=sorted(games), games=games)
+    SHARED.update(view=view, season=season, models=models, usage=Today(usage, games), effects=effects, gone=missing(view, games), teams=sorted(games), games=games, power=power(view, models, usage, games))
 
 
 def sample(shift, teams):
@@ -79,11 +107,18 @@ def sample(shift, teams):
     return [(t, teams[(i + shift) % len(teams)]) for i, t in enumerate(teams)]
 
 
-def play(task):
-    """Simulated points and home wins (a tie counts half) of each pair, with today's players: [(home, away, points, points, wins)]."""
-    pairs, sims, seed = task
-    m, gone = SHARED["models"], SHARED["gone"]
-    own, added = anchor(m.league, [matchup(m.effects, *p, False) for p in pairs], [m.strength.expect(*p) for p in pairs], max(sims, SIMS), seed)
+def simulate(shifts, cast, sims, seed):
+    """Home and away points, [side, pair, sim]."""
+    names = sorted(set().union(*shifts))
+    game = Game(SHARED["models"].league, sims * len(shifts), seed, False, {k: np.concatenate([np.repeat(s.get(k, np.zeros(2))[:, None], sims, 1) for s in shifts], 1) for k in names}, cast)
+    game.play()
+    return game.score.reshape(2, len(shifts), sims)
+
+
+def aim(pairs, sims, seed):
+    """Shifts of each pair that bring today's players to our own spread, the quality that took, and the players."""
+    m, gone, power = SHARED["models"], SHARED["gone"], SHARED["power"]
+    own, added = anchor(m.league, [matchup(m.effects, *p, False) for p in pairs], [rated(m, *p) for p in pairs], max(sims, SIMS), seed)
     shifts = []
     for (h, a), s in zip(pairs, own):
         out = [{**gone[h][0]}, {**gone[a][0]}]
@@ -91,13 +126,32 @@ def play(task):
             for k, v in gone[rival][1].items():
                 out[side][k] = out[side].get(k, 0) + v
         shifts.append({k: s.get(k, np.zeros(2)) + np.array([o.get(k, 0) for o in out]) for k in {*s, *out[0], *out[1]}})
-    names = sorted(set().union(*shifts))
     cast = Cast(SHARED["usage"], *SHARED["effects"], [(f"{h}-{a}", h, a) for h, a in pairs], sims, seed)
-    game = Game(m.league, sims * len(pairs), seed, False, {k: np.concatenate([np.repeat(s.get(k, np.zeros(2))[:, None], sims, 1) for s in shifts], 1) for k in names}, cast)
-    game.play()
-    score = game.score.reshape(2, len(pairs), sims)
+    # The total stays what the engine gives with these players. The margin is our own spread.
+    total, margin = simulate(shifts, cast, sims, seed).sum(0).mean(1), np.array([m.handicap.params["home"] + power[h][0] - power[a][0] for h, a in pairs])
+    shifts, more = anchor(m.league, shifts, np.stack([total + margin, total - margin], 1) / 2, sims, seed, cast=cast)
+    return shifts, added + more, cast
+
+
+def play(task):
+    """Simulated points and home wins (a tie counts half) of each pair, with today's players: [(home, away, points, points, wins, quality, quality)]."""
+    pairs, sims, seed = task
+    shifts, added, cast = aim(pairs, sims, seed)
+    score = simulate(shifts, cast, sims, seed)
     wins = ((score[0] > score[1]) + .5 * (score[0] == score[1])).mean(1)
     return [(h, a, *score[:, j].mean(1), wins[j], *added[j]) for j, (h, a) in enumerate(pairs)]
+
+
+def backups(task):
+    """[(team, place, quality)]: what a team's offense needs on top when a backup starts, so that the score falls as far as our own spread says he costs."""
+    pairs, sims, seed, place = task
+    m, power = SHARED["models"], SHARED["power"]
+    shifts, _, cast = aim(pairs, sims, seed)
+    first, other = simulate(shifts, cast, sims, seed).mean(2), Cast(Instead(SHARED["usage"], place), *SHARED["effects"], [(f"{h}-{a}", h, a) for h, a in pairs], sims, seed)
+    there = lambda t: len(power[t][1]) > place
+    less = np.array([[power[t][1][place] - power[t][0] if there(t) else 0 for t in p] for p in pairs])
+    _, more = anchor(m.league, shifts, np.maximum(first.T + less, 1), sims, seed, cast=other)
+    return [(t, place, float(more[j][i])) for j, p in enumerate(pairs) for i, t in enumerate(p) if there(t)]
 
 
 def roles(task):
@@ -139,12 +193,12 @@ def spread_of(rows):
 def table(rows, at):
     m, teams = SHARED["models"], SHARED["teams"]
     r = m.strength
-    more, gives = split(rows, teams, r.expect)
+    more, gives = split(rows, teams, lambda h, a: rated(m, h, a))
     # The rating's own points, rewritten as one number per offense and defense: margins and totals are scaled differently there.
     u, v = (MARGIN_SCALE + TOTAL_SCALE) / 2, (TOTAL_SCALE - MARGIN_SCALE) / 2
     off = {t: u * r.off.get(t, 0) + v * r.dfn.get(t, 0) for t in teams}
     dfn = {t: u * r.dfn.get(t, 0) + v * r.off.get(t, 0) for t in teams}
-    return {"schema": 1, "as_of": iso(at), "sims": SIMS * len(rows), "base": round(float(r.level), 3), "home": round(float(r.home), 3), "spread": round(spread_of(rows), 2),
+    return {"schema": 1, "as_of": iso(at), "sims": SIMS * len(rows), "base": round(float(r.level), 3), "home": m.handicap.params["home"], "spread": round(spread_of(rows), 2),
             "teams": {t: {"off": round(float(off[t] + more[i]), 2), "def": round(float(dfn[t] + gives[i]), 2), "today": [round(float(more[i]), 2), round(float(gives[i]), 2)]} for i, t in enumerate(teams)}}
 
 
@@ -157,7 +211,8 @@ def build(at, rounds=ROUNDS, sims=SIMS, workers=None, engine=None):
     with get_context("spawn").Pool(workers or os.cpu_count(), prepare, (at,)) as pool:
         rows = [r for part in pool.imap(play, tasks) for r in part]
         runs = pool.map(roles, players.asks(players.squads(SHARED)), chunksize=1) if engine else None
-    return table(rows, at), rows, players.file(SHARED, rows, runs, engine, iso(at)) if engine else None
+        spare = [r for part in pool.imap(backups, [(sample(3 + 7 * k, teams), sims, 100 + k, place) for place in (1, 2) for k in range(BACKUP_ROUNDS)]) for r in part] if engine else None
+    return table(rows, at), rows, players.file(SHARED, rows, runs, engine, iso(at), spare) if engine else None
 
 
 if __name__ == "__main__":

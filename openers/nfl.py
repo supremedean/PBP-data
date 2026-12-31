@@ -8,8 +8,8 @@ Every Monday at 6 am Eastern, and on Tuesday at 10 am for games of teams that pl
 Major news makes lines again: a regular is ruled out or comes back. Until a book has a game up that is the whole game (`rework`). The coming week's
 games are always up by then, so there each prop can still change until a book has that prop (`rework_props`).
 
-A game that got no market a week earlier, such as a playoff game, gets both at once. Nothing from a book goes in: the engine is held at our
-own team ratings instead of the betting line, no prop line is read, and the correction that pulls chances toward the book's line is off.
+A game that got no market a week earlier, such as a playoff game, gets both at once. Nothing from a book goes in: the engine is aimed at our
+own spread (sim/models/handicap.py) instead of the betting line, no prop line is read, and the correction that pulls chances toward the book's line is off.
 
     python -m openers.nfl --at 2026-12-29T16:00Z --out folder     tries it without saving anything
 """

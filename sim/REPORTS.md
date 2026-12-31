@@ -1727,5 +1727,28 @@ Checked against the Python engine on 16 pairs of all 32 teams, 2,500 games each:
 
 Averages are over players with a real role. Misses of about 1 yard are simulation noise. Passing yards come out about 1% lower in the browser.
 
-- **A missing quarterback moves our spread too little.** In 196 first games without the usual one (2021 to 2026) we took off 1.8 points from the team's rating and the closing line 2.7; for the 55 good teams 1.9 and 3.9. The real margin was 1.7 points worse than ours (error 0.9). The page says so. Not fixed.
+- **A missing quarterback moves our spread too little.** In 196 first games without the usual one (2021 to 2026) we took off 1.8 points from the team's rating and the closing line 2.7; for the 55 good teams 1.9 and 3.9. The real margin was 1.7 points worse than ours (error 0.9). Fixed on 31 December 2026, below.
 - There is no weather in it, and no betting line unless one is typed in.
+
+## Our own spread, without a betting line (31 December 2026)
+
+Where a game has no line, the engine was held at team ratings made of points alone. It is now aimed at a spread of our own, `sim/models/handicap.py`: how well a team plays from snap to snap (big plays capped), the quarterback
+rated apart from his team, the last two months, a backup starting, and who is missing on the offensive line, at receiver and on defense. The total stays what the engine gives. This touches our openers, Build a Line and games
+that have no line yet. Games with a line are aimed at the line as before.
+
+What each input is worth was learned from the closing lines of 2021 to 2026 (`python -m sim.backtest.handicap`), because a line says what a missing lineman costs with far less noise than a score. No line of the game, or of the season being played, is an input.
+Squared error of the spread against real margins:
+
+| Games | Points ratings with players, as replayed before | New | Closing line |
+|---|---|---|---|
+| 2017 to 2020, weeks 3 to 18 (897) | 179.1 | 172.5 (z -4.0) | 169.8 |
+| 2016, weeks 1 and 2, playoffs to 2020, never looked at before (440) | | 149.2 | 147.0 |
+| 2021 to 2026, each season with sizes from the others (1,406) | 164.3 | 162.3 (z -1.2) | 156.8 |
+
+- The old column used ratings one week older, which is worth about half a point of it.
+- A week ahead, with nobody's absence known, it beats the ratings alone: 180.8 to 177.6 on 2017 to 2020 (z -2.1), 171.6 to 166.6 on 2021 to 2026 (z -3.8).
+- The years 2017 to 2020 had been used once before for an earlier version, so they are not fully unseen.
+- **It is not an edge.** Where it was 3 or more off the closing line our side covered 55.2% of 281 games to 2020 and 51.1% of 305 since. Break-even is 52.4%.
+- The same method for totals failed (190.7 to 194.1), so totals did not change.
+- Week 17 of 2026, whose lines were not used: average distance from the books' spread 2.4 points with the ratings alone, 1.8 now.
+- In Build a Line a backup quarterback who starts now costs what this spread says he does (`backups` in whatif-players.json).

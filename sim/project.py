@@ -18,6 +18,7 @@ from .features.context import market
 from .ingest.store import Store
 from .models import absent
 from .models.conditions import Model as Conditions
+from .models.handicap import Handicap
 from .models.league import SEASONS, League, fit
 from .models.players import player_effects
 from .models.strength import Strength, anchor, scored
@@ -36,6 +37,7 @@ class Models:
         self.effects = team_effects(plays.filter(pl.col("season") > season - SEASONS), self.league, view.at, season)
         self.plays, self.season = plays.filter(pl.col("season") > season - SEASONS), season
         self.strength = Strength(scored(view.read("plays"))).rate(view.at, season)
+        self.handicap = Handicap(view, season, self.strength)
 
     def shifts(self, games, seed=0):
         """games: (home, away, neutral) for each. Returns their shifts and target points."""
@@ -52,7 +54,8 @@ class Models:
         """Everything Game needs for schedule rows `games`, played side by side with `sims` copies of each.
 
         Our own rating covers strength, then weather, missing linemen and defenders, and players are added. Where a betting line is public, the engine is then
-        aimed at the line with weather and players already in, because the line contains them too.
+        aimed at the line with weather and players already in, because the line contains them too. A game without one is aimed at our own spread
+        (models/handicap.py) in the same way, and keeps the total the engine gives it.
         """
         pairs = [(g["home_team"], g["away_team"], g["location"] == "Neutral") for g in games]
         named = [(g["game_id"], *p[:2]) for g, p in zip(games, pairs)]
@@ -65,14 +68,34 @@ class Models:
         base = [{k: s.get(k, zero) + c.mean.get(k, zero) + a.get(k, zero) for k in names} for s, c, a in zip(own, air, gone)]
         lines = [market(view, g["game_id"]) for g in games]
         priced = [j for j, m in enumerate(lines) if use_market and m["source"] != "none"]
-        final = list(base)
-        if priced:
-            aim = [blend(targets[j], lines[j]) for j in priced]
-            found, _ = anchor(self.league, [base[j] for j in priced], aim, ANCHOR_SIMS, seed + 2, cast=Cast(*lineups, [named[j] for j in priced], ANCHOR_SIMS, seed + 2))
-            for j, s in zip(priced, found):
+        final, spreads = list(base), [None] * len(games)
+        for some, own_line in ((priced, False), ([j for j in range(len(games)) if j not in priced], True)):
+            if not some:
+                continue
+            few = Cast(*lineups, [named[j] for j in some], ANCHOR_SIMS, seed + 2)
+            if own_line:
+                aim = self.own_spread(view, [games[j] for j in some], [base[j] for j in some], few, seed + 3)
+                for j, (h, a) in zip(some, aim):
+                    spreads[j] = h - a
+            else:
+                aim = [blend(targets[j], lines[j]) for j in some]
+            found, _ = anchor(self.league, [base[j] for j in some], aim, ANCHOR_SIMS, seed + 2, cast=few)
+            for j, s in zip(some, found):
                 final[j] = s
         spread = lambda each: {k: np.concatenate([np.repeat(s[k][:, None], sims, 1) + (c.shifts[k] - c.mean[k][:, None] if k in c.shifts else 0) for s, c in zip(each, air)], 1) for k in names}
-        return Setup(own, base, spread(final), Cast(*lineups, named, sims, seed, steady), lineups, named, air, [m if j in priced else None for j, m in enumerate(lines)], targets)
+        return Setup(own, base, spread(final), Cast(*lineups, named, sims, seed, steady), lineups, named, air, [m if j in priced else None for j, m in enumerate(lines)], targets, spreads)
+
+    def own_spread(self, view, games, shifts, cast, seed):
+        """Points to aim games without a betting line at: our own spread around the total the engine gives with these shifts and players."""
+        n, gone = len(games), self.handicap.missing(view, games)
+        play = Game(self.league, ANCHOR_SIMS * n, seed, shifts={k: np.repeat(np.stack([s.get(k, np.zeros(2)) for s in shifts], 1), ANCHOR_SIMS, 1) for k in set().union(*shifts)}, cast=cast)
+        play.play()
+        totals, out = play.score.sum(0).reshape(n, ANCHOR_SIMS).mean(1), []
+        for j, (g, total) in enumerate(zip(games, totals)):
+            points = lambda s, w: self.handicap.with_passers(g[f"{w}_team"], [(r["gsis_id"], r["p_active"]) for r in cast.players[j][s] if r["group"] == "QB"], gone[g["game_id"], g[f"{w}_team"]], g["week"])
+            margin = (0 if g["location"] == "Neutral" else self.handicap.params["home"]) + points(0, "home") - points(1, "away")
+            out.append(((total + margin) / 2, (total - margin) / 2))
+        return out
 
 
 ANCHOR_SIMS = 2000
@@ -89,6 +112,7 @@ class Setup:
     weather: list
     lines: list      # the betting line used, or None
     targets: list    # points by our own rating
+    spreads: list    # home margin the engine was aimed at where there is no line, or None
 
 
 @dataclass
@@ -138,6 +162,8 @@ def project(store, game_id, at=None, sims=10_000, seed=0, step_sims=2000, use_ma
         steps = [step("two average teams", {"passes": np.zeros(2)}), step("team strength and style", s.own[0]), step("weather, rest and missing linemen or defenders", s.outside[0]), step("today's players", s.outside[0], few)]
         if s.lines[0]:
             steps.append(step("the betting line", {k: v.mean(1) for k, v in s.shifts.items()}, few))
+        else:
+            steps.append(step("our own spread", {k: v.mean(1) for k, v in s.shifts.items()}, few))
     game = Game(models.league, sims, seed, playoff, s.shifts, s.cast)
     log = game.play()
     return Projection(g, at, game, log, s.cast, box_score(game, log), steps, s.weather[0].used, s.lines[0], models.league, s.lineups[0], s.shifts)

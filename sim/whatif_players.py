@@ -8,6 +8,9 @@ When someone sits, his team mates' snaps and their part of the throws and runs a
 regular at a time. The file keeps only what changes, as `moves`: {player: {"out"|"in": {team mate: [snap share, targets, carries]}}},
 the share as a difference in log odds, the other two as log ratios per snap. A player who is brought in has a line for
 himself too, because his part of the runs and throws is a guess while he is ruled out. Several changes at once are added up.
+
+When a backup quarterback starts, his own numbers cost his team less than the bookmakers have learned to take off. `backups` holds the extra
+quality his offense gets, so that the score falls as far as models/handicap.py says: {player: quality}.
 """
 import json
 from pathlib import Path
@@ -108,8 +111,8 @@ def quality(rows, teams):
     return b[2 * n], b[2 * n + 1], b[:n], b[n:2 * n], float(np.std(y - x @ b))
 
 
-def file(shared, rows, runs, engine, as_of):
-    """rows: from sim/whatif.py's `play`. runs: from `run`."""
+def file(shared, rows, runs, engine, as_of, spare=()):
+    """rows: from sim/whatif.py's `play`. runs: from `run`. spare: from sim/whatif.py's `backups`."""
     teams, effects, gone = shared["teams"], shared["models"].effects, shared["gone"]
     base, home, qo, qd, miss = quality(rows, teams)
     r4 = lambda v: round(float(v), 4)
@@ -134,6 +137,10 @@ def file(shared, rows, runs, engine, as_of):
             move = changed(start[t], after[t], there)
             if move:
                 out[t]["moves"].setdefault(i, {})[what] = move
+    for t in teams:
+        behind = [p["id"] for p in out[t]["players"] if p["group"] == "QB"]
+        if found := {i: r4(np.mean(q)) for k, i in enumerate(behind) if k and (q := [v for team, place, v in spare or () if (team, place) == (t, k)])}:
+            out[t]["backups"] = found
     return {"schema": 1, "as_of": as_of, "engine": engine, "pull": {"cap": PULL_CAP, "shifts": {k: round(PULL * v, 6) for k, v in QUALITY.items()}},
             "drift": {k: r4(effects.get(k, zero)["drift"]) for k in names}, "home": {k: r4(effects.get(k, zero)["home"]) for k in names},
             "quality": {"shifts": QUALITY, "base": r4(base), "home": r4(home), "miss": round(miss, 2)}, "teams": out}
