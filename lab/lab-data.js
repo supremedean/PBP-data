@@ -221,6 +221,24 @@ function whenOut(p, stat) {
   return { missed: missed.size, rows: out.sort((a, b) => b.weight - a.weight).slice(0, 14) };
 }
 
+// Who moves with him: over the games two teammates shared, do their numbers rise and fall together?
+function movesWith(p, stat, line) {
+  const d = DB[p.lg], team = p.t, out = [];
+  const mine = new Map(p.e.filter(e => e.team === team).map(e => [e.gi, sv(p.lg, e, stat)]));
+  for (const name in d.roster[team]) {
+    if (name === p.n) continue;
+    const m = d.byName[name], a = [], b = [];
+    for (const e of m.e) if (e.team === team && mine.has(e.gi)) { a.push(mine.get(e.gi)); b.push(sv(p.lg, e, stat)); }
+    if (a.length < 8 || mean(b) < 0.5) continue;
+    const ma = mean(a), mb = mean(b), sa = sd(a), sb = sd(b);
+    if (!sa || !sb) continue;
+    const r = a.reduce((t, x, i) => t + (x - ma) * (b[i] - mb), 0) / ((a.length - 1) * sa * sb);
+    const hi = b.filter((x, i) => a[i] > line), lo = b.filter((x, i) => a[i] < line);
+    out.push({ mate: m, n: a.length, r, hi: mean(hi), lo: mean(lo), nh: hi.length, nl: lo.length, weight: weight(m) });
+  }
+  return out.sort((x, y) => y.weight - x.weight).slice(0, 14);
+}
+
 // What each team has given up, by position, with how often opponents beat the book's line.
 const defCache = {};
 function defense(lg, stat, pos) {
