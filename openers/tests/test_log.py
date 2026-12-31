@@ -228,6 +228,56 @@ def test_the_run_reads_the_days_list_and_follows_it(tmp_path):
     assert x["close"]["ok"] and x["close"]["gain"] > -.05 and x["units"] == -1 and log.build(kept["bets"], {}, kept["listed"])["D"]["scored"] == 1
 
 
+FLAGS = utc(log.FLAG_START).timestamp() + 3600
+
+
+def saved_picks(at=FLAGS, how="live", **more):
+    row = {"kind": "prop", "player": "7", "name": "A Player", "team": "AA", "stat": "PTS", "side": "under", "line": 8.5, "sim": .6, "win": .52, "lose": .48, **more}
+    return {"how": how, "as_of": iso(at - 60), "saved": iso(at), "model": {"code": "m1"}, "columns": list(row), "rows": [list(row.values())]}
+
+
+def flag(picks, rows, at=FLAGS + 60, kept=(), tip=FLAGS + 9 * 3600):
+    return log.flagged(saved(kickoff=tip), picks, prices(at, rows), kept, "c0de")
+
+
+def test_a_bet_goes_in_when_the_best_us_price_first_makes_it_big_enough():
+    short, long = [["draftkings", 8.5, -110, -130], ["pinnacle", 8.5, -130, 115], ["betmgm", 9.5, -110, 120]], [["draftkings", 8.5, -110, -130], ["fanduel", 8.5, -120, 100]]
+    assert flag(saved_picks(), short) == []          # 3 points at -130. A book that isn't in the US, or has another line, doesn't count
+    [x] = flag(saved_picks(), long)
+    assert (x["group"], x["side"], x["line"], x["book"], x["price"], x["edge"], x["model"]) == ("H", "under", 8.5, "fanduel", 100, .1, "m1") and x["gain"] == pytest.approx(.2)
+    assert flag(saved_picks(line=9.5), [["draftkings", 9.5, -110, 100]], kept=[x]) == []          # once a player and stat
+    assert len(flag(saved_picks(stat="REB"), long, kept=[x])) == 0 and len(flag(saved_picks(player="8"), long, kept=[x])) == 0          # nothing on sale
+
+
+def test_what_group_h_leaves_out():
+    rows = [["fanduel", 8.5, -120, 100]]
+    assert flag(saved_picks(how="rebuilt"), rows) == [] and flag(saved_picks(at=FLAGS + 90), rows) == [] and flag(saved_picks(), rows, at=FLAGS + 9 * 3600) == []
+    assert flag(saved_picks(at=FLAGS - 7000), rows, at=FLAGS - 6000, tip=FLAGS - 3700) == []          # a game from before the start
+    assert flag(saved_picks(kind="double_double"), rows) == [] and flag(saved_picks(sim=None), rows) == []
+
+
+def test_the_run_follows_flagged_bets_and_splits_them_up(tmp_path):
+    tip = FLAGS + 9 * 3600
+    p, kept = saved(kickoff=tip), {"bets": [], "news": {}}
+    week = tmp_path / "data/picks/nba/2027-wk11"
+    week.mkdir(parents=True)
+    (week / "G.json").write_text(json.dumps(saved_picks()))
+    books = [["draftkings", 8.5, -120, 100], ["fanduel", 8.5, -120, 100], ["betmgm", 8.5, -120, 100]]
+    assert run.forward(p, prices(FLAGS + 60, books, tip), kept, tmp_path, FLAGS + 90)
+    assert run.forward(p, prices(tip - 600, [[b, 7.5, -110, -110] for b, *_ in books], tip), kept, tmp_path, tip - 570)
+    log.settle(kept["bets"], {("G", "", "TOTAL"): 12, ("G", "7", "PTS"): 6})
+    total = log.build(kept["bets"], {})["H"]
+    assert (total["bets"], total["scored"], total["enough"], total["look"]) == (1, 1, False, None) and total["value"] > 0
+    assert [b[1]["bets"] for b in total["bands"]] == [0, 1, 0] and total["days"] == [[record.day(p), {"bets": 1, "scored": 1, "value": total["value"], "beat": 1, "graded": 1, "units": 1.0}]]
+
+
+def test_the_one_look_stays_as_it_was():
+    bet = lambda g, gain: {"group": "H", "game": str(g), "close": {"ok": True, "gain": gain}, "result": 1, "units": 1}
+    some = [bet(g, .02 + .001 * (g % 3)) for g in range(100) for _ in range(10)]
+    look = log.the_look(some)
+    assert look["beats"] and look["bets"] == 1000 and log.the_look(some + [bet(200, -.9)] * 50) == look and log.the_look(some[:-10]) is None
+
+
 WEEK_18 = utc(log.WEEK_18).timestamp() + 3600
 
 

@@ -302,6 +302,8 @@ def forward(page, prices, book, root, now):
     picks = Path(root) / "data/picks" / page["league"] / "days" / f"{record.day(page)}.json"
     if picks.exists():
         book["bets"] += log.daily(page, json.loads(picks.read_text(encoding="utf-8")), prices, listed, version)
+    if mine := next((Path(root) / "data/picks" / page["league"]).glob(f"*-wk*/{page['game']}.json"), None):
+        book["bets"] += log.flagged(page, read(mine), prices, book["bets"], version)
     return log.follow(book["bets"], page, prices) or size != (len(book["bets"]), len(book["news"]), len(listed))
 
 
@@ -450,7 +452,7 @@ def once(league, module, prices, out, now, results=True, root=ROOT):
         dump(path, book)
     if changed or noted or len(days) > known or not (Path(out) / league / "record.json").exists():
         index(out, league, pages, now)
-        for month, bets in record.ledger(pages.values(), [x for x in book["bets"] if x["group"] not in "DEFG"]).items():
+        for month, bets in record.ledger(pages.values(), [x for x in book["bets"] if x["group"] not in "DEFGH"]).items():
             dump(Path(out) / league / "bets" / f"{month}.json", {"schema": SCHEMA, "columns": record.BET, "bets": bets})
         totals = log.build(book["bets"], book["news"], book.get("listed"))
         totals["E"]["looks"] = picked.looks([x for x in book["bets"] if x["group"] == "E"])
