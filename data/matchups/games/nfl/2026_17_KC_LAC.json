@@ -1,17 +1,17 @@
-{"schema":1,"league":"nfl","game":"2026_17_KC_LAC","kickoff":"2027-01-03T01:00:00Z","as_of":"2026-12-30T14:48:29Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
-["00-0038134","Kenneth Walker III","away","RB","RUSH",71,0.0404,16.78,17.46,"Low",0.979],
-["00-0038997","Josh Downs","away","WR","TGT",30,-0.0246,4.6,4.48,"Moderate",0.919],
-["00-0038134","Kenneth Walker III","away","RB","RUSHY",67,0.0641,70.14,74.64,"High",0.979],
-["00-0036355","Justin Herbert","home","QB","CMP",33,-0.0218,18.52,18.12,"Moderate",0.987],
-["00-0030506","Travis Kelce","away","TE","TGT",33,-0.0203,7.52,7.37,"Moderate",0.985],
-["00-0033885","David Njoku","home","TE","TGT",65,0.0193,3.72,3.8,"Moderate",0.973],
-["00-0040666","Omarion Hampton","home","RB","RUSHY",37,-0.0484,67.64,64.37,"High",0.978],
-["00-0033873","Patrick Mahomes","away","QB","ATT",37,-0.0157,34.04,33.51,"Moderate",0.995],
-["00-0039067","Rashee Rice","away","WR","TGT",39,-0.0138,7.34,7.24,"Moderate",0.99],
-["00-0039915","Ladd McConkey","home","WR","TGT",61,0.0135,5.66,5.74,"Moderate",0.984],
-["00-0038544","Quentin Johnston","home","WR","TGT",58,0.0101,4.98,5.03,"Moderate",0.979],
-["00-0038134","Kenneth Walker III","away","RB","TGT",42,-0.0096,4.01,3.97,"Moderate",0.979],
-["00-0033873","Patrick Mahomes","away","QB","CMP",44,-0.0076,21.68,21.52,"Moderate",0.995],
-["00-0040666","Omarion Hampton","home","RB","RUSH",54,0.0072,16.67,16.79,"Low",0.978],
-["00-0036355","Justin Herbert","home","QB","ATT",54,0.0051,28.99,29.14,"Moderate",0.987]
+{"schema":1,"league":"nfl","game":"2026_17_KC_LAC","kickoff":"2027-01-03T01:00:00Z","as_of":"2026-12-31T01:32:21Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0038134","Kenneth Walker III","away","RB","RUSH",71,0.0403,16.83,17.51,"Low",0.979],
+["00-0039067","Rashee Rice","away","WR","TGT",32,-0.0223,7.37,7.21,"Moderate",0.99],
+["00-0033885","David Njoku","home","TE","TGT",68,0.0222,3.75,3.83,"Moderate",0.973],
+["00-0038134","Kenneth Walker III","away","RB","RUSHY",66,0.0631,70.07,74.49,"High",0.979],
+["00-0040666","Omarion Hampton","home","RB","RUSHY",34,-0.0585,67.67,63.72,"High",0.978],
+["00-0036355","Justin Herbert","home","QB","CMP",36,-0.0182,18.52,18.18,"Moderate",0.987],
+["00-0033873","Patrick Mahomes","away","QB","ATT",37,-0.0164,34.13,33.57,"Moderate",0.995],
+["00-0038134","Kenneth Walker III","away","RB","TGT",37,-0.0161,3.99,3.93,"Moderate",0.979],
+["00-0039915","Ladd McConkey","home","WR","TGT",62,0.0151,5.67,5.75,"Moderate",0.984],
+["00-0038997","Josh Downs","away","WR","TGT",38,-0.015,4.57,4.5,"Moderate",0.919],
+["00-0038544","Quentin Johnston","home","WR","TGT",60,0.0123,4.99,5.05,"Moderate",0.979],
+["00-0040666","Omarion Hampton","home","RB","RUSH",59,0.0165,16.5,16.77,"Low",0.978],
+["00-0030506","Travis Kelce","away","TE","TGT",41,-0.0109,7.53,7.45,"Moderate",0.985],
+["00-0036355","Justin Herbert","home","QB","ATT",58,0.01,29.0,29.29,"Moderate",0.987],
+["00-0033873","Patrick Mahomes","away","QB","CMP",46,-0.0044,21.69,21.6,"Moderate",0.995]
 ]}
