@@ -5,6 +5,8 @@ import numpy as np
 import polars as pl
 import pytest
 
+from sim.ingest.build import club_reports
+from sim.ingest.ids import IdMap
 from sim.ingest.store import AS_OF, Store
 from sim.models import midweek as mw
 from sim.snapshot import snapshot_injuries
@@ -89,3 +91,19 @@ def test_news_from_espn_is_no_practice_report():
     news = datetime(2026, 11, 5, 22, tzinfo=UTC)
     with_news = setup([("a", DNP, "Ankle", WED, False), ("b", LP, "Ankle", WED, False), ("b", LP, "Ankle", news, True)])
     assert with_news(news)[0] == pytest.approx(with_news(WED)[0]) and with_news(news)[1] == pytest.approx(with_news(WED)[1])
+
+
+def test_club_reports_from_the_news_job(tmp_path):
+    ids = object.__new__(IdMap)
+    ids.names = {("WAS", "samsmith"): {"00-1"}, ("WAS", "johndoe"): {"00-2", "00-3"}}
+    kicks = pl.DataFrame({"season": [2026], "week": [9], "team": ["WAS"], "game_id": ["g"], "kickoff": [KICK]}).cast({"season": pl.Int32, "week": pl.Int32})
+    row = lambda name, practice: {"name": name, "pos": "WR", "injury": "", "practice": practice, "status": None}
+    file = tmp_path / "nfl-report.json"
+    assert club_reports(kicks, ids, file) is None
+    file.write_text(json.dumps({"schema": 1, "season": 2026, "week": 9, "teams": {"WSH": [{"at": "2026-11-05T01:00:00.000Z", "rows": [row("Sam Smith Jr.", DNP), row("John Doe", LP)]},
+                                                                                          {"at": "2026-11-06T01:00:00.000Z", "rows": [row("Sam Smith Jr.", LP)]}]}}))
+    d = club_reports(kicks, ids, file)
+    # Two players of that name: neither is guessed.
+    assert d.select("game_id", "gsis_id", "practice_status", "report_primary_injury", "as_of").rows() == [("g", "00-1", DNP, None, WED), ("g", "00-1", LP, None, THU)]
+    file.write_text(json.dumps({"schema": 1, "season": 2026, "week": 10, "teams": {}}))
+    assert len(club_reports(kicks, ids, file)) == 0

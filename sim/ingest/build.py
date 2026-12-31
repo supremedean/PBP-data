@@ -22,7 +22,7 @@ import polars as pl
 from ..snapshot import season_of
 from ..timeutil import UTC, eastern_kickoff, final_injury_report, pregame, utc
 from . import nflverse, weather
-from .ids import IdMap
+from .ids import IdMap, team
 from .store import AS_OF, Store
 
 HOUR = timedelta(hours=1)
@@ -86,6 +86,20 @@ def saved_injuries(kicks, folder=SAVED / "injuries"):
             for t, source, p, w, s, pr, i, *_ in rows if source == "nflverse"]
     schema = {"season": pl.Int32, "week": pl.Int32, "gsis_id": pl.String, "report_status": pl.String, "practice_status": pl.String, "report_primary_injury": pl.String, "as_of": AS_OF}
     return pl.DataFrame(rows, schema=schema)
+
+
+def club_reports(kicks, ids, path=SAVED.parent / "news" / "nfl-report.json"):
+    """The clubs' reports of this week from NFL.com, saved by the news job (news/CONTRACT.md) the evening they come out. nflverse's file
+    has them the next morning, with the injury, which this page often leaves empty at first."""
+    page = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if page.get("schema") != 1:
+        return None
+    rows = [{"season": page["season"], "week": page["week"], "team": team(club), "gsis_id": ids.by_name(r["name"], club), "position": r["pos"], "full_name": r["name"], "report_status": r["status"],
+             "report_primary_injury": r["injury"] or None, "practice_status": r["practice"], "as_of_estimated": False, "as_of": utc(v["at"])}
+            for club, versions in page["teams"].items() for v in versions for r in v["rows"]]
+    texts = ("team", "gsis_id", "position", "full_name", "report_status", "report_primary_injury", "practice_status")
+    d = pl.DataFrame(rows, schema={"season": pl.Int32, "week": pl.Int32, **{k: pl.String for k in texts}, "as_of_estimated": pl.Boolean, "as_of": AS_OF})
+    return d.drop_nulls("gsis_id").join(kicks.select("season", "week", "team", "game_id"), on=["season", "week", "team"], how="inner")
 
 
 def prop_lines_table(ids, folder=SAVED / "lines"):
@@ -153,6 +167,10 @@ def build(seasons, now, with_weather=True, weather_from=2022):
         who = injuries.select("game_id", "season", "week", "team", "gsis_id", "position", "full_name").unique(["game_id", "gsis_id"])
         seen = seen.join(who, on=["season", "week", "gsis_id"], how="inner").with_columns(pl.lit(False).alias("as_of_estimated"))
         store.put("injuries", pl.concat([injuries, seen.select(injuries.columns)]))
+    page = club_reports(kicks, ids)
+    if page is not None:
+        both = pl.concat([store.table("injuries"), page.select(injuries.columns)]).sort("as_of", maintain_order=True)
+        store.put("injuries", both.with_columns(pl.col("report_primary_injury").forward_fill().over("game_id", "gsis_id")))
     store.put("prop_lines", prop_lines_table(ids))
     # A row we already hold cannot have become public later than now.
     for name, df in store.tables.items():
