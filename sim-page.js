@@ -829,7 +829,7 @@ const SimPage = (() => {
     const l = x.line, [, line, over, under] = row, nba = isNba(meta);
     // Only a price read after the run is news to it, and a yes-only price has no second side to go by.
     if (line == null || line === l.value || Date.parse(at) <= Date.parse(meta.as_of) || l.raw == null || !open01(l.raw) || nba && l.price?.[1] == null) return x;
-    const trust = !nba && PRICED.includes(stat) && meta.trust?.priced || meta.trust, book = nba ? fairOver([over, under]) : null;
+    const priced = !nba && PRICED.includes(stat), book = nba || priced && meta.trust?.price ? fairOver([over, under]) : null, trust = priced && (book != null && meta.trust.price || meta.trust?.priced) || meta.trust;
     if (trust?.trust == null || nba && book == null) return x;
     const all = size(x);
     // The whole distribution slid by a shift of every chance's log odds, and the shift that puts the over at a line where it should be.
@@ -838,7 +838,7 @@ const SimPage = (() => {
     const solve = (n, v, goal) => { let a = -30, b = 30; for (let i = 0; i < 40; i++) { const mid = (a + b) / 2, p = chanceAt(slide(n, mid), v); if (Number.isNaN(p) || p > goal) a = mid; else b = mid; } return (a + b) / 2; };
     const own = slide(x.n, solve(x.n, l.value, l.raw)), raw = chanceAt(own, line);   // the simulator before any pull
     if (!open01(raw)) return x;
-    const chance = nba ? sigmoid(logOdds(book) + trust.trust * (logOdds(raw) - logOdds(book))) : sigmoid((trust.lift || 0) + trust.trust * clamp(logOdds(raw), -4, 4));
+    const chance = nba ? sigmoid(logOdds(book) + trust.trust * (logOdds(raw) - logOdds(book))) : sigmoid(logOdds(book ?? .5) + (trust.lift || 0) + trust.trust * (clamp(logOdds(raw), -4, 4) - logOdds(book ?? .5)));
     const n = slide(own, solve(own, line, chance)), slid = { ...x, n }, set = split(slid, line);
     const level = q => { let t = 0; return x.from + Math.max(0, n.findIndex(v => (t += v) >= q * all - 1e-9)); };
     return { ...slid, mean: n.reduce((a, v, i) => a + v * (x.from + i), 0) / all, q: [.1, .25, .5, .75, .9].map(level),

@@ -204,11 +204,31 @@ def test_a_paid_plan_reads_every_minute_near_games(root, tmp_path):
     priced = look(Q("player_pass_yds", "over", -110, 220.5), start_at=int(utc(ROW["kickoff"]).timestamp()))
     for hours, pace, minutes in ((1, 60, 2), (4, 300, 10), (8, 900, 30)):
         naps.clear()
+        (tmp_path / "out/nfl/1.json").unlink(missing_ok=True)
         clock[0] = utc(ROW["kickoff"]).timestamp() - hours * 3600
         assert run(Source([priced], left=publish.BIG + 1), minutes) == 0 and naps == [pace, pace]
     naps.clear()
     clock[0] = utc(ROW["kickoff"]).timestamp() - 3600
     assert run(Source([priced], left=publish.BIG), 10) == 0 and naps == [300, 300]
+
+
+def test_a_paid_plan_reads_often_while_books_open_player_lines(root, tmp_path):
+    clock, naps = [utc(ROW["kickoff"]).timestamp() - 20 * 3600], []
+    sleep = lambda s: (naps.append(s), clock.__setitem__(0, clock[0] + s))
+    run = lambda source, minutes: publish.main(["--root", str(root), "--out", str(tmp_path / "out"), "--minutes", str(minutes)], lambda: clock[0], sleep, source)
+    start = int(utc(ROW["kickoff"]).timestamp())
+    lines = look(Q("totals", "over", -110, 44.5, player=None), Q("totals", "under", -110, 44.5, player=None), start_at=start)
+    props = look(Q("player_pass_yds", "over", -110, 220.5), start_at=start)
+    assert run(Source([lines], left=publish.BIG + 1), 4) == 0 and naps == [120, 120]           # no player lines yet
+    naps.clear()
+    assert run(Source([lines], left=publish.BIG), 30) == 0 and naps == [1800]                  # a small plan doesn't
+    source = Source([lines], left=publish.BIG + 1)
+    opens = lambda s: (sleep(s), source.looks.__setitem__(0, props))
+    naps.clear()
+    publish.main(["--root", str(root), "--out", str(tmp_path / "out"), "--minutes", "150"], lambda: clock[0], opens, source)
+    assert set(naps[:61]) == {120} and naps[61] == 900                                        # for two hours after the first ones
+    naps.clear()
+    assert run(Source([props], left=publish.BIG + 1), 30) == 0 and naps == [900, 900]          # there when the run starts: not new
 
 
 def test_a_run_that_reads_nothing_ends_red(root, tmp_path, capsys):

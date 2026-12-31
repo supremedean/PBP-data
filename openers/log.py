@@ -1,10 +1,11 @@
-"""The forward log: groups of bets, each fixed before its first one and followed to its closing price and its result. A, B and C on 2026-12-27, D and E a day later, F and G for games from week 18.
+"""The forward log: groups of bets, each fixed before its first one and followed to its closing price and its result. A, B and C on 2026-12-27, D and E a day later, F and G for games from week 18, H for games from 2027-01-01.
 
 LOG.md has the rules. A bet is written down at the look that found it and is never changed or dropped; only its closing value, its result and
 its units are filled in later. Nothing is added afterwards, and a new idea needs a new group with its own start.
 """
 from oddsdb.closing import FRESH, close
 from oddsdb.probability import expected_value, implied, no_vig
+from picks.save import rows_of
 from sim.timeutil import utc
 
 from . import record
@@ -12,7 +13,7 @@ from .lines import corrected, ours_at, usable
 
 RULES = 1
 START = "2026-12-27T08:00:00Z"          # nothing read before this goes in, neither news nor prices
-NEED = {"A": {"games": 150, "bets": 500}, "B": {"news": 100}, "C": {"season": 2027}, "D": {"games": 50, "bets": 300}, "E": {"graded": 1000}, "F": {"graded": 400}, "G": {"graded": 100}}      # when a group may be judged, and not before
+NEED = {"A": {"games": 150, "bets": 500}, "B": {"news": 100}, "C": {"season": 2027}, "D": {"games": 50, "bets": 300}, "E": {"graded": 1000}, "F": {"graded": 400}, "G": {"graded": 100}, "H": {"games": 100, "bets": 1000}}      # when a group may be judged, and not before
 OPENER_EDGE = .02                       # A: corrected edge
 NEWS_GAIN, NEWS_MINUTES = .10, 28       # B: expected profit by the simulator's own chance, and the usual minutes of the man who is out
 NEWS_STATS = ("PTS", "REB", "AST", "PRA", "P+R", "P+A", "R+A")
@@ -24,6 +25,9 @@ LIST_START = "2026-12-28T08:00:00Z"     # D: the same for the day's ten
 WEEK_18 = "2027-01-05T08:00:00Z"        # F and G: the same for these two
 CATCHES, CATCHES_LINE = .60, 1.5        # F: our chance of the under, and the smallest line
 WIND, WIND_HOURS = 10 * 1.609344, (26, 18)    # G: the forecast in km/h, and how many hours before kickoff the look may be. The forecast is no older than the first of these
+FLAG_START = "2027-01-01T08:00:00Z"     # H: games that start before this don't count
+FLAG = .06                              # H: the simulator's own chance minus the one the price needs to break even, as in E
+BANDS = ((.06, .10), (.10, .15), (.15, 1.01))          # H: shown apart, never judged apart
 US = ("draftkings", "fanduel", "betmgm", "caesars", "fanatics", "betrivers", "hardrock")          # D: books that take bets in the US
 
 
@@ -174,6 +178,54 @@ def daily(page, picks, prices, listed, code):
     return out
 
 
+def flagged(page, saved, prices, log, code):
+    """Group H: every player prop whose edge reaches FLAG, at the first look at the books where it does, at the best US price for exactly the pick's line.
+
+    saved: the game's picks as the last run left them (picks/README.md). One a player and stat, the first time only."""
+    at, out = utc(prices["at"]), []
+    if saved["how"] != "live" or utc(page["kickoff"]) < utc(FLAG_START) or not utc(saved["saved"]) < at < utc(page["kickoff"]):
+        return out
+    taken = {(x["player"], x["stat"]) for x in log if x["group"] == "H" and x["game"] == page["game"]}
+    for x in rows_of(saved):
+        if x["kind"] != "prop" or None in (x["sim"], x["win"], x["lose"], x["line"]) or x["side"] not in ("over", "under") or (x["player"], x["stat"]) in taken:
+            continue
+        sold = usable(prices["players"].get(x["player"], {}).get(x["stat"], []), x["stat"])
+        same = [(b, *((over, under) if x["side"] == "over" else (under, over))) for b, line, over, under in sold if b in US and line == x["line"]]
+        if not same:
+            continue
+        book, price, other = max(same, key=lambda r: -implied(r[1]))
+        edge = round(x["sim"] - implied(price), 4)
+        if edge < FLAG:
+            continue
+        win, push = x["win"] / (x["win"] + x["lose"]), max(0.0, 1 - x["win"] - x["lose"])
+        b = [book, x["side"], x["line"], price, round(x["sim"], 4), round((1 - push) * (x["sim"] / implied(price) - 1), 4), prices["at"], edge, round(win, 4), round(win - implied(price), 4)]
+        out.append(entry("H", page, x, b, no_vig(price, other), saved["model"]["code"], code, as_of=saved["as_of"]))
+    return out
+
+
+def judge(book, at):
+    """Group H's one answer, written into the log at the first save that fills NEED. It is never worked out again, whatever settles or is corrected later."""
+    some = [x for x in book["bets"] if x["group"] == "H" and x["close"] and x["close"]["ok"] and isinstance(x["result"], (int, float))]
+    games = len({x["game"] for x in some})
+    if "judged" in book or len(some) < NEED["H"]["bets"] or games < NEED["H"]["games"]:
+        return False
+    total, half = record.spread([x["close"]["gain"] for x in some], [x["game"] for x in some])
+    book["judged"] = {"at": at, "bets": len(some), "games": games, "value": round(total / len(some), 4), "value_range": [round((total - half) / len(some), 4), round((total + half) / len(some), 4)], "beats": total > half}
+    return True
+
+
+def split_up(bets):
+    """Group H by size of the edge and by Eastern day, for the page: closed bets, their value, how many beat the close, and what the settled ones returned."""
+    def total(some):
+        closed = [x["close"]["gain"] for x in some if x["close"] and x["close"]["ok"] and x["result"] != "void"]
+        done = [x["units"] for x in some if isinstance(x["result"], (int, float))]
+        return {"bets": len(some), "scored": len(closed), "value": round(sum(closed) / len(closed), 4) if closed else None, "beat": sum(v > 0 for v in closed), "graded": len(done), "units": round(sum(done), 2)}
+    days = {}
+    for x in bets:
+        days.setdefault(record.day(x), []).append(x)
+    return {"bands": [[low, total([x for x in bets if low <= x["edge"] < high])] for low, high in BANDS], "days": [[d, total(days[d])] for d in sorted(days)]}
+
+
 def worth(league, stat, rows, line, side, price, at, kickoff):
     """What a bet is worth at the newest prices, or None when they are too early to be the last ones."""
     if not 0 < utc(kickoff).timestamp() - utc(at).timestamp() <= FRESH:
@@ -203,7 +255,7 @@ def settle(log, found):
     return changed
 
 
-def build(log, looked, listed=None):
+def build(log, looked, listed=None, judged=None):
     """Totals by group for record.json. `value` is the answer: the average profit per unit if the closing prices were right, voids left out."""
     out = {}
     for g, need in NEED.items():
@@ -217,5 +269,6 @@ def build(log, looked, listed=None):
         out[g] = {"bets": len(bets), "graded": k, "scored": n, "games": have["games"], "need": need, "enough": all(have.get(q, 0) >= v for q, v in need.items() if q != "season") and "season" not in need,
                   "value": round(total / n, 4) if n else None, "value_range": [round((total - half) / n, 4), round((total + half) / n, 4)] if half is not None else None,
                   "units": round(units, 2), "units_range": [round(units - wide, 2), round(units + wide, 2)] if wide is not None else None, **({"news": have["news"], "news_seen": sum(not x.get("late") for x in looked.values())} if g == "B" else {})}
+    out["H"] |= {"look": judged, **split_up([x for x in log if x["group"] == "H"])}
     out["D"] |= {"listed": len(listed or {}), "no_price": sum(not x["same"] for x in (listed or {}).values())}
     return out

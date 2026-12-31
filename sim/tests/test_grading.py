@@ -265,6 +265,20 @@ def test_props_the_book_reprices_get_their_own_correction():
     assert over("REC", old) == over("RECY", old)
 
 
+def test_a_repriced_prop_is_pulled_toward_the_chance_in_its_price():
+    from sim.calibrate import trust
+    s, p = {"lift": 0.0, "trust": 0.1, "priced": {"lift": 0.0, "trust": 0.4}, "price": {"lift": 0.05, "trust": 0.2}}, np.full(20, 0.05)
+    over = lambda stat, price, s=s: ds.over(*trust.apply(0, p, 5.5, s, stat, price), 5.5)   # 70% before the correction
+    logit = lambda v: np.log(v / (1 - v))
+    fair = (160 / 260) / (160 / 260 + 100 / 230)
+    assert logit(over("REC", [-160, 130])) == pytest.approx(logit(fair) + 0.05 + 0.2 * (logit(0.7) - logit(fair)), abs=1e-6)
+    even = over("REC", None)
+    assert logit(even) == pytest.approx(0.4 * logit(0.7), abs=1e-6) and over("REC", [-160, None]) == even
+    assert over("RECY", [-160, 130]) == over("RECY", None)                                     # there the book moves the line
+    assert over("REC", [-160, 130], {k: v for k, v in s.items() if k != "price"}) == even      # settings from before this
+    assert set(trust.load()["price"]) == {"lift", "trust"}
+
+
 def test_the_saved_trust_correction_keeps_a_whole_distribution():
     from sim.calibrate import trust
     s, p = trust.load(), np.full(21, 1 / 21)

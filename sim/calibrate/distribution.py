@@ -78,12 +78,15 @@ def fit_trust(p, hit, pull=20.0):
     return float(v[0]), float(np.clip(v[1], 0, 1))
 
 
-def toward_line(low, probs, line, lift, trust):
-    """Slides the whole distribution until P(over) at the line is the trusted value, so the chart and every other line follow."""
+def toward_line(low, probs, line, lift, trust, book=.5):
+    """Slides the whole distribution until P(over) at the line is the trusted value, so the chart and every other line follow.
+
+    `book` is the chance the line stands for: even, or the fair chance in its two prices.
+    """
     raw = over(low, probs, line)
     if raw is None or not 1e-6 < raw < 1 - 1e-6:
         return low, probs
-    goal, a, b = sigmoid(lift + trust * np.clip(logit(raw), -4, 4)), -30.0, 30.0
+    goal, a, b = sigmoid(logit(book) + lift + trust * (np.clip(logit(raw), -4, 4) - logit(book))), -30.0, 30.0
     for _ in range(60):
         mid = (a + b) / 2
         p = over(*Recalibration(mid).apply(low, probs), line)
