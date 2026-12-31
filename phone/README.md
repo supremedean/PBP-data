@@ -31,6 +31,10 @@ The sender makes its own push keys and keeps them, the phones' push addresses an
 
 To stop all alerts, disconnect on the phone page or delete the Worker.
 
+## Parlay prices
+
+The same Worker answers `POST /sgp` with FanDuel's own price for a same game parlay (`sender/sgp.js`), for the Bet desk. It needs two more **Secrets** in Cloudflare: `PROPLINE_API_KEY`, and `SGP_CODE`, a long passcode of your own that the page asks for once. Without them it answers that it isn't set up. It gives at most 1,000 prices a day, and PropLine's paid plan is needed for prices.
+
 ## Tests
 
-`python -m pytest -q phone/tests` and `node --test phone/tests/sender.test.mjs`. `phone/tests/phone.mjs` runs page, sender and service worker together by hand.
+`python -m pytest -q phone/tests` and `node --test phone/tests/sender.test.mjs phone/tests/sgp.test.mjs`. `phone/tests/phone.mjs` runs page, sender and service worker together by hand.
