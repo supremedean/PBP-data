@@ -163,7 +163,7 @@
       <select id="gameSelect"></select>
       <span id="dstShiftBadge" class="tag hidden"></span>
       <div id="gameKpis">
-        <div><h3>Matchup and final</h3><b id="kpiScore">—</b><small id="kpiVenue">—</small></div>
+        <div><h3 id="kpiScoreLabel">Matchup and score</h3><b id="kpiScore">—</b><small id="kpiVenue">—</small></div>
         <div><h3 id="kpiWindowLabel">Tip-Off → Final</h3><b id="kpiWindow">—</b><small id="kpiDuration">—</small></div>
         <div><h3>Plays shown</h3><b id="kpiPlays">—</b><small id="kpiMissing">—</small></div>
       </div>
@@ -3732,7 +3732,7 @@ previewRoot.addEventListener("click",ev=>{
  const x=preview,b=ev.target.closest("button");
  if(!x||!b)return;
  if(b.dataset.gt){
-  if(b.dataset.gt==="sim")openSim(false,"#sim/"+encodeURIComponent(x.sim.meta.game));
+  if(b.dataset.gt==="sim")openSim(true,"#sim/"+encodeURIComponent(x.sim.meta.game));
   else{x.tab=b.dataset.gt;drawPreview();previewRoot.querySelector(`[data-gt="${x.tab}"]`)?.focus({preventScroll:true});}
  }
  else if(b.matches(".pvLive"))teamOpenGame(x.lg,{...x.g,statusName:"STATUS_IN_PROGRESS"});
@@ -4269,7 +4269,8 @@ function renderGameExtras(game,enriched){
  const starts=[];
  for(const q of points)if(q.p.q&&!starts.some(s=>s.q===q.p.q))starts.push({q:q.p.q,ms:q.ms});
  const away=escapeHtml(game.away.abbr),home=escapeHtml(game.home.abbr);
- const says=q=>{const a=1-q.home-q.tie;return q.home>=a?home+" "+Odds.text(q.home):away+" "+Odds.text(a)};
+ // Past 99% or under 1% a price means nothing, so only the chance is shown, as on the live card.
+ const price=p=>p>.99||p<.01?Odds.pct(p):Odds.text(p),says=q=>{const a=1-q.home-q.tie;return q.home>=a?home+" "+price(q.home):away+" "+price(a)};
  const end=points.at(-1);
  chart.innerHTML=`<div class="wpHead"><h2>Win probability</h2><span>${gameFinished(game)?"ESPN model":"Now "+says(end)+", ESPN model"}</span></div>
  <div class="wpPlot" role="img" aria-label="Win probability over the game. Started ${says(points[0])}, latest ${says(end)}."><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="wpGrid" d="M0 0H100M0 100H100${starts.slice(1).map(s=>"M"+x(s.ms).toFixed(2)+" 0V100").join("")}"/><path class="wpMid" d="M0 50H100"/><path class="wpLine" d="${path}"/></svg>
@@ -5171,7 +5172,10 @@ function render() {
 
   document.getElementById("kpiScore").textContent = `${game.away.abbr} ${game.away.score}  @  ${game.home.abbr} ${game.home.score}`;
   document.getElementById("kpiVenue").textContent = `${game.venue || "Verified venue"} · ${enriched[0]?.fc.dateStr || ""}`;
-  document.getElementById("kpiWindowLabel").textContent = isBasketball() ? "Tip-Off → Final Buzzer" : isHockey() ? "Puck Drop → Final Horn" : "Kickoff → Final Whistle";
+  // Only a finished game has a final, so until then the labels stop at the latest play.
+  const over = gameFinished(game);
+  document.getElementById("kpiScoreLabel").textContent = over ? "Matchup and final" : "Matchup and score";
+  document.getElementById("kpiWindowLabel").textContent = `${isBasketball() ? "Tip-Off" : isHockey() ? "Puck Drop" : "Kickoff"} → ${!over ? "Latest Play" : isBasketball() ? "Final Buzzer" : isHockey() ? "Final Horn" : "Final Whistle"}`;
   const first = enriched.find(p=>!p.reversedClock);
   const last = enriched.findLast(p=>!p.reversedClock);
   document.getElementById("kpiWindow").textContent = first && last
@@ -6092,7 +6096,11 @@ function fmtSpreadPair(g) {
   if (absSp !== null && absSp > 0) {
     const det = String(o.details || "").trim();
     const m = det.match(/^([A-Z0-9&]+)\s+([-+]?\d+(?:\.\d+)?)/i);
-    if (m) {
+    // NHL details name the moneyline ("SEA -118"), so the puck line comes from the spread, which is the home side's.
+    if ((m && Math.abs(Number(m[2])) >= 100) || !det || det === "EVEN") {
+      const home = Number(o.spread);
+      homeSp = home > 0 ? `+${home}` : `${home}`; awaySp = home > 0 ? `${-home}` : `+${-home}`;
+    } else if (m) {
       const favAbbr = m[1].toUpperCase();
       const val = Math.abs(parseFloat(m[2]));
       const valStr = Number.isInteger(val) ? `${val}` : val.toFixed(1);

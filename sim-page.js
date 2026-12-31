@@ -557,7 +557,7 @@ const SimPage = (() => {
     const x = g || real, score = real && (real.final || real.live), tenth = v => +v.toFixed(1), ours = g && `${esc(byText(tenth(tenth(g.score[0]) - tenth(g.score[1])), g.home.abbr, g.away.abbr))}, total ${tenth(tenth(g.score[0]) + tenth(g.score[1]))}`;   // from the two scores in the row, so they always add up
     const time = real?.tbd && !g ? "Time not set" : when(x.kickoff), status = real?.off ? "Postponed" : real?.final ? /OT/.test(real.text) ? "Final, overtime" : "Final" : real?.live ? `<b class="live">${esc(real.text || "Live")}</b>` : "Scheduled";
     const lost = w => real?.final && real[w].score < real[w === "home" ? "away" : "home"].score;
-    const team = (w, i) => `<span class="smTeam${lost(w) ? " beaten" : ""}"><i style="background:${clubColor(x[w])}"></i><b>${esc(x[w].name)}</b><span>${g ? num(g.score[1 - i]) : ""}</span><strong>${score ? real[w].score : g ? px(g.win[w], 1 - g.win[w]) : ""}</strong></span>`;
+    const team = (w, i) => `<span class="smTeam${lost(w) ? " beaten" : ""}"><i style="background:${clubColor(x[w])}"></i><b>${esc(x[w].name)}</b><span>${g ? num(g.score[1 - i]) : ""}</span><strong>${score ? real[w].score : g ? px(g.win[w], g.win[w === "home" ? "away" : "home"]) : ""}</strong></span>`;
     const verdict = g && real?.final && !tied(real) ? rightWinner(g, real) ? "hit" : "miss" : "";   // a tie is neither
     const meta = !g ? score ? "Not simulated before the game" : real.off ? "" : "Not simulated yet" : real?.final ? `<b class="${verdict}">${{ hit: "✓ Right winner", miss: "✗ Wrong winner" }[verdict] || "Tie"}</b> · we had ${ours}${report ? " · see the report" : ""}` : score ? `We had ${ours}` : `${ours} · ${g.lineups ? "starting lineups in · " : ""}as of ${esc(when(g.as_of))}`;
     const inside = `<span class="smWhen"><span>${status}</span><span>${esc(time)}</span></span>${["away", "home"].map(team).join("")}${meta ? `<span class="smMeta">${meta}</span>` : ""}`;
@@ -1805,9 +1805,18 @@ const SimPage = (() => {
           // A finished game has a report. Until then the page is the projection alone.
           const over = Date.parse(row.kickoff) + 54e5 < Date.now() ? (await get("reports/index.json").catch(() => null))?.games.find(g => g.game === st.game) : null, rep = over ? await get(over.file).catch(() => null) : null, tab = st.tab === "report" && !rep ? "game" : rep && ["yours", "replay"].includes(st.tab) ? "report" : st.tab;   // a finished game has nothing left to play
           const wants = firstTd && st.league === "nfl" && !ix.sample && (st.player || tab === "game"), [file, first, costs] = await Promise.all([get(row.file), wants ? firstTd.find(row).catch(() => null) : null, st.player || tab === "game" ? priceFor(ix, row) : null]), d = current(file, costs), m = d.meta; sample = d.sample; shown = d;
-          const late = rep ? "" : Date.now() > Date.parse(m.kickoff) ? "This game has started. The projection was made before it began and doesn't change." : Date.now() - Date.parse(m.as_of) > 36e5 * 30 ? "This run is more than a day old, so check for injury news." : "";
+          // A finished game may have no report yet, so the score comes from the site's schedule.
+          let result = null;
+          if (!rep && !st.player && Date.now() > Date.parse(m.kickoff)) {
+            const g = schedule(st.league).find(g => String(g.id) === String(m.espn));
+            if (g && scores) await scores(st.league, [g]).catch(() => {});
+            const real = g && fromSchedule(g, st.league);
+            if (real?.final) result = real;
+          }
+          const verdict = result && !tied(result) ? rightWinner(row, result) ? "hit" : "miss" : "";
+          const late = rep || result ? "" : Date.now() > Date.parse(m.kickoff) ? "This game has started. The projection was made before it began and doesn't change." : Date.now() - Date.parse(m.as_of) > 36e5 * 30 ? "This run is more than a day old, so check for injury news." : "";
           shared = !st.player && !rep && hub ? hub(st.league, m.espn) : null;
-          head = st.player ? "" : `<button type="button" class="smBack" data-top="games">← All games</button><div class="smHead game">${badge(m.away)}<div><h1>${esc(m.away.name)} at ${esc(m.home.name)}</h1><p>${esc(when(m.kickoff))}${m.venue ? " · " + esc(m.venue) : ""}</p>${rep ? `<p class="smFinalScore"><b>Final${rep.final.overtime ? " in overtime" : ""}: ${esc(finals(rep))}</b></p>` : ""}</div>${badge(m.home)}</div>${rep && ["game", "why"].includes(tab) ? `<p class="smAlert">This is the projection from before the game, and it doesn't change. The model report shows how it did.</p>` : ""}${late ? `<p class="smAlert">${late}</p>` : ""}${shared ? hubTabs() : ""}<div class="smTabs" role="group" aria-label="Game views">${TABS.filter(([k]) => k === "report" ? rep : k === "yours" ? !rep && canRun(d) : k !== "replay" || !rep && (row.replay || row.replay || !isNba(m) && Date.now() < Date.parse(m.kickoff))).map(([k, t]) => `<button type="button" data-tab="${k}" ${tab === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`;
+          head = st.player ? "" : `<button type="button" class="smBack" data-top="games">← All games</button><div class="smHead game">${badge(m.away)}<div><h1>${esc(m.away.name)} at ${esc(m.home.name)}</h1><p>${esc(when(m.kickoff))}${m.venue ? " · " + esc(m.venue) : ""}</p>${rep ? `<p class="smFinalScore"><b>Final${rep.final.overtime ? " in overtime" : ""}: ${esc(finals(rep))}</b></p>` : result ? `<p class="smFinalScore"><b>Final${/OT/.test(result.text) ? " in overtime" : ""}: ${esc(finals({ away: m.away, home: m.home, final: { away: result.away.score, home: result.home.score } }))}</b> <span class="${verdict}">${{ hit: "✓ Right winner", miss: "✗ Wrong winner" }[verdict] || "Tie"}</span></p>` : ""}</div>${badge(m.home)}</div>${result && ["game", "why"].includes(tab) ? `<p class="smAlert">This is the projection from before the game, and it doesn't change.</p>` : ""}${rep && ["game", "why"].includes(tab) ? `<p class="smAlert">This is the projection from before the game, and it doesn't change. The model report shows how it did.</p>` : ""}${late ? `<p class="smAlert">${late}</p>` : ""}${shared ? hubTabs() : ""}<div class="smTabs" role="group" aria-label="Game views">${TABS.filter(([k]) => k === "report" ? rep : k === "yours" ? !rep && canRun(d) : k !== "replay" || !rep && (row.replay || row.replay || !isNba(m) && Date.now() < Date.parse(m.kickoff))).map(([k, t]) => `<button type="button" data-tab="${k}" ${tab === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`;
           const vs = Date.now() < Date.parse(m.kickoff) && (st.player || tab === "game") ? await matchupFile().catch(() => null) : null;
           body = st.player ? playerHtml(d, first, rep, costs, vs) : tab === "report" ? reportHtml(rep, d) : tab === "replay" ? !row.replay ? `<p class="smNote">${Date.now() < Date.parse(m.kickoff) ? "The replay for this game isn't ready yet." : "Replays are kept for a few days after a game."} The other tabs are up to date.</p>` : replayHtml(d, await get(row.replay), row.replay) : tab === "box" ? boxHtml(d, rep) : tab === "why" ? whyHtml(d) : tab === "yours" ? yoursHtml(d) : gameHtml(d, first, rep, costs, vs, Date.now() < Date.parse(m.kickoff) ? await holdsFor([d]) : undefined);
         }
@@ -1845,7 +1854,13 @@ const SimPage = (() => {
     box.setAttribute("role", "status");
     if (text && box.textContent !== text) box.textContent = text;
   }
-  function go(next, top = true) { const before = hash(); Object.assign(st, next); if (hash() !== before) changed?.(hash()); return draw({ top }); }
+  function go(next, top = true) {
+    const before = hash(), was = { ...st };
+    Object.assign(st, next);
+    // Tabs of one game's page replace each other in history, so Back leaves the game.
+    if (hash() !== before) changed?.(hash(), was.top === "games" && st.top === "games" && !!was.game && was.game === st.game && !was.player && !st.player);
+    return draw({ top });
+  }
 
   function onClick(e) {
     const b = e.target.closest("button");
@@ -1987,7 +2002,11 @@ function simNews(slot, d) {
 // An upcoming game has one page: its preview, with the simulator as one of its tabs.
 function simHub(lg, espn) {
   const g = pfSchedule(lg).find(g => String(g.id) === String(espn));
-  return g && g.statusName === "STATUS_SCHEDULED" && Date.parse(g.startUtc) > Date.now() ? tab => { previewGame(lg, g); if (preview) { preview.tab = tab; drawPreview(); } } : null;
+  return g && g.statusName === "STATUS_SCHEDULED" && Date.parse(g.startUtc) > Date.now() ? tab => {
+    if (preview) preview.top = 0;
+    previewGame(lg, g, true); replaceAppHistory();
+    if (preview) { preview.tab = tab; drawPreview(); }
+  } : null;
 }
 // A player's recent games for the props board, from the saved box scores.
 const simLog = () => loadHistory().then(() => (lg, name, team, stat) => playerLog(lg, name, team).map(e => statOf(e.line, stat)));
@@ -1999,7 +2018,7 @@ function drawSimHost() {
 function openSim(restore = false, hash = "#sim") {
   state.view = "sim";
   if (simRoot.classList.contains("sim")) SimPage.show(hash || "#sim");
-  else SimPage.mount(simRoot, { load: simFile, renew: simRenew, hash: hash || "#sim", onChange: () => { pushAppHistory(); if (typeof drawShell === "function") drawShell(); }, hub: simHub, log: simLog, schedule: pfSchedule, scores: (league, games) => syncScores(league, games), firstTd: { find: g => firstTdFor(g.espn, g.away.abbr, g.home.abbr), section: firstTdSection, player: firstTdPlayer }, news: simNews, prices: simPrices, openers: simOpeners, hold: simHold });
+  else SimPage.mount(simRoot, { load: simFile, renew: simRenew, hash: hash || "#sim", onChange: (hash, replace) => { if (replace) replaceAppHistory(); else pushAppHistory(); if (typeof drawShell === "function") drawShell(); }, hub: simHub, log: simLog, schedule: pfSchedule, scores: (league, games) => syncScores(league, games), firstTd: { find: g => firstTdFor(g.espn, g.away.abbr, g.home.abbr), section: firstTdSection, player: firstTdPlayer }, news: simNews, prices: simPrices, openers: simOpeners, hold: simHold });
   if (restore) replaceAppHistory(); else pushAppHistory();
   render(); window.scrollTo(0, 0);
 }
@@ -2007,7 +2026,7 @@ if (simRoot) {
   const simLook = () => { if (state.view === "sim" && !document.hidden) SimPage.refresh(); };
   setInterval(simLook, 60000);
   document.addEventListener("visibilitychange", simLook);
-  document.addEventListener("click", e => { const b = e.target.closest?.("[data-sim-game]"); if (b) openSim(false, "#sim/" + encodeURIComponent(b.dataset.simGame) + (b.dataset.simPlayer ? "/player/" + encodeURIComponent(b.dataset.simPlayer) : "")); });
+  document.addEventListener("click", e => { const b = e.target.closest?.("[data-sim-game]"); if (b) openSim(state.view === "preview" && !b.dataset.simPlayer, "#sim/" + encodeURIComponent(b.dataset.simGame) + (b.dataset.simPlayer ? "/player/" + encodeURIComponent(b.dataset.simPlayer) : "")); });
   if (!document.body.hasAttribute("data-work")) simFile("index.json").then(ix => {
     if (ix.sample || !ix.games?.length) return;
     document.body.classList.add("hasSim");
