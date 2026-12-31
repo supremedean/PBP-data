@@ -72,16 +72,33 @@ var BDApp = (() => {
     if (push && location.hash !== "#" + t.id) { try { history.replaceState(null, "", "#" + t.id); } catch { location.hash = t.id; } }
   }
   function badge() { const b = $("#slipCount"); if (b) { b.textContent = state.slip.length || ""; b.hidden = !state.slip.length; } }
+  // Each game's prices as the price job last read them (oddsdb/publish.py), over the saved copy. A game whose file can't be had keeps its saved prices.
+  const PRICES = "https://raw.githubusercontent.com/supremedean/PBP-data/prices/";
+  async function latest(data) {
+    let saved = 0;
+    await Promise.all(data.games.map(async g => {
+      try {
+        const res = await fetch(`${PRICES}${g.lg}/${g.espn}.json?t=${Math.floor(Date.now() / 6e4)}`, { signal: AbortSignal.timeout(5000) });
+        const file = res.ok ? await res.json() : null;
+        if (file?.v !== 1) throw 0;
+        Object.assign(data.books, file.books);
+        g.pxAt = file.at; g.px = file.game; g.links = file.links || {}; g.slips = file.slips || {};
+        for (const p of g.players) p.px = Object.fromEntries(Object.entries(file.players[p.id] || {}).filter(([k]) => p.st[k] || p.yes[k] != null));
+      } catch { saved++; }
+    }));
+    return saved;
+  }
   async function start(kept) {
     restore(kept);
     let data; try { data = await (await fetch("data.json")).json(); } catch (e) { $("#main").innerHTML = `<p class="warn" role="alert">The games and prices could not be loaded. Reload the page to try again.</p>`; return; }
     // The saved copy can be older than its games, so games past their start are left out.
     data.games = data.games.filter(g => !(Date.parse(g.kick) <= Date.now()));
     if (!data.games.length) { $("#fresh").textContent = "No games ahead in the saved prices."; $("#main").innerHTML = `<p class="warn" role="status">Every game in the saved prices has already started. New games show here after the next update.</p>`; return; }
+    const saved = await latest(data);
     BD.use(data);
     state.slip = state.slip.filter(l => BD.market(l.mid));
     const pxAt = data.games.map(g => g.pxAt).filter(Boolean).sort().pop(), n = { nba: data.games.filter(g => g.lg === "nba").length, nfl: data.games.filter(g => g.lg === "nfl").length };
-    $("#fresh").innerHTML = `${n.nba} NBA and ${n.nfl} NFL games. Book prices read <b>${pxAt ? new Date(pxAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "never"}</b> (${pxAt ? BD.ago(pxAt) : ""}). This preview is a saved copy and does not refresh, so check the book before you bet.`;
+    $("#fresh").innerHTML = `${n.nba} NBA and ${n.nfl} NFL games. Book prices read <b>${pxAt ? new Date(pxAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "never"}</b> (${pxAt ? BD.ago(pxAt) : ""}).${saved ? ` ${saved === data.games.length ? "These are saved prices, because the latest couldn't be loaded." : `${saved} game${saved > 1 ? "s show" : " shows"} saved prices.`}` : ""}${data.made ? ` Model numbers were worked out ${new Date(data.made).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}.` : ""} Reload for newer prices, and check the book before you bet.`;
     $("#nav").innerHTML = tabs.map(t => `<button type="button" data-tab="${t.id}">${t.name}${t.id === "slip" ? `<b id="slipCount" class="count" hidden></b>` : ""}</button>`).join("");
     $("#main").innerHTML = tabs.map(t => `<section id="tab-${t.id}" class="tool" hidden aria-label="${t.name}"></section>`).join("");
     $("#nav").onclick = e => { const b = e.target.closest("[data-tab]"); if (b) go(b.dataset.tab); };
