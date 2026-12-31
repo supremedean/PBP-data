@@ -22,7 +22,7 @@ on:
         type: boolean
         default: false
       everything:
-        description: With publish, simulate every game of the coming week now, even if none is due. Planned runs still go ahead
+        description: With publish, simulate every game of the coming week now, even if none is due. Stops a run that is waiting and hands back to it after
         type: boolean
         default: false
       games:
@@ -74,6 +74,9 @@ jobs:
     timeout-minutes: 350
     concurrency:
       group: sim-live
+      # Only one run can be pending, and every newer start replaces it, so a full run asked for by hand would be dropped
+      # behind a waiting run. It takes over at once instead, and starts a run to do the waiting when it ends.
+      cancel-in-progress: ${{ inputs.everything == true }}
     permissions:
       contents: write
       actions: write
@@ -117,8 +120,8 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           python -u -m sim.live ${{ inputs.everything && '--all' || '--minutes 320' }} --publish
       - name: Start the next run if more pregame times are close
-        # Also when one game failed above: the later ones still need their run.
-        if: ${{ !cancelled() && steps.run.outputs.again == 'true' }}
+        # Also when one game failed above: the later ones still need their run. After a full run, in case it stopped a waiting one.
+        if: ${{ !cancelled() && (steps.run.outputs.again == 'true' || inputs.everything) }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run sim-run.yml --ref main -f publish=true
