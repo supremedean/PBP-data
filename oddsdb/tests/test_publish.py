@@ -47,6 +47,17 @@ def root(tmp_path):
     return tmp_path / "site"
 
 
+def test_whether_the_books_agree():
+    row = lambda book, line, over=-110, under=-110: [book, line, over, under]
+    three = [row("a", 24.5), row("b", 24.5), row("c", 24.5)]
+    assert publish.agreement(three[:2]) is None
+    assert publish.agreement(three + [row("d", 25.5)]) == ["agree", 24.5, 3, 4, None]        # within 5% of the line
+    assert publish.agreement(three + [row("d", 27.5)]) == ["one", 24.5, 3, 4, "d"]
+    assert publish.agreement(three + [row("d", 24.5, -150, 120)]) == ["one", 24.5, 4, 4, "d"]  # same line, another price
+    assert publish.agreement(three + [row("d", 27.5), row("e", 21.5)]) == ["split", 24.5, 3, 5, None]
+    assert publish.agreement([row("a", 4.5), row("b", 5.5), row("c", 6.5)]) == ["split", 5.5, 1, 3, None]
+
+
 def test_rows_hold_book_line_over_and_under():
     page = publish.game_file(look(Q("player_pass_yds", "over", -115, 220.5), Q("player_pass_yds", "under", -105, 220.5), Q("player_1st_td", "yes", 900)), ROW, GAME)
     assert page["players"] == {"00-1": {"PASSY": [["fanduel", 220.5, -115, -105]], "FIRST_TD": [["fanduel", None, 900, None]]}}
