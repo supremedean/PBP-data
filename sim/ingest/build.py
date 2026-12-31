@@ -106,10 +106,10 @@ def club_reports(kicks, ids, path=SAVED.parent / "news" / "nfl-report.json"):
 
 def without_repeats(injuries, seen):
     """nflverse's file has no times, so each row counts as new now. One that we saved before with the same words is as old as that copy, and a
-    newer report from elsewhere must win over it."""
+    newer report from elsewhere must win over it. A copy first saved after the final report was due, or after kickoff, says nothing about that."""
     words = ["game_id", "gsis_id", "report_status", "practice_status"]
-    newest = seen.sort("as_of", maintain_order=True).unique(["game_id", "gsis_id"], keep="last").select(words)
-    known = injuries.with_row_index("row").filter("as_of_estimated").join(newest, on=words, how="semi", nulls_equal=True)["row"]
+    newest = seen.sort("as_of", maintain_order=True).unique(["game_id", "gsis_id"], keep="last").select(*words, pl.col("as_of").alias("saved"))
+    known = injuries.with_row_index("row").filter("as_of_estimated").join(newest, on=words, nulls_equal=True).filter(pl.col("saved") <= pl.col("as_of"))["row"]
     return injuries.with_row_index("row").filter(~pl.col("row").is_in(known.implode())).drop("row")
 
 

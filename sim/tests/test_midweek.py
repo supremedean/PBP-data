@@ -124,3 +124,5 @@ def test_a_newer_report_wins_over_the_file_without_times():
     d = pl.concat([without_repeats(file, saved_), saved_, page])
     said = dict(Store({"injuries": d}).view(now).latest("injuries", ["game_id", "gsis_id"]).select("gsis_id", "practice_status").iter_rows())
     assert said == {"a": FP, "b": FP}                                 # b's row in the file is news to us, so it is newer than the page
+    late = saved_.with_columns(pl.lit(now + timedelta(hours=1)).cast(AS_OF).alias("as_of"))      # first saved after the fact
+    assert without_repeats(file, late).equals(file)
