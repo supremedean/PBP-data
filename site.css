@@ -83,6 +83,10 @@
  .bar{display:flex;align-items:center;gap:6px;height:54px;max-width:1248px;margin:0 auto;padding:0 6px 0 12px}
  #btnBackScores{margin-left:-10px}
  #btnGoHome{display:flex;align-items:center;gap:9px;min-height:44px;font-size:20px;font-stretch:80%;font-weight:760;white-space:nowrap}#btnGoHome svg{width:26px;height:26px}
+/* The Game Clock logo (P:P). The work site keeps the old clock; the dotted wordmark is The Tape's only. */
+#btnGoHome :is(.gcMark,.wmNew){display:none}
+body:not([data-work]) #btnGoHome .oldMark{display:none}
+body:not([data-work]) #btnGoHome .gcMark{display:block;width:35px;height:26px}
  .tools{display:flex;margin-left:auto}
  #btnHeaderMenu{position:relative}#headerMenuLiveDot{position:absolute;top:8px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--now);border:2px solid var(--board)}
  #phoneTabs{position:fixed;z-index:35;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--board);border-top:1px solid var(--board-line);padding-bottom:env(safe-area-inset-bottom)}
