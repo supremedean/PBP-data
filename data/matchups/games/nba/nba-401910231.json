@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910231","kickoff":"2026-12-31T23:00:00Z","as_of":"2026-12-31T17:34:27Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910231","kickoff":"2026-12-31T23:00:00Z","as_of":"2026-12-31T18:00:27Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["5142620","Darius Acuff Jr.","home","G","REB",18,-0.0359,3.68,3.55,"High",1],
 ["3064440","Zach LaVine","home","G","REB",18,-0.0357,3.19,3.08,"High",1],
 ["5101761","Mikel Brown Jr.","away","G","PRA",81,0.0407,23.82,24.79,"High",1],
