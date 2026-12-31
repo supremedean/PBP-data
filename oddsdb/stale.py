@@ -1,9 +1,14 @@
 """Which book hasn't moved yet: a price still where it was at the last read, while most of the others have moved.
 
-Tested before it was built (31 December 2026), on the saved history's NBA player props: the rule was fixed on 26 to 28 December and checked once
-on 29 and 30 December. A flagged book came at least halfway to the others by the tip 56% of the time, against 38% for books just as far apart
-whose others had not just moved. Betting its old price was worth +3% at its own closing price (-2% for the others), before anything that could stop
-the bet. It is what our feed shows, which is not proven to be the book itself. The NFL has too little history to say, so only the NBA is flagged.
+Tested before it was built (31 December 2026), on the saved history's NBA player props. The rule was fixed on 26 to 28 December and run on 29 and
+30. The test script had a fault (a line a book had moved off still counted), found and corrected after those two nights were opened; the rule did
+not change. Corrected, 29 and 30 December, 15 minutes back: a flagged book came at least halfway to the others by the tip 86% of the time, against
+51% for books just as far apart whose others had not just moved. Betting its old price was worth +6% at its own closing price (-1% for the
+others), before anything that could stop the bet.
+
+It is mostly Bovada (121 of 159 flags), which reportedly does not take New York. BetMGM showed a little (+2%, 12 flags), BetRivers nothing (-2%,
+12), and the other books had too few to say. It is what our feed shows, which is not proven to be the book itself. The NFL has too little history,
+so only the NBA is flagged. Reading every 5 minutes catches fewer moves than 15 would.
 """
 from datetime import datetime
 from functools import lru_cache
