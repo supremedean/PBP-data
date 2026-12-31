@@ -79,3 +79,21 @@ def test_a_small_change_or_a_market_without_a_line_is_not_on_the_list():
 def test_a_failure_never_stops_the_picks(monkeypatch, capsys):
     monkeypatch.setattr(track, "update", lambda *a: 1 / 0)
     assert track.publish("nba", {}, AFTER) == [] and "::error" in capsys.readouterr().out
+
+
+def test_trap_unders_takes_one_bet_a_player_and_only_later_games():
+    row = lambda who, stat, score, result="under", pos="RB", game="g", kickoff="2027-01-03T18:00:00Z": {"game": game, "kickoff": kickoff, "id": who, "pos": pos, "stat": stat, "score": score, "result": result, "line": 50.5, "under": -110, "over": -110, "book_over": .5, "avg": 50., "vs": 45., "actual": 40.}
+    rows = [row("a", "RUSH", 10), row("a", "RUSHY", 10, "over"), row("b", "ATT", 25, pos="QB"), row("b", "CMP", 26, pos="QB"), row("c", "RUSHY", 5, pos="QB"), row("d", "RUSHY", 8, "push"), row("e", "RUSHY", 8, "void"),
+            row("f", "RUSHY", 5, kickoff="2026-12-28T18:00:00Z"), row("g", "TGT", 5)]
+    d = track.trap_unders(rows)
+    assert d["record"] == [1, 1, 0] and d["state"] == "running"   # a's yards, by the order of markets, and b's attempts
+    many = lambda wins, n, price=-110: [{**row(f"p{i:03}", "RUSHY", 20, "under" if i < wins else "over"), "under": price} for i in range(n)]
+    assert track.trap_unders(many(174, 300))["state"] == "passed" and track.trap_unders(many(173, 300))["state"] == "failed" and track.trap_unders(many(174, 300, -200))["state"] == "failed"
+    assert track.trap_unders(many(79, 150))["state"] == "stopped" and track.trap_unders(many(80, 150))["state"] == "running" and track.trap_unders(many(174, 400))["money"]["n"] == 300
+
+
+def test_new_nba_scores_are_also_counted_apart():
+    rows = [{**said("a", "PTS", 90, game=g), "kickoff": k, "result": "over", "line": 19.5, "over": -110, "under": -110, "book_over": .5, "actual": 25.} for g, k in (("old", "2026-12-28T00:00:00Z"), ("new", "2027-01-01T00:00:00Z"))]
+    d = track.record("nba", rows, AFTER)
+    assert d["games"] == 2 and d["since"]["games"] == 1 and "trap_unders" not in d
+    assert "since" not in track.record("nfl", rows, AFTER)
