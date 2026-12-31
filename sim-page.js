@@ -2315,7 +2315,7 @@ const simRoot = typeof document !== "undefined" && document.getElementById("simV
 function simRenew() {
   const key = "simRenewed";
   try { if (Date.now() - Number(sessionStorage.getItem(key) || 0) < 6e5) return false; sessionStorage.setItem(key, String(Date.now())); } catch { return false; }
-  Promise.allSettled([location.pathname, "hold.js", "sim-page.js", "sim-page.css", "sim-engine.js", "nba-engine.js", "whatif-nba.js", "whatif-nfl.js", "whatif-page.js", "script-core.js", "script-page.js", "script-page.css", "live-page.js", "live-sim.js", "firsttd-page.js"].map(f => fetch(f, { cache: "reload" }).then(r => r.arrayBuffer()))).then(() => location.reload());
+  Promise.allSettled([location.pathname, "hold.js", "sim-page.js", "sim-page.css", "sim-engine.js", "nba-engine.js", "whatif-nba.js", "whatif-nfl.js", "whatif-page.js", "script-core.js", "script-page.js", "script-page.css", "live-page.js", "live-sim.js", "firsttd-page.js", "bets.js", "bets.css"].map(f => fetch(f, { cache: "reload" }).then(r => r.arrayBuffer()))).then(() => location.reload());
   return true;
 }
 // Our saved openers and what the books did with them, on a branch of their own (openers/). Null when a file isn't there.

@@ -54,7 +54,8 @@ export async function findBets(text) {
 // ---- reading a picture on the phone
 
 function script(src) { return new Promise((yes, no) => { const s = document.createElement("script"); s.src = src; s.onload = yes; s.onerror = () => no(Error("The text reader didn't load. Check your connection and try again.")); document.head.append(s); }); }
-export async function readPicture(file, progress = () => {}) {
+// `more` goes to the reader. The bet log (bets.js) uses it to start the worker from its own file, because the main site's script policy blocks blob: workers.
+export async function readPicture(file, progress = () => {}, more = {}) {
   const here = new URL("./ocr/", import.meta.url).href;
   if (!window.Tesseract) await script(here + "tesseract.min.js");
   const pic = await createImageBitmap(file).catch(() => { throw Error("That file isn't a picture this phone can open."); });
@@ -67,7 +68,7 @@ export async function readPicture(file, progress = () => {}) {
   const dark = sum / (v.length / 4) < 110;
   for (let i = 0; i < v.length; i += 4) v[i] = v[i + 1] = v[i + 2] = dark ? 255 - v[i] : v[i];
   x.putImageData(d, 0, 0);
-  const reader = await window.Tesseract.createWorker("eng", 1, { workerPath: here + "worker.min.js", corePath: here + "tesseract-core-simd-lstm.wasm.js", langPath: here.replace(/\/$/, ""), logger: m => { if (m.status === "recognizing text") progress(m.progress); } });
+  const reader = await window.Tesseract.createWorker("eng", 1, { ...more, workerPath: here + "worker.min.js", corePath: here + "tesseract-core-simd-lstm.wasm.js", langPath: here.replace(/\/$/, ""), logger: m => { if (m.status === "recognizing text") progress(m.progress); } });
   try { await reader.setParameters({ tessedit_pageseg_mode: "6" }); return (await reader.recognize(c)).data.text; } finally { reader.terminate(); }
 }
 

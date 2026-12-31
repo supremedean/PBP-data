@@ -70,7 +70,7 @@
 
 <p id="openingNote" role="status">Opening the game…</p>
 <span id="main" tabindex="-1"></span>
-<main id="researchView" class="hidden"></main><main id="firsttdView" class="hidden"></main><main id="simView" class="hidden"></main><main id="tennisView" class="hidden"></main><main id="matchView" class="hidden"></main><main id="previewView" class="hidden"></main><main id="teamView" class="hidden"></main>
+<main id="researchView" class="hidden"></main><main id="firsttdView" class="hidden"></main><main id="simView" class="hidden"></main><main id="tennisView" class="hidden"></main><main id="betsView" class="hidden"></main><main id="matchView" class="hidden"></main><main id="previewView" class="hidden"></main><main id="teamView" class="hidden"></main>
 
   <main id="searchView" class="hidden">
     <h1>Players</h1>
@@ -5134,10 +5134,10 @@ function renderPhone(){
 }
 // ---------- SECTIONS ----------
 // Four sections hold every page. The bar at the bottom of a phone and the one in the header are the same element.
-const SECTIONS={home:"games",scoreboard:"games",explorer:"games",preview:"games",player:"players",team:"games",tennis:"games",match:"games",sim:"lines",research:"lines",firsttd:"lines",search:"players"};
+const SECTIONS={home:"games",scoreboard:"games",explorer:"games",preview:"games",player:"players",team:"games",tennis:"games",match:"games",sim:"lines",research:"lines",firsttd:"lines",search:"players",bets:"lines"};
 // The simulator's pages sit in three sections: its games and What if under Simulator, its saved results in Record, its lists in Lines.
 const sectionNow=()=>{const top=state.view==="sim"&&typeof SimPage!=="undefined"&&SimPage.top();return top==="games"&&SimPage.inGame()?"games":top==="games"||top==="whatif"?"sim":top==="record"?"record":SECTIONS[state.view];};
-const VIEWS={home:"homeView",scoreboard:"scoreboardView",explorer:"explorerView",preview:"previewView",player:"playerView",team:"teamView",tennis:"tennisView",match:"matchView",sim:"simView",research:"researchView",firsttd:"firsttdView",search:"searchView"};
+const VIEWS={home:"homeView",scoreboard:"scoreboardView",explorer:"explorerView",preview:"previewView",player:"playerView",team:"teamView",tennis:"tennisView",match:"matchView",sim:"simView",research:"researchView",firsttd:"firsttdView",search:"searchView",bets:"betsView"};
 const DETAIL=["explorer","preview","player","team","match"];
 const researchRoot=document.getElementById("researchView"),firsttdRoot=document.getElementById("firsttdView");
 // The parts of Research. A new part needs one entry here, its own <main> in VIEWS and SECTIONS, and an open function. on() hides or shows it everywhere.
@@ -5197,6 +5197,18 @@ const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","pro
 let pagesLoaded=false;
 const pagesReady=Promise.all(PAGE_SCRIPTS.map(src=>new Promise(done=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=s.onerror=done;setTimeout(()=>document.head.append(s),0);}))).then(()=>{pagesLoaded=true;if(state.view==="explorer"||state.view==="preview")render();});
 function withPages(f){if(pagesLoaded){f();return;}pagesReady.then(f);}
+// The bet log, a preview: nothing links to it yet, and its script and styles load the first time #bets is opened. To take it out, remove what says bets.
+let betLog=null,betFiles=null;
+function openBets(restore=false){
+  state.view="bets";const root=document.getElementById("betsView");
+  if(restore)replaceAppHistory();else pushAppHistory();
+  render();window.scrollTo(0,0);
+  if(betLog){betLog.look();return;}
+  root.innerHTML='<p class="quiet" role="status">Loading the bet log…</p>';
+  const add=(tag,o)=>new Promise((yes,no)=>document.head.append(Object.assign(document.createElement(tag),o,{onload:yes,onerror:no})));
+  betFiles||=Promise.all([add("link",{rel:"stylesheet",href:"bets.css"}),add("script",{src:"bets.js"}),pagesReady]);
+  betFiles.then(()=>{betLog||=BetsPage.mount(root,betsIo);},()=>{betFiles=null;root.innerHTML='<p class="empty" role="alert">The bet log didn\'t load. Check your connection and reload the page.</p>';});
+}
 function render() {
   if(state.league==="soccer"&&state.view==="explorer")state.view="scoreboard";
   drawShell();
@@ -5205,7 +5217,7 @@ function render() {
   if(pfActive&&state.view!=="player")pfStop();
   if(typeof drawSimHost==="function")drawSimHost();
   if(typeof drawTennisHost==="function")drawTennisHost();
-  if(state.view==="sim"||state.view==="tennis"||state.view==="search")return;
+  if(state.view==="sim"||state.view==="tennis"||state.view==="search"||state.view==="bets")return;
   if(state.view==="research"){drawResearch();return;}
   if(state.view==="firsttd"){drawFirstTd();return;}
   if(state.view==="preview"){drawPreview();return;}
@@ -5374,6 +5386,7 @@ function buildHistoryHash() {
   if(state.view==="preview"&&preview)return "#preview/"+preview.lg+"/"+encodeURIComponent(preview.g.id);
   if (state.view === "home") return `#home`;
   if (state.view === "search") return "#search";
+  if (state.view === "bets") return "#bets";
   if (state.view === "explorer" && state.gameId) {
     return `#${state.league}-game-${encodeURIComponent(state.gameId)}`;
   }
@@ -5440,6 +5453,7 @@ window.addEventListener("popstate", (e) => {
   _isPoppingHistory = true;appSteps=Math.max(0,appSteps-1);
   try {
     if(st?.view==="search"||location.hash==="#search"){openSearch(true);return;}
+    if(!WORK&&(st?.view==="bets"||location.hash==="#bets")){openBets(true);return;}
     if(st?.view==="research"){withPages(()=>openResearch(true,st.prop));return;}
     if(st?.view==="firsttd"){withPages(()=>openFirstTd(true,st.firsttd));return;}
     if(st?.view==="sim"){withPages(()=>openSim(true,st.sim));return;}
@@ -6876,6 +6890,7 @@ if (_btnToggleInjury) {
 function openLink(hash) {
   const fromLink=playPersonQuery(hash);if(fromLink){pfStart(fromLink,true);replaceAppHistory();return;}
   if(hash==="#search"){openSearch(true);return;}
+  if(!WORK&&hash==="#bets"){openBets(true);return;}
   const link=hash,page=WORK&&!/^#tennis/.test(link)?null:/^#sim(?:\/|$)/.test(link)?["sim",()=>openSim(true,link)]:/^#tennis(?:\/|$)/.test(link)?["tennis",()=>openTennis(true,link)]:/^#(?:research|props)/.test(link)?["research",()=>openResearch(true,readPropsHash(link))]:/^#firsttd(?:\/|$)/.test(link)?["firsttd",()=>openFirstTd(true,readFirstTdHash(link))]:null;
   // Mark the section right away; the page itself follows when its script is in.
   if(page){for(const b of phoneTabs.children)if(b.dataset.go===SECTIONS[page[0]])b.setAttribute("aria-current","page");document.body.dataset.section=SECTIONS[page[0]];withPages(page[1]);return;}
