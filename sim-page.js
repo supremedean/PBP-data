@@ -1269,7 +1269,13 @@ const SimPage = (() => {
         }));
       } catch { failed++; }
     }));
-    const [log, holds] = await Promise.all([gameLog ? gameLog().catch(() => null) : null, holdsFor(all)]);
+    // Last 10 comes from the box-score history, several large files. The Board is drawn without waiting for them and those cells
+    // are filled when they arrive. A list ordered by Last 10 has to wait.
+    let log = null;
+    const coming = gameLog ? gameLog().then(f => (log = f), () => null) : null, holds = await holdsFor(all);
+    if (preset === "hot" || st.sort === "hit") await coming;
+    // A history that is already here has arrived by the next task.
+    else if (coming) await Promise.race([coming, new Promise(done => setTimeout(done))]);
     all.sort((a, b) => Date.parse(a.meta.kickoff) - Date.parse(b.meta.kickoff) || a.meta.game.localeCompare(b.meta.game));
     const stats = [...new Set(["nfl", "nba"].filter(lg => all.some(d => leagueOf(d.meta) === lg)).flatMap(lg => PROPS[lg]))], picked = (saved, list) => saved ? saved.filter(v => list.includes(v)) : list, markets = picked(st.bm, stats), stat = markets.length === 1 ? markets[0] : null;
     const games = all.map(d => d.meta.game), played = picked(st.bg, games), shown = all.filter(d => played.includes(d.meta.game));
@@ -1295,14 +1301,14 @@ const SimPage = (() => {
     const linked = (url, inner, book, price) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${odds(price)}, open at ${esc(book)}">${inner}</a>` : inner;
     const every = against(asked, stat, usable, now, preset !== "edges", holds).filter(r => (!mine.size || ok.has(r.book)) && markets.includes(r.stat) && teams.includes(r.d.meta[r.p.team].abbr) && sides.includes(r.side));
     const hits = r => { const last = log ? log(leagueOf(r.d.meta), r.p.name, r.d.meta[r.p.team].abbr, r.stat).slice(0, 10) : []; return last.length ? { n: last.filter(v => r.side === "over" ? v > r.line : v < r.line).length, of: last.length } : null; };
-    const recent = new Map(every.map(r => [r, hits(r)])), rate = r => recent.get(r) && recent.get(r).of >= 5 ? recent.get(r).n / recent.get(r).of : -1;
+    const recent = new Map(every.map(r => [r, hits(r)])), lastTen = r => { const h = recent.get(r); return h && h.of >= 5 ? `${h.n}/${h.of}` : coming && !log ? "…" : "—"; }, rate = r => recent.get(r) && recent.get(r).of >= 5 ? recent.get(r).n / recent.get(r).of : -1;
     const middle = r => ownOf(r.x).q?.[2] ?? ownOf(r.x).mean;
     const sort = preset === "hot" ? "hit" : st.sort, by = { edge: rank, hit: rate, gap: r => Math.abs(middle(r) - r.line) / (r.line || 1) };
     const list = [...every].sort((a, b) => by[sort](b) - by[sort](a) || b.edge - a.edge), count = st.bn || 40;
     const head = (k, t) => `<th scope="col" aria-sort="${sort === k ? "descending" : "none"}">${preset === "hot" ? t : `<button type="button" data-sort="${k}">${t}${sort === k ? " ▾" : ""}</button>`}</th>`;
     const percent = v => `${Math.round(v * 100) > 0 ? "+" : Math.round(v * 100) < 0 ? "−" : ""}${Math.abs(Math.round(v * 100))}%`;
     const row = r => {
-      const span = 7 + columns.length, m = r.d.meta, key = `${m.game}|${r.p.id}|${r.stat}`, open = st.row === key, hit = recent.get(r), other = m[r.p.team === "home" ? "away" : "home"].abbr;
+      const span = 7 + columns.length, m = r.d.meta, key = `${m.game}|${r.p.id}|${r.stat}`, open = st.row === key, other = m[r.p.team === "home" ? "away" : "home"].abbr;
       const player = `data-player="${esc(r.p.id)}" data-stat="${esc(r.stat)}" data-in="${esc(m.game)}" data-lg="${leagueOf(m)}"`, side = r.side === "over" ? "Over" : "Under";
       const c = split(r.x, r.line), chance = c[r.side] / (c.over + c.under), books = booksFor(usable.get(m.game), r.p.id, r.stat), best = bestAt(books, r.line, r.side);
       const beside = moreFor(m.game, r.p.id, r.stat), cells = columns.map(({ k: key_, name, extra }) => {
@@ -1310,7 +1316,7 @@ const SimPage = (() => {
           return `<td class="smAt">${b ? `<small>${b.line ?? ""}</small>${isPrice(b[r.side]) ? `<span class="${b.line != null && b.line !== r.line ? "other" : ""}">${odds(b[r.side])}</span>` : ""}` : ""}</td>`; }
         const k = books.find(x => x.book === name) || (!books.length && name === r.book ? { line: r.line, [r.side]: r.price } : null);
         return `<td class="smAt">${k && isPrice(k[r.side]) ? `<small>${k.line}</small>${linked(betLink(m.game, r.p.id, r.stat, name, r.side), `<span class="${k.line !== r.line ? "other" : best && k[r.side] === best[r.side] ? "best" : ""}">${odds(k[r.side])}</span>`, name, k[r.side])}` : ""}</td>`; }).join("");
-      return `<tr class="smRow" data-open="${esc(key)}"><th scope="row"><button type="button" class="smName" data-row="${esc(key)}" aria-expanded="${open}">${esc(r.p.name)} <i aria-hidden="true">${open ? "▴" : "▾"}</i></button><small>${esc(m[r.p.team].abbr)} v ${esc(other)}<span class="n"> · ${esc(small(r.stat))}</span>${r.p.p_play < .97 ? ` · ${pct(r.p.p_play)} to play` : ""}</small><small class="w">${esc(when(m.kickoff))}</small></th><td class="w">${esc(small(r.stat))}</td><td class="w">${side}</td><td><b>${num(middle(r), Number.isInteger(middle(r)) ? 0 : 1)}</b><small>${side} ${r.line}</small>${movedFrom(r.x)}</td><td class="smHits"><b>${hit && hit.of >= 5 ? `${hit.n}/${hit.of}` : "—"}</b></td><td><button type="button" class="smAll" data-take="${esc(key)}" data-row="${esc(key)}" aria-expanded="${open}"><span class="smTake"><b class="n">${odds(r.price)}</b><em${r.edge >= .005 ? ' class="up"' : ""}>${percent(r.edge)}</em></span><small class="n">${esc(r.book)}</small></button></td><td><span class="smOdds${r.edge >= .005 ? " up" : ""}">${Math.round(chance * 100)}%</span><small>${fairPrice(chance) === "+100" ? "−100" : fairPrice(chance)}</small></td>${cells}</tr>${open ? `<tr class="smMore"><td colspan="${WIDE?.matches ? span : span - 2}" data-wide="${span}">${shop(r, side, player)}</td></tr>` : ""}`;
+      return `<tr class="smRow" data-open="${esc(key)}"><th scope="row"><button type="button" class="smName" data-row="${esc(key)}" aria-expanded="${open}">${esc(r.p.name)} <i aria-hidden="true">${open ? "▴" : "▾"}</i></button><small>${esc(m[r.p.team].abbr)} v ${esc(other)}<span class="n"> · ${esc(small(r.stat))}</span>${r.p.p_play < .97 ? ` · ${pct(r.p.p_play)} to play` : ""}</small><small class="w">${esc(when(m.kickoff))}</small></th><td class="w">${esc(small(r.stat))}</td><td class="w">${side}</td><td><b>${num(middle(r), Number.isInteger(middle(r)) ? 0 : 1)}</b><small>${side} ${r.line}</small>${movedFrom(r.x)}</td><td class="smHits"><b>${lastTen(r)}</b></td><td><button type="button" class="smAll" data-take="${esc(key)}" data-row="${esc(key)}" aria-expanded="${open}"><span class="smTake"><b class="n">${odds(r.price)}</b><em${r.edge >= .005 ? ' class="up"' : ""}>${percent(r.edge)}</em></span><small class="n">${esc(r.book)}</small></button></td><td><span class="smOdds${r.edge >= .005 ? " up" : ""}">${Math.round(chance * 100)}%</span><small>${fairPrice(chance) === "+100" ? "−100" : fairPrice(chance)}</small></td>${cells}</tr>${open ? `<tr class="smMore"><td colspan="${WIDE?.matches ? span : span - 2}" data-wide="${span}">${shop(r, side, player)}</td></tr>` : ""}`;
     };
     // The drop-down under a player: every ticked book's line and price for the side picked. The row's line comes first, best price first.
     const shop = (r, side, player) => {
@@ -1349,7 +1355,14 @@ const SimPage = (() => {
     boardRows = table_;
     const table = `<div data-rows>${table_(st.q || "")}</div>`;
     const html = `<h1 class="smSr">Prop board</h1>${presets}${filters}${mineRow}${age}${failed && all.length ? `<p class="smAlert">Some games couldn't be loaded, so their players are missing.</p>` : ""}${unlined}<section class="smCard wide">${heldNote(shown, holds)}${table}<p class="smNote">Tap a player for every book. <b>Edge</b> is the model's chance for that side minus the price's, and hasn't been shown to win. <b>Last 10</b> is how often the player landed on that side, shown from five games up. <b>Odds to hit</b> is the model's chance after it leans on the book, with the same chance written as a price. <b>Model</b> is the simulator's middle result before it leans on the book: half the sims land above it and half below. Neither <b>Last 10</b> nor <b>Hot streaks</b> has been tested as a way to win.</p>${foot}</section><p class="smMoreLinks"><button type="button" class="smBack" data-top="matchups">Matchups</button>${LEADERS_TAB ? `<button type="button" class="smBack" data-top="lists">Projected leaders and past results</button>` : ""}</p>`;
-    return { html, sample };
+    // Only the Last 10 cells change, so an open menu, the search box and the reader's place stay as they are.
+    const late = coming && !log ? mine => coming.then(() => {
+      if (mine !== turn) return;
+      for (const r of every) recent.set(r, hits(r));
+      const byKey = new Map(every.map(r => [`${r.d.meta.game}|${r.p.id}|${r.stat}`, r]));
+      for (const tr of root.querySelectorAll("tr.smRow")) { const r = byKey.get(tr.dataset.open); if (r) tr.querySelector(".smHits b").textContent = lastTen(r); }
+    }) : null;
+    return { html, sample, late };
   }
 
   // ---------- matchups ----------
@@ -1788,12 +1801,12 @@ const SimPage = (() => {
     shared = null; watched = []; priced = new Map();
     if (!root.firstChild) root.innerHTML = `${st.game && st.top === "games" ? "" : topBar()}<p class="smNote" role="status">Loading…</p>`;
     charts.clear();
-    let shown = null;
+    let shown = null, late = null;
     try {
       if (st.top === "record") { const r = await recordPage(); body = r.html; sample = r.sample; }
       else if (st.top === "openers") body = await openersHtml();
       else if (st.top === "whatif") body = whatifHtml();
-      else if (onBoard()) ({ html: body, sample } = await boardHtml());
+      else if (onBoard()) ({ html: body, sample, late } = await boardHtml());
       else if (st.top === "plays" || st.top === "lists") { const ix = await get("index.json"); sample = ix.sample; body = await playsHtml(ix); }
       else if (st.top === "matchups") { const ix = await get("index.json"); sample = ix.sample; body = await matchupsPage(ix); }
       else {
@@ -1847,6 +1860,7 @@ const SimPage = (() => {
     const wideBox = root.querySelector(".smWideBox");
     if (wideBox) wideBox.scrollLeft = wideAt;
     if (top) window.scrollTo(0, 0);
+    late?.(mine);
   }
   // A screen reader hears what a sort or filter did. The box stays outside the page, which is rebuilt on every change.
   function say(text) {
