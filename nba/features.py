@@ -25,7 +25,9 @@ SHOOTING = .5 ** (1 / 80)  # how well he shoots says more about him for longer
 NEW_SEASON, NEW_SHOOTING = .6, .8  # weight last season's evidence keeps on opening night
 TEAM = .5 ** (1 / 25)
 WINDOWS = (5, 10, 20, 60)  # his last games, for what he has been doing a minute lately
+LEAGUE = .5 ** (1 / 100)  # what the league's last games say about steals
 ASSISTED = .5 ** (1 / 200)  # the league's share of assisted baskets, in games of the whole league
+LATELY = ("stl", "tov")
 PLAYOFFS = 3  # ESPN's season type; the play-in is 5
 
 
@@ -48,18 +50,33 @@ def load(seasons):
 
 
 class Player:
-    __slots__ = ("fast", "slow", "fw", "sw", "total", "season", "games", "sums", "tally", "shooting", "minutes", "started", "group", "team", "last", "past")
+    __slots__ = ("fast", "slow", "fw", "sw", "total", "season", "games", "sums", "tally", "shooting", "minutes", "started", "group", "team", "last", "past", "log")
 
     def __init__(self, grp):
         self.fast = self.slow = self.fw = self.sw = self.total = self.minutes = 0.
         self.games = self.season = 0
         self.sums, self.tally, self.shooting, self.started, self.group, self.team, self.last = np.zeros(len(STATS)), np.zeros(len(STATS)), np.zeros(6), 0., grp, None, None
         self.past = deque(maxlen=WINDOWS[-1])  # minutes and box score of each of his last games, playoffs left out
+        self.log = deque(maxlen=WINDOWS[-1])  # (started, team, minutes) of the same games
+
+    def role(self, team):
+        """What his last games say about his place in the rotation."""
+        starts, minutes = [x for x, _, _ in self.log], [m for *_, m in self.log]
+        last = starts[-1] if starts else False
+        run = next((k for k, x in enumerate(reversed(starts)) if x != last), len(starts))
+        before = starts[:len(starts) - run][-20:]
+        older = minutes[-35:-5]
+        return {"last_start": float(last), "run": float(run), "run_before": sum(x == last for x in before) / len(before) if before else 1.,  # in a row as a starter or a reserve; how often the same before
+                "older": float(np.mean(older)) if len(older) >= 10 else -1., "unsteady": float(np.std(minutes[-15:])) if minutes else -1.,  # minutes before the last five games, and how much they jump
+                "with_team": float(sum(t == team for _, t, _ in self.log))}
 
     def windows(self):
         """Minutes and box score totals over his last 5, 10, 20 and 60 games."""
         games = np.array(self.past).reshape(-1, len(STATS) + 1)
         return [games[-w:].sum(0).tolist() for w in WINDOWS]
+
+
+NOBODY = Player(1)
 
 
 class State:
@@ -73,6 +90,7 @@ class State:
         self.league = [np.zeros((3, len(STATS))), np.zeros(3)]
         self.last = {}
         self.assisted = np.zeros(2)  # assists and baskets in the league's last games, playoffs left out
+        self.lately = np.zeros(len(LATELY))  # these totals in the same games, fading faster
 
     def regulars(self, team):
         """Average minutes of each player over the team's last five games."""
@@ -128,6 +146,7 @@ class State:
                 p.shooting = p.shooting * SHOOTING + v[:6]
                 if game.get("season_type") != PLAYOFFS:
                     p.past.append((m, *v))
+                    p.log.append((bool(r["starter"]), team, m / length))
                 p.started = p.started * FAST + (1 - FAST) * bool(r["starter"])
                 p.total, p.games, p.team, p.last = p.total + m / length, p.games + 1, team, game["tip"]
                 total[:-1] += v
@@ -140,6 +159,7 @@ class State:
         if game.get("season_type") != PLAYOFFS:
             both = totals[0] + totals[1]
             self.assisted = self.assisted * ASSISTED + [both[S["ast"]], both[S["two_m"]] + both[S["three_m"]]]
+            self.lately = self.lately * LEAGUE + [both[S["stl"]], both[S["tov"]]]
         # Possessions each side used: shots that ended one, trips to the line and turnovers.
         poss = [t[S["two_a"]] + t[S["three_a"]] + .44 * t[S["fta"]] + t[S["tov"]] - t[S["orb"]] for t in totals]
         for i, (team, _) in enumerate(sides):
@@ -184,6 +204,8 @@ class State:
         usually = np.mean(self.absent[team][-5:], 0) if self.absent[team] else np.zeros(len(STATS))
         role = {"absent": volume.tolist(), "newly_absent": (volume - usually).tolist()}
         role["assisted"] = float(self.assisted[0] / self.assisted[1]) if self.assisted[1] else None
+        role["league_lately"] = (self.lately if self.lately[1] else np.zeros(len(LATELY))).tolist()
+        role["league_five"] = float(5 * self.league[0][:, S["stl"]].sum() / max(1., self.league[1].sum()))  # steals a minute of five average men
         odds = {"favored": 0. if line is None else -line if team == game.get("home_id") else line, "gap": 6. if line is None else abs(line)}
         out = []
         for r in rows:
@@ -201,7 +223,7 @@ class State:
                 "played": sum(r["player"] in x for x in lately) / max(1, len(lately)), "last_game": lately[-1].get(r["player"], 0.) if lately else 0.,
                 "five": sum(x.get(r["player"], 0.) for x in lately) / max(1, len(lately)),
                 "evidence": p.minutes if p else 0., "tally": (p.tally if p and p.season == game["season"] else np.zeros(len(STATS))).tolist(), "sums": (p.sums if p else np.zeros(len(STATS))).tolist(), "shooting": (p.shooting if p else np.zeros(6)).tolist(), "base": base[g].tolist(),
-                "windows": p.windows() if p else np.zeros((len(WINDOWS), len(STATS) + 1)).tolist(), **odds, **role,
+                "windows": p.windows() if p else np.zeros((len(WINDOWS), len(STATS) + 1)).tolist(), **(p or NOBODY).role(team), **odds, **role,
             })
         self.lineup(team, here, out)
         return out

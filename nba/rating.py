@@ -106,7 +106,7 @@ def replay(first, last, early, sims=300, workers=4, state=None, each=None):
     from datetime import timedelta
     from multiprocessing import get_context
     from . import features, players
-    early, games, table, queue, ratings, before = timedelta(hours=early), [], [], [], Ratings(), {}
+    early, games, real, table, queue, ratings, before = timedelta(hours=early), [], [], [], [], Ratings(), {}
     g, b = features.load(range(first - 1, last + 1))
     box = defaultdict(list)
     for r in b.iter_rows(named=True):
@@ -119,9 +119,12 @@ def replay(first, last, early, sims=300, workers=4, state=None, each=None):
         rest = [min(9., (game["tip"] - before[t]).total_seconds() / 86400) if t in before else 9. for t in teams]
         before |= dict.fromkeys(teams, game["tip"])
         if game["season"] >= first:
+            # As for a game without a line: walk gives the real one, and the total would reach the rate trees. `real` keeps the line for who fits on it.
+            real.append(game)
+            x = game | {"spread": None, "total": None}, *x[1:]
             for r, (_, _, feats) in zip(rest, x[1]):
                 for f in feats:
-                    f |= {"back_to_back": r < 1.6, "favored": 0., "gap": 6.}  # as for a game without a line: walk gives the real one
+                    f |= {"back_to_back": r < 1.6, "favored": 0., "gap": 6.}
             games.append(x)
             if each:
                 each(game, x[1], ratings)
@@ -131,8 +134,8 @@ def replay(first, last, early, sims=300, workers=4, state=None, each=None):
     with ProcessPoolExecutor(workers, mp_context=get_context("spawn")) as ex:
         scores = [y for part in ex.map(_score, [(games[i:i + 24], p, i, sims) for i in range(0, len(games), 24)]) for y in part]
     made = [inputs(r, s, *more) for (r, *more), s in zip(table, scores)]
-    real = np.array([[x[0]["home_score"] - x[0]["away_score"], x[0]["home_score"] + x[0]["away_score"]] for x in games], float)
-    return made, real, [x[0] for x in games]
+    result = np.array([[g["home_score"] - g["away_score"], g["home_score"] + g["away_score"]] for g in real], float)
+    return made, result, real
 
 
 def refit(first, last, early, **how):

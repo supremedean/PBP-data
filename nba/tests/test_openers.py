@@ -6,6 +6,7 @@ import pytest
 from nba import features, rating, strength
 from nba.features import STATS
 from openers import nba
+from sim.timeutil import iso
 
 TIP = datetime(2026, 12, 29, 0, 30, tzinfo=timezone.utc)
 
@@ -76,3 +77,41 @@ def test_due_36_hours_out_and_only_once():
     assert nba.due([g], {}, TIP - timedelta(hours=36))
     assert not nba.due([g], {"nba-5": 1}, TIP - timedelta(hours=30))
     assert not nba.due([g], {}, TIP - timedelta(minutes=30))
+
+
+def test_a_replay_never_shows_the_simulator_the_games_own_line(monkeypatch):
+    import polars as pl
+    from nba import players
+    from nba.tests.test_features import game as one, man
+    seen = []
+    games = [one(k, TIP + timedelta(days=2 * k)) | {"season": 2027, "season_type": 2, "neutral_site": False, "spread": -4.5, "total": 260., "home_score": 110, "away_score": 100} for k in range(3)]
+    rows = [r | {"game_id": g["game_id"], "team_id": t} for g in games for t in (1, 2) for r in [man(t * 10 + k) for k in range(10)]]
+    monkeypatch.setattr(features, "load", lambda seasons: (pl.DataFrame(games), pl.DataFrame(rows, infer_schema_length=None)))
+
+    class Here:          # runs the jobs in this process
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def map(self, f, jobs): return [seen.extend(j[0]) or [(100., 100.)] * len(j[0]) for j in jobs]
+    monkeypatch.setattr("concurrent.futures.ProcessPoolExecutor", Here)
+    made, real, played = rating.replay(2027, 2027, 36)
+    assert len(seen) == len(made) == 3 and all(x[0]["spread"] is None and x[0]["total"] is None for x in seen)
+    assert all(f["favored"] == 0 and f["gap"] == 6 for x in seen for _, _, feats in x[1] for f in feats)
+    assert [g["total"] for g in played] == [260.] * 3 and real.tolist() == [[10., 210.]] * 3          # whoever fits on the line still gets it
+
+
+def test_lines_are_made_again_once_a_team_has_played_or_reported(monkeypatch):
+    now = datetime(2026, 12, 31, 5, tzinfo=timezone.utc)
+    team, tip = lambda t: {"abbr": t}, now - timedelta(hours=5)
+    page = lambda **knew: {"game": "g", "espn": "1", "kickoff": iso(now + timedelta(hours=20)), "home": team("AA"), "away": team("BB"), "ours": {"knew": knew}}
+    over = lambda at, state="STATUS_FINAL": {"state": state, "tip": at, "home": team("AA"), "away": team("CC")}
+    before, said = iso(tip - timedelta(days=2)), set()
+    monkeypatch.setattr(nba.feed, "reported", lambda t, *_: t in said)
+    ask = lambda p, *events: bool(nba.stale(now, [p], events))
+    old = page(AA=[before, False], BB=[before, False])
+    assert ask(old, over(tip)) and not ask(old, over(tip, "STATUS_IN_PROGRESS")) and not ask(old) and not ask(old, over(tip - timedelta(days=2)))
+    assert ask(page(AA=[None, False]), over(tip)) and not ask({**old, "ours": {}}, over(tip))
+    said.add("BB")
+    assert ask(old) and not ask(page(AA=[before, False], BB=[before, True]))
+    fresh = lambda a, b: {"ours": {"knew": {"AA": [a, False], "BB": [before, b]}}}
+    assert nba.newer(old, fresh(iso(tip), False)) and nba.newer(old, fresh(before, True)) and not nba.newer(old, fresh(before, False))

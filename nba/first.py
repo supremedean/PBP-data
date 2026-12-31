@@ -2,7 +2,7 @@
 
 A starter's chance is his side's chance of the first basket times his share of his side's first baskets. The side's chance comes from
 who jumps for the opening tip and the spread. The share comes from how often he shoots in the first four minutes, how often he made his
-team's first basket before, and how well he shoots. Who starts comes from the simulated games, so the numbers move with the lineups.
+team's first basket before, and how well he shoots. Who starts comes from nba/minutes.py until the lineups are out, for the men who play in the simulated games.
 
     python -m nba.first        # refits nba/params/first.json on 2023-24 to 2025-26, needs `python -m nba.ingest --seasons 2023 2027`
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from . import features, ingest, players
+from . import features, ingest, minutes, players
 from .engine import R, Sim, expit
 from .shape import SEASONS
 
@@ -141,7 +141,15 @@ def of_sim(sim, i, who, sides, spread, history, fit=None):
     named = [{f["player"]: f for f in feats} for _, _, feats in sides]
     order = [[r["player"] for g, j, _, r in who if g == i and j == side] for side in (0, 1)]
     x = [inputs([named[j][p] for p in order[j]], history) for j in (0, 1)]
-    got = chances(sim.starts[i * sim.sims:(i + 1) * sim.sims], x, spread, fit)
+    part = slice(i * sim.sims, (i + 1) * sim.sims)
+    starts, rng = sim.starts[part].copy(), np.random.default_rng(i + 1)
+    for j, (_, _, feats) in enumerate(sides):
+        if not feats[0].get("playoffs") and sum(f.get("first") or 0 for f in feats) != 5:
+            # His lineup isn't out: nba/minutes.py says more of who starts than the simulated games do. The men who play are the same.
+            chance, n = dict(zip((f["player"] for f in feats), minutes.starting(feats))), len(order[j])
+            starts[:, j] = False
+            starts[:, j, :n] = minutes.lineups(rng, np.array([chance[p] for p in order[j]]), sim.minutes[part][:, j, :n] > 0)
+    got = chances(starts, x, spread, fit)
     return {p: got[j][k] for j in (0, 1) for k, p in enumerate(order[j])}
 
 

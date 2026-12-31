@@ -54,6 +54,20 @@ def test_teammates_out_add_minutes():
     assert full[-1]["gone_same"] == 0 and short[-1]["gone_same"] == pytest.approx(48)
 
 
+def test_minutes_are_less_certain_after_a_change():
+    from nba import players
+
+    s = F.State()
+    for k in range(6):
+        s.add(game(k, TIP + timedelta(days=2 * k)), [(1, [man(i) for i in range(10, 20)]), (2, [man(i) for i in range(20, 30)])])
+    feats = s.before(game(9, TIP + timedelta(days=14)), 1, [man(i) for i in range(10, 20)])
+    spread = lambda feats: dict(zip(*(players.side(feats, players.params())[i].tolist() for i in (0, 3))))
+    usual, benched, short = spread(feats), spread([f | ({"last_game": 4.} if i == 3 else {}) for i, f in enumerate(feats)]), spread([f | {"new_other": 60.} for f in feats])
+    assert benched[3] > 1.03 * usual[3] and all(short[k] > 1.05 * usual[k] for k in usual)
+    older = {k: v for k, v in players.params().items() if k != "spread_more"}          # settings from before these weights still work
+    assert players.side(feats, older)[3].tolist() == pytest.approx((np.interp(players.side(feats, older)[1], older["spread_at"], older["spread"]) * players.CLOSER).tolist())
+
+
 def test_closing_line_ignores_live_odds_and_prices():
     book = lambda name, spread, total: {"provider": {"name": name}, "homeTeamOdds": {"close": {"pointSpread": {"american": spread}}}, "close": {"total": {"american": total}}}
     assert ingest.closing([book("A", "-4.5", "230.5"), book("B", "-5.5", "231.5"), book("A - Live Odds", "+20.5", "180.5"), book("C", "-110", "-110")]) == (-5.0, 231.0)

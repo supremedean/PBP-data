@@ -198,7 +198,7 @@ Written by hand with `python -m sim.backtest.edges <score files> --out data/sim/
 `setup` in an NBA game file, about 12 kB, holds everything `nba-engine.js` needs to play that game in the visitor's browser, so there is no separate engine file. `nba/rerun.py` writes it from the run itself, after its teams were aimed at the betting line. `nba-engine.js` is a copy of `nba/engine.py`, one game at a time: change both together. `nba/tests/test_rerun.py` compares them.
 
 - `format`: goes up when the page's engine needs something older files don't have.
-- `rules` and `noise`: `RULES` and `Noise` in `nba/engine.py`. `average`: the league average of each rate for five players on court. `pace`: above 1 is faster.
+- `rules` and `noise`: `RULES` and `Noise` in `nba/engine.py`. Files from before 2026-12-31 have no `trouble`, `careful`, `busy`, `fade` or `warm`, and are played by the older rules. `average`: the league average of each rate for five players on court. `pace`: above 1 is faster.
 - `shape`: `durations` (chance of each length in seconds, by how the possession began), `starters` and `bench` (share of each two-minute stretch on court, by target minutes), `blowout` and `margins`.
 - `sides`: home, then away, each `{shot, turnovers, trips, threes, players}`. A player is `{name, minutes, spread, starter, play, fit, rates}`, with `rates` in the order of `RATES`.
 - `win`: the home team's chance of winning at `left` seconds to go is the logistic of `a + b` x its lead.
@@ -225,6 +225,6 @@ Written by `nba/whatif.py` after each NBA run, for the Build a Line page (`whati
 from these files and `nba-engine.js` plays the games, all in the reader's browser. It is a second copy of `nba/players.py`, `nba/minutes.py`, `nba/rates.py` and
 `nba/strength.py`, so a change there must be made in both; `nba/tests/test_whatif.py` compares them. Nothing a reader builds is saved with the openers or graded.
 
-- `index.json`: `as_of`, `model` (the id of the model file it goes with), `base` (each position's box score a minute), `rating` (points of an average game, home court) and `teams`: `name`, `color`, and points `scores` and `allows` against an average team, and `luck` (what evening out three point shooting does to its half of the total).
+- `index.json`: `as_of`, `model` (the id of the model file it goes with), `base` (each position's box score a minute), `rating` (points of an average game, home court), `steals` (what every steals rate is multiplied by so that the league's level is right) and `teams`: `name`, `color`, and points `scores` and `allows` against an average team, and `luck` (what evening out three point shooting does to its half of the total).
 - `<TEAM>.json`: `players`, everyone on the roster as `features.State.before` sees him, with `chance` to play, `note`, and `worth` (points of margin and of total a minute, `nba/strength.py`). `usual` is the worth of the lineups the team has been playing. `missing`, `absent` and `left` say what the team has lately been without.
 - `model.json`: the trees and settings. About 4 MB (1 MB sent) and the same until the model changes. All three have `format`, which must match `FORMAT` in `whatif-nba.js`.

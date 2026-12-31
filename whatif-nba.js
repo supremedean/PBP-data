@@ -3,7 +3,7 @@
 // nba/tests/test_whatif.py compares the two. The files are made by nba/whatif.py, see "What if with players, NBA" in sim/export/FORMAT.md.
 const WhatifNba = (() => {
   const Engine = typeof module === "undefined" ? typeof NbaEngine === "undefined" ? null : NbaEngine : require("./nba-engine.js");
-  const FORMAT = 1, TWO = 0, THREE = 1, TRIP = 2, AST = 4, FG2 = 10, FG3 = 11, FT = 12, OWN2 = 13, OWN3 = 14, AND1 = 15;
+  const FORMAT = 1, TWO = 0, THREE = 1, TRIP = 2, AST = 4, STL = 5, FG2 = 10, FG3 = 11, FT = 12, OWN2 = 13, OWN3 = 14, AND1 = 15;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, sum = list => list.reduce((a, b) => a + b, 0), dot = (a, b) => a.reduce((n, v, i) => n + v * b[i], 0);
   const expit = x => 1 / (1 + Math.exp(-x));
   // Places in order of falling value, the first of equals first.
@@ -76,11 +76,18 @@ const WhatifNba = (() => {
     });
   }
   function interp(x, xs, ys) { if (x <= xs[0]) return ys[0]; for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]); return ys.at(-1); }
+  // players.surprise: what makes a man's minutes harder to foresee than those of others who play as many.
+  function wider(more, f, minutes) {
+    if (!more) return 1;  // files from before 31 December 2026
+    const { weight, usual } = more;
+    const x = [Math.min(Math.abs(minutes - f.slow), 12) / 5, Math.min(Math.abs(f.last_game - f.slow), 20) / 10, Math.min(f.new_same + f.new_other, 80) / 40, Math.min(Math.abs(f.fast - f.slow), 15) / 3];
+    return Math.exp(dot(weight, x.map((v, i) => v - usual[i])));
+  }
   // One team as nba-engine.js wants it.
   // fixed: minutes set by the reader, by player id. His teammates share what is left.
   function side(m, home, feats, allowed, all, fixed = {}) {
     const P = m.player;
-    let min = feats.map(f => clamp(run(m.minutes.trees, m.facts.minutes.map(k => f[k])) / m.minutes.models, 2, 40));
+    let min = feats.map(f => clamp(run(m.minutes.trees, (m.facts.usual || m.facts.minutes).map(k => f[k])) / m.minutes.models, 2, 40));
     let play = feats.map(f => {
       const a = f.slow * (48 - f.slow) / 576;
       return expit(dot([1, f.fast, f.slow, f.mean, f.started, f.gone_same * a, f.gone_other * a, f.gone_same, f.gone_other, f.moved, Math.min(f.away_days, 30) * f.slow / 30, f.back_to_back * f.slow / 30, Math.max(f.slow - 30, 0), Math.max(f.fast - 34, 0), f.played, f.last_game], P.play)) * f.chance;
@@ -95,8 +102,9 @@ const WhatifNba = (() => {
     }
     return { shot: 0, turnovers: 1, trips: 1, threes: 1, players: keep.map((i, k) => {
       const f = feats[i], rate = own[i].map((v, n) => v * times[i][n]);
+      rate[STL] *= home.steals ?? 1;
       for (const n of [OWN2, OWN3]) rate[n] = clamp(1 - (1 - rate[n]) * (home.assisted || P.assisted) / P.assisted, 0, 1);
-      return { key: f.id, name: f.name, minutes: min[k], spread: interp(min[k], P.spread_at, P.spread) * P.closer, starter: clamp(f.started, .02, .98), play: play[k] / Math.max(f.chance, 1e-6), fit: f.chance, rates: rate };
+      return { key: f.id, name: f.name, minutes: min[k], spread: interp(min[k], P.spread_at, P.spread) * P.closer * wider(P.spread_more, f, min[k]), starter: clamp(f.started, .02, .98), play: play[k] / Math.max(f.chance, 1e-6), fit: f.chance, rates: rate };
     }) };
   }
   // own: [home spread, total] of our own once we have them. rest: days since each team's last game. fixed: see side().

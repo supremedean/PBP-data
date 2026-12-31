@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from nba import players
-from nba.engine import B, RATES, R, Sim, Teams, draw_minutes
+from nba.engine import B, RATES, Noise, R, Sim, Teams, draw_minutes
 
 
 def league_teams(games=2):
@@ -49,6 +49,26 @@ def test_five_men_play_every_second(sim):
 
 def test_nobody_plays_on_after_six_fouls(sim):
     assert sim.box[..., B["PF"]].max() == 6
+
+
+def test_coaches_sit_men_in_foul_trouble(sim):
+    """1.0% of men foul out (2024-25 and 2025-26). Without the bench and more careful play it was 3%."""
+    out = lambda s: (s.box[..., B["PF"]][s.box[..., B["SEC"]] > 0] >= 6).mean()
+    assert .006 < out(sim) < .018 < out(Sim(league_teams(), 400, seed=11, rules={"trouble": 0, "careful": 1}).run())
+
+
+def test_whoever_shoots_well_plays_longer(sim):
+    """A reserve makes more of his shots on his long nights, a star hardly, and neither makes more on average."""
+    def shooting(s, k):
+        b = s.box[:, :, k].reshape(-1, len(B)).astype(float)
+        long = b[:, B["SEC"]] > b[:, B["SEC"]].mean()
+        made = lambda rows: b[rows, B["FGM"]].sum() / b[rows, B["FGA"]].sum()
+        return made(long) / made(~long), made(slice(None))
+
+    apart = Sim(league_teams(), 1500, seed=11, noise=Noise(warm=0)).run()
+    assert shooting(sim, 7)[0] > 1.1 and abs(shooting(sim, 0)[0] - 1) < .05
+    for k in (0, 7):
+        assert shooting(sim, k)[1] == pytest.approx(shooting(apart, k)[1], rel=.03)
 
 
 def test_men_who_are_out_do_nothing(sim):

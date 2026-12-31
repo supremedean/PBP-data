@@ -99,3 +99,31 @@ def test_more_assists_when_the_league_passes_more(monkeypatch):
         return players.teams([(game_, [(1, rows, feats)] * 2, context)], players.params())[0].rates[0, 0, :5, R["own2"]]
     assert (1 - own(players.ASSISTED * 1.05)) == pytest.approx((1 - own(players.ASSISTED)) * 1.05) and own(None) == pytest.approx(own(players.ASSISTED))
     assert own(players.ASSISTED * 1.05, 3) == pytest.approx(own(None))          # not in the playoffs
+
+
+def test_steals_follow_the_league(monkeypatch):
+    s, g = state()
+    average, five = np.array(players.params()["average"]), s.before(g, 1, [man(1)])[0]["league_five"]
+    assert five == pytest.approx(5 * s.league[0][:, F.S["stl"]].sum() / s.league[1].sum())
+    level = lambda stl, tov, f=average[R["stl"]]: players.steals({"league_lately": [stl, tov], "league_five": f}, average)
+    assert level(10, 20) == 1 and level(.6 * players.STEALS * 2800, 2800) == pytest.approx(1)          # too few games to say, and just what the engine expects
+    assert level(1.1 * .6 * players.STEALS * 2800, 2800) == pytest.approx(1.1 ** 1.25) and level(100, 2800) == pytest.approx(.8 ** 1.25)          # never more than a fifth
+    assert level(1700, 2800, 1.1 * average[R["stl"]]) == pytest.approx(level(1700, 2800) / 1.1)          # the players' own rates know it already
+    monkeypatch.setattr(players, "multipliers", lambda f, r, *a: np.ones(np.shape(r)))
+    rows, context = [man(k) for k in range(1, 11)], [(t, EVEN, EVEN) for t in (1, 2)]
+
+    def made(stl, kind=2):
+        game_ = {**g, "spread": None, "total": None, "season_type": kind}
+        feats = [f | {"league_lately": [stl, 2800]} for f in s.before(game_, 1, rows)]
+        return players.teams([(game_, [(1, rows, feats)] * 2, context)], players.params())[0].rates[0, 0, :5]
+    more = made(1800) / made(1700)
+    assert more[:, R["stl"]] == pytest.approx((18 / 17) ** 1.25) and np.delete(more, R["stl"], 1) == pytest.approx(1) and (made(1800, 3) == made(1700, 3)).all()          # not in the playoffs
+
+
+def test_the_league_level_leaves_the_playoffs_out():
+    s, g = state()
+    before = s.lately.copy()
+    s.add(game(98, g["tip"]) | {"season_type": F.PLAYOFFS}, [(1, [man(1)]), (2, [man(11)])])
+    assert (s.lately == before).all()
+    s.add(game(97, g["tip"]), [(1, [man(1)]), (2, [man(11)])])
+    assert s.lately == pytest.approx(before * F.LEAGUE + 2)
