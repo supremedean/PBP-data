@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-hJlLkxcseDe88yAXU4V/9MvNWhx0LrK/iwPKRU5MkAs='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-bHhX7HQwyZ7AUf55nz32B3L8L7TaTUTl0tpX+Ro1TOE='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
   <link rel="icon" href="phone/icon.svg" type="image/svg+xml">
@@ -11,10 +11,10 @@
   <meta name="theme-color" content="#1b3036">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css?v=a5287e47">
-  <link rel="stylesheet" href="site.css?v=07de0e91">
+  <link rel="stylesheet" href="site.css?v=55195c5b">
   <link rel="stylesheet" href="props-page.css?v=b2d6b15f">
   <link rel="stylesheet" href="firsttd-page.css?v=103877e8">
-  <link rel="stylesheet" href="sim-page.css?v=be942cec">
+  <link rel="stylesheet" href="sim-page.css?v=635bc5b3">
   <link rel="stylesheet" href="script-page.css?v=5c7df638">
   <link rel="stylesheet" href="tennis-page.css?v=5c3ec1c3">
   <link rel="stylesheet" href="alerts.css?v=a415eb84">
@@ -3847,7 +3847,8 @@ function averageTables(lg,list,side){
  const e=escapeHtml,stats=previewStats[lg],football=lg==="nfl"||lg==="cfb";
  const groups=football?[["Passing",["PASSY"]],["Rushing",["RUSHY"]],["Receiving",["RECY","REC"]]]:[["",stats.map(k=>k[0])]];
  return groups.map(([title,keys])=>{
-  const has=p=>keys.some(k=>p.season[k]||p.recent[k]),rows=football?list.filter(has).sort((a,b)=>b.season[keys[0]]-a.season[keys[0]]):list;
+  /* A back who lost a yard on one trick pass is not a passer. */
+  const has=p=>keys.some(k=>title==="Passing"?p.season[k]>=10||p.recent[k]>=10:p.season[k]||p.recent[k]),rows=football?list.filter(has).sort((a,b)=>b.season[keys[0]]-a.season[keys[0]]):list;
   return rows.length?`${title?`<h4>${title}</h4>`:""}<table${football?' class="pvAvg"':""}><thead><tr><th>Player</th><th>GP</th>${keys.map(k=>`<th>${stats.find(s=>s[0]===k)[1]}</th>`).join("")}</tr></thead><tbody>${rows.map(p=>`<tr><td><button type="button" class="pvPlayer" data-team="${side}" data-name="${e(p.name)}">${e(p.name)}</button></td><td>${p.gp}</td>${keys.map(k=>`<td>${p.season[k]||p.recent[k]?p.season[k].toFixed(1)+`<small>${p.recent[k].toFixed(1)}</small>`:"—"}</td>`).join("")}</tr>`).join("")}</tbody></table>`:"";
  }).join("");
 }
