@@ -124,6 +124,22 @@ def test_a_line_up_before_ours_is_marked_and_never_bet(more, at):
     assert out["early"] == 1 and out["all"]["props"]["lines"] == 0
 
 
+def test_each_book_is_compared_on_its_own_lines():
+    p = run.merge(None, page())
+    run.watch(p, prices(NOW - 60, [["x", 9.5, -110, -110], ["z", 7.5, -110, -110]], game={"ML": [["x", None, 100, -120]]}), NOW)
+    row = p["props"][0]
+    assert record.build([p])["by_book"] == []          # nothing graded yet
+    row["result"], p["market"]["ML"]["result"] = 12, 5
+    x, z = record.build([p])["by_book"]
+    ours = abs(12 - row["line"])
+    assert (x["book"], z["book"], x["game"], z["game"]) == ("x", "z", None, None)          # a moneyline has no miss
+    assert x["props"]["miss"] == {"ours": ours, "open": 2.5, "close": 2.5} and z["props"]["miss"]["open"] == 4.5
+    assert x["props"]["lead"] == [2.5 - ours, None, None] and x["props"]["graded"] == x["props"]["games"] == 1
+    assert z["props"]["brier"]["book"] == .25
+    row["result"] = "void"
+    assert record.build([p])["by_book"] == []
+
+
 def test_nothing_after_kickoff():
     p = run.merge(None, page())
     late = NOW + 31 * 3600

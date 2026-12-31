@@ -67,6 +67,11 @@ books' at the open), `open_to_close` and `ours_to_close` (average distance in po
 our way), `miss` (average distance from the result for ours, open and close), `brier` at the books' opening line, and `bets` at an expected profit of 0, 3
 and 6% or more, with units and a 95% range that counts a game as one piece of evidence. `bets` at the end lists the latest ones.
 
+`by_book` compares our lines with each book's own openers: a list of {`book`, `game`, `props`}, where `game` or `props` is null before its first result and a book with neither
+is left out. Each has `lines` (all it had, graded or not), `graded` (moneylines apart), `games`, `miss` {ours, open, close} on that book's lines only, `lead` [how much closer to the result ours was than
+the book's opener, low, high] with the same 95% range (above 0 means ours was closer; low and high are null with one game), and `brier` {ours, book, n} at the book's opening line. Books sell different
+lines, so never rank them by `miss`: compare `ours` and `open` in one row, or books by `lead`.
+
 `edges` splits the bets by edge: under 3 points, 3 to 6, 6 to 10, 10 to 15, and 15 or more, each with what we said they would win (`said`) and what they won (`hit`).
 
 `corrected` has the same bets with a corrected edge of 0, 1, 2, 3 and 4 points or more, where `said` is the corrected chance. Null without a correction.
