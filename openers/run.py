@@ -268,6 +268,11 @@ def _looks(page, lines, prices, shapes, last, never):
     return changed
 
 
+def _nfl_file(root, game):
+    """The simulator's own file of an NFL game, whichever week folder it is in."""
+    return next(iter((Path(root) / "data" / "sim").glob(f"*/{game}.json")), None)
+
+
 def forward(page, prices, book, root, now):
     """Everything the forward log takes from one look at one game. book: {"bets": [...], "news": {...}, "listed": {...}}. Returns True when it changed."""
     at = stamp(prices["at"])
@@ -276,10 +281,13 @@ def forward(page, prices, book, root, now):
     listed = book.setdefault("listed", {})          # logs from before group D don't have it
     size, version = (len(book["bets"]), len(book["news"]), len(listed)), code(root)
     book["bets"] += log.opened(page, prices["at"], book["bets"], version)
+    book["bets"] += log.catches(page, prices["at"], book["bets"], version)
     sim = Path(root) / "data" / FOLDERS[page["league"]] / "games" / f"{page['game']}.json"
     news = sim.with_name(f"{page['game']}.updates.json")
+    read = lambda path: json.loads(path.read_text(encoding="utf-8"))
+    if page["league"] == "nfl" and (now_sim := _nfl_file(root, page["game"])):
+        book["bets"] += log.windy(page, read(now_sim), prices, book["bets"], version)
     if page["league"] == "nba" and sim.exists() and news.exists():
-        read = lambda path: json.loads(path.read_text(encoding="utf-8"))
         book["bets"] += log.after_news(page, read(sim), read(news)["updates"], prices, book["bets"], book["news"], page["trust"].get("props"), version)
     picks = Path(root) / "data/picks" / page["league"] / "days" / f"{record.day(page)}.json"
     if picks.exists():
@@ -432,7 +440,7 @@ def once(league, module, prices, out, now, results=True, root=ROOT):
         dump(path, book)
     if changed or noted or len(days) > known or not (Path(out) / league / "record.json").exists():
         index(out, league, pages, now)
-        for month, bets in record.ledger(pages.values(), [x for x in book["bets"] if x["group"] not in "DE"]).items():
+        for month, bets in record.ledger(pages.values(), [x for x in book["bets"] if x["group"] not in "DEFG"]).items():
             dump(Path(out) / league / "bets" / f"{month}.json", {"schema": SCHEMA, "columns": record.BET, "bets": bets})
         totals = log.build(book["bets"], book["news"], book.get("listed"))
         totals["E"]["looks"] = picked.looks([x for x in book["bets"] if x["group"] == "E"])
