@@ -271,11 +271,33 @@ def test_the_run_follows_flagged_bets_and_splits_them_up(tmp_path):
     assert [b[1]["bets"] for b in total["bands"]] == [0, 1, 0] and total["days"] == [[record.day(p), {"bets": 1, "scored": 1, "value": total["value"], "beat": 1, "graded": 1, "units": 1.0}]]
 
 
-def test_the_one_look_stays_as_it_was():
-    bet = lambda g, gain: {"group": "H", "game": str(g), "close": {"ok": True, "gain": gain}, "result": 1, "units": 1}
+def test_the_one_answer_stays_as_it_was():
+    bet = lambda g, gain, result=1: {"group": "H", "game": str(g), "close": {"ok": True, "gain": gain}, "result": result, "units": 1}
+    slow = [bet(500, -.9, None) for _ in range(20)]          # flagged first, settled last
     some = [bet(g, .02 + .001 * (g % 3)) for g in range(100) for _ in range(10)]
-    look = log.the_look(some)
-    assert look["beats"] and look["bets"] == 1000 and log.the_look(some + [bet(200, -.9)] * 50) == look and log.the_look(some[:-10]) is None
+    kept = {"bets": slow + some[:-10], "news": {}}
+    assert not log.judge(kept, "a") and "judged" not in kept          # 99 games
+    kept["bets"] += some[-10:]
+    assert log.judge(kept, "b")
+    answer = json.loads(json.dumps(kept["judged"]))
+    assert answer["beats"] and (answer["at"], answer["bets"], answer["games"]) == ("b", 1000, 100)
+    for x in slow:
+        x["result"] = 1
+    some[0]["close"]["gain"] = -5
+    kept["bets"] += [bet(200, -.9)] * 50
+    assert not log.judge(kept, "c") and kept["judged"] == answer
+    assert "look" not in log.split_up([]) and log.build([], {}, None, answer)["H"]["look"] == answer and log.build([], {})["H"]["look"] is None
+
+
+def test_the_answer_is_kept_in_the_saved_log(tmp_path, monkeypatch):
+    class module:
+        make = staticmethod(lambda at, pages: [])
+    (tmp_path / "out" / "nba").mkdir(parents=True)
+    path, said = tmp_path / "out" / "nba" / "log.json", {"at": "b", "bets": 1000, "games": 100, "value": .02, "value_range": [.01, .03], "beats": True}
+    path.write_text(json.dumps({"schema": 1, "bets": [], "news": {}, "closing": {"g": {}}, "judged": said}))
+    run.once("nba", module, tmp_path / "prices", tmp_path / "out", NOW, results=False, root=tmp_path)
+    assert json.loads(path.read_text())["judged"] == said
+    assert json.loads((tmp_path / "out" / "nba" / "record.json").read_text())["log"]["H"]["look"] == said
 
 
 WEEK_18 = utc(log.WEEK_18).timestamp() + 3600

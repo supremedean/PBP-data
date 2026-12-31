@@ -203,18 +203,15 @@ def flagged(page, saved, prices, log, code):
     return out
 
 
-def the_look(bets):
-    """Group H's one answer, from the first games that filled NEED, or None until then. Later games don't change it."""
-    games, some = {}, []
-    for x in bets:
-        if x["close"] and x["close"]["ok"] and isinstance(x["result"], (int, float)):
-            games.setdefault(x["game"], []).append(x)
-    for n, game in enumerate(games.values(), 1):
-        some += game
-        if n >= NEED["H"]["games"] and len(some) >= NEED["H"]["bets"]:
-            total, half = record.spread([x["close"]["gain"] for x in some], [x["game"] for x in some])
-            return {"bets": len(some), "games": n, "value": round(total / len(some), 4), "value_range": [round((total - half) / len(some), 4), round((total + half) / len(some), 4)], "beats": total > half}
-    return None
+def judge(book, at):
+    """Group H's one answer, written into the log at the first save that fills NEED. It is never worked out again, whatever settles or is corrected later."""
+    some = [x for x in book["bets"] if x["group"] == "H" and x["close"] and x["close"]["ok"] and isinstance(x["result"], (int, float))]
+    games = len({x["game"] for x in some})
+    if "judged" in book or len(some) < NEED["H"]["bets"] or games < NEED["H"]["games"]:
+        return False
+    total, half = record.spread([x["close"]["gain"] for x in some], [x["game"] for x in some])
+    book["judged"] = {"at": at, "bets": len(some), "games": games, "value": round(total / len(some), 4), "value_range": [round((total - half) / len(some), 4), round((total + half) / len(some), 4)], "beats": total > half}
+    return True
 
 
 def split_up(bets):
@@ -226,7 +223,7 @@ def split_up(bets):
     days = {}
     for x in bets:
         days.setdefault(record.day(x), []).append(x)
-    return {"look": the_look(bets), "bands": [[low, total([x for x in bets if low <= x["edge"] < high])] for low, high in BANDS], "days": [[d, total(days[d])] for d in sorted(days)]}
+    return {"bands": [[low, total([x for x in bets if low <= x["edge"] < high])] for low, high in BANDS], "days": [[d, total(days[d])] for d in sorted(days)]}
 
 
 def worth(league, stat, rows, line, side, price, at, kickoff):
@@ -258,7 +255,7 @@ def settle(log, found):
     return changed
 
 
-def build(log, looked, listed=None):
+def build(log, looked, listed=None, judged=None):
     """Totals by group for record.json. `value` is the answer: the average profit per unit if the closing prices were right, voids left out."""
     out = {}
     for g, need in NEED.items():
@@ -272,6 +269,6 @@ def build(log, looked, listed=None):
         out[g] = {"bets": len(bets), "graded": k, "scored": n, "games": have["games"], "need": need, "enough": all(have.get(q, 0) >= v for q, v in need.items() if q != "season") and "season" not in need,
                   "value": round(total / n, 4) if n else None, "value_range": [round((total - half) / n, 4), round((total + half) / n, 4)] if half is not None else None,
                   "units": round(units, 2), "units_range": [round(units - wide, 2), round(units + wide, 2)] if wide is not None else None, **({"news": have["news"], "news_seen": sum(not x.get("late") for x in looked.values())} if g == "B" else {})}
-    out["H"] |= split_up([x for x in log if x["group"] == "H"])
+    out["H"] |= {"look": judged, **split_up([x for x in log if x["group"] == "H"])}
     out["D"] |= {"listed": len(listed or {}), "no_price": sum(not x["same"] for x in (listed or {}).values())}
     return out

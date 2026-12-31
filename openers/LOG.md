@@ -36,7 +36,7 @@ What was left of about 240 ideas for game lines and props tested on 31 December 
 
 Dean asked on 31 December to track every bet we'd flag against the closing line. D follows ten a day and E the last price before the start, where the closing value is little more than the book's cut. H takes the price at the moment a bet is first flagged, which is when someone would make it.
 
-- `value` decides, as in the rules above, and it is looked at once: when its range is above zero at the first save with 1,000 closed bets from 100 games, flagged bets beat the close. Anything else is no.
+- `value` decides, as in the rules above, and it is looked at once: when its range is above zero at the first save with 1,000 closed bets from 100 games, flagged bets beat the close. Anything else is no. That answer is written into `log.json` as `judged` (`look` in `record.json`) and never worked out again, whatever settles or is corrected later.
 - What it is up against: replayed on the prices saved from 26 to 30 December 2026, the same rule gave -2.2% on 1,340 NBA bets (32 games) and -3.0% on 278 NFL bets (11 games). Any prop at the best US price gave -4.5%. Those games chose nothing here, but they don't count.
 - Left out because nothing says what they were worth at the close: touchdowns, first baskets and double-doubles (mostly sold on one side), and spreads, totals and winners, none of which had reached 6 points by 31 December.
 - `split_up` shows it by size of edge (6 to 10, 10 to 15, 15 or more) and by day. Those are for looking and settle nothing.
