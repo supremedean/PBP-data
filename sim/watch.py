@@ -6,6 +6,8 @@
 GitHub drops many scheduled starts and reports none of them, and a game that can't be simulated leaves no trace on the site. So this
 compares what was published with what was planned, instead of trusting that a run took place.
 
+It also lists projections far from every book, on a second issue (farcheck.py).
+
 The issue is assigned to the owner of the repository, so GitHub emails them when it opens, when something new goes wrong and when it closes.
 """
 import argparse
@@ -23,7 +25,7 @@ from picks import grade as picks
 from picks import save as saved_picks
 from reports import build as reports
 
-from . import lineups, live, plan, prices
+from . import farcheck, lineups, live, plan, prices
 from .timeutil import EASTERN, UTC, iso, utc
 
 LATE = {"daily": timedelta(minutes=90), "injuries": timedelta(minutes=60), "pregame": timedelta(minutes=15)}   # how long after its planned time a result may take
@@ -391,6 +393,13 @@ def main():
             problems |= ungraded(league, at)
         except Exception as e:   # a bad picks file is itself something to hear about
             problems[f"grading {league}"] = f"{league.upper()} saved picks could not be read: {e}"
+    try:       # kept apart from the alert issue: these are leads to check, not failed jobs
+        far, bad = farcheck.find(at, {"nfl": live.DATA, "nba": nba.DATA})
+        print("\n".join(far.values()) or "no projection is far from the books", *bad, sep="\n")
+        if a.act:
+            print("far from the books:", farcheck.report(far, at, api, owner=os.environ.get("GITHUB_REPOSITORY_OWNER")))
+    except Exception as e:
+        problems["farcheck"] = f"The check for projections far from the books did not run: {type(e).__name__}."
     if a.test:
         problems["test"] = "This is a test of the alert. Nothing is wrong."
     print("\n".join(problems.values()) or "nothing is late or failing")
