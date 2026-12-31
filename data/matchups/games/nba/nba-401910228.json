@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910228","kickoff":"2026-12-31T20:00:00Z","as_of":"2026-12-31T11:00:33Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910228","kickoff":"2026-12-31T20:00:00Z","as_of":"2026-12-31T13:00:29Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3064290","Aaron Gordon","away","F","3PM",83,0.0664,1.36,1.45,"High",1],
 ["3448","Brook Lopez","away","C","3PM",83,0.0664,2.2,2.35,"High",1],
 ["3913176","Brandon Ingram","away","F","3PM",83,0.0664,1.57,1.67,"High",1],
