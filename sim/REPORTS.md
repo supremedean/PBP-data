@@ -1859,3 +1859,41 @@ The same replay before and after, same seed, 1,000 runs a game (CRPS, z by game)
 - **Sizes fitted on 2024 to 2026 replays were fitted with this noise in them**: the pull toward the line (`trust.json`), the own-spread sizes, the quarterback corrections. Refit each only with its own test.
 - With the fix the books' lead over our raw 2026 passing projections is 2 to 4% of squared miss, not 13 to 18%.
 - Scripts and the wider study this came from: the project's files, model-misses.
+
+## Ready for the playoffs (31 December 2026)
+
+A check of everything a playoff game passes through, before the first one on 16 January 2027. The 65 playoff games of 2021 to 2025 were replayed with today's code (1,000 runs a game); the engine, the week tabs, grading and the run plan already handle weeks 19 to 22. Four faults were found.
+
+**1. A playoff game could not be simulated until five days before its kickoff.** The store dated every playoff game as known from five days before kickoff, so `project` found no such game earlier. Last season's Monday night wild card game would have failed every run from Sunday night to Wednesday evening, and the watcher would have reported each as late. A round's games are now known four hours after the last kickoff of the round before (`games_tables` in `sim/ingest/build.py`).
+
+**2. Nothing could be simulated before nflverse listed the game.** nflverse adds each round some time after it is set. `with_site_playoffs` now adds a coming wild card, divisional or conference game from the site's own schedule (ESPN) when nflverse lacks it, under the id nflverse will use, and fills in ESPN's id where nflverse left it empty. Rebuilt from ESPN alone, last season's six wild card games match nflverse's rows in every column the simulator reads, apart from two kickoffs nflverse has as 8:00 pm and ESPN as 8:15. Such a game has no betting line until nflverse has one, so it is aimed at our own spread until then.
+
+**3. The Super Bowl could be missed.** ESPN gave the Pro Bowl a playoff week of its own in 2025, which made the Super Bowl its week 5; the schedule update only asked for week 4. In 2026 it is week 4 again. The update now asks for both and keeps the game with two real teams. `nflWeekQuery` in `template.html`, which refreshes live scores, still asks for week 4 only.
+
+**4. Both teams of every divisional game got the points for a week off.** Our own spread counts 0.97 points for a team coming off a bye, found by the gap to its last game. Playoff games were left out of that count, so a wild card winner looked as rested as the top seed. Checked on 2025: only Denver and Seattle get it now. This reaches openers, Build a Line and games without a betting line.
+
+### Rested starters (off, waiting for Dean)
+
+A team with nothing left to win sits its regulars in the last week. The playing-time table read that as a normal game: starters lost their place, stand-ins won it. In the first playoff game of the 21 teams this happened to in 2021 to 2025, regular backs, receivers and tight ends played 45.3 snaps against our 38.7, and the others with a role 17.4 against 22.9.
+
+The rule, fixed before any result was seen (`rest_games` in `sim/models/usage.py`): a team's last regular-season game is a rest game when at least half of its regulars (usual share 50% or more, three or more of them) played under 40% of their usual share. That game is left out of the history of the team's players, as if it had been a bye. Nothing was tuned. A first wording that looked at the quarterback alone was dropped before testing because it caught plain quarterback changes.
+
+Change in CRPS, same seed, z by team and game:
+
+| Stat | Rested teams' first game, 2024-25 (9 teams) | z | 2021-23 (12 teams) | z | All other playoff games (109) | z |
+|---|---|---|---|---|---|---|
+| Snaps | -34.5% | -5.0 | -27.8% | -2.7 | -1.3% | -4.1 |
+| Targets | -15.1% | -3.2 | -11.6% | -2.3 | -0.2% | -0.7 |
+| Catches | -13.1% | -3.6 | -10.2% | -2.3 | -0.2% | -0.7 |
+| Receiving yards | -6.5% | -1.9 | -8.5% | -2.1 | 0.0% | -0.2 |
+| Carries | -23.2% | -2.4 | -4.2% | -0.8 | -1.2% | -2.3 |
+| Rushing yards | -14.9% | -2.2 | -2.5% | -0.6 | -0.8% | -2.0 |
+
+With the rule the regulars are at about 44 snaps. The pass marks were: snaps at least 3% better with z of -2 or lower on 2024-25, the four counting stats together not worse, and no stat more than 0.5% worse elsewhere. All three held.
+
+A side check then showed the rule making week 1 of the next season slightly worse when the game stayed out for good (snaps +1.2%, z 3.3, weeks 1 of 2022 to 2025): by September a rest game is useful history. So it only leaves out rest games of the season being played, which the playoffs follow at once. The table is from the replay with that narrower rule; week 1 of 2025 is identical with and without it, and weeks 2 and 3 never changed.
+
+- The rule is in the code and switched off: `REST_GAMES` in `sim/models/usage.py`.
+- **Still open:** regulars of every playoff team play a little more than we say (45.2 snaps against 43.5 on teams that did not rest). Not tested.
+- The replay used a store built before the starting quarterback fix above; both sides of each comparison used the same one.
+- Plan, scripts and replays: the project's files, playoff-ready.

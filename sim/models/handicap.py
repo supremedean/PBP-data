@@ -82,6 +82,8 @@ class Handicap:
         o, d, *_ = recent.fit("form", at, season, half_life, carry, off, dfn)
         self.form = {t: float(a - b) for t, a, b in zip(recent.teams, o, d)}
         self.starters = {t: d.select("season", "week", "qb").rows() for (t,), d in self.rows.filter(pl.col("week") <= 18).group_by("posteam", maintain_order=True)}
+        # Playoff games count as played, or a wild card winner would look as rested as the team that had the week off.
+        self.weeks = {t: d["week"].to_list() for (t,), d in self.rows.filter(pl.col("season") == season).group_by("posteam", maintain_order=True)}
 
     def usual(self, team):
         """(the usual starter, last season's): whoever started most of the last six games, the later one if two are level."""
@@ -116,7 +118,7 @@ class Handicap:
         """What the team brings to a game, by the names in NAMES. qb: who starts, or None for the usual one. week: of the game, to see a bye."""
         usual, before = self.usual(team)
         qb, gone, r = qb or usual, gone or {}, self.strength
-        played = [w for s, w, _ in self.starters.get(team, []) if s == self.season]
+        played = self.weeks.get(team, [])
         return {"quarterback_play": self.passers.rate(team, qb), "points": r.off.get(team, 0) - r.dfn.get(team, 0), "form": self.form.get(team, 0), "backup": float(qb != usual),
                 "line": gone.get("line", 0), "receivers": gone.get("receivers", 0), "defense": gone.get("defense", 0), "new_quarterback": float(qb != before), "bye": float(bool(played) and week is not None and week - played[-1] == 2)}
 

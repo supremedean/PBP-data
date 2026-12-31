@@ -293,6 +293,12 @@ def nfl_week_query(week):
         return f"seasontype=2&week={week}"
     return f"seasontype=3&week={week - NFL_LAST_WEEK}"
 
+def nfl_week_queries(week):
+    """Every place ESPN may keep a week's games. In some seasons it gives the Pro Bowl a playoff week of its own, before the
+    Super Bowl: in 2025 the Super Bowl was its week 5, in 2026 it is week 4. So the last round is looked for in both."""
+    last = NFL_LAST_WEEK + NFL_PLAYOFF_ROUNDS
+    return [nfl_week_query(week)] + ([nfl_week_query(week + 1)] if week == last else [])
+
 def parse_nfl_week(events, week, prev_odds):
     """Games for one week. Playoff games are left out until ESPN names both teams."""
     games = []
@@ -381,10 +387,9 @@ def main():
     # 2. Refresh NFL Weeks 1-18, then the playoff rounds
     nfl_weeks = data.setdefault("nflWeeks", {})
     for wk in range(1, NFL_LAST_WEEK + NFL_PLAYOFF_ROUNDS + 1):
-        url = f"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?{nfl_week_query(wk)}"
         try:
-            sb = fetch_json(url)
-            games = parse_nfl_week(sb.get("events") or [], wk, prev_odds)
+            events = [ev for q in nfl_week_queries(wk) for ev in fetch_json(f"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?{q}").get("events") or []]
+            games = parse_nfl_week(events, wk, prev_odds)
             if wk >= 15:
                 odds_targets += [("football", "nfl", g) for g in games if not g.get("odds")]
             if games:

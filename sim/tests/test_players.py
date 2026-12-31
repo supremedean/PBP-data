@@ -291,3 +291,17 @@ def test_partial_game_test_compares_with_normal_games_only():
 def test_short_game_ranges_count_only_short_games():
     d = pl.DataFrame({"group": ["WR"] * 4 + ["QB"], "sim_snaps": [30.0, 30.0, 5.0, 30.0, 60.0], "last_partial": [True, True, True, False, True], "place_snaps": [0.5, 0.95, 0.5, 0.5, 0.5]})
     assert coverage(d, "snaps", 10) == (2, 0.5)
+
+
+def test_a_last_week_game_the_regulars_sat_out_is_a_rest_game():
+    """Team R sits its three regulars in week 18, team P plays as usual, and team H lost one of three to injury."""
+    rows = []
+    for team, last in (("R", (.1, 0, None)), ("P", (.8, .7, .9)), ("H", (.8, .7, None))):
+        for k, final in enumerate(last):
+            for week in range(14, 19):
+                share = final if week == 18 else .8
+                rows.append({"game_id": f"g{week}{team}", "team": team, "gsis_id": f"{team}{k}", "season": 2025, "week": week, "game_type": "REG", "played_game": True, "group": "WR", "offense_pct": share})
+            rows.append({"game_id": f"g19{team}", "team": team, "gsis_id": f"{team}{k}", "season": 2025, "week": 19, "game_type": "WC", "played_game": True, "group": "WR", "offense_pct": .1})
+    df = pl.DataFrame(rows, schema_overrides={"offense_pct": pl.Float64})
+    assert us.rest_games(df).rows() == [("g18R", "R")]                      # not the playoff game, however little they played in it
+    assert us.rest_games(df.filter(pl.col("week") < 18)).is_empty()         # before the last week is played nothing is known
