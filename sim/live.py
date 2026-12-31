@@ -465,6 +465,7 @@ def main():
         return print(f"work={'true' if plan.LIVE and anything_due(plan.games(at, index), at, lineups.with_reruns('nfl', changes.safe('nfl', index['games'], DATA, at), at)) else 'false'}")
     if a.publish:
         only_in_actions()
+        from picks import save as picks
     folder = DATA if a.publish else OUT
 
     def work(jobs):
@@ -499,6 +500,8 @@ def main():
                 raise SystemExit(f"not among the coming week's games: {', '.join(sorted(late))}")
             jobs = [j for j in jobs if names.get(j.espn) in a.games]
         ok = len(work(jobs)) == len(jobs) and bool(jobs)
+        if a.publish:
+            picks.stop_if_lost()
         sys.exit(0 if ok else 1)
 
     def idle(at):
@@ -514,6 +517,8 @@ def main():
         # The rest is published by now. Ending in red is what makes the failure visible.
         print(f"::error::not simulated after {TRIES} tries (ESPN game id and planned time): {', '.join(lost)}")
         sys.exit(1)
+    if a.publish:
+        picks.stop_if_lost()
 
 
 if __name__ == "__main__":

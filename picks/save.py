@@ -289,42 +289,87 @@ def day_list(old, candidates, at):
     return sorted(kept + [{"rank": i, **x} for i, x in zip(free, fresh)], key=lambda x: x["rank"])
 
 
-def save(league, at=None, odds=None, home=HOME, site=None, only=None):
+class NotSaved(Exception):
+    """Some picks could not be saved. Everything else was."""
+
+
+def save(league, at=None, odds=None, home=HOME, site=None, only=None, failed=None):
     """Saves the picks of every published game that hasn't started, then the list of each day they are on.
 
     `only` limits which games' files are rewritten; the lists always use every game of the day. `odds` comes from fetch_odds.
+    One bad game or list doesn't stop the others. `failed` collects them as {(league, game or day): why}, and one that is saved later is
+    taken off. Without it, NotSaved is raised once the rest is saved.
     """
-    at, site, days, wrote = at or now(), site or SITES[league], {}, 0
+    at, site, days, lost, wrote = at or now(), site or SITES[league], {}, {}, 0
+    bad = {} if failed is None else failed
+
+    def attempt(name, what):
+        try:
+            return True, what()
+        except Exception as err:
+            traceback.print_exc()
+            print(f"::error title=Picks were not saved::{league} {name}: {type(err).__name__} {err}", flush=True)
+            bad[league, name] = f"{type(err).__name__} {err}"
+            return False, None
+
+    def one(row):
+        main = load(site / row["file"])
+        m = main["meta"]
+        fresh = only is None or row["game"] in only or not game_file(league, main, home).exists()
+        rows = save_game(league, main, (odds or {}).get(str(m["espn"])), at, home, site) if fresh else prop_rows(main, {})
+        return fresh and rows is not None, None if rows is None else (day_of(m["kickoff"]), listed(main, rows))
+
+    def one_day(day, candidates):
+        path = home / league / "days" / f"{day}.json"
+        old = load(path) or {}
+        # A game that failed keeps the places it had, or one bad file would take its picks off the list.
+        kept = [{k: v for k, v in x.items() if k != "rank"} for x in old.get("rows", []) if x["game"] in lost.get(day, ())]
+        rows = day_list(old.get("rows", []), candidates + kept, at)
+        if rows != old.get("rows") and (rows or day in days):
+            write(path, dump({"schema": 1, "league": league, "day": day, "saved": iso(at)}, rows))
+
     for row in (load(site / "index.json") or {"games": []})["games"]:
         if utc(row["kickoff"]) <= at or row.get("sample"):
             continue
-        main = load(site / row["file"])
-        m = main["meta"]
-        if only is None or row["game"] in only or not game_file(league, main, home).exists():
-            rows = save_game(league, main, (odds or {}).get(str(m["espn"])), at, home, site)
-            wrote += rows is not None
-        else:
-            rows = prop_rows(main, {})
-        if rows is not None:
-            days.setdefault(day_of(m["kickoff"]), []).extend(listed(main, rows))
-    for day, candidates in days.items():
-        path = home / league / "days" / f"{day}.json"
-        old = load(path) or {}
-        rows = day_list(old.get("rows", []), candidates, at)
-        if rows != old.get("rows"):
-            write(path, dump({"schema": 1, "league": league, "day": day, "saved": iso(at)}, rows))
+        good, found = attempt(row["game"], lambda: one(row))
+        if not good:
+            lost.setdefault(day_of(row["kickoff"]), set()).add(row["game"])
+            continue
+        if found[0]:          # only a real save makes up for a failed one
+            wrote += 1
+            bad.pop((league, row["game"]), None)
+        if found[1]:
+            days.setdefault(found[1][0], []).extend(found[1][1])
+    for day in sorted({*days, *lost}):
+        if attempt(day, lambda: one_day(day, days.get(day, [])))[0]:
+            bad.pop((league, day), None)
     print(f"picks: {wrote} {league} games saved, {len(days)} daily lists checked", flush=True)
+    if failed is None and bad:
+        raise NotSaved("; ".join(f"{name}: {why}" for (_, name), why in bad.items()))
     return wrote
 
 
+FAILED = {}  # what this run could not save, and hasn't since
+
+
 def publish(league, rows, odds, home=HOME, site=None):
-    """What the scheduled runs call after putting `rows` on the site. A failure is reported on the run's page but never stops publishing."""
+    """What the scheduled runs call after putting `rows` on the site. A failure never stops publishing. It is kept in FAILED, and `stop_if_lost` ends the run red."""
     try:
-        return save(league, odds=odds, home=home, site=site, only={x["game"] for x in rows})
+        wrote = save(league, odds=odds, home=home, site=site, only={x["game"] for x in rows}, failed=FAILED)
+        FAILED.pop((league, "every game"), None)
+        return wrote
     except Exception as err:
         traceback.print_exc()
         print(f"::error title=Picks were not saved::{league}: {err}", flush=True)
+        FAILED[league, "every game"] = f"{type(err).__name__} {err}"
         return 0
+
+
+def stop_if_lost():
+    """The last thing a scheduled run does: it fails when picks are still not saved, so that someone looks."""
+    if FAILED:
+        print(f"::error title=Picks were not saved::{'; '.join(f'{league} {name}: {why}' for (league, name), why in FAILED.items())}", flush=True)
+        raise SystemExit(1)
 
 
 def rebuild(league, at=None, home=HOME, site=None):
