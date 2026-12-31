@@ -293,3 +293,22 @@ def test_a_waiting_run_hears_of_its_own_league_only(tmp_path):
     assert not nba_news()
     (tmp_path / "far").rename(tmp_path / "gone")
     assert not nba_news(), "git can't be reached"
+
+
+def test_a_first_report_runs_a_game_made_before_it_once(tmp_path):
+    row = {"espn": 1, "file": "g.json", "as_of": iso(AT - minutes(60)), "kickoff": KICK, "home": {"abbr": "CIN"}, "away": {"abbr": "BAL"}}
+    save = lambda told: (tmp_path / "nba-report.json").write_text(json.dumps({"told": told}))
+    assert changes.posted([row], AT, tmp_path) == {}, "no report"
+    save({"2026-12-27": {"CIN": iso(AT - minutes(2))}, "2026-12-28": {"BAL": iso(AT - minutes(1))}})
+    assert changes.posted([row], AT, tmp_path) == {"1": [{"team": "CIN", "seen": iso(AT - minutes(2))}]}
+    assert "1" in changes.safe("nba", [row], tmp_path, AT, tmp_path) and not changes.safe("nfl", [row], tmp_path, AT, tmp_path)
+    assert not changes.posted([row], AT - minutes(3), tmp_path), "that would be looking ahead"
+    assert not changes.posted([{**row, "as_of": iso(AT - minutes(1))}], AT + minutes(30), tmp_path), "it knew"
+    assert not changes.posted([row], utc(KICK), tmp_path), "it has begun"
+    save({"2026-12-27": {"CIN": iso(AT)}})
+    assert not changes.posted([{**row, "as_of": iso(AT - minutes(5))}], AT, tmp_path), "just made: it waits for SPACING"
+    (tmp_path / "nba-report.json").write_text("half a fi")
+    assert not changes.posted([row], AT, tmp_path)
+    for bad in ([1], {"2026-12-27": ["CIN"]}, {"2026-12-27": {"CIN": "soon"}}, "x"):
+        save(bad)
+        assert changes.safe("nba", [row], tmp_path, AT, tmp_path) == {}
