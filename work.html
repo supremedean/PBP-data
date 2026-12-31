@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-1yaIhmGCfzWJM8Lipqlk7oM3AsKoUc2zX5GP8c6l7C0='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-wDvV2JPpp7o7US8v1DVWWmVEDLpUPGpUxJ1PFe0w/L8='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Scores</title>
   <meta name="theme-color" content="#1b3036">
@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="tennis-page.css?v=5c3ec1c3">
   <link rel="stylesheet" href="alerts.css?v=a415eb84">
   <link rel="stylesheet" href="news-page.css?v=cccafd33">
-  <link rel="stylesheet" href="tape.css?v=bc3ca0d1">
+  <link rel="stylesheet" href="tape.css?v=aad6f857">
 <link rel="preload" href="news/model.js" as="script" fetchpriority="low">
 <link rel="preload" href="news/providers/espn.js" as="script" fetchpriority="low">
 <link rel="preload" href="news-page.js" as="script" fetchpriority="low">
@@ -269,8 +269,8 @@
 const EMBEDDED_DATA = Object.assign({},...(window.PBP_DATA||[]));
 // work.html is the same page with this flag: scores, play-by-play, teams and players. No simulator, lines or picks.
 const WORK=document.body.hasAttribute("data-work");
-// The Tape look. A preview for now: it is on only after a visit to ?look=tape, and ?look=off turns it back off. The work page never gets it.
-const TAPE=(()=>{if(WORK)return false;try{const q=new URLSearchParams(location.search).get("look");if(q==="tape")localStorage.setItem("pbp-look","tape");else if(q==="off")localStorage.removeItem("pbp-look");return localStorage.getItem("pbp-look")==="tape";}catch{return false;}})();
+// The Tape look, the main site's look. ?look=off goes back to the earlier look on this device and ?look=tape returns. The work page never gets it.
+const TAPE=(()=>{if(WORK)return false;try{const q=new URLSearchParams(location.search).get("look");if(q==="off")localStorage.setItem("pbp-look","off");else if(q==="tape")localStorage.removeItem("pbp-look");return localStorage.getItem("pbp-look")!=="off";}catch{return true;}})();
 document.documentElement.classList.toggle("tape",TAPE);
 // Finished box scores and per-quarter splits, one file per month, loaded after the page.
 const historyMonths=["2026-09", "2026-10", "2026-11", "2026-12"];
@@ -1898,7 +1898,7 @@ let activeTeam=null;
 const teamCache=new Map();
 const teamTheme=document.getElementById("themeSwitch");
 function applyTheme(dark){
- document.documentElement.classList.toggle("afterDark",dark);
+ document.documentElement.classList.toggle("afterDark",dark||TAPE);
  teamTheme.setAttribute("aria-checked",String(dark));
 }
 try{applyTheme(localStorage.getItem("pbp-appearance")==="dark");}catch{applyTheme(false);}

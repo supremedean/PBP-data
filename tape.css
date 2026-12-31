@@ -1,5 +1,6 @@
-/* The Tape look. Every rule here sits under html.tape, which the page sets only when the look is on and never on the work page,
-   so without that class this file changes nothing. Night navy, team color as light, and yellow for the clock only. */
+/* The Tape look, the main site's look. Every rule here sits under html.tape, which the page sets on the main site (see TAPE in
+   template.html) and never on the work page, so without that class this file changes nothing. Night navy, team color as light,
+   and yellow for the clock and for what is live or selected. */
 @font-face{font-family:"Big Shoulders Display";src:url(fonts/big-shoulders-display.woff2) format("woff2");font-weight:500 900;font-display:swap}
 @font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans.woff2) format("woff2");font-weight:400 700;font-stretch:75% 100%;font-display:swap}
 html.tape,html.tape.afterDark{
@@ -151,3 +152,50 @@ html.tape #playersBar button{flex:1;min-height:40px;padding:0 10px;font-weight:6
 html.tape #playersBar button[aria-pressed=true]{background:var(--clock);color:#070c1a}
 html.tape #phoneTabs{grid-template-columns:repeat(6,1fr)}
 html.tape #phoneTabs button{font-size:11.5px}
+
+/* The look is a night look, so the light and dark switch is put away while it is on. */
+html.tape #themeSwitch{display:none}
+
+/* Simulator: games list */
+html.tape .sim .smLeague button{font-weight:650}
+html.tape .sim .smLeague button[aria-pressed=true]{color:#070c1a}
+html.tape .smLeague button[aria-pressed=true]:before{background:var(--clock);border-radius:999px}
+html.tape .sim .smSlots button{border:1px solid var(--line);border-radius:12px}
+html.tape .sim .smSlots button[aria-pressed=true]{background:var(--clock);border-color:var(--clock)}
+html.tape .smSlots button[aria-pressed=true] *{color:#070c1a}
+html.tape .smSlots b{font:800 19px/1.1 var(--disp);letter-spacing:.03em;text-transform:uppercase}
+html.tape .sim .smTitle h1{font-size:clamp(38px,5.4vw,64px);font-weight:900;line-height:.95}
+html.tape .smGames{gap:12px;overflow:visible;background:none;border:0}
+html.tape .smGame{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,#131d36,var(--surface));transition:transform .15s,border-color .15s}
+html.tape .smGame:hover{transform:translateY(-2px);border-color:var(--rule)}
+html.tape .smGame:focus-visible{border-color:var(--clock)}
+html.tape .smWhen span:last-child{font:800 16px/1.4 var(--disp);letter-spacing:.04em;color:var(--clock)}
+html.tape .smGame .smTeam>i{width:6px;height:22px;border-radius:3px;box-shadow:0 0 0 1px #ffffff40}
+html.tape .smGame .smTeam>b{font:800 21px/1.15 var(--disp);letter-spacing:.03em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.tape .smGame .smTeam>span{font:800 22px/1 var(--disp);color:var(--ink)}
+html.tape :is(.smTeam,.smWinText,.smLead) .price b{font:800 21px/1 var(--disp);letter-spacing:.02em}
+html.tape .smMeta{padding-top:6px;border-top:1px solid var(--line)}
+
+/* Simulator: game page */
+html.tape .pvHero{position:relative;overflow:hidden;background:linear-gradient(115deg,#16306b 0,#0b1224 46%,#0b1224 60%,#3a1650 100%)}
+html.tape .pvHero::before{content:"";position:absolute;inset:0;pointer-events:none;background:conic-gradient(from 200deg at 8% -10%,transparent 0 18deg,#9dbdff22 22deg 30deg,transparent 36deg),conic-gradient(from 140deg at 94% -12%,transparent 0 12deg,#ffd23f14 16deg 26deg,transparent 32deg)}
+html.tape .pvHero>*{position:relative}
+html.tape .pvTeams button,html.tape #simView .pvTeams button{border-top-width:6px;font:900 clamp(28px,4.6vw,54px)/.95 var(--disp);letter-spacing:.02em;text-transform:uppercase}
+html.tape .pvTeams button small{font:500 14px/1.6 var(--font);letter-spacing:0;text-transform:none}
+html.tape .pvTeams>span{font:800 18px var(--disp);text-transform:uppercase}
+html.tape .gameTabs.one{background:#0b1224}
+html.tape .gameTabs [aria-current]{background:none;color:var(--clock);box-shadow:inset 0 -3px 0 var(--clock);border-radius:0}
+html.tape .smCard{border-radius:14px;background:linear-gradient(180deg,#131d36,var(--surface))}
+html.tape .smTiles>div{border-radius:10px;background:var(--bg)}
+html.tape .smTiles strong{font:900 32px/1.25 var(--disp);letter-spacing:.02em}
+html.tape .smWin{height:26px}.smWin span{border-radius:6px}
+
+/* Board, Openers, Matchups, Game script, Record */
+html.tape .sim .lrSeg button[aria-pressed=true]{background:var(--clock);color:#070c1a;box-shadow:none}
+html.tape .sim .lrBar :is(.lrDrop.on,.lrDrop[aria-expanded=true],.lrOne.on select){border-color:var(--clock);color:var(--clock);background-color:#ffd23f14}
+html.tape .lrCard{border-radius:14px;overflow:hidden}
+html.tape .sim .lr thead th{font-family:var(--disp);font-size:14px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+@media(max-width:700px){
+ html.tape .smGames{margin:0;gap:10px}
+ html.tape .sim .smTitle h1{font-size:36px}
+}
