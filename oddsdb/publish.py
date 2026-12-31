@@ -29,6 +29,7 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from statistics import median
 
 from sim.ingest.ids import normalize
 from sim.timeutil import iso, utc
@@ -52,6 +53,9 @@ AHEAD = 7 * 86400            # games further off have no props
 SOON, CLOSE = 3 * 3600, 6 * 3600
 OFTEN, STEADY, SELDOM = 5 * 60, 15 * 60, 30 * 60
 PATIENCE = 3600              # how long reads may fail before the run ends red. The site drops prices after 3 hours
+AGREE = 3                    # books with a line needed before saying whether they agree
+OFF_LINE = 0.05              # a line this share away from the usual one, and at least 1, puts a book off
+OFF_CHANCE = 0.06            # and so does a chance this far from the others' at the same line, the books' cut removed
 
 
 def coming(root, league, now):
@@ -101,6 +105,33 @@ def _rows(found, books=registry.BOOKS):
         line, (a, b) = min(lines.items(), key=lambda x: (1, 0) if None in x[1] else (0, abs(_even(x[1][0]) - _even(x[1][1]))))
         out.setdefault(key, []).append([book, line, a, b])
     return out
+
+
+def _chance(first, second):
+    """The chance of the first side with the books' cut removed, or None without both prices."""
+    if first is None or second is None:
+        return None
+    a, b = (100 / (100 + p) if p > 0 else -p / (100 - p) for p in (first, second))
+    return a / (a + b)
+
+
+def agreement(rows):
+    """[state, usual line, books at it, books with a line, the lone book out or None] from one stat's [book, line, first, second] rows,
+    or None with fewer than AGREE lines. state: "agree" (none off), "one" (one book off) or "split"."""
+    rows = [r for r in rows if r[1] is not None]
+    if len(rows) < AGREE:
+        return None
+    lines = [r[1] for r in rows]
+    middle = median(lines)
+    usual = min(set(lines), key=lambda x: (-lines.count(x), abs(x - middle), x))
+    same = [r for r in rows if r[1] == usual]
+    off = [r[0] for r in rows if abs(r[1] - usual) >= max(1, OFF_LINE * abs(usual))]
+    chances = {r[0]: p for r in same if (p := _chance(r[2], r[3])) is not None}
+    if len(chances) >= AGREE:
+        usually = median(chances.values())
+        off += [book for book, p in chances.items() if abs(p - usually) >= OFF_CHANCE]
+    state = "one" if len(off) == 1 else "split" if off or len(same) < AGREE else "agree"
+    return [state, usual, len(same), len(rows), off[0] if state == "one" else None]
 
 
 def _page(look, game, books):
@@ -154,6 +185,8 @@ def game_file(look, row, game):
         page["links"] = links
     if slips["game"] or slips["players"]:
         page["slips"] = slips
+    if agree := {who: found for who, stats in players.items() if (found := {s: a for s, r in stats.items() if s not in YES and (a := agreement(r))})}:
+        page["agree"] = agree
     lines, players, books, _ = _page(look, game, {**registry.MORE_BOOKS, **registry.PICK_APPS})
     for rows in (*lines.values(), *(r for stats in players.values() for r in stats.values())):
         for r in rows:
