@@ -183,7 +183,7 @@ def game_file(look, row, game):
         page["links"] = links
     if slips["game"] or slips["players"]:
         page["slips"] = slips
-    if agree := {who: found for who, stats in players.items() if (found := {s: a for s, r in stats.items() if (a := agreement(r))})}:
+    if agree := {who: found for who, stats in players.items() if (found := {s: a for s, r in stats.items() if s not in YES and (a := agreement(r))})}:
         page["agree"] = agree
     lines, players, books, _ = _page(look, game, {**registry.MORE_BOOKS, **registry.PICK_APPS})
     for rows in (*lines.values(), *(r for stats in players.values() for r in stats.values())):

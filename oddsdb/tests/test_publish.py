@@ -47,6 +47,11 @@ def root(tmp_path):
     return tmp_path / "site"
 
 
+def test_yes_only_markets_get_no_agreement():
+    three = look(*(Q("player_anytime_td", "yes", p, book=b) for b, p in (("fanduel", 160), ("draftkings", 300), ("betmgm", 200))))
+    assert "agree" not in publish.game_file(three, ROW, GAME)
+
+
 def test_whether_the_books_agree():
     row = lambda book, line, over=-110, under=-110: [book, line, over, under]
     three = [row("a", 24.5), row("b", 24.5), row("c", 24.5)]
