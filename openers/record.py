@@ -194,6 +194,30 @@ def reworked(pages):
     return {"games": len(games), "after": split(now), "before": split(before)} if games else None
 
 
+def by_book(found):
+    """Each book's own opener against our line, on the lines that book had: [{book, game, props}], or None where nothing is graded.
+
+    Books don't all sell the same lines, so one book's miss says nothing next to another's. Only `lead`, from the same lines, compares."""
+    def one(rows):
+        graded = [(g, s, r["line"], x, r["result"]) for g, s, r, x in rows if isinstance(r.get("result"), (int, float))]
+        miss = [(g, *(abs(over_by(s, y, line)) for line in (ours, x["open"][1], x["close"][1]))) for g, s, ours, x, y in graded if s != "ML"]
+        chance = [((x["open"][3] - hit) ** 2, (x["open"][2] - hit) ** 2) for _, s, _, x, y in graded
+                  if x["open"][3] is not None and (hit := won(s, y, x["open"][1] or 0, "over")) is not None]
+        if not miss:
+            return None
+        total, half = spread([book - ours for _, ours, book, _ in miss], [m[0] for m in miss])
+        lead = [round(x / len(miss), 4) for x in (total, total - half, total + half)] if half is not None else [round(total / len(miss), 4), None, None]
+        return {"lines": len(rows), "graded": len(miss), "games": len({m[0] for m in miss}), "miss": dict(zip(("ours", "open", "close"), (average(x) for x in list(zip(*miss))[1:]))),
+                "lead": lead, "brier": {"ours": average([a for a, _ in chance]), "book": average([b for _, b in chance]), "n": len(chance)} if chance else None}
+    books = {}
+    for game, stat, r in found:
+        for name, x in r["books"].items():
+            if x.get("open"):
+                books.setdefault(name, {"game": [], "props": []})["game" if stat in GAME else "props"].append((game, stat, r, x))
+    out = [{"book": name, **{k: one(v) for k, v in books[name].items()}} for name in sorted(books)]
+    return [x for x in out if x["game"] or x["props"]]
+
+
 def build(pages, days=None):
     """record.json of a league, without the forward log. `days` is what pick_top locked."""
     pages, found, early, recent = list(pages), [], 0, []
@@ -214,4 +238,4 @@ def build(pages, days=None):
     recent.sort(key=lambda x: (x["day"], x["bet"][5]), reverse=True)
     return {"schema": 1, "marks": [f"{m:.0%}" for m in MARKS], "early": early, "bet_files": [f"bets/{m}.json" for m in sorted(ledger(pages))], "games": len({g for _, g, _, _ in found}),
             "all": {"game": of(lambda d, s: s in GAME), "props": of(lambda d, s: s not in GAME)}, "stats": {s: of(lambda d, x: x == s) for s in stats},
-            "days": [{"day": k, "game": of(lambda d, s: d == k and s in GAME), "props": of(lambda d, s: d == k and s not in GAME)} for k in dates], "top": top(pages, days or {}), "reworked": reworked(pages), "bets": recent[:RECENT]}
+            "days": [{"day": k, "game": of(lambda d, s: d == k and s in GAME), "props": of(lambda d, s: d == k and s not in GAME)} for k in dates], "top": top(pages, days or {}), "reworked": reworked(pages), "by_book": by_book([x[1:] for x in found]), "bets": recent[:RECENT]}
