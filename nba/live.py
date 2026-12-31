@@ -258,10 +258,10 @@ def code_version():
     return subprocess.run(["git", "rev-parse", "HEAD:nba", "HEAD:sim", "HEAD:feeds", "HEAD:picks", "HEAD:phone", "HEAD:news", "HEAD:matchups"], cwd=ROOT, capture_output=True, text=True).stdout
 
 
-def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version=lambda: "", idle=lambda: None, failed=None, news=None):
+def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version=lambda: "", idle=lambda: None, failed=None, news=None, arrived=None):
     """Does what is due, then waits for the next lineups. Returns True when a fresh run should take over: games are still ahead as
     this run's time ends, or the code changed while it waited. idle() is called every half hour of waiting. `failed` counts the tries that failed.
-    news(now) returns the changes for `due`, read again every 10 minutes."""
+    news(now) returns the changes for `due`, read again every 10 minutes, and at once when arrived() says that there are new ones."""
     end, began = clock() + timedelta(minutes=minutes), version()
     failed, rested = {} if failed is None else failed, clock()
     while True:
@@ -288,7 +288,8 @@ def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version
             return True
         until = max(look, clock() + LOOK)
         if news and until > clock() + changes.LOOK:
-            until = clock() + changes.LOOK
+            # A game made minutes ago waits for news.changes.SPACING, so look when that is over.
+            until = min([clock() + changes.LOOK, *changes.settled([utc(g["as_of"]) for g in index["games"]], clock())])
             if clock() >= rested + CHECK:
                 idle()
                 rested = clock()
@@ -296,7 +297,10 @@ def loop(minutes, work, state, lineups_out, clock=now, sleep=time.sleep, version
         while (left := until - clock()) > timedelta(0):
             if left >= CHECK:
                 idle()
-            sleep(min(left, CHECK).total_seconds())
+            sleep(min(left, changes.POLL if arrived else CHECK).total_seconds())
+            if arrived and arrived():
+                print("new news", flush=True)
+                break
 
 
 def refresh_whatif(seconds=240):
@@ -366,8 +370,12 @@ def main():
         if a.publish:
             picks.stop_if_lost()
         sys.exit(0 if ok else 1)
-    failed = {}
-    again = loop(a.minutes, work, state, feed.lineups_out, **(dict(version=code_version, idle=start_watch, news=lambda at: lineups.with_reruns("nba", changes.safe("nba", read_index(DATA)["games"], DATA, at), at)) if a.publish else {}), failed=failed)
+    failed, arrived = {}, changes.Arrivals("nba")
+
+    def told(at):
+        arrived.mark()
+        return lineups.with_reruns("nba", changes.safe("nba", read_index(DATA)["games"], DATA, at), at)
+    again = loop(a.minutes, work, state, feed.lineups_out, **(dict(version=code_version, idle=start_watch, news=told, arrived=arrived) if a.publish else {}), failed=failed)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"again={'true' if again else 'false'}\n")

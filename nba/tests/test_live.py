@@ -136,6 +136,30 @@ def test_a_run_stays_for_lineups_and_then_ends():
     assert kinds == ["planned", "lineups"] and out <= clock[0] < tip - timedelta(minutes=15)
 
 
+def test_a_waiting_run_answers_news_in_seconds_and_a_second_change_when_it_may():
+    tip, clock, runs, asked = AT + timedelta(hours=5), [AT], [], []
+    index = done(1, tip, AT - timedelta(hours=1))
+    told = [AT + timedelta(minutes=3, seconds=4), AT + timedelta(minutes=7)]
+
+    def work(jobs):
+        runs.append(clock[0] - AT)
+        index["games"] = done(1, tip, clock[0])["games"]
+        clock[0] += timedelta(seconds=40)
+        return index["games"]
+
+    def news(at):      # as news.changes.pending: only what is newer than the projection, and never within SPACING of it
+        asked[:] = [t for t in told if t <= at]
+        made = live.utc(index["games"][0]["as_of"])
+        new = [t for t in told if made < t <= at]
+        return {"1": [{"seen": live.iso(t)} for t in new]} if new and at - made >= live.changes.SPACING else {}
+
+    def sleep(s):
+        clock[0] += timedelta(seconds=s)
+    live.loop(320, work, lambda at: ([game(1, tip)], index), lambda g: False, lambda: clock[0], sleep, news=news, arrived=lambda: any(t <= clock[0] and t not in asked for t in told))
+    assert timedelta(0) <= runs[0] - (told[0] - AT) <= live.changes.POLL
+    assert runs[1:2] == [runs[0] + live.changes.SPACING]
+
+
 def test_a_failing_game_is_not_tried_forever():
     tries = []
     live.loop(0, lambda jobs: tries.append(1) or [], lambda at: ([game(1, AT + timedelta(hours=9))], NONE), lambda g: False, lambda: AT, lambda s: None)

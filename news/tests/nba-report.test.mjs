@@ -79,6 +79,9 @@ test("the newer of the report and ESPN decides", () => {
   assert.equal(get(espn("out", "17:10"), report("questionable")), "out", "ESPN heard it before the report did");
   assert.equal(get(espn("out", "16:00"), report("active")), "active");
   assert.equal(get({}, report("active")), undefined);
+  assert.equal(over({}, report("active"), games, now, espn("questionable", "16:00"))[7].level, "active", "ESPN dropped him as the league cleared him");
+  assert.equal(over({}, report("questionable"), games, now, espn("questionable", "16:00"))[7].level, "questionable");
+  assert.equal(over({}, report("active", { listed: true }), games, now, espn("questionable", "16:00"))[7], undefined, "cleared before ESPN had him in doubt: ESPN alone decides");
   assert.equal(get({}, report("questionable", { listed: true })), undefined, "ESPN dropped him since");
   assert.equal(get({}, report("out", { listed: true })), "out");
   assert.equal(get({}, report("out", { reason: "G League - Two-Way" })), undefined);
