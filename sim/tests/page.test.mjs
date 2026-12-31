@@ -494,3 +494,51 @@ test("openers say whose props are left out because they may rest", () => {
   assert.match(P.openerList([g], "diff", "props", 10, new Set(), now), /No model player props for BUF in the last week/);
   assert.ok(!P.openerList([g], "diff", "game", 10, new Set(), now).includes("No model player props"));
 });
+
+test("the line's day: steps that hold, gaps where no line was up, and the model's opener beside them", () => {
+  const file = { v: 1, from: 1798321745, game: { ML: [[0, null, 60], [30, null, 66]], SPREAD: [[0, -5.5, 50], [10, -6.5, 49]] }, players: { p: { PTS: [[0, null, null], [10, 20.5, 48], [60, 21.5, 51], [70, null, null], [80, 22.5, 50]], REB: [[0, 4.5, 50]], AST: [[0, null, null]] } } };
+  const pts = P.dayPoints(file, "p", "PTS"), end = pts.at(-1).t + 6e5, draw = (p, more) => P.dayHtml(p, { w: 300, end, ...more });
+  assert.deepEqual(pts.map(p => p.line), [20.5, 21.5, null, 22.5]);        // it starts when the prop opened
+  assert.equal(pts[1].t, (1798321745 + 3600) * 1000);
+  const g = { props: [{ player: "p", stat: "PTS", line: 23.5 }], reworked: [{ at: "2026-01-01T00:00:00Z", why: [{ name: "<X>", team: "HOM", from: "active", to: "out", seen: new Date(pts[1].t).toISOString() }] }, { undone: true, why: [{ name: "Gone", seen: new Date(pts[1].t).toISOString() }] }] };
+  const { line, news } = P.daySaid(g, "p", "PTS"), html = draw(pts, { stat: "PTS", model: line, news });
+  assert.match(html, /20\.5 → 22\.5/); assert.match(html, /Model's opener 23\.5/); assert.match(html, /not any one book's line/); assert.match(html, /&lt;X&gt; \(HOM\) went from active to out/); assert.match(html, /No line up/);
+  assert.doesNotMatch(html, /undefined|NaN|null|Gone|<X>/);
+  const path = html.match(/class="dayLine" d="([^"]*)"/)[1];
+  assert.equal(path.match(/M/g).length, 2); assert.doesNotMatch(path, /L/);   // one break, and only level or upright strokes
+  assert.match(draw(P.dayPoints(file, "p", "REB"), { stat: "REB" }), /Still at 4\.5/);
+  assert.match(draw(pts.slice(0, 3), { stat: "PTS" }), /Opened 20\.5, no line up now/);
+  const ml = draw(P.dayPoints(file, "", "ML"), { stat: "ML", home: "HOM" }); assert.match(ml, /Chance HOM wins/); assert.match(ml, /60% → 66%/); assert.doesNotMatch(ml, /undefined|NaN|null/);
+  assert.match(draw(P.dayPoints(file, "", "SPREAD"), { stat: "SPREAD", home: "HOM" }), /HOM −5\.5 → HOM −6\.5/);
+  // A missing file, player or stat, and one with nothing but gaps, draw nothing.
+  for (const p of [P.dayPoints(null, "p", "PTS"), P.dayPoints(file, "q", "PTS"), P.dayPoints(file, "p", "3PM"), P.dayPoints(file, "p", "AST"), P.dayPoints({ v: 1, players: {} }, "p", "PTS")]) assert.equal(draw(p), "");
+});
+
+test("books agree: a tag for each state, nothing without one, and a lone book's line ranks below the rest", () => {
+  const all = { p: { PTS: ["agree", 20.5, 7, 7, null], REB: ["one", 5.5, 6, 7, "fanduel"], AST: ["split", 3.5, 3, 7, null], "3PM": ["agree", 1.5, 6, 7, null], PRA: ["new", 1, 1, 1, null], BLK: ["one", 1, 1, 2, null] } }, name = k => ({ fanduel: "<FD>" })[k];
+  const tag = s => P.agreeTag(P.agreeOf(all, "p", s, name)).replace(/<[^>]*>/g, "");
+  assert.deepEqual(["PTS", "3PM", "REB", "AST", "PRA", "BLK", "STL"].map(tag), ["All 7 books agree", "6 of 7 books agree", "&lt;FD&gt; alone is off", "Books split", "", "", ""]);
+  assert.equal(P.agreeTag(P.agreeOf(undefined, "p", "PTS")), ""); assert.equal(P.agreeNote(null), "");
+  assert.match(P.agreeNote(P.agreeOf(all, "p", "REB", name)), /6 of 7 books are at 5\.5 right now\. Only &lt;FD&gt;/);
+  const prop = (player, stat, theirs) => ({ player, name: player, team: "HOM", stat, line: 5.5, over: .5, books: { fanduel: { open: ["t", 5.5, .5, theirs] } }, open: ["t", 5.5, .5, theirs] });
+  const game = { game: "g", kickoff: "2030-01-01T00:00:00Z", home: { abbr: "HOM" }, away: { abbr: "AWY" }, market: {}, props: [prop("p", "REB", .8), prop("p", "PTS", .6), prop("q", "PTS", .55), prop("q", "REB", .52)] }, now = Date.parse("2029-01-01T00:00:00Z");
+  const order = g => [...P.openerList([g], "diff", "all", 25, new Set(), now).matchAll(/data-fold="op-g-([^"]*)"/g)].map(m => m[1]);
+  assert.deepEqual(order(game), ["p-REB", "q-PTS", "p-PTS", "q-REB"]);
+  assert.deepEqual(order({ ...game, agree: all }), ["p-PTS", "q-PTS", "q-REB", "p-REB"]);
+  assert.doesNotMatch(P.openerList([game], "diff", "all", 25, new Set(), now), /smAgree|alone is off/);
+  assert.match(P.openerList([{ ...game, agree: all }], "diff", "all", 25, new Set(), now), /fold="op-g-p-REB"[\s\S]*Very large gap, check the news<\/span><span class="smAgree one">FanDuel alone is off/);
+  // The Board: the row below, and another prop of the same player ahead of it.
+  const x = { mean: 66, q: [30, 45, 66, 80, 100], from: 58, n: [40, 60], line: { value: 58.5, over: .6, push: 0, raw: .62, price: [-110, -110] } }, y = { ...x, n: [44, 56] };
+  const d = { meta: { game: "g", kickoff: "2030-01-01T00:00:00Z" }, players: [{ id: "a", name: "A", team: "home", p_play: 1, stats: { RUSHY: x, RECY: y } }, { id: "b", name: "B", team: "home", p_play: 1, stats: { RUSHY: y } }] };
+  const list = (every, last) => P.against([d], null, new Map(), 0, every, new Map(), last).map(r => r.p.id + r.stat), lone = (g, id, s) => id === "a" && s === "RUSHY";
+  assert.equal(list(true)[0], "aRUSHY"); assert.equal(list(true, lone).at(-1), "aRUSHY");
+  assert.deepEqual(list(false), ["aRUSHY", "bRUSHY"]); assert.deepEqual(list(false, lone), ["aRECY", "bRUSHY"]);
+});
+
+test("an upcoming game's own tabs have addresses, and its first card lists three absences a team", () => {
+  for (const tab of ["charts", "box", "play"]) assert.equal(P.readHash(`#sim/g/${tab}`).tab, tab);
+  assert.equal(P.readHash("#sim/g/nothing").tab, "game");
+  const out = ["A", "B", "C", "D"].map((name, i) => ({ name, team: "away", status: "Out", per_game: 10 + i })), top = P.topOut({ meta: { league: "nba", out, away: {}, home: {} } });
+  assert.deepEqual(top.away.list.map(p => p.name), ["D", "C", "B"]);
+  assert.equal(top.count, 4); assert.deepEqual(top.home.list, []);
+});

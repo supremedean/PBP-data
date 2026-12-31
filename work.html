@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-2VLQwz27baTGUuPwTmfQB5VbsICo6EeAFEGL0SODqXo='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-9FwqSv6HSspePf6lzNhLDmS+V/1tAcJd0S9J1OWeD6s='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Scores</title>
   <meta name="theme-color" content="#1b3036">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css?v=a5287e47">
-  <link rel="stylesheet" href="site.css?v=740c2e81">
+  <link rel="stylesheet" href="site.css?v=e61e774d">
   <link rel="stylesheet" href="props-page.css?v=b2d6b15f">
   <link rel="stylesheet" href="firsttd-page.css?v=103877e8">
-  <link rel="stylesheet" href="sim-page.css?v=ece9bd86">
+  <link rel="stylesheet" href="sim-page.css?v=a750628a">
   <link rel="stylesheet" href="tennis-page.css?v=5c3ec1c3">
   <link rel="stylesheet" href="alerts.css?v=a415eb84">
   <link rel="stylesheet" href="news-page.css?v=cccafd33">
@@ -1965,6 +1965,7 @@ async function showClub(lg,team,restore=false){
  <div class="clubColumns"><section class="panel" data-pane="games"><div class="clubRange"><h2>Results</h2></div><div id="clubGames"></div><button id="clubMore" class="moreRows" hidden aria-expanded="false">View more</button></section>
  <section class="panel" data-pane="roster"><div class="profileBar"><h2>Roster averages</h2><input id="rosterSearch" type="search" aria-label="Filter roster by name" placeholder="Find on roster"></div><nav aria-label="Roster period" id="clubPeriods"></nav><p id="clubCoverage" role="status">Loading recent box scores…</p><div id="clubLeaders"></div></section></div>`;
  setPane(teamRoot,"data-ttab","over");drawTeamPanels(x);
+ withPages(()=>loadTeamLines(x).catch(()=>{}));
  const upcoming=nextGameFor(lg,team)[0];
  if(upcoming)gameReport(lg,upcoming).then(r=>{if(r&&x===activeTeam){x.report=r;drawTeamPanels(x);}});
  paintProfile(teamRoot.querySelector(".clubTitle"),lg,club.color);
@@ -3322,31 +3323,50 @@ function logKind(lg,log){
  return mean("ATT")>4?"pass":mean("RUSHY")>mean("RECY")?"run":"catch";
 }
 function meanText(list,k){const v=list.filter(e=>e.line[k]!=null);return v.length?(v.reduce((n,e)=>n+Number(e.line[k]),0)/list.length).toFixed(1):list.length?"0.0":"—";}
-// Every book's price for one player in their next game, from the file the simulator's player page reads. Nothing shows when there is none.
+// A coming game's simulator file with every book's prices, for the player and team pages. Null when either is missing or the prices are old.
 const priceNames={...Odds.NAMES,FIRST_TD:"First TD Scorer",FIRST_BASKET:"First Basket",DOUBLE_DOUBLE:"Double-Double"};
+async function gameLines(lg,g){
+ if(WORK||!g||!["nfl","nba"].includes(lg)||!(Date.parse(g.startUtc)>Date.now()))return null;
+ const costs=SimPage.goodPrices(await simPrices(lg,g.id)),file=costs&&await simGame(g.id,lg);
+ return file?{costs,file,held:await simHold(lg,file.meta).catch(()=>null)}:null;
+}
 async function loadPlayerPrices(x,next){
- if(WORK)return;
- if(!["nfl","nba"].includes(x.lg)||!(Date.parse(next.startUtc)>Date.now()))return;
- const costs=SimPage.goodPrices(await simPrices(x.lg,next.id));
- if(!costs||x!==pfActive)return;
- const index=await simFile("index.json",x.lg),row=!index.sample&&index.games.find(g=>g.espn===String(next.id));
- if(!row)return;
- const found=(await simFile(row.file,x.lg)).players.filter(p=>pfNormalize(p.name)===pfNormalize(x.name));
- if(x!==pfActive||found.length!==1||!costs.players[found[0].id])return;
- x.prices={costs,id:found[0].id,game:row.game};
+ const got=await gameLines(x.lg,next);
+ if(!got||x!==pfActive)return;
+ const found=got.file.players.filter(p=>pfNormalize(p.name)===pfNormalize(x.name));
+ if(found.length!==1||!got.costs.players[found[0].id])return;
+ x.prices={...got,id:found[0].id};
  drawPlayerOverview(x);
 }
-function pricesPanel({costs,id,game}){
- const e=escapeHtml,keys=Object.keys(priceNames),stats=Object.keys(costs.players[id]).filter(k=>priceNames[k]).sort((a,b)=>keys.indexOf(a)-keys.indexOf(b));
- if(!stats.length)return "";
- const rows=stats.map(stat=>{
-  const books=SimPage.booksFor(costs,id,stat),lines=books.map(b=>b.line),often=l=>lines.filter(v=>v===l).length;
-  const line=lines.reduce((a,l)=>often(l)>often(a)?l:a,lines[0]),yes=line==null||stat==="TD"&&lines.every(l=>l===.5);
-  const cell=side=>{const best=SimPage.bestAt(books,line,side);return `<td>${best?`<b>${Odds.show(best[side])}</b><small>${e(best.book)}</small>`:"—"}</td>`;};
-  const name=e(priceNames[stat]),open=stat in Odds.NAMES?`<a href="#sim/${encodeURIComponent(game)}/player/${encodeURIComponent(id)}/${stat}">${name}</a>`:name;
-  return `<tr><th scope="row">${open}${yes?"":`<small>${line}</small>`}</th>${cell("over")}${cell("under")}</tr>`;
- }).join("");
- return `<section class="panel bookPrices"><h2>Best prices</h2><div class="scrollX"><table><thead><tr><th scope="col">Bet</th><th scope="col">Over / Yes</th><th scope="col">Under / No</th></tr></thead><tbody>${rows}</tbody></table></div><p class="quiet">The best price among the books at the line shown. Tap a stat to see every book. Read ${e((t=>t.short+" "+t.tz)(formatWallClock(costs.at,"auto")))}, so check the book before you bet.</p></section>`;
+const readAt=costs=>(t=>t.short+" "+t.tz)(formatWallClock(costs.at,"auto"));
+// The edge as the Board writes it: the model's chance less the price's.
+const edgeText=r=>r.edge>=.005?`<em>+${Math.round(r.edge*100)}% edge</em>`:"No edge";
+// The player's lines in the next game. Each opens to every book. It takes the place of Current lines for the same markets, so its game counts come along.
+const LINES_SHOWN=5;
+function bestPropsPanel(x,log){
+ const {costs,file,id,held}=x.prices,e=escapeHtml,kept=Object.keys(pfMarkets[x.lg]),rows=SimPage.playerLines(file,costs,id,held).filter(r=>priceNames[r.stat]),shown=x.allProps||rows.length<=LINES_SHOWN+1?rows.length:LINES_SHOWN;
+ if(!rows.length)return "";
+ const price=(best,side)=>best?`<b>${Odds.show(best[side])}</b><small>${e(best.book)}</small>`:"";
+ const html=rows.map((r,i)=>{
+  const yes=SimPage.yesOnly(r.stat,r.books),name=priceNames[r.stat],open=x.openProp===r.stat,side=r.side||"over",word=side==="over"?"Over":"Under",over=SimPage.bestAt(r.books,r.line,"over"),under=SimPage.bestAt(r.books,r.line,"under");
+  const values=yes||!kept.includes(r.stat)?[]:log.map(g=>statOf(g.line,r.stat)),hit=n=>{const l=values.slice(0,n);return `${l.filter(v=>side==="over"?v>r.line:v<r.line).length} of ${l.length}`;};
+  const title=yes?name:`${r.side?word+" ":""}${r.line} ${name}`,facts=[r.side?edgeText(r):"",values.length?`${word.toLowerCase()} in ${hit(10).replace("of ","of last ")}`:""].filter(Boolean);
+  const books=[...r.books].sort((a,b)=>(a.line!==r.line)-(b.line!==r.line)||a.line-b.line||SimPage.pays(b[side]??-1e9)-SimPage.pays(a[side]??-1e9));
+  return `<li${i>=shown&&!open?" hidden":""}><button type="button" class="lbRow" data-prop-open="${e(r.stat)}" aria-expanded="${open}" aria-controls="lb-${i}"><span class="lbWhat"><b>${e(title)}</b>${facts.length?`<small>${facts.join(" · ")}</small>`:""}</span>${r.side||yes?`<span class="lbPrice">${r.side?price({[side]:r.price,book:r.book},side):price(over,"over")}</span>`:`<span class="lbPrice"><small>${over?`O <b>${Odds.show(over.over)}</b>`:""} ${under?`U <b>${Odds.show(under.under)}</b>`:""}</small></span>`}<i aria-hidden="true"></i></button>
+  <div id="lb-${i}" class="lbMore"${open?"":" hidden"}>${r.side?`<p>Model chance <b>${(r.chance*100).toFixed(1)}%</b>, this price needs <b>${(SimPage.implied(r.price)*100).toFixed(1)}%</b>.${r.was==null?"":` DraftKings moved the line from ${r.was} after the model last ran, which often means news it hasn't seen.`}</p>`:""}${values.length?`<p>${word} ${r.line}: ${[["last 5",5],["last 10",10],["season",999]].map(([n,k])=>`${n} <b>${hit(k)}</b>`).join(", ")}</p>`:""}${SimPage.booksTable(books,r.line,yes,yes&&!/TD$/.test(r.stat)?["Yes","No"]:undefined)}<div class="lbLinks">${values.length?`<button type="button" data-line-stat="${e(r.stat)}" data-line="${r.line}">Chart this line</button>`:""}${r.stat in Odds.NAMES?`<a href="#sim/${encodeURIComponent(file.meta.game)}/player/${encodeURIComponent(id)}/${r.stat}">Full projection</a>`:""}</div></div></li>`;
+ }).join(""),extra=rows.length-shown,compared=rows.some(r=>r.side);
+ return `<section class="panel lineCard bestProps"><h2>Best props</h2>${held?`<p class="quiet">Since the model ran, ${held.why==="down"?"DraftKings took its lines down":e(GameHold.text(file.meta,held))}, so these are prices only until it runs again.</p>`:""}<ul>${html}</ul>${extra?`<button type="button" class="moreRows" data-all-props>Show ${extra} more</button>`:""}<p class="quiet">Tap a line for every book.${compared?" Edge is the model's chance less the chance the price needs. It hasn't been shown to win.":""} Prices read ${e(readAt(costs))}, so check the book before you bet.</p></section>`;
+}
+// The team's strongest lines against the model, one per player, for the team page.
+async function loadTeamLines(x){
+ const g=nextGameFor(x.lg,x.team).find(g=>Date.parse(g.startUtc)>Date.now()),got=await gameLines(x.lg,g);
+ if(got&&x===activeTeam){x.lines={...got,game:g};drawTeamPanels(x);}
+}
+function teamPropsPanel(x,first,color){
+ if(!x.lines)return "";
+ const {costs,file,held,game}=x.lines,e=escapeHtml,home=game.home.abbr===x.team,other=home?game.away:game.home,rows=SimPage.teamLines(file,costs,home?"home":"away",held);
+ if(!rows.length)return "";
+ return `<section class="panel wide teamProps"><h2>Props from the next game</h2>${first===game?"":`<p class="quiet">${home?"vs":"@"} ${e(other.name||other.abbr)}</p>`}<div>${rows.map(r=>`<button type="button" class="leaderRow" data-leader-name="${e(r.p.name)}">${nameBadge(r.p.name,color)}<span class="who">${e(r.p.name)}<small>${r.side==="over"?"Over":"Under"} ${r.line} ${e(priceNames[r.stat])} · ${edgeText(r)}</small></span><span class="lbPrice"><b>${Odds.show(r.price)}</b><small>${e(r.book)}</small></span></button>`).join("")}</div><p class="quiet">Where the model's chance is furthest above the chance the price needs, one line per player. These edges haven't been shown to win. Prices read ${e(readAt(costs))}. Tap a player for every book.</p></section>`;
 }
 function drawPlayerOverview(x){
  if(x!==pfActive)return;
@@ -3357,12 +3377,11 @@ function drawPlayerOverview(x){
  let html="";
  if(next){
   const home=next.home.abbr===club,opp=home?next.away:next.home,hurt=x.report?.find(n=>pfNormalize(n.name)===pfNormalize(x.name)),live=startedGame(next);
-  const lines=(x.bookLines||[]).map(l=>{const v=log.map(i=>statOf(i.line,l.stat)),rate=n=>{const w=v.slice(0,n);return [w.filter(a=>a>l.line).length,w.length];};return {...l,five:rate(5),ten:rate(10),all:rate(999),fair:x.fair?.[l.stat]};});
+  const props=x.prices?bestPropsPanel(x,log):"",lines=(x.bookLines||[]).filter(l=>!props.includes(`data-prop-open="${e(l.stat)}"`)).map(l=>{const v=log.map(i=>statOf(i.line,l.stat)),rate=n=>{const w=v.slice(0,n);return [w.filter(a=>a>l.line).length,w.length];};return {...l,five:rate(5),ten:rate(10),all:rate(999),fair:x.fair?.[l.stat]};});
   html+=`<section class="panel nextUp"><h2>${live?"Playing now":"Next game"}</h2><strong>${home?"vs":"@"} ${e(opp.name||opp.abbr)}</strong><p class="when">${e(whenText(next))}</p>${hurt?`<p class="flag"><b>${e(hurt.status||"Listed")}</b> ${e(hurt.injury||"")}</p>`:""}<button type="button" class="primary" data-next>${live?"Open live game":"Game preview"}</button></section>`;
-  if(x.prices)html+=pricesPanel(x.prices);
   html+=newsSlot;
-  const best=l=>{if(!x.prices)return "";const books=SimPage.booksFor(x.prices.costs,x.prices.id,l.stat),found=[["over","Over"],["under","Under"]].map(([side,word])=>{const top=SimPage.bestAt(books,l.line,side);return top?`${word} <b>${Odds.show(top[side])}</b> ${e(top.book)}`:"";}).filter(Boolean);return found.length?`<span class="lcBest">Best: ${found.join(" · ")}</span>`:"";};
-  if(lines.length)html=`<section class="panel lineCard"><h2>Current lines</h2><div class="lineChips">${lines.map(l=>`<button type="button" data-line-stat="${e(l.stat)}" data-line="${l.line}"><span class="lcName"><b>${l.line} ${e(l.label)}</b>${l.fair?.check?`<span class="flag">${e(l.fair.check)}</span>`:""}</span><span class="lcPrice">${l.fair?Odds.edge(l.fair.chance,l.fair.book,l.fair.side):""}</span>${best(l)}<span class="lcRates">${[["Last 5",l.five],["Last 10",l.ten],["Season",l.all]].map(([n,[h,of]])=>`<span>${n} <b>${h} of ${of}</b></span>`).join("")}</span></button>`).join("")}</div><p class="quiet">Counts are games over the line. DraftKings lines from ESPN, so check the current number.${x.fair?" The fair price is our own estimate and hasn't beaten the book.":""} Tap a line to see it charted.</p></section>`+html;
+  if(lines.length)html=`<section class="panel lineCard"><h2>Current lines</h2><div class="lineChips">${lines.map(l=>`<button type="button" data-line-stat="${e(l.stat)}" data-line="${l.line}"><span class="lcName"><b>${l.line} ${e(l.label)}</b>${l.fair?.check?`<span class="flag">${e(l.fair.check)}</span>`:""}</span><span class="lcPrice">${l.fair?Odds.edge(l.fair.chance,l.fair.book,l.fair.side):""}</span><span class="lcRates">${[["Last 5",l.five],["Last 10",l.ten],["Season",l.all]].map(([n,[h,of]])=>`<span>${n} <b>${h} of ${of}</b></span>`).join("")}</span></button>`).join("")}</div><p class="quiet">Counts are games over the line. DraftKings lines from ESPN, so check the current number.${x.fair?" The fair price is our own estimate and hasn't beaten the book.":""} Tap a line to see it charted.</p></section>`+html;
+  html=props+html;
  }
  if(!next)html+=newsSlot;
  if(log.length){
@@ -3399,9 +3418,11 @@ async function loadPlayerExtras(x){
  }).catch(()=>{});
 }
 pfEl("Overview").addEventListener("click",e=>{
- const x=pfActive,b=e.target.closest("button"),stat=e.target.closest(".bookPrices a");
+ const x=pfActive,b=e.target.closest("button"),stat=e.target.closest(".bestProps a");
  if(stat&&!(e.metaKey||e.ctrlKey||e.shiftKey)){e.preventDefault();openSim(false,stat.getAttribute("href"));return;}
  if(!x||!b)return;
+ if(b.dataset.propOpen){x.openProp=b.getAttribute("aria-expanded")==="true"?null:b.dataset.propOpen;for(const o of pfEl("Overview").querySelectorAll("[data-prop-open]")){const on=o.dataset.propOpen===x.openProp;o.setAttribute("aria-expanded",on);o.nextElementSibling.hidden=!on;}return;}
+ if("allProps" in b.dataset){x.allProps=true;const hidden=pfEl("Overview").querySelectorAll(".bestProps li[hidden]");for(const li of hidden)li.hidden=false;b.remove();hidden[0]?.querySelector("button").focus();return;}
  if("next" in b.dataset){const g=nextGameFor(x.lg,x.clubs[0])[0];if(g)teamOpenGame(x.lg,g);return;}
  const select=pfEl("Market");
  if(![...select.options].some(o=>o.value===b.dataset.lineStat))return;
@@ -3460,7 +3481,7 @@ function drawTeamPanels(x){
  const ten=list.slice(0,10).reverse(),max=Math.max(1,...ten.map(r=>Math.abs(r.us-r.them))),periods=lg==="cbb"?2:lg==="nhl"?3:4;
  const by=Array.from({length:periods},(_,i)=>{const v=list.map(r=>[r.home?r.g.home:r.g.away,r.home?r.g.away:r.g.home].map(t=>Number(t.ls?.[i]))).filter(v=>v.every(Number.isFinite));return v.length?[0,1].map(k=>v.reduce((n,p)=>n+p[k],0)/v.length):null;});
  const hurt=(x.report||[]).filter(n=>n.team===team);
- mid.innerHTML=`${ten.length?`<section class="panel"><h2>Last ${ten.length} margins</h2><div class="marginChart">${ten.map(r=>{const d=r.us-r.them,h=Math.max(1.5,Math.abs(d)/max*38);return `<button type="button" data-old="${e(String(r.g.id))}" class="${d<0?"minus":""}" aria-label="${e((r.home?"vs ":"at ")+r.opp.abbr+", "+r.us+" to "+r.them)}"><i style="height:${h}%;${d<0?"top:50%":"bottom:50%"}"></i><b style="${d<0?`top:${51+h}%`:`bottom:${51+h}%`}">${d>0?"+":""}${d}</b><small>${e(r.opp.abbr)}</small></button>`}).join("")}</div></section>`:""}
+ mid.innerHTML=`${teamPropsPanel(x,first,club.color)}${ten.length?`<section class="panel"><h2>Last ${ten.length} margins</h2><div class="marginChart">${ten.map(r=>{const d=r.us-r.them,h=Math.max(1.5,Math.abs(d)/max*38);return `<button type="button" data-old="${e(String(r.g.id))}" class="${d<0?"minus":""}" aria-label="${e((r.home?"vs ":"at ")+r.opp.abbr+", "+r.us+" to "+r.them)}"><i style="height:${h}%;${d<0?"top:50%":"bottom:50%"}"></i><b style="${d<0?`top:${51+h}%`:`bottom:${51+h}%`}">${d>0?"+":""}${d}</b><small>${e(r.opp.abbr)}</small></button>`}).join("")}</div></section>`:""}
  ${by.some(Boolean)?`<section class="panel"><h2>By ${lg==="cbb"?"half":lg==="nhl"?"period":"quarter"}</h2><table><thead><tr><th></th>${by.map((_,i)=>`<th>${lg==="cbb"?"H"+(i+1):lg==="nhl"?(i+1)+"P":"Q"+(i+1)}</th>`).join("")}</tr></thead><tbody>${["Scored","Allowed"].map((n,k)=>`<tr><th>${n}</th>${by.map(v=>`<td>${v?v[k].toFixed(1):"—"}</td>`).join("")}</tr>`).join("")}<tr><th>Margin</th>${by.map(v=>`<td>${v?(v[0]-v[1]>0?"+":"")+(v[0]-v[1]).toFixed(1):"—"}</td>`).join("")}</tr></tbody></table></section>`:""}
  <section class="panel wide np" data-news>${first&&x.report?`<h2>Injuries</h2>${hurt.length?`<ul class="hurtList">${hurt.map(n=>`<li><strong>${e(n.name)}${n.pos?" · "+e(n.pos):""}</strong><span>${e([n.status,n.injury].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>`:'<p class="quiet">ESPN lists no injuries for the next game.</p>'}`:""}</section>`;
  newsInto(mid.querySelector("[data-news]"),"team:"+lg+":"+team,{view:"team",lg,teams:[{abbr:team,id:club.id}],report:x.report||undefined,game:first&&{id:String(first.id),startUtc:first.startUtc}},"panel wide");
@@ -3711,6 +3732,22 @@ function jumpBar(root){
  let at=first;while(at.parentElement!==root)at=at.parentElement;
  root.insertBefore(bar,at);
 }
+// The top of a game's page. The simulator's tabs of the same game use it too.
+function gameHero(g){
+ const e=escapeHtml,teams=[g.away,g.home],fc=formatWallClock(g.startUtc),started=Date.parse(g.startUtc)<=Date.now();
+ return `<div class="pvHero"><div class="pvTeams">${teams.map((t,i)=>`${i?"<span>at</span>":""}<button type="button" data-side="${i}" style="--club:${/^#[0-9a-f]{6}$/i.test(t.color)?t.color:"#53667e"}">${t.rank?"#"+t.rank+" ":""}${e(t.name||t.abbr)}<small>${e(t.rec||"")}</small></button>`).join("")}</div>
+ <p>${e(fc.dateStr)} · ${g.timeTbd?"Time TBD":e(fc.short+" "+fc.tz)}${g.venue?" · "+e(g.venue):""}${g.note?" · "+e(g.note):""}</p>${started?`<button type="button" class="pvLive">Open live play-by-play</button>`:""}</div>`;
+}
+// An upcoming NFL or NBA game with a simulation has one row of tabs. The last three are drawn by the simulator (sim-page.js).
+const GAME_TABS=[["summary","Summary"],["props","Props"],["out","Who's out"],["matchup","Matchup"],["charts","Charts"],["box","Box score","Box"],["play","Play it yourself","Play"]];
+const oneRow=x=>!!x?.sim&&!WORK&&Date.parse(x.g.startUtc)>Date.now();
+const gameTabRow=(now,key)=>`<nav class="gameTabs one" aria-label="Game">${GAME_TABS.map(([k,t,short])=>`<button type="button" data-${key}="${k}"${k===now?' aria-current="page"':""}>${short?`<span class="long">${t}</span><span class="short">${short}</span>`:t}</button>`).join("")}</nav>`;
+// The first card of an upcoming game: the model's score and fair price, the betting line, and each team's three biggest absences.
+function gameTop(x){
+ const e=escapeHtml,g=x.g,o=g.odds,out=SimPage.topOut(x.sim),line=o?[o.details,o.ou>0&&"total "+o.ou].filter(Boolean).join(", "):"",book=String(o?.prov||"").replace("Draft Kings","DraftKings");
+ return `<section class="pvWide pvTop"><div>${simOdds(x)}${line?`<p class="pvLineNow"><span>Betting line${book?`<small>${e(book)}</small>`:""}</span><b>${e(line)}</b></p>`:""}</div>
+ <div><h2>Biggest absences</h2><div class="pvOut">${["away","home"].map(w=>`<div><h3>${e(g[w].abbr)}</h3>${out[w].list.map(p=>`<p><b>${e(p.name)}</b><small>${e([p.pos,p.use].filter(Boolean).join(", "))}</small></p>`).join("")||`<p><small>No regulars listed out</small></p>`}</div>`).join("")}</div>${out.count?`<button type="button" class="pvMore" data-gt="out">${out.count===1?"More on this absence":`All ${out.count} absences`} ›</button>`:""}</div></section>`;
+}
 function drawPreview(){
  const x=preview;
  if(!x||state.view!=="preview")return;
@@ -3720,14 +3757,15 @@ function drawPreview(){
  const game=(r,i)=>`<button type="button" class="pvGame" data-old="${e(String(r.g.id))}"><span>${pfDate.format(new Date(r.g.startUtc))}</span><strong>${r.home?"vs":"@"} <span class="long">${e(r.opp.name||r.opp.abbr)}</span><span class="short">${e(r.opp.abbr)}</span></strong><b>${r.us}–${r.them}</b><em>${r.us>r.them?"W":r.us<r.them?"L":"T"}</em></button>`;
  const chance=WORK?null:x.chance||moneylineChance(o),trends=WORK?[]:propTrends(x);
  const started=Date.parse(g.startUtc)<=Date.now();
- const unfolded=x.drawn&&previewRoot.querySelector(".smAgainst")?.open;
+ const one=oneRow(x),unfolded=x.drawn&&previewRoot.querySelector(".smAgainst")?.open,folds=x.drawn?[...previewRoot.querySelectorAll("details[data-fold][open]")].map(d=>d.dataset.fold):[];
  x.drawn=true;
- previewRoot.innerHTML=`<div class="pvHero"><div class="pvTeams">${teams.map((t,i)=>`${i?"<span>at</span>":""}<button type="button" data-side="${i}" style="--club:${/^#[0-9a-f]{6}$/i.test(t.color)?t.color:"#53667e"}">${t.rank?"#"+t.rank+" ":""}${e(t.name||t.abbr)}<small>${e(t.rec||"")}</small></button>`).join("")}</div>
- <p>${e(fc.dateStr)} · ${g.timeTbd?"Time TBD":e(fc.short+" "+fc.tz)}${g.venue?" · "+e(g.venue):""}${g.note?" · "+e(g.note):""}</p>${started?`<button type="button" class="pvLive">Open live play-by-play</button>`:""}</div>
+ previewRoot.innerHTML=`${gameHero(g)}
  <div class="pvGrid">
- ${x.picks?`<section class="pvWide pkCard"><h2>Model leans</h2>${x.held&&!started?`<p class="pvNote">Hidden until we simulate this game again. That usually means news our numbers don't have yet.</p>`:PicksCard.html(x.picks,started)}</section>`:""}
- ${WORK?"":`<section${x.sim&&!started?"":' class="pvWide"'}>${!started&&x.costs&&SimPage.bookLinesHtml(x.costs,g.away.abbr,g.home.abbr)||`<h2>Game odds</h2>${o?buildOdds6BoxHtml(g):`<p class="pvNote">${x.loading?"Checking for odds…":"No odds listed yet."}</p>`}`}</section>`}
- ${x.sim&&!started?`<section>${simOdds(x)}</section>`:""}
+ ${one?gameTop(x):""}
+ ${x.picks?`<section class="pvWide pkCard"><h2>Model leans</h2>${x.held&&!started?`<p class="pvNote">Hidden until the model runs this game again. That usually means news the model doesn't have yet.</p>`:PicksCard.html(x.picks,started)}</section>`:""}
+ ${WORK?"":`<section${x.sim&&!started&&!one?"":' class="pvWide"'}>${!started&&x.costs&&SimPage.bookLinesHtml(x.costs,g.away.abbr,g.home.abbr)||`<h2>Game odds</h2>${o?buildOdds6BoxHtml(g):`<p class="pvNote">${x.loading?"Checking for odds…":"No odds listed yet."}</p>`}`}</section>`}
+ ${x.sim&&!started&&!one?`<section>${simOdds(x)}</section>`:""}
+ ${one?`<div class="pvWide sim pvSim">${SimPage.outHtml(x.sim)}</div>`:""}
  <section class="pvWide np" data-news><h2>News &amp; Updates</h2>${teams.map(t=>{const hurt=x.injuries.filter(n=>n.team===t.abbr);return `<h3>${e(t.abbr)} injuries</h3>${hurt.length?`<ul class="pvList">${hurt.slice(0,14).map(n=>`<li><strong>${e(n.name)} ${n.pos?"· "+e(n.pos):""}</strong><span>${e([n.status,n.injury].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>`:`<p class="pvNote">${x.loading?"Checking ESPN…":"Injury report unavailable right now."}</p>`}`}).join("")}</section>
  ${x.firstTd?`<section class="pvWide ftSection">${firstTdSection(x.firstTd,x.sim,started?null:x.costs)}</section>`:""}
  ${chance&&!(x.sim&&!started)?`<section class="pvWide"><h2>To win</h2><div class="pvChance"><span>${e(g.away.abbr)} ${Odds.html(chance.away)}</span><span>${e(g.home.abbr)} ${Odds.html(chance.home)}</span></div><div class="pvBar" aria-hidden="true"><i style="flex:${chance.away};background:${clubColor(g.away.color)}"></i><i style="flex:${chance.home};background:${homeColor(g)}"></i></div><p class="pvNote">Fair prices before the game, ${chance.from}</p></section>`:""}
@@ -3736,18 +3774,21 @@ function drawPreview(){
  ${x.sim&&x.costs&&!x.firstTd&&!started&&lg==="nfl"&&SimPage.scorersHtml(x.sim,x.costs)?`<section class="pvWide">${SimPage.scorersHtml(x.sim,x.costs)}</section>`:""}
  <section class="pvWide"><h2>Player averages</h2><div class="pvGrid" style="margin:0">${teams.map((t,i)=>{const list=x.rosters?previewPlayers(lg,t.abbr,x.rosters[i],true).filter(p=>!x.injuries.some(n=>n.team===t.abbr&&/^(out|injured reserve|suspen)/i.test(n.status||"")&&pfNormalize(n.name)===pfNormalize(p.name))):[];return `<div class="pvScroll"><h3>${e(t.name||t.abbr)}</h3>${list.length?averageTables(lg,list,i):`<p class="pvNote">${x.loading||!x.rosters?"Loading box scores…":"No box scores on file yet."}</p>`}</div>`}).join("")}</div><p class="pvNote">Top number is the season average. The smaller number is the last five games played. Tap a player for their game log. ${x.rosters?.some(r=>!r)?"We couldn't check today's rosters, so someone who has left may still be listed.":"Only players on the current roster are listed, without anyone who is out."}</p></section>
  ${teamComparison(x,recs,lines)}
+ ${one&&SimPage.playHtml(x.sim,x.vs)?`<div class="pvWide sim pvSim">${SimPage.playHtml(x.sim,x.vs)}</div>`:""}
  <section class="pvWide"><h2>Recent games</h2><div class="pvPair">${teams.map((t,i)=>`<div><h3>${e(t.name||t.abbr)}</h3>${recs[i].slice(0,5).map(game).join("")||'<p class="pvNote">No finished games on file.</p>'}</div>`).join("")}</div></section>
  ${met.length?`<section class="pvWide"><h2>Earlier meetings (${e(g.away.abbr)} result)</h2>${met.map(game).join("")}</section>`:""}</div>`;
+ for(const d of previewRoot.querySelectorAll("details[data-fold]"))if(folds.includes(d.dataset.fold))d.open=true;
  if(unfolded)previewRoot.querySelector(".smAgainst")?.setAttribute("open","");
- newsGame(previewRoot.querySelector("[data-news]"),lg,g,{report:x.reportRead?x.injuries:undefined,saved:x.injuries,summary:x.summary,loading:x.loading&&!x.failed},"pvWide");
+ newsGame(previewRoot.querySelector("[data-news]"),lg,g,{report:x.reportRead?x.injuries:undefined,saved:x.injuries,summary:x.summary,loading:x.loading&&!x.failed,part:one?x.tab==="out"?"injuries":"news":undefined},"pvWide");
  gameTabs(x,started);
- jumpBar(previewRoot);
+ if(!one)jumpBar(previewRoot);
 }
 // One page per game: its sections are shared out among tabs, and the simulator's page is the last one.
-const gamePart=h=>/^(Touchdown|First basket|Recent form|Player |Tonight)/.test(h)?"props":/^(Team comparison|Recent games|Earlier|How they)/.test(h)?"matchup":"summary";
+const gamePart=h=>/^Who's out/.test(h)?"out":/^(Touchdown|First basket|Recent form|Player |Tonight)/.test(h)?"props":/^(Team comparison|Recent games|Earlier|How they|Best and worst)/.test(h)?"matchup":"summary";
 function gameTabs(x,started){
  const grid=previewRoot.querySelector(".pvGrid"),tab=x.tab||"summary",sim=x.sim&&!started;
- for(const el of grid.children)el.hidden=gamePart(el.querySelector("h2")?.textContent||"")!==tab;
+ for(const el of grid.children)el.hidden=gamePart(el.querySelector("h2")?.textContent||"")!==tab&&!(tab==="out"&&el.matches(".np"));
+ if(oneRow(x)){grid.insertAdjacentHTML("beforebegin",gameTabRow(tab,"gt"));grid.previousElementSibling.querySelector("[aria-current]")?.scrollIntoView?.({block:"nearest",inline:"nearest"});return;}
  const bar=document.createElement("nav");bar.className="gameTabs";bar.setAttribute("aria-label","Game");
  bar.innerHTML=[["summary","Summary"],["props",WORK?"Players":"Props"],["matchup","Matchup"],...(sim?[["sim","Simulation"]]:[])].map(([k,t])=>`<button type="button" data-gt="${k}"${k===tab?' aria-current="page"':""}>${t}</button>`).join("");
  previewRoot.insertBefore(bar,grid);
@@ -3758,9 +3799,11 @@ previewRoot.addEventListener("click",ev=>{
  const x=preview,b=ev.target.closest("button");
  if(!x||!b)return;
  if(b.dataset.gt){
-  if(b.dataset.gt==="sim")openSim(true,"#sim/"+encodeURIComponent(x.sim.meta.game));
-  else{x.tab=b.dataset.gt;drawPreview();previewRoot.querySelector(`[data-gt="${x.tab}"]`)?.focus({preventScroll:true});}
+  if(["charts","box","play"].includes(b.dataset.gt))openSim(true,"#sim/"+encodeURIComponent(x.sim.meta.game)+"/"+b.dataset.gt);
+  else if(b.dataset.gt==="sim")openSim(true,"#sim/"+encodeURIComponent(x.sim.meta.game));
+  else{x.tab=b.dataset.gt;drawPreview();previewRoot.querySelector(`[data-gt="${x.tab}"]`)?.focus({preventScroll:true});if(oneRow(x))window.scrollTo(0,0);}
  }
+ else if(b.dataset.player)openSim(false,"#sim/"+encodeURIComponent(x.sim.meta.game)+"/player/"+encodeURIComponent(b.dataset.player)+(b.dataset.stat?"/"+b.dataset.stat:""));
  else if(b.matches(".pvLive"))teamOpenGame(x.lg,{...x.g,statusName:"STATUS_IN_PROGRESS"});
  else if(b.dataset.side)showClub(x.lg,[x.g.away,x.g.home][b.dataset.side].abbr);
  else if(b.dataset.name)pfStart({lg:x.lg,team:[x.g.away,x.g.home][b.dataset.team].abbr,name:b.dataset.name});
@@ -3785,6 +3828,7 @@ async function previewGame(lg,g,restore=false){
  if(!WORK&&["nfl","nba"].includes(lg))pagesReady.then(()=>window.PicksCard?.load(lg,g.id)).then(d=>{if(d&&preview===x){x.picks=d;drawPreview();}}).catch(()=>{});
  if(!WORK&&lg==="nfl")pagesReady.then(()=>Promise.all([firstTdFor(g.id,g.away.abbr,g.home.abbr).catch(()=>null),simGame(g.id).catch(()=>null),simFile("edges.json").catch(()=>null)])).then(([f,sim,test])=>{if((f||sim)&&preview===x){x.firstTd=f;x.sim=sim;x.simTest=test;drawPreview();checkHold(x);}});
  if(!WORK&&lg==="nba")pagesReady.then(()=>Promise.all([simGame(g.id,lg),simFile("edges.json",lg).catch(()=>null)])).then(([sim,test])=>{if(sim&&preview===x){x.sim=sim;x.simTest=test;drawPreview();checkHold(x);}}).catch(()=>{});
+ if(!WORK&&["nfl","nba"].includes(lg))fetch(`data/matchups/${lg}.json`,{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(v=>{if(v&&preview===x){x.vs=v;drawPreview();}}).catch(()=>{});
  if(!WORK&&Date.parse(g.startUtc)>Date.now())loadProps(lg,g).then(list=>{if(preview===x){x.props=list;if(!x.loading)drawPreview();}}).catch(()=>{});
  const get=async id=>{const res=await fetch("https://site.api.espn.com/apis/site/v2/sports/"+pfSports[lg][1]+"/summary?event="+encodeURIComponent(id),{signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error("Unavailable");return res.json();};
  try{
@@ -5090,7 +5134,7 @@ function renderPhone(){
 // Four sections hold every page. The bar at the bottom of a phone and the one in the header are the same element.
 const SECTIONS={home:"games",scoreboard:"games",explorer:"games",preview:"games",player:"players",team:"games",tennis:"games",match:"games",sim:"lines",research:"lines",firsttd:"lines",search:"players"};
 // The simulator's pages sit in three sections: its games and What if under Simulator, its saved results in Record, its lists in Lines.
-const sectionNow=()=>{const top=state.view==="sim"&&typeof SimPage!=="undefined"&&SimPage.top();return top==="games"||top==="whatif"?"sim":top==="record"?"record":SECTIONS[state.view];};
+const sectionNow=()=>{const top=state.view==="sim"&&typeof SimPage!=="undefined"&&SimPage.top();return top==="games"&&SimPage.inGame()?"games":top==="games"||top==="whatif"?"sim":top==="record"?"record":SECTIONS[state.view];};
 const VIEWS={home:"homeView",scoreboard:"scoreboardView",explorer:"explorerView",preview:"previewView",player:"playerView",team:"teamView",tennis:"tennisView",match:"matchView",sim:"simView",research:"researchView",firsttd:"firsttdView",search:"searchView"};
 const DETAIL=["explorer","preview","player","team","match"];
 const researchRoot=document.getElementById("researchView"),firsttdRoot=document.getElementById("firsttdView");
@@ -5139,7 +5183,7 @@ function drawShell(){
  for(const b of document.querySelectorAll("[data-league-tab]"))b.setAttribute("aria-pressed",String(board&&b.dataset.leagueTab===lg));
  if(board){kept("pbp-league",lg);if(drawShell.at!==lg){drawShell.at=lg;centerPill(leagueButton(lg));}}else drawShell.at="";
  if(section==="lines"&&RESEARCH_PARTS.some(p=>p.view===state.view&&p.on()))kept("pbp-research",state.view);
- document.getElementById("btnBackScores").classList.toggle("hidden",!DETAIL.includes(state.view));
+ document.getElementById("btnBackScores").classList.toggle("hidden",!DETAIL.includes(state.view)&&!(state.view==="sim"&&SimPage.inGame()));
  drawResearchBar();
  const show=state.view==="scoreboard"&&state.league==="soccer"?"soccerView":VIEWS[state.view];
  for(const id of [...Object.values(VIEWS),"soccerView"])document.getElementById(id).classList.toggle("hidden",id!==show);
