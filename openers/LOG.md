@@ -19,6 +19,10 @@ what they were worth at the closing price. `log.py` writes them down as they hap
 - `code` is the version of this code, `model` that of our numbers. A model that changes doesn't start the count again, but the groups can then be split by it.
 - The limits, stats and marks above stay. A new idea is a new group with its own start, and `RULES` goes up if any rule has to be repaired.
 
+## Changes to our numbers
+
+- 2026-12-31: NFL openers are aimed at a better spread of our own (`sim/models/handicap.py`). Bets already in the log stay as they are, and `code` on each says which version made it. The rules didn't change.
+
 ## A bet
 
 `group`, `rules`, `league`, `season`, `game`, `espn`, `kickoff`, `player`, `name`, `team`, `stat`, `side`, `line`, `book`, `price`, `at` (when the price was read), `chance` (ours, pushes left out),

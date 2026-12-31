@@ -32,6 +32,7 @@ STEPS = {"two average teams": ("Average teams", "Two league-average teams on a n
          "team strength and style": ("Team strength", "How good each team is and how it likes to play"),
          "weather, rest and missing linemen or defenders": ("Conditions", "The weather, days off, travel, and starters on the offensive line or defense who are out"),
          "today's players": ("Today's players", "Who is expected to play, and how much"),
+         "our own spread": ("Our own spread", "How well each team plays from snap to snap, its quarterback, and everyone who is out"),
          "the betting line": ("Betting line", "Moves both scores toward the market's spread and total")}
 
 

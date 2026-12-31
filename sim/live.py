@@ -314,7 +314,7 @@ def refresh_matchups(league, seconds=600):
         return False
 
 
-def refresh_whatif(seconds=400):
+def refresh_whatif(seconds=600):
     """Rebuilds the numbers for a game between any two teams (sim/whatif.py). An extra too: if it fails, the last ones stay."""
     file = OUT / "whatif.json"
     try:
