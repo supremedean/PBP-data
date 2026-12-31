@@ -126,3 +126,15 @@ def test_a_newer_report_wins_over_the_file_without_times():
     assert said == {"a": FP, "b": FP}                                 # b's row in the file is news to us, so it is newer than the page
     late = saved_.with_columns(pl.lit(now + timedelta(hours=1)).cast(AS_OF).alias("as_of"))      # first saved after the fact
     assert without_repeats(file, late).equals(file)
+
+
+def test_starting_quarterback_is_read_from_the_first_pass_play():
+    """The games file can name last week's man. The play-by-play wins; a trick pass by a receiver and a game without plays change nothing."""
+    from sim.ingest.build import real_starters
+    gameday = pl.DataFrame({"game_id": ["g1", "g2"], "home_qb_id": ["stale", "h2"], "away_qb_id": ["a1", "a2"]})
+    plays = pl.DataFrame({"game_id": ["g1"] * 4, "play_id": [1.0, 2.0, 3.0, 4.0], "home_team": ["H"] * 4, "away_team": ["A"] * 4, "posteam": ["H", "H", "A", "H"],
+                          "passer_player_id": ["wr", "real", "a1", "late"], "pass": [1, 0, 1, 1], "sack": [0, 1, 0, 0]})
+    rosters = pl.DataFrame({"game_id": ["g1"] * 5, "gsis_id": ["stale", "real", "late", "a1", "wr"], "position": ["QB", "QB", "QB", "QB", "WR"]})
+    out = {r["game_id"]: r for r in real_starters(gameday, plays, rosters).to_dicts()}
+    assert out["g1"]["home_qb_id"] == "real" and out["g1"]["away_qb_id"] == "a1"
+    assert out["g2"]["home_qb_id"] == "h2" and out["g2"]["away_qb_id"] == "a2"

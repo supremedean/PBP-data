@@ -1825,3 +1825,37 @@ The size was fitted on weeks 1 to 8 of 2026 and tested once on weeks 9 to 16 by 
 - On weeks 1 to 8 the change was -.0015 (z -1.2).
 - The weekly refit leaves this size alone, because finished props are kept without prices. Refit it by hand once 2027 has prices.
 - Scripts and the full list of what missed: the project's files, nfl-check/propline.
+
+## Starting quarterbacks of past games are read from the plays (31 December 2026)
+
+The games file's starting quarterback is wrong in some weeks of recent seasons: it keeps a man who started earlier. Seattle's weeks 3 to 6 of 2026 named Drew Lock while Sam Darnold took every snap. It was found by laying the 2026 replay beside the books' closing lines, where six games carried 88% of the books' lead on pass attempts.
+
+| Season | Team games | Named man is not the first passer | Named man never took a snap, another threw 20+ |
+|---|---|---|---|
+| 2020, 2021, 2023 | 1,678 | 2 | 0 |
+| 2022 | 568 | 7 | 4 |
+| 2024 | 570 | 37 | 28 |
+| 2025 | 570 | 8 | 6 |
+| 2026, weeks 1 to 16 | 480 | 17 | 12 |
+
+For a game with play-by-play, `real_starters` in `sim/ingest/build.py` now takes the quarterback of the team's first pass play or sack (a rostered quarterback, so a receiver's trick pass does not count). Games without plays keep the file's name. Coming games are not touched: their starter comes from ESPN in `sim/ingest/live.py`.
+
+The same replay before and after, same seed, 1,000 runs a game (CRPS, z by game):
+
+| Stat | 2024 and 2025 (544 games) | z | 2026 (240 games) | z |
+|---|---|---|---|---|
+| Pass attempts | -19.8% | -5.1 | -12.1% | -2.7 |
+| Completions | -17.7% | -5.0 | -10.8% | -2.7 |
+| Passing yards | -15.7% | -5.1 | -9.9% | -2.7 |
+| Passing touchdowns | -5.2% | -4.4 | -2.0% | -1.5 |
+| Interceptions | -3.3% | -3.6 | -2.8% | -2.2 |
+| Carries | -2.0% | -4.0 | -0.2% | -0.9 |
+| Rushing yards | -1.5% | -4.3 | 0.0% | -0.2 |
+| Catches | 0.0% | -0.8 | -0.2% | -2.5 |
+| Receiving yards | -0.1% | -1.9 | -0.2% | -2.4 |
+
+- **This is a cleaner replay, not a better forecast of coming games.** The site never showed these games; it went live in week 16 with ESPN's starters.
+- **It does reach live numbers through history.** Who started past games feeds the quarterback part of our own spread (`sim/models/handicap.py`), the usage fit, team profiles and the scoring features. Seattle and Miami are the teams most affected this season.
+- **Sizes fitted on 2024 to 2026 replays were fitted with this noise in them**: the pull toward the line (`trust.json`), the own-spread sizes, the quarterback corrections. Refit each only with its own test.
+- With the fix the books' lead over our raw 2026 passing projections is 2 to 4% of squared miss, not 13 to 18%.
+- Scripts and the wider study this came from: the project's files, model-misses.
