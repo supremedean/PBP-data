@@ -27,6 +27,10 @@ html.tape :focus-visible{outline:2px solid var(--clock);outline-offset:2px}
 html.tape body>header{background:var(--bar)}
 html.tape #btnGoHome{font:900 25px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase}
 html.tape #btnGoHome svg{width:28px;height:28px}
+html.tape #btnGoHome .gcMark{width:36px;height:27px}
+html.tape #btnGoHome .wmOld{display:none}
+html.tape #btnGoHome .wmNew{display:inline-flex;align-items:center;gap:.28em}
+html.tape #btnGoHome .wmNew i{width:.26em;height:.26em;background:var(--now)}
 html.tape #phoneTabs{background:var(--tabs)}
 html.tape #phoneTabs button{font-weight:600}
 html.tape #phoneTabs [aria-current]{color:var(--clock-ink);box-shadow:inset 0 3px 0 var(--clock)}
