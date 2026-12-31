@@ -7,7 +7,7 @@ How each source gets its as_of when it does not publish one:
     snap counts                36 hours after kickoff
     FTN charting               72 hours after kickoff (FTN says within 48 hours of the game)
     closing lines              one second before kickoff, never earlier
-    inactives, starting QBs    90 minutes before kickoff
+    inactives, starting QBs    90 minutes before kickoff (the starter is read from the game's first pass play, see real_starters)
     weekly roster status       24 hours before kickoff, with game-day inactives shown as active
     injuries to 2024           the file's own time; from 2025, timeutil.final_injury_report()
     depth charts to 2024       24 hours before kickoff; from 2025, the snapshot's own time
@@ -57,6 +57,18 @@ def games_tables(raw, now):
     results = stamp(g.filter(played).select("game_id", "season", "week", "kickoff", "home_team", "away_team", "home_score", "away_score", "overtime", "roof", "temp", "wind", "referee"), pl.col("kickoff") + LAG["results"])
     gameday = stamp(g.filter(played).select("game_id", "home_qb_id", "away_qb_id", "roof", "kickoff"), pl.col("kickoff") - pl.duration(minutes=90)).drop("kickoff")
     return schedule, lines, results, gameday
+
+
+def real_starters(gameday, plays, rosters):
+    """The games file names the wrong starting quarterback in some weeks of recent seasons (it keeps last week's man: 37 team games in 2024,
+    17 in 2026, none in 2023). For a game with play-by-play, the starter is the quarterback of the team's first pass play or sack."""
+    qbs = rosters.filter(pl.col("position") == "QB").select("game_id", pl.col("gsis_id").alias("passer_player_id")).unique()
+    first = plays.filter(pl.col("passer_player_id").is_not_null() & ((pl.col("pass") == 1) | (pl.col("sack") == 1))).join(qbs, on=["game_id", "passer_player_id"], how="semi")
+    first = first.sort("game_id", "play_id").group_by("game_id", "posteam", maintain_order=True).agg(pl.col("passer_player_id").first().alias("qb"))
+    for side in ("home", "away"):
+        seen = first.join(plays.select("game_id", pl.col(f"{side}_team").alias("posteam")).unique(), on=["game_id", "posteam"], how="semi").select("game_id", pl.col("qb").alias(f"{side}_seen"))
+        gameday = gameday.join(seen, on="game_id", how="left").with_columns(pl.coalesce(f"{side}_seen", f"{side}_qb_id").alias(f"{side}_qb_id")).drop(f"{side}_seen")
+    return gameday
 
 
 def team_kickoffs(schedule):
@@ -172,7 +184,9 @@ def build(seasons, now, with_weather=True, weather_from=2022):
         if s >= 2022:
             f = nflverse.read("ftn", s).select(pl.col("nflverse_game_id").alias("game_id"), pl.col("nflverse_play_id").cast(pl.Float64).alias("play_id"), *FTN)
             parts["ftn"].append(stamp(f.join(kick, on="game_id", how="inner"), pl.col("kickoff") + LAG["ftn"]))
-    store = Store({"schedule": schedule, "lines": lines, "results": results, "gameday": gameday, **{k: pl.concat(v, how="vertical_relaxed") for k, v in parts.items()}})
+    parts = {k: pl.concat(v, how="vertical_relaxed") for k, v in parts.items()}
+    gameday = real_starters(gameday, parts["plays"], parts["rosters"])
+    store = Store({"schedule": schedule, "lines": lines, "results": results, "gameday": gameday, **parts})
     injuries, seen = store.table("injuries"), saved_injuries(kicks)
     if len(seen):
         who = injuries.select("game_id", "season", "week", "team", "gsis_id", "position", "full_name").unique(["game_id", "gsis_id"])
