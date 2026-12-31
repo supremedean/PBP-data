@@ -439,7 +439,7 @@ const SimPage = (() => {
   }
 
   // ---------- page ----------
-  let root, load, changed, schedule = () => [], scores = null, nowSlot = null, resize, renew = null, firstTd = null, news = null, prices = null, openers = null, hub = null, gameLog = null, holding = null, timer = null, hold = 0, clean = null;
+  let root, load, changed, schedule = () => [], scores = null, nowSlot = null, resize, renew = null, firstTd = null, news = null, prices = null, openers = null, dayLine = null, hub = null, gameLog = null, holding = null, timer = null, hold = 0, clean = null;
   const files = new Map(), loaded = new Map(), charts = new Map();
   const fresh = () => ({ league: "nfl", game: null, tab: "game", player: null, stat: null, mode: null, side: "home", target: "margin", sim: 0, at: 0, speed: 1, line: null, record: "all", open: new Set(), top: "games", wa: null, wh: null, wn: false, prop: "all", day: null, slot: null, list: "day", slant: "up", where: "all", team: "all", sure: "all", sort: "edge", only: "all", row: null, basis: "raw" });
   let st = fresh();
@@ -1327,7 +1327,7 @@ const SimPage = (() => {
       const tile = b => { const p = chance(b.line), edge = p == null ? null : p - implied(b[r.side]); return `<li class="${b.line !== r.line ? "other" : best && b[r.side] === best[r.side] ? "best" : ""}"><span>${esc(b.book)}</span><b>${b.line}</b><strong>${linked(betLink(r.d.meta.game, r.p.id, r.stat, b.book, r.side), odds(b[r.side]), b.book, b[r.side])}</strong><small>${edge == null ? "" : percent(edge)}${b.line === r.line && best && b[r.side] === best[r.side] ? '<span class="smSr">, best price at this line</span>' : ""}</small></li>`; };
       const beside = moreFor(r.d.meta.game, r.p.id, r.stat).filter(b => !picks.size || picks.has(b.key));
       const plain = b => `<li><span>${esc(b.book)}</span><b>${b.line ?? ""}</b><strong>${isPrice(b[r.side]) ? odds(b[r.side]) : "line only"}</strong><small></small></li>`;
-      return `<div class="smShop"><p><b>${side} ${r.line}</b>${ours == null ? "" : ` · model chance ${pct(ours)}`}</p>${r.x.line.was ? `<p class="smShopNote">DraftKings moved the line from ${r.x.line.was.value} after the model last ran. A move often means news the model hasn't seen.${r.late ? " This side looks good only because of the move, so it ranks last." : ""}</p>` : ""}<ul>${books.map(tile).join("")}</ul>${beside.length ? `<p class="smShopNote">Also, for comparison only: exchanges, pick apps and other books. They don't set the best price or the edge.</p><ul>${beside.map(plain).join("")}</ul>` : ""}<p class="smShopNote">Outlined: best price at ${r.line}. Dashed: a book with a different line. The small number is our edge there.</p><button type="button" class="smBack" ${player}>Player page →</button></div>`;
+      return `<div class="smShop"><p><b>${side} ${r.line}</b>${ours == null ? "" : ` · model chance ${pct(ours)}`}</p>${r.x.line.was ? `<p class="smShopNote">DraftKings moved the line from ${r.x.line.was.value} after the model last ran. A move often means news the model hasn't seen.${r.late ? " This side looks good only because of the move, so it ranks last." : ""}</p>` : ""}<ul>${books.map(tile).join("")}</ul>${daySlot(leagueOf(r.d.meta), r.d.meta.espn, r.d.meta.game, r.d.meta.kickoff, r.p.id, r.stat, r.d.meta.home.abbr, false)}${beside.length ? `<p class="smShopNote">Also, for comparison only: exchanges, pick apps and other books. They don't set the best price or the edge.</p><ul>${beside.map(plain).join("")}</ul>` : ""}<p class="smShopNote">Outlined: best price at ${r.line}. Dashed: a book with a different line. The small number is our edge there.</p><button type="button" class="smBack" ${player}>Player page →</button></div>`;
     };
     const chip = (attr, value, now, text) => `<button type="button" data-${attr}="${value}" aria-pressed="${value === now}">${text}</button>`;
     const presets = `<div class="smChips" role="group" aria-label="Board">${[["edges", "Best edges"], ["all", "All props"]].map(([k, t]) => chip("preset", k, preset, t)).join("")}${chip("preset", "hot", preset, "Hot streaks")}</div>`;
@@ -1501,6 +1501,87 @@ const SimPage = (() => {
     <p class="smNote"><b>These aren't picks.</b> ${TESTED} Even the likeliest first scorer usually isn't it.</p>`;
   }
 
+  // ---------- the line's day ----------
+  // How one prop's line and chance of the over moved since it opened, in the drop-down of a Board or Openers row. The points come from day/ on
+  // the prices branch: [minutes since `from`, line, chance of the over in percent], each holding until the next. Two nulls mean no line was up.
+  // They are the middle of the books, never one book's line. Nothing is asked for until a row is opened, and nothing shows without points.
+  const dayFiles = new Map();
+  function dayFile(league, espn) {
+    const key = `${league}/${espn}`, had = dayFiles.get(key);
+    if (had && Date.now() - had.at < 3e5) return had;
+    // The last answer stays on screen while a newer one is fetched, so a page that redraws itself doesn't jump.
+    const kept = { at: Date.now(), value: had?.value || null };
+    kept.ready = Promise.resolve(dayLine ? dayLine(league, espn) : null).catch(() => null).then(x => { if (x?.v === 1) kept.value = x; else if (!x) dayFiles.delete(key); });
+    dayFiles.set(key, kept);
+    return kept;
+  }
+  const dayPoints = (file, id, stat) => {
+    const list = id ? file?.players?.[id]?.[stat] : file?.game?.[stat];
+    const good = Number.isFinite(file?.from) && Array.isArray(list) ? list.filter(p => Array.isArray(p) && Number.isFinite(p[0])).map(([t, line, over]) => ({ t: (file.from + t * 60) * 1e3, line: line ?? null, over: over ?? null })) : [];
+    const first = good.findIndex(p => p.line != null || p.over != null);
+    return first < 0 ? [] : good.slice(first);
+  };
+  const dayAt = (points, t) => points.findLast(p => p.t <= t) || points[0];
+  // The model's opener for one prop or game line, and the news it was made again for, from the game's file on the openers branch.
+  const daySaid = (g, id, stat) => ({ line: (id ? g?.props?.find(p => p.player === id && p.stat === stat) : g?.market?.[stat])?.line ?? null,
+    news: (g?.reworked || []).filter(c => !c.undone).flatMap(c => (c.why || []).map(w => ({ t: Date.parse(w.seen || c.at), text: `${w.name} (${w.team}) went from ${w.from} to ${w.to}` }))).filter(n => Number.isFinite(n.t)) });
+  // home: the home team's name, which a spread and a moneyline are about. told: the row already spells the news out.
+  function dayHtml(points, { w, end, stat = "", home = "", model = null, news = [], told = false, over: done = false }) {
+    if (!points.length || w < 120) return "";
+    const from = points[0].t, to = Math.max(end, points.at(-1).t, from + 6e4), last = points.at(-1), lined = points.filter(p => p.line != null).map(p => p.line), pc = points.filter(p => p.over != null).map(p => p.over);
+    const say_ = v => stat === "SPREAD" ? signedLine(v) : String(v), chance = stat === "ML" ? `Chance ${home} wins` : stat === "SPREAD" ? `Chance ${home} covers` : "Chance of the over", title = stat === "SPREAD" ? `${home} spread` : "Line";
+    const left = 6, right = 48, x = t => left + (t - from) / (to - from) * (w - left - right), marks = news.filter(n => n.t >= from && n.t <= to), said = lined.length ? model : null;
+    // A step path that breaks where there was no line.
+    const path = (key, y) => points.map((p, i) => p[key] == null ? "" : `${i && points[i - 1][key] != null ? `V${y(p[key]).toFixed(1)}` : `M${x(p.t).toFixed(1)} ${y(p[key]).toFixed(1)}`}H${x(points[i + 1]?.t ?? to).toFixed(1)}`).join("");
+    const panel = (key, name, top, tall, lo, hi, text, more) => {
+      const y = v => top + 18 + (hi - v) / (hi - lo) * (tall - 18), now = last[key];
+      return `<text class="strong" x="${left}" y="${top + 9}">${esc(name)}</text>${more(y)}<path class="dayLine" d="${path(key, y)}"/>${now == null ? "" : `<circle class="dayEnd" cx="${x(to)}" cy="${y(now).toFixed(1)}" r="4"/><text class="strong" x="${x(to) + 8}" y="${(y(now) + 4).toFixed(1)}">${esc(text(now))}</text>`}`;
+    };
+    const grid = (y, v) => `<line class="grid" x1="${left}" x2="${w - right}" y1="${y(v)}" y2="${y(v)}"/>`;
+    const spans = [];   // top and bottom of each panel under its title, so a news mark never crosses the words
+    let art = "", h = 0;
+    if (lined.length) {
+      const all = said == null ? lined : [...lined, said], pad = Math.max(.5, (Math.max(...all) - Math.min(...all)) * .12);
+      art += panel("line", title, h, 92, Math.min(...all) - pad, Math.max(...all) + pad, say_, y => said == null ? "" : `<line class="ref" x1="${left}" x2="${w - right}" y1="${y(said)}" y2="${y(said)}"/>`); spans.push([h + 20, h + 92]); h += 104;
+    }
+    if (pc.length) {
+      const far = Math.max(6, ...pc.map(v => Math.abs(v - 50))) * 1.1;
+      art += panel("over", chance, h, 62, 50 - far, 50 + far, v => `${v}%`, y => `${grid(y, 50)}${Math.abs((last.over ?? 0) - 50) / far > .55 ? `<text x="${w - right + 8}" y="${y(50) + 4}">50%</text>` : ""}`); spans.push([h + 18, h + 62]); h += 72;
+    }
+    const foot = h; h += 16;
+    const flags = marks.map(n => `${spans.map(([a, b]) => `<line class="dayNews" x1="${x(n.t).toFixed(1)}" x2="${x(n.t).toFixed(1)}" y1="${a}" y2="${b}"/>`).join("")}<path class="dayFlag" d="M${x(n.t).toFixed(1)} 22l-5 -8h10z"/>`).join("");
+    // Bands wide enough for a finger, each reading what stood in its middle, and any news inside it.
+    const n = Math.max(1, Math.floor((w - left - right) / 10)), wide = (w - left - right) / n;
+    const bands = Array.from({ length: n }, (_, i) => { const t = from + (i + .5) / n * (to - from), p = dayAt(points, t), near = marks.filter(m => Math.abs(x(m.t) - x(t)) <= wide), cx = left + (i + .5) * wide;
+      const value = p.line == null && p.over == null ? "No line up" : [p.line == null ? "" : `${stat === "SPREAD" ? `${home} ` : ""}${say_(p.line)}`, p.over == null ? "" : `${p.line == null ? chance : stat === "SPREAD" ? "covers" : "over"} ${p.over}%`].filter(Boolean).join(" · ");
+      return `<g class="hit" data-tip="${esc([value, when(t), ...near.map(m => m.text)].join("|"))}"><rect class="pad" x="${(cx - wide / 2).toFixed(1)}" y="0" width="${wide.toFixed(1)}" height="${foot}"/><line class="cross" x1="${cx.toFixed(1)}" x2="${cx.toFixed(1)}" y1="14" y2="${foot - 6}"/></g>`; }).join("");
+    const key = lined.length ? "line" : "over", show = v => key === "line" ? `${stat === "SPREAD" ? `${home} ` : ""}${say_(v)}` : `${v}%`, a = points[0][key] ?? points.find(p => p[key] != null)[key], b = last[key], moved = new Set(points.map(p => p[key]).filter(v => v != null)).size > 1;
+    const lead = `${b == null ? `Opened ${show(a)}, no line up ${done ? "at the start" : "now"}` : !moved ? `${done ? "Stayed at" : "Still at"} ${show(b)}` : a === b ? `Moved and came back to ${show(b)}` : `${show(a)} → ${show(b)}`}`;
+    const legend = [said == null ? "" : `<span><i class="dayRef"></i>Model's opener ${esc(show(said))}</span>`, marks.length ? `<span><i class="dayTri"></i>News</span>` : ""].filter(Boolean).join("");
+    return `<h3>The line since it opened</h3><p><b>${esc(lead)}</b></p><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(`The middle of the books since ${when(from)}: ${lead}.${pc.length ? ` ${chance} went from ${pc[0]}% to ${pc.at(-1)}%.` : ""}${said == null ? "" : ` The model's opener was ${show(said)}.`}`)}">${art}${flags}<text x="${left}" y="${h - 3}">${esc(when(from))}</text><text x="${w - right}" y="${h - 3}" text-anchor="end">${done ? "Start" : "Now"}</text>${bands}</svg>${legend ? `<p class="smLegend">${legend}</p>` : ""}${told ? "" : marks.map(m => `<p class="smNote"><b>News</b> ${esc(when(m.t))}: ${esc(m.text)}.</p>`).join("")}<p class="smNote">The middle of the books, not any one book's line${pc.length ? ", with the books' margin taken out of the chance" : ""}.</p>`;
+  }
+  const daySlot = (league, espn, game, kickoff, id, stat, home, told) => dayLine && espn ? `<div class="smDay" data-linefor="${esc(JSON.stringify({ league, espn, game, kickoff, id, stat, home, told }))}"></div>` : "";
+  // Fills the slots of the rows that are open. Called after every draw, when an Openers row is opened and when the width changes.
+  function drawDays() {
+    for (const el of root.querySelectorAll("[data-linefor]")) {
+      if (el.closest("details:not([open])")) continue;
+      const q = JSON.parse(el.dataset.linefor), file = dayFile(q.league, q.espn), begun = Date.parse(q.kickoff) <= Date.now();
+      let g = el.said || null;
+      const fill = () => {
+        const w = Math.min(720, el.clientWidth), points = dayPoints(file.value, q.id, q.stat);
+        if (!el.isConnected || !points.length) { el.innerHTML = ""; return; }
+        const { line, news: told } = daySaid(g, q.id, q.stat);
+        el.innerHTML = dayHtml(points, { w, end: begun ? Date.parse(q.kickoff) : Date.now(), stat: q.stat, home: q.home, model: line, news: told, told: q.told, over: begun });
+      };
+      if (file.value) fill();
+      file.ready.then(() => {
+        fill();
+        // Our opener is only worth asking for when there is something to draw it on.
+        if (!g && el.innerHTML) openerFile(q.league, `games/${q.game}.json`).then(x => { if (x) { g = el.said = x; fill(); } }, () => null);
+      });
+    }
+  }
+
   // ---------- openers ----------
   // Our own lines, saved before the books post theirs, next to what each book opened and closed at. The files come from openers/ on their own branch.
   const OP_GAME = { SPREAD: "Spread", TOTAL: "Total", ML: "Moneyline" }, opStat = s => OP_GAME[s] || small(s) || s;
@@ -1567,7 +1648,7 @@ const SimPage = (() => {
     const bet = r.bet ? `<p class="smNote">Tracked bet: ${esc(opSide(r, r.bet[1]))} ${r.stat === "ML" ? "" : esc(opLine(r, r.bet[1], r.bet[2]))} at ${odds(r.bet[3])}, ${esc(bookTitle(r.bet[0]))}.${r.bet[9] == null ? "" : ` Corrected edge ${signedPct(r.bet[9])}, raw ${signedPct(r.bet[7])}.`}</p>` : "";
     const done = r.result == null ? "" : `<p class="smNote">Result: <b>${esc(r.result === "void" ? "didn't play" : r.stat === "SPREAD" || r.stat === "ML" ? r.result === 0 ? "tie" : `${opTeam(g, r.result > 0 ? "over" : "under")} by ${Math.abs(r.result)}` : r.result)}</b></p>`;
     const lead = `<span class="opName"><b>${esc(name)}</b><small class="n">${esc(under)}${r.market ? "" : ` · ${esc(at)}`}${reworkedOf(g, r).length ? " · updated after news" : ""}</small><small class="w">${esc(at)}${reworkedOf(g, r).length ? " · updated after news" : ""}</small><small class="w">${esc(when(g.kickoff))}</small></span><span class="w">${esc(opStat(r.stat))}</span><span class="w">${esc(opSide(r, side))}</span>`;
-    return `<details class="opRow" data-fold="op-${esc(`${g.game}-${r.player || ""}-${r.stat}`)}"><summary>${lead}${cells}${view === "diff" && Math.abs(r.best.diff) >= .2 ? `<span class="opWarn"><i aria-hidden="true">!</i>Very large gap, check the news</span>` : ""}</summary>${table}<p class="smNote">${hasPrices(r) ? "Book prices are what each book offered." : "Book prices here have the book\'s margin taken out, so the real price is a bit worse."} The model's price is its fair price for the same line.</p>${newsNote(r)}${bet}${done}</details>`;
+    return `<details class="opRow" data-fold="op-${esc(`${g.game}-${r.player || ""}-${r.stat}`)}"><summary>${lead}${cells}${view === "diff" && Math.abs(r.best.diff) >= .2 ? `<span class="opWarn"><i aria-hidden="true">!</i>Very large gap, check the news</span>` : ""}</summary>${table}<p class="smNote">${hasPrices(r) ? "Book prices are what each book offered." : "Book prices here have the book\'s margin taken out, so the real price is a bit worse."} The model's price is its fair price for the same line.</p>${daySlot(g.lg || g.league, g.espn, g.game, g.kickoff, r.player || "", r.stat, g.home.abbr, reworkedOf(g, r).length > 0)}${newsNote(r)}${bet}${done}</details>`;
   }
   // Our lines made again because of major news (openers/README.md): the changes that stand, and our first line for this row.
   // Some changes made only props again that no book had yet, and such a row has a time of its own.
@@ -1853,6 +1934,7 @@ const SimPage = (() => {
     const slot = shown && root.querySelector("[data-news]");
     if (slot) news?.(slot, shown);
     if (st.game && st.top === "games" && !st.player) globalThis.jumpBar?.(root);
+    drawDays();
     try { paint(); drawReplay(); } catch (e) { if (!renew?.()) throw e; return; }
     for (const b of root.querySelectorAll(":is(.smChips:not(.smBooks),.smSlots) [aria-pressed=true], .smTabs.main [aria-current=page]")) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 40;
     const bookRow = root.querySelector(".smBooks");
@@ -1923,7 +2005,7 @@ const SimPage = (() => {
   }
   function onInput(e) {
     const t = e.target, d = t.dataset;
-    if ("search" in d) { st.q = t.value; const box = root.querySelector("[data-rows]"); if (box && boardRows) box.innerHTML = boardRows(st.q); }
+    if ("search" in d) { st.q = t.value; const box = root.querySelector("[data-rows]"); if (box && boardRows) { box.innerHTML = boardRows(st.q); drawDays(); } }
     else if ("seek" in d) goTo(+t.value, false);
     else if ("edge" in d) { st.edge = +t.value; root.querySelector("[data-edge-out]").innerHTML = edgeResults(graded, st.edge, st.basis); }
     else if (e.type !== "change") return;
@@ -1951,11 +2033,12 @@ const SimPage = (() => {
   // news(slot, game file) (optional) puts News & Updates on the page of one coming game.
   // firstTd (optional) brings the First TD numbers: find(row of index.json), section(found, game file) and player(found, id).
   // prices(league, espn id) (optional) brings the coming game's price file from oddsdb/publish.py, or null.
+  // day(league, espn id) (optional) brings the file of how that game's lines moved since they opened, or null.
   // hold(league, meta of a game file) (optional) says when that projection is behind the betting line (hold.js), or null.
   // schedule(league) (optional) returns the site's games of a league, and scores(league, games) brings their results up to date.
   function mount(element, options) {
     schedule = options.schedule || (() => []); scores = options.scores || null;
-    root = element; load = options.load; hub = options.hub || null; gameLog = options.log || null; holding = options.hold || null; changed = options.onChange; renew = options.renew || null; firstTd = options.firstTd || null; news = options.news || null; openers = options.openers || null; prices = options.prices || null; root.classList.add("sim");
+    root = element; load = options.load; hub = options.hub || null; gameLog = options.log || null; holding = options.hold || null; changed = options.onChange; renew = options.renew || null; firstTd = options.firstTd || null; news = options.news || null; openers = options.openers || null; dayLine = options.day || null; prices = options.prices || null; root.classList.add("sim");
     let dragged = null;
     const orderAt = e => e.target.closest?.("[data-bkorder]");
     root.addEventListener("dragstart", e => { const x = orderAt(e); if (!x) return; dragged = x.dataset.bkorder; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragged); });
@@ -1971,15 +2054,15 @@ const SimPage = (() => {
     });
     root.addEventListener("click", onClick); root.addEventListener("error", e => { if (e.target.matches?.(".smLogo img")) e.target.remove(); }, true); root.addEventListener("input", onInput); root.addEventListener("change", onInput);
     root.addEventListener("pointermove", onPoint); root.addEventListener("pointerdown", onPoint); root.addEventListener("pointerleave", onPoint);
-    root.addEventListener("toggle", e => { const k = e.target.dataset?.fold; if (k) st.open[e.target.open ? "add" : "delete"](k); }, true);
+    root.addEventListener("toggle", e => { const k = e.target.dataset?.fold; if (k) st.open[e.target.open ? "add" : "delete"](k); if (e.target.open && e.target.querySelector("[data-linefor]")) drawDays(); }, true);
     addEventListener("scroll", () => { const t = document.getElementById("smTip"); if (t) t.hidden = true; }, { passive: true });
-    let wide = 0; resize = new ResizeObserver(() => { if (root.clientWidth && root.clientWidth !== wide) { wide = root.clientWidth; paint(); drawReplay(); } }); resize.observe(root);
+    let wide = 0; resize = new ResizeObserver(() => { if (root.clientWidth && root.clientWidth !== wide) { wide = root.clientWidth; paint(); drawReplay(); drawDays(); } }); resize.observe(root);
     st = { ...fresh(), ...readHash(options.hash) };
     return draw();
   }
   const show = h => { st = { ...st, line: null, slot: null, rv: null, ...readHash(h) }; return draw({ top: true }); };
   const KINDS = { RUN, PASS, SACK, PUNT, FIELD_GOAL, KICKOFF, PENALTY, COMPLETE, INCOMPLETE, INTERCEPTED, FUMBLE_LOST, GOOD, TOUCHDOWN, DEFENSIVE_TOUCHDOWN, THREE, SAFETY };
-  return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopJoin, hoopText, hoopBox, stretches, court, turnover, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, firstCard, edgeResults, tallyBets, current, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
+  return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopJoin, hoopText, hoopBox, stretches, court, turnover, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, dayPoints, daySaid, dayHtml, openerRecord, firstCard, edgeResults, tallyBets, current, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 
@@ -2006,6 +2089,8 @@ const simPrices = (() => {
     return file;
   };
 })();
+// How a game's lines moved since they opened, on the same branch. Asked for when a reader opens a row.
+const simDay = (league, espn) => fetch(`https://raw.githubusercontent.com/supremedean/PBP-data/prices/day/${league}/${espn}.json`, { signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.json() : null).catch(() => null);
 // Whether a game's edges are hidden for now (hold.js).
 const simHold = (league, meta) => GameHold.look(league, meta, { prices: simPrices, games: pfSchedule(league) });
 const simFile = (path, league) => fetch(`data/sim${league === "nba" ? "-nba" : ""}/${path}`, { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status === 404 ? "Nothing has been saved yet." : "Check your connection."); return r.json(); });
@@ -2032,7 +2117,7 @@ function drawSimHost() {
 function openSim(restore = false, hash = "#sim") {
   state.view = "sim";
   if (simRoot.classList.contains("sim")) SimPage.show(hash || "#sim");
-  else SimPage.mount(simRoot, { load: simFile, renew: simRenew, hash: hash || "#sim", onChange: (hash, replace) => { if (replace) replaceAppHistory(); else pushAppHistory(); if (typeof drawShell === "function") drawShell(); }, hub: simHub, log: simLog, schedule: pfSchedule, scores: (league, games) => syncScores(league, games), firstTd: { find: g => firstTdFor(g.espn, g.away.abbr, g.home.abbr), section: firstTdSection, player: firstTdPlayer }, news: simNews, prices: simPrices, openers: simOpeners, hold: simHold });
+  else SimPage.mount(simRoot, { load: simFile, renew: simRenew, hash: hash || "#sim", onChange: (hash, replace) => { if (replace) replaceAppHistory(); else pushAppHistory(); if (typeof drawShell === "function") drawShell(); }, hub: simHub, log: simLog, schedule: pfSchedule, scores: (league, games) => syncScores(league, games), firstTd: { find: g => firstTdFor(g.espn, g.away.abbr, g.home.abbr), section: firstTdSection, player: firstTdPlayer }, news: simNews, prices: simPrices, day: simDay, openers: simOpeners, hold: simHold });
   if (restore) replaceAppHistory(); else pushAppHistory();
   render(); window.scrollTo(0, 0);
 }

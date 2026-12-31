@@ -327,3 +327,8 @@
 .sim .smGridBoard .smAt a{display:inline-block;padding:4px 0;text-decoration:none;color:inherit}.sim .smGridBoard .smAt a:hover span{background:var(--soft)}.sim .smShop strong a{display:inline-block;min-height:32px;line-height:32px;color:var(--accent)}
 /* With every book there are more columns than fit, so the names stay put while the books scroll. */
 .sim .smBar select[data-choose=rv]{min-width:230px}
+/* How a prop's line moved since it opened, in the drop-down of a Board or Openers row. */
+.smDay{margin:14px 0;text-align:left}.smDay:empty{margin:0}.sim .smDay h3{margin:0;font-size:15px}.sim .smDay p{margin:2px 0 8px}.sim .smDay .smLegend{margin:8px 0}.smDay svg{display:block;max-width:100%;touch-action:pan-y}
+.sim svg .dayLine{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.sim svg .dayEnd{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.sim svg .dayNews{stroke:var(--warn-line);stroke-width:1.5}.sim svg .dayFlag{fill:var(--warn-line)}
+.sim .smDay .dayRef{height:0;border-top:2px dashed var(--muted);border-radius:0}.sim .smDay .dayTri{width:10px;height:8px;border-radius:0;background:var(--warn-line);clip-path:polygon(0 0,100% 0,50% 100%)}

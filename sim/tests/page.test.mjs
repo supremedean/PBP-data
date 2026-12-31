@@ -494,3 +494,22 @@ test("openers say whose props are left out because they may rest", () => {
   assert.match(P.openerList([g], "diff", "props", 10, new Set(), now), /No model player props for BUF in the last week/);
   assert.ok(!P.openerList([g], "diff", "game", 10, new Set(), now).includes("No model player props"));
 });
+
+test("the line's day: steps that hold, gaps where no line was up, and the model's opener beside them", () => {
+  const file = { v: 1, from: 1798321745, game: { ML: [[0, null, 60], [30, null, 66]], SPREAD: [[0, -5.5, 50], [10, -6.5, 49]] }, players: { p: { PTS: [[0, null, null], [10, 20.5, 48], [60, 21.5, 51], [70, null, null], [80, 22.5, 50]], REB: [[0, 4.5, 50]], AST: [[0, null, null]] } } };
+  const pts = P.dayPoints(file, "p", "PTS"), end = pts.at(-1).t + 6e5, draw = (p, more) => P.dayHtml(p, { w: 300, end, ...more });
+  assert.deepEqual(pts.map(p => p.line), [20.5, 21.5, null, 22.5]);        // it starts when the prop opened
+  assert.equal(pts[1].t, (1798321745 + 3600) * 1000);
+  const g = { props: [{ player: "p", stat: "PTS", line: 23.5 }], reworked: [{ at: "2026-01-01T00:00:00Z", why: [{ name: "<X>", team: "HOM", from: "active", to: "out", seen: new Date(pts[1].t).toISOString() }] }, { undone: true, why: [{ name: "Gone", seen: new Date(pts[1].t).toISOString() }] }] };
+  const { line, news } = P.daySaid(g, "p", "PTS"), html = draw(pts, { stat: "PTS", model: line, news });
+  assert.match(html, /20\.5 → 22\.5/); assert.match(html, /Model's opener 23\.5/); assert.match(html, /not any one book's line/); assert.match(html, /&lt;X&gt; \(HOM\) went from active to out/); assert.match(html, /No line up/);
+  assert.doesNotMatch(html, /undefined|NaN|null|Gone|<X>/);
+  const path = html.match(/class="dayLine" d="([^"]*)"/)[1];
+  assert.equal(path.match(/M/g).length, 2); assert.doesNotMatch(path, /L/);   // one break, and only level or upright strokes
+  assert.match(draw(P.dayPoints(file, "p", "REB"), { stat: "REB" }), /Still at 4\.5/);
+  assert.match(draw(pts.slice(0, 3), { stat: "PTS" }), /Opened 20\.5, no line up now/);
+  const ml = draw(P.dayPoints(file, "", "ML"), { stat: "ML", home: "HOM" }); assert.match(ml, /Chance HOM wins/); assert.match(ml, /60% → 66%/); assert.doesNotMatch(ml, /undefined|NaN|null/);
+  assert.match(draw(P.dayPoints(file, "", "SPREAD"), { stat: "SPREAD", home: "HOM" }), /HOM −5\.5 → HOM −6\.5/);
+  // A missing file, player or stat, and one with nothing but gaps, draw nothing.
+  for (const p of [P.dayPoints(null, "p", "PTS"), P.dayPoints(file, "q", "PTS"), P.dayPoints(file, "p", "3PM"), P.dayPoints(file, "p", "AST"), P.dayPoints({ v: 1, players: {} }, "p", "PTS")]) assert.equal(draw(p), "");
+});
