@@ -5,7 +5,7 @@ from functools import cache
 import numpy as np
 
 from .engine import MARGINS, PATH, RULES, Noise
-from .replay import LEFT
+from .replay import LEFT, everyone
 
 FORMAT = 1  # goes up when nba-engine.js needs something the older files don't have
 
@@ -35,7 +35,7 @@ def setup(sim, who, curve):
     """The first game of a finished run: its teams after they were aimed at the betting line, the rules and the win chance curve."""
     t = sim.teams
     sides = [{"shot": short(t.shot[0, j]), "turnovers": short(t.turnovers[0, j]), "trips": short(t.trips[0, j]), "threes": short(t.threes[0, j]), "players": []} for j in (0, 1)]
-    for _, j, k, row in who:
+    for _, j, k, row in everyone(sim, who):
         if t.minutes[0, j, k] > 0:
             sides[j]["players"].append({"name": row["name"], "minutes": short(t.minutes[0, j, k]), "spread": short(t.spread[0, j, k]), "starter": short(t.starter[0, j, k]), "play": short(t.play[0, j, k]),
                                         "fit": 1 if t.fit is None else short(t.fit[0, j, k]), "rates": short(t.rates[0, j, k])})
