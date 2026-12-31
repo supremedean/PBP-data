@@ -13,11 +13,14 @@ import numpy as np
 
 PATH = Path(__file__).resolve().parent / "params" / "opener.json"
 STEP, KEEP, START, HOME = .06, .6, 114., 2.  # how far one game moves a rating, what is left of it after a summer, points a game and home court at first
+MADE, FADE = .35, .9995  # how much of a hot or cold night from three is believed, and how slowly the league's share of threes made follows it
 
 
 class Ratings:
-    def __init__(self):
+    """`even`, when there is one, is the same from scores with three point shooting evened out. nba/strength.py's total uses it."""
+    def __init__(self, even=True):
         self.scores, self.allows, self.average, self.home, self.season = defaultdict(float), defaultdict(float), START, HOME, None
+        self.even, self.threes = Ratings(False) if even else None, np.zeros(2)
 
     def expect(self, home, away, neutral):
         edge = 0 if neutral else self.home / 2
@@ -38,6 +41,11 @@ class Ratings:
         self.allows[h] += STEP * y
         self.average += .005 * (x + y)
         self.home += .004 * (x - y)
+
+    def luck(self, team):
+        """What evening out threes does to a team's half of the total: below 0 when the threes have been falling for it and its opponents."""
+        side = lambda r: r.scores[team] + r.allows[team] + r.average
+        return side(self.even) - side(self)
 
 
 def inputs(ratings, sims, rest, neutral, playoffs):
@@ -64,7 +72,12 @@ def points(rows):
 def follow(ratings, game, sides):
     """Adds a finished game given as features.load has it: (team, box score rows) for home, then away."""
     length = max(1, sum(r["minutes"] for r in sides[0][1]) / 240)
-    ratings.add(game | {"neutral": bool(game.get("neutral_site") or game.get("neutral"))}, *(points(rows) / length for _, rows in sides))
+    game = game | {"neutral": bool(game.get("neutral_site") or game.get("neutral"))}
+    scored, threes = [points(rows) for _, rows in sides], np.array([[sum(r[k] for r in rows) for k in ("three_m", "three_a")] for _, rows in sides], float)
+    ratings.add(game, *(x / length for x in scored))
+    ratings.threes = ratings.threes * FADE + threes.sum(0)
+    share = ratings.threes[0] / max(ratings.threes[1], 1)
+    ratings.even.add(game, *((x - 3 * (1 - MADE) * (made - taken * share)) / length for x, (made, taken) in zip(scored, threes)))
 
 
 def past(games, box, extra=()):
@@ -87,7 +100,7 @@ def _score(job):
 
 def replay(first, last, early, sims=300, workers=4, state=None, each=None):
     """What `inputs` gives for each game of the seasons, its result (margin, total) and the game, as known `early` hours before the tip.
-    each(game, sides) is called on the way, when `state` knows just what could be known then."""
+    each(game, sides, ratings) is called on the way, when `state` and the ratings know just what could be known then."""
     import heapq
     from concurrent.futures import ProcessPoolExecutor
     from datetime import timedelta
@@ -108,10 +121,10 @@ def replay(first, last, early, sims=300, workers=4, state=None, each=None):
         if game["season"] >= first:
             for r, (_, _, feats) in zip(rest, x[1]):
                 for f in feats:
-                    f["back_to_back"] = r < 1.6
+                    f |= {"back_to_back": r < 1.6, "favored": 0., "gap": 6.}  # as for a game without a line: walk gives the real one
             games.append(x)
             if each:
-                each(game, x[1])
+                each(game, x[1], ratings)
             table.append((ratings.expect(*teams, game["neutral_site"]), rest, game["neutral_site"], game["season_type"] == features.PLAYOFFS))
         heapq.heappush(queue, (game["tip"] + features.OVER, game["game_id"], game, [(t, box[game["game_id"], t]) for t in teams]))
     p = players.params()

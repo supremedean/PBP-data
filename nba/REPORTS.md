@@ -366,5 +366,18 @@ seasons, never the game's own. Regular season games, everyone's availability kno
 | 2025-26 (fitted on 2023-24 and 2024-25) | 1,225 | 3.62 to 2.62 | 14.22 to 14.05 | 4.27 to 3.52 | 18.87 to 18.67 |
 | 2026-27 so far (fitted on the three before) | 466 | 3.49 to 2.60 | 14.52 to 14.26 | 4.33 to 3.56 | 18.38 to 18.17 |
 
-The weights of single stats aren't meaningful one by one, because they move together. Used by Build a Line only; the openers still use `nba/rating.py`, and moving them over is a change of its own.
+The weights of single stats aren't meaningful one by one, because they move together. Used by Build a Line since 30 December and by the openers since 31 December.
 Refit with `python -m nba.strength` (about three minutes).
+
+**In the openers, with threes evened out (31 December 2026).** A team that has been hot or cold from three pulls our total with it, and the book mostly ignores that. So the ratings are also kept from scores with
+65% of each night's three point luck taken out, and the total moves toward those (about half the difference). The replay now hides the game's own line from the minutes too. Same games as above, before to after:
+
+| Season | Spread, to the close | Spread, to the result | Total, to the close | Total, to the result |
+|---|---|---|---|---|
+| 2025-26 | 3.61 to 2.62 | 14.19 to 14.02 | 4.28 to 3.29 | 18.87 to 18.57 |
+| 2026-27 so far | 3.45 to 2.52 | 14.55 to 14.28 | 4.34 to 3.45 | 18.39 to 18.16 |
+
+- That is with every absence known. With only long absences known the spread is level with the old one against results, so the gain depends on the news we have when the line is made.
+- Player props, replayed on 491 games of 2026-27 and 408 of 2025-26 before threes were added: 0.1% better on points, rebounds and assists (z 1.8 and 1.0), so no proven change.
+- Travel, games in a row, team home courts, altitude, free throw luck and faster ratings were tried and left out: they don't help against results.
+- Playoff games weren't in the fit. Their totals get a step of their own (-9.5 points), taken from past playoffs.

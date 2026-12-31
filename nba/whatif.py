@@ -35,7 +35,7 @@ def model():
          "volume": {k: {"trees": pack(volume[k]), "level": volume["level"][k]} for k in volume["trees"]}, "points": {"trees": pack(points["points"]), "level": points["level"]["points"]},
          "player": {"last": players.LAST, "prior": players.PRIOR, "shots": players.SHOTS, "assisted": players.ASSISTED, "closer": players.CLOSER, "play": p["play"], "spread_at": p["spread_at"], "spread": p["spread"], "pace": p["pace"], "pace_share": p["pace_share"]},
          "form": {"trip": rates.TRIP, "steady": rates.STEADY, "total": rates.TOTAL, "low": rates.LOW, "high": rates.HIGH, "cold": rates.COLD, "hot": rates.HOT, "columns": rates.RATES},
-         "rating": {k: strength.params()[k] for k in ("margin", "total")}}
+         "rating": {k: strength.params()[k] for k in ("margin", "total", "luck")}}
     d["id"] = hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()[:10]
     return d
 
@@ -79,7 +79,7 @@ def build(state, ratings, clubs, at):
     worth = np.array(strength.params()["worth"])
     for club, rows, facts, out in clubs:
         t = club["id"]
-        d["teams"][club["abbr"]] = {"id": str(t), "name": club["name"], "color": club["color"], "scores": short(ratings.scores[t], 6), "allows": short(ratings.allows[t], 6), **team(state, t, rows, facts, out, at, worth)}
+        d["teams"][club["abbr"]] = {"id": str(t), "name": club["name"], "color": club["color"], "scores": short(ratings.scores[t], 6), "allows": short(ratings.allows[t], 6), "luck": short(ratings.luck(t), 6), **team(state, t, rows, facts, out, at, worth)}
     return d
 
 
@@ -111,7 +111,7 @@ def main():
 def save(folder, d, m):
     """The list of teams, one file for each and the model: whatif/index.json, whatif/<team>.json and whatif/model.json."""
     from sim.export.game import write
-    head = ("id", "name", "color", "scores", "allows")
+    head = ("id", "name", "color", "scores", "allows", "luck")
     write(folder / "whatif" / "index.json", {**d, "model": m["id"], "teams": {k: {x: t[x] for x in head} for k, t in d["teams"].items()}})
     for k, t in d["teams"].items():
         write(folder / "whatif" / f"{k}.json", {"schema": 1, "as_of": d["as_of"], **{x: v for x, v in t.items() if x not in head}})
