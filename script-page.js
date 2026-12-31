@@ -182,7 +182,8 @@ const ScriptPage = (() => {
         }
         if (mine !== turn || !live()) return;
         ({ ctx, sample } = kept); ctx.o = o;
-        st.codes = st.codes.filter(c => legOf(c, ctx));
+        // An address typed by hand can hold picks that can't both happen. The later one wins, as when tapping.
+        st.codes = st.codes.filter(c => legOf(c, ctx)).reduce((kept, c) => [...kept.filter(k => !clash(legOf(c, ctx), k)), c], []);
         const note = el.querySelector("[data-gs-run]");
         if (sample.m < FIRST) await Core.run(sample, FIRST, done => { if (live() && mine === turn) note.innerHTML = `<p class="smNote gsBusy" role="status">Playing ${esc(row.away.abbr)} at ${esc(row.home.abbr)} ${count(FIRST)} times: ${count(done)} done…</p><progress max="${FIRST}" value="${done}"></progress>`; return live() && mine === turn; }, o.boxOf);
         if (mine !== turn || !live()) return;
@@ -193,14 +194,14 @@ const ScriptPage = (() => {
         el.querySelector("[data-gs-run]").innerHTML = `<p class="smAlert" role="status">${e.message === "old" ? "This game was simulated before game scripts existed. It opens after its next run." : "This game couldn't be played here. Reload the page and try again."}</p>`;
       }
     }
+    const clash = (leg, c) => { const l = legOf(c, ctx); return !l || leg.group && l.group === leg.group || leg.row?.key && l.row?.key === leg.row.key || leg.plays != null && l.plays === leg.plays; };
     function toggle(code) {
       const at = st.codes.indexOf(code);
       if (at >= 0) st.codes.splice(at, 1);
       else {
         const leg = legOf(code, ctx); if (!leg) return;
         // One pick about the margin, one about the total, one side of a line, and a player either plays or sits.
-        const clash = c => { const l = legOf(c, ctx); return !l || leg.group && l.group === leg.group || leg.row?.key && l.row?.key === leg.row.key || leg.plays != null && l.plays === leg.plays; };
-        st.codes = st.codes.filter(c => !clash(c));
+        st.codes = st.codes.filter(c => !clash(leg, c));
         if (st.codes.length >= LEGS) st.codes.shift();
         st.codes.push(code);
       }

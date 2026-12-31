@@ -164,7 +164,7 @@
       <select id="gameSelect"></select>
       <span id="dstShiftBadge" class="tag hidden"></span>
       <div id="gameKpis">
-        <div><h3>Matchup and final</h3><b id="kpiScore">—</b><small id="kpiVenue">—</small></div>
+        <div><h3 id="kpiScoreLabel">Matchup and score</h3><b id="kpiScore">—</b><small id="kpiVenue">—</small></div>
         <div><h3 id="kpiWindowLabel">Tip-Off → Final</h3><b id="kpiWindow">—</b><small id="kpiDuration">—</small></div>
         <div><h3>Plays shown</h3><b id="kpiPlays">—</b><small id="kpiMissing">—</small></div>
       </div>
@@ -191,7 +191,7 @@
     <section id="boxScoreSection" class="panel">
       <div class="panelHead"><h2>Box score</h2><div id="boxTeamTabs" class="seg"></div></div>
       <div id="boxSplitPills" class="chips"></div>
-      <p class="quiet">Computed from the play-by-play. Tap a name for the player's page, or a stat to filter the plays.</p>
+      <p class="quiet"><span id="boxSource">Computed from the play-by-play.</span> Tap a name for the player's page, or a stat to filter the plays.</p>
       <div id="boxScoreBody"></div>
     </section>
 
@@ -476,6 +476,7 @@ function quarterLabel(q, lg = state.league) {
     if (q === 5) return "SO";
     return `OT${q - 3}`;
   }
+  if (lg === "cbb") return q <= 2 ? `${q}H` : q === 3 ? "OT" : `OT${q - 2}`;
   if (q <= 4) return `Q${q}`;
   return q === 5 ? "OT" : `OT${q - 4}`;
 }
@@ -529,6 +530,12 @@ function extractNbaPlayers(tx, roster) {
     const p2 = matchCanonical(m[2], roster) || m[2].trim();
     return { player: p1, secondary: p2, secRole: "OUT" };
   }
+
+  // College plays name one player each: "A Steal.", "A Block.", "Foul on A."
+  m = clean.match(/^(.+?)\s+(Steal|Block)\.$/);
+  if (m) return { player: matchCanonical(m[1], roster) || m[1].trim(), secondary: "", secRole: "", own: m[2] === "Steal" ? "STL" : "BLK" };
+  m = clean.match(/^Foul on (.+?)\.$/);
+  if (m) return { player: matchCanonical(m[1], roster) || m[1].trim(), secondary: "", secRole: "" };
 
   // Blocks: "A blocks B 's ..."
   m = clean.match(/^(.+?)\s+blocks\s+(.+?)\s*'s\b/);
@@ -966,7 +973,10 @@ function computeEnrichedPlays(game) {
     let sStatTotal = null,thirdTotal=null;
 
     if (isBasketball()) {
-      if (p.sc && scoreDelta > 0 && extracted.player) {
+      if (extracted.own && extracted.player) {
+        pStatLabel = extracted.own;
+        pStatTotal = bumpStat(stats, extracted.player, extracted.own, 1);
+      } else if (p.sc && scoreDelta > 0 && extracted.player) {
         playPts = scoreDelta;
         pStatLabel = "PTS";
         pStatDelta = scoreDelta;
@@ -1149,8 +1159,31 @@ let pfActive = null;
 function pfSchedule(lg) {
   return Object.values(EMBEDDED_DATA[pfSports[lg][0]] || {}).flat();
 }
+// College players' schools are a large file that most visits never need, so it is read the first time something asks.
+// Until it arrives the college lists are empty, and whatever is on screen is drawn again when it does. var, as above.
+var schoolsAsked;
+function loadSchools() {
+  if(EMBEDDED_DATA.schoolPlayers)return Promise.resolve();
+  return schoolsAsked??=new Promise(done=>{
+    const s=document.createElement("script");
+    s.src="data/schools.js";
+    s.onload=()=>{EMBEDDED_DATA.schoolPlayers=window.PBP_DATA.find(p=>p.schoolPlayers)?.schoolPlayers||{};schoolsArrived();done();};
+    s.onerror=()=>{s.remove();schoolsAsked=null;if(state.view==="search"&&pfInput.value.trim())pfSuggest();done();};
+    document.head.append(s);
+  });
+}
+function schoolsArrived() {
+  nameIndexes=new WeakMap();
+  const team=pfEl("Team").value;pfOptions();pfEl("Team").value=team;
+  if(state.view==="search"){if(pfInput.value.trim())pfSuggest();}
+  else if(state.view==="player"){
+    if(pfEl("JumpName").value)pfJumpSuggest();
+    if(/^c[fb]b$/.test(pfActive?.query.lg))pfStart(pfActive.query,true);
+  }
+  else if(state.view==="explorer"||state.view==="preview")render();
+}
 function pfDirectory(lg) {
-  if(lg==="cfb"||lg==="cbb")return EMBEDDED_DATA.schoolPlayers?.[lg]||{};
+  if(lg==="cfb"||lg==="cbb"){loadSchools();return EMBEDDED_DATA.schoolPlayers?.[lg]||{};}
   if (lg === "nfl") return EMBEDDED_DATA.playerTeamsNFL || {};
   const names = {};
   if (lg === "nba") for (const [team,roster] of Object.entries(EMBEDDED_DATA.nbaRosters || {}))
@@ -1173,7 +1206,8 @@ function pfOptions(){
   pfRoster=[];
   for(const lg of Object.keys(pfSports)){
     for(const g of pfSchedule(lg))for(const t of [g.home,g.away])pfClubs.set(lg+":"+t.abbr,t);
-    const dir={...pfDirectory(lg)};
+    // The list of everyone to search is made at once, so it takes the college players only if they are already here.
+    const dir={...(lg==="cfb"||lg==="cbb"?EMBEDDED_DATA.schoolPlayers?.[lg]:pfDirectory(lg))};
     for(const game of [...(EMBEDDED_DATA[lg]||[]),...(state.customGames[lg]||[])]){
       for(const [name,abbr] of Object.entries(game.playerTeams||{}))if(!dir[name])dir[name]=[abbr];
     }
@@ -1216,7 +1250,7 @@ for(const [id,dir] of [["previousCards",-1],["nextCards",1]]){
 }
 // Names are scoped to this game. Keep every candidate for an alias so
 // identical initials, suffixes and names across teams never break a tie.
-const nameIndexes=new WeakMap();
+let nameIndexes=new WeakMap();
 const nameToken=/[\p{L}\p{M}\d]+(?:['’\-][\p{L}\p{M}\d]+)*/gu;
 function gameNames(game,lg) {
  if(!game||!pfSports[lg])return null;
@@ -1973,6 +2007,7 @@ async function showClub(lg,team,restore=false){
  const games=[...x.games.values()].filter(g=>g.statusName==="STATUS_FINAL").sort((a,b)=>Date.parse(b.startUtc)-Date.parse(a.startUtc));
  teamRoot.insertAdjacentHTML("beforeend",teamMedia(lg,team,club,games));teamRoot.lastElementChild.dataset.pane="games";setPane(teamRoot,"data-ttab",teamRoot.dataset.tab);
  const basket=lg==="nba"||lg==="cbb", leaders=document.getElementById("clubLeaders"), coverage=document.getElementById("clubCoverage");
+ if(lg==="cfb"||lg==="cbb"){await loadSchools();if(x!==activeTeam)return;}
  const names=new Set(Object.entries(pfDirectory(lg)).filter(([,teams])=>teams.includes(team)).map(([n])=>n));
  const records=[],missing=[];
  const teamId=club.id||(lg==="nfl"?team:null);
@@ -2123,7 +2158,7 @@ function drawMoments(x,hits){
  const shown=found.slice(0,150);
  box.innerHTML=`<div class="mmHead"><h2>${escapeHtml(label)} <small>${found.length}</small></h2><button type="button" data-clear>Clear</button></div>${found.length?"":`<p>${x.remaining||x.busy&&!x.checked?"Looking through game logs…":"No matching plays in the game logs we have."}</p>`}<ol>${shown.map(({g,r},i)=>{
   const ms=Date.parse(r[0]),time=r.timeWindow?r.timeWindow.display+" "+r.timeWindow.tz:Number.isFinite(ms)?fmtAuto.format(new Date(ms)):"Time unavailable";
-  return `<li><button type="button" data-moment="${i}"><b class="mono">${escapeHtml(time)}</b><small>${escapeHtml(pfDate.format(new Date(g.startUtc)))} · ${escapeHtml(g.away.abbr)} @ ${escapeHtml(g.home.abbr)} · ${escapeHtml(x.lg==="cbb"?"H"+r[1]:quarterLabel(r[1]))} ${escapeHtml(r[2]||"")}</small><span>${escapeHtml(r[3])}</span></button></li>`;}).join("")}</ol>${found.length>150?`<p>Showing the latest 150.</p>`:""}`;
+  return `<li><button type="button" data-moment="${i}"><b class="mono">${escapeHtml(time)}</b><small>${escapeHtml(pfDate.format(new Date(g.startUtc)))} · ${escapeHtml(g.away.abbr)} @ ${escapeHtml(g.home.abbr)} · ${escapeHtml(quarterLabel(r[1],x.lg))} ${escapeHtml(r[2]||"")}</small><span>${escapeHtml(r[3])}</span></button></li>`;}).join("")}</ol>${found.length>150?`<p>Showing the latest 150.</p>`:""}`;
  box.onclick=e=>{
   if(e.target.closest("[data-clear]")){delete x.query.moment;pfDraw(x);replaceAppHistory();return;}
   const hit=shown[e.target.closest("[data-moment]")?.dataset.moment];
@@ -2159,7 +2194,7 @@ function pfSuggest(){
   const first=related.filter(t=>t.rank===0);
   const rest=related.filter(t=>t.rank!==0);
   pfChoices=[...first,...pfChoices.filter(p=>p.key===key),...rest,...pfChoices.filter(p=>p.key!==key)];
-  if(!pfChoices.length){empty.textContent="No match. Try a surname, or choose a team.";empty.hidden=false;return;}
+  if(!pfChoices.length){empty.textContent=schoolsAsked&&!EMBEDDED_DATA.schoolPlayers?"Loading college players…":"No match. Try a surname, or choose a team.";empty.hidden=false;return;}
   pfShowChoices();
 }
 function pfShowChoices(){
@@ -2193,10 +2228,10 @@ function drawRecent(){
 function openSearch(restore=false){
   state.view="search";
   if(restore)replaceAppHistory();else{pfInput.value="";pushAppHistory();}
-  render();window.scrollTo(0,0);pfSuggest();drawRecent();
+  render();window.scrollTo(0,0);loadSchools();pfSuggest();drawRecent();
   if(!restore)pfInput.focus({preventScroll:true});
 }
-pfInput.addEventListener("input",pfSuggest);
+pfInput.addEventListener("input",()=>{loadSchools();pfSuggest();});
 pfInput.addEventListener("focus",()=>pfInput.select());
 pfList.addEventListener("mousedown",e=>e.preventDefault());
 pfList.onclick=e=>{const item=e.target.closest("[data-choice]");if(item)pfChoose(Number(item.dataset.choice));};
@@ -2231,7 +2266,7 @@ function pfJumpTo(p){
   setPane(playerRoot,"data-ptab",tab);window.scrollTo(0,0);
   if(tab==="trend"&&pfActive)pfDraw(pfActive);
 }
-pfEl("JumpName").oninput=pfJumpSuggest;
+pfEl("JumpName").oninput=()=>{loadSchools();pfJumpSuggest();};
 pfEl("JumpName").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();pfJumpTo(pfJumps[0]);}else if(e.key==="Escape"){e.target.value="";pfJumpSuggest();}};
 pfEl("JumpList").onclick=e=>pfJumpTo(pfJumps[e.target.closest("[data-jump]")?.dataset.jump]);
 
@@ -2893,25 +2928,31 @@ function computeNbaMinClient(plays, starters, playerTeams, isLive, college=false
     const stintStart = {};
     Object.values(lineup).forEach(set => set.forEach(pl => { stintStart[pl] = qLen; }));
     const qp = plays.filter(p => p.q === q);
+    // College counts a live half only up to its latest play; NBA still counts the whole quarter.
     const endClk = (isLive && q === quarters[quarters.length - 1])
-      ? Math.min(...qp.map(p => clockToSec(p.clk)).filter(x => x < 9999), 0)
+      ? Math.min(...qp.map(p => clockToSec(p.clk)).filter(x => x < 9999), ...(college ? [] : [0]))
       : 0;
     qp.forEach(p => {
       if (p.cat === "sub") {
-        const m = p.tx.trim().match(/^(.+?)\s+enters the game for\s+(.+)$/);
-        if (!m) return;
-        const pIn = m[1].trim(), pOut = m[2].trim();
+        // NBA names both players in one play; college has one play each for going in and coming out.
+        const m = p.tx.trim().match(/^(.+?)\s+enters the game for\s+(.+)$/), c = !m && p.tx.trim().match(/^(.+?)\s+subbing (in|out) for\s/);
+        if (!m && !c) return;
+        const pIn = m ? m[1].trim() : c[2] === "in" ? c[1].trim() : "", pOut = m ? m[2].trim() : c[2] === "out" ? c[1].trim() : "";
         const clk = clockToSec(p.clk);
         const tm = p.tm || playerTeams[pIn] || playerTeams[pOut] || "";
-        if (stintStart[pOut] !== undefined) {
-          add(pOut, q, stintStart[pOut] - clk);
-          delete stintStart[pOut];
-        } else if (tm) {
-          add(pOut, q, qLen - clk);
+        if (pOut) {
+          if (stintStart[pOut] !== undefined) {
+            add(pOut, q, stintStart[pOut] - clk);
+            delete stintStart[pOut];
+          } else if (tm) {
+            add(pOut, q, qLen - clk);
+          }
+          if (tm && lineup[tm]) lineup[tm].delete(pOut);
         }
-        if (tm && lineup[tm]) lineup[tm].delete(pOut);
-        if (tm) { if (!lineup[tm]) lineup[tm] = new Set(); lineup[tm].add(pIn); }
-        stintStart[pIn] = clk;
+        if (pIn) {
+          if (tm) { if (!lineup[tm]) lineup[tm] = new Set(); lineup[tm].add(pIn); }
+          stintStart[pIn] = clk;
+        }
       }
     });
     Object.entries(stintStart).forEach(([pl, sc]) => add(pl, q, Math.max(0, sc - endClk)));
@@ -2920,6 +2961,19 @@ function computeNbaMinClient(plays, starters, playerTeams, isLive, college=false
     Object.keys(qSecs[pl]).forEach(qk => { qSecs[pl][qk] = Math.round(qSecs[pl][qk]); });
   });
   return qSecs;
+}
+
+function espnBoxLines(data) {
+  const out = {};
+  for (const t of data.boxscore?.players || []) for (const g of t.statistics || []) for (const a of g.athletes || []) {
+    const line = {};
+    for (const [key, label] of Object.entries({ MIN: "MIN", PTS: "PTS", REB: "REB", AST: "AST", STL: "STL", BLK: "BLK", TOV: "TO", PF: "PF" })) {
+      const v = a.stats?.[g.labels?.indexOf(label)];
+      if (/^\d+$/.test(v)) line[key] = Number(v);
+    }
+    if (a.athlete?.displayName && line.MIN !== undefined) out[a.athlete.displayName] = line;
+  }
+  return out;
 }
 
 async function openNbaDayGame(meta, opts = {}) {
@@ -3011,7 +3065,9 @@ async function openNbaDayGame(meta, opts = {}) {
     if (plays.length === 0 && (existing?.plays?.length || !/^(in|post)$/.test(comp.status?.type?.state))) throw new Error("No play-by-play data returned for this game.");
     const isLive = meta.statusName !== "STATUS_FINAL";
     if(_bTargetLeague==="nba")saveLineup(data,meta.id);
-    const minByQ = computeNbaMinClient(plays, starters, playerTeams, isLive);
+    const minByQ = computeNbaMinClient(plays, starters, playerTeams, isLive, _bTargetLeague === "cbb");
+    // College play-by-play can miss a substitution or a credit, so the full game shows ESPN's own box score.
+    const espnBox = _bTargetLeague === "cbb" ? espnBoxLines(data) : null;
     const _safeIsoDate = meta.date || (meta.startUtc ? getEtIsoDate(meta.startUtc) : "") || (opts.league === "cbb" ? state.cbbDate : state.scoreboardDate) || "";
     const sd = formatShortDay(_safeIsoDate);
     const seasonTz = meta.seasonTz || (meta.startUtc && formatWallClock(meta.startUtc, "auto").tz) || "EST";
@@ -3029,7 +3085,7 @@ async function openNbaDayGame(meta, opts = {}) {
       statusName: liveName(comp.status?.type) || meta.statusName || existing?.statusName,
       statusText: comp.status?.type?.shortDetail || meta.statusText || existing?.statusText,
       venue: (data.gameInfo && data.gameInfo.venue && data.gameInfo.venue.fullName) || meta.venue || "",
-      away, home, missingWc, minByQ, playerTeams, plays,gamePeople:peopleFromBox(data),
+      away, home, missingWc, minByQ, espnBox, playerTeams, plays,gamePeople:peopleFromBox(data),
       odds: extractOddsFromEspnSummary(data, meta.odds),
       ...extractInjuriesAndDnps(data),
     };
@@ -3702,7 +3758,7 @@ previewRoot.addEventListener("click",ev=>{
  const x=preview,b=ev.target.closest("button");
  if(!x||!b)return;
  if(b.dataset.gt){
-  if(b.dataset.gt==="sim")openSim(false,"#sim/"+encodeURIComponent(x.sim.meta.game));
+  if(b.dataset.gt==="sim")openSim(true,"#sim/"+encodeURIComponent(x.sim.meta.game));
   else{x.tab=b.dataset.gt;drawPreview();previewRoot.querySelector(`[data-gt="${x.tab}"]`)?.focus({preventScroll:true});}
  }
  else if(b.matches(".pvLive"))teamOpenGame(x.lg,{...x.g,statusName:"STATUS_IN_PROGRESS"});
@@ -3871,6 +3927,14 @@ function renderPeriodMilestones(game, enriched) {
     }
     if (qStarts.has(3)) { const f = qStarts.get(3); cards.push({ label: "3P Start", sub: "3rd Period", time: f.display, tz: f.tz, tone: "slate" }); }
     if (qStarts.has(4)) { const f = qStarts.get(4); cards.push({ label: "OT Start", sub: "Overtime", time: f.display, tz: f.tz, tone: "rose" }); }
+  } else if (state.league === "cbb") {
+    if (qStarts.has(1)) { const f = qStarts.get(1); cards.push({ label: "1H Start", sub: "Tip-off", time: f.display, tz: f.tz, tone: "indigo" }); }
+    if (qEnds.has(1) && qStarts.has(2)) {
+      const a = qEnds.get(1), b = qStarts.get(2), dur = Math.max(0, (b.ms - a.ms) / 1000);
+      cards.push({ label: "Halftime", sub: b.ms < a.ms ? "Wallclock reversed" : `${formatDelta(dur).replace("+", "")} break`, time: `${a.short} → ${b.short}`, tz: a.tz, tone: "amber" });
+    }
+    if (qStarts.has(2)) { const f = qStarts.get(2); cards.push({ label: "2H Start", sub: "2nd Half", time: f.display, tz: f.tz, tone: "slate" }); }
+    if (qStarts.has(3)) { const f = qStarts.get(3); cards.push({ label: "OT Start", sub: "Overtime", time: f.display, tz: f.tz, tone: "rose" }); }
   } else {
   if (qStarts.has(1)) {
     const f = qStarts.get(1);
@@ -4176,7 +4240,7 @@ function drawHomeProps(){
 function drawLivePlay(game){
  if(!window.LiveCard)return;
  LiveCard.update(document.getElementById("livePlay"),{game,league:state.league,live:isLiveGame(game),win:gameExtras.get(state.league+game.id)?.win,
-  time:p=>{const t=formatWallClock(p.wc);const part=state.league==="cbb"?p.q<3?p.q+"H":"OT":quarterLabel(p.q);return [part+(p.clk?" "+p.clk:""),p.wc&&t.display+" "+t.tz].filter(Boolean).join(" · ");}});
+  time:p=>{const t=formatWallClock(p.wc);const part=quarterLabel(p.q);return [part+(p.clk?" "+p.clk:""),p.wc&&t.display+" "+t.tz].filter(Boolean).join(" · ");}});
 }
 // The rest of a live NFL game, played by the simulator in this browser. The card lives in live-sim.js.
 function drawLiveSim(game){
@@ -4231,7 +4295,8 @@ function renderGameExtras(game,enriched){
  const starts=[];
  for(const q of points)if(q.p.q&&!starts.some(s=>s.q===q.p.q))starts.push({q:q.p.q,ms:q.ms});
  const away=escapeHtml(game.away.abbr),home=escapeHtml(game.home.abbr);
- const says=q=>{const a=1-q.home-q.tie;return q.home>=a?home+" "+Odds.text(q.home):away+" "+Odds.text(a)};
+ // Past 99% or under 1% a price means nothing, so only the chance is shown, as on the live card.
+ const price=p=>p>.99||p<.01?Odds.pct(p):Odds.text(p),says=q=>{const a=1-q.home-q.tie;return q.home>=a?home+" "+price(q.home):away+" "+price(a)};
  const end=points.at(-1);
  chart.innerHTML=`<div class="wpHead"><h2>Win probability</h2><span>${gameFinished(game)?"ESPN model":"Now "+says(end)+", ESPN model"}</span></div>
  <div class="wpPlot" role="img" aria-label="Win probability over the game. Started ${says(points[0])}, latest ${says(end)}."><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="wpGrid" d="M0 0H100M0 100H100${starts.slice(1).map(s=>"M"+x(s.ms).toFixed(2)+" 0V100").join("")}"/><path class="wpMid" d="M0 50H100"/><path class="wpLine" d="${path}"/></svg>
@@ -4261,10 +4326,13 @@ function renderGameSelector() {
   ).join("");
 }
 
+// The last period of regulation.
+const finalPeriod = () => isHockey() ? 3 : state.league === "cbb" ? 2 : 4;
 function renderQuarterPills(game) {
   const qs = [...new Set(game.plays.map(p => p.q))].filter(x => x > 0).sort((a, b) => a - b);
   const el = document.getElementById("quarterPills");
-  const pills = [{ id: "all", label: isHockey() ? "All periods" : "All quarters" }, ...qs.map(q => ({ id: String(q), label: quarterLabel(q) }))];
+  document.getElementById("btnLast2Min").textContent = "Last 2 min " + quarterLabel(finalPeriod());
+  const pills = [{ id: "all", label: isHockey() ? "All periods" : state.league === "cbb" ? "All halves" : "All quarters" }, ...qs.map(q => ({ id: String(q), label: quarterLabel(q) }))];
   el.innerHTML = pills.map(p => `<button type="button" data-q="${p.id}" class="q-pill" aria-pressed="${String(state.quarter) === p.id}">${p.label}</button>`).join("");
   el.querySelectorAll(".q-pill").forEach(btn => {
     btn.addEventListener("click", () => { state.quarter = btn.dataset.q; render(); });
@@ -4332,8 +4400,13 @@ function playMatchesSplit(q, split) {
   return q === Number(split);
 }
 
+// NaN means the minutes are unknown: the substitutions do not add up to ESPN's total.
 function getSplitMinutesSec(game, playerName, split) {
-  const qd = game.minByQ && game.minByQ[playerName];
+  const qd = game.minByQ && game.minByQ[playerName], espn = game.espnBox?.[playerName]?.MIN;
+  if (espn !== undefined) {
+    if (split === "full") return espn * 60;
+    if (Math.abs(Object.values(qd || {}).reduce((a, b) => a + b, 0) / 60 - espn) > 1) return espn ? NaN : 0;
+  }
   if (!qd) return 0;
   let total = 0;
   for (const [qk, secs] of Object.entries(qd)) {
@@ -4371,6 +4444,9 @@ function renderBoxScore(game, enriched) {
   const splits = isHockey() ? [
     { id: "full", label: "Full Game" },
     ...qs.filter(q=>q<5).map(q => ({ id: String(q), label: quarterLabel(q) })),
+  ] : state.league === "cbb" ? [
+    { id: "full", label: "Full Game" },
+    ...qs.map(q => ({ id: String(q), label: q === 1 ? "1st Half" : q === 2 ? "2nd Half" : quarterLabel(q) })),
   ] : [
     { id: "full", label: "Full Game" },
     ...qs.map(q => ({ id: String(q), label: quarterLabel(q) })),
@@ -4383,6 +4459,7 @@ function renderBoxScore(game, enriched) {
     btn.addEventListener("click", () => { state.boxSplit = btn.dataset.split; renderBoxScore(game, enriched); });
   });
 
+  document.getElementById("boxSource").textContent = state.boxSplit === "full" && state.league === "cbb" && game.espnBox ? "ESPN's box score." : "Computed from the play-by-play.";
   const splitPlays = enriched.filter(p => playMatchesSplit(p.q, state.boxSplit));
   const teamInfer = new Map();
   if (game.playerTeams) Object.entries(game.playerTeams).forEach(([name, tm]) => teamInfer.set(name, tm));
@@ -4504,6 +4581,8 @@ function renderBoxScore(game, enriched) {
   }
 
   const playerMap = new Map();
+  // ESPN gives college minutes in whole minutes; a half is timed from the substitutions.
+  const minText = sec => Number.isNaN(sec) ? "—" : state.league === "cbb" && state.boxSplit === "full" ? String(sec / 60) : formatMMSS(sec);
 
   const getRow = (name, tmGuess) => {
     if (!name) return null;
@@ -4523,7 +4602,7 @@ function renderBoxScore(game, enriched) {
 
   // Seed NBA players who logged minutes in this split even if 0 counting stats
   if (isBasketball() && game.minByQ) {
-    Object.keys(game.minByQ).forEach(name => {
+    Object.keys({ ...game.minByQ, ...game.espnBox }).forEach(name => {
       if (getSplitMinutesSec(game, name, state.boxSplit) > 0) getRow(name, teamInfer.get(name));
     });
   }
@@ -4563,6 +4642,11 @@ function renderBoxScore(game, enriched) {
     }
   });
 
+  if (isBasketball() && state.boxSplit === "full")
+    for (const [name, line] of Object.entries(game.espnBox || {})) {
+      const r = playerMap.get(name);
+      if (r) Object.assign(r, line, { MIN: line.MIN * 60 });
+    }
   const allRows = [...playerMap.values()];
   const teamsToShow = state.boxTeam === "both" ? [game.away, game.home] : [state.boxTeam === "away" ? game.away : game.home];
   const bodyEl = document.getElementById("boxScoreBody");
@@ -4586,7 +4670,7 @@ function renderBoxScore(game, enriched) {
             <td>
               <i class="dot" style="background:${team.color || "#334155"}"></i><button type="button" class="pf-profile" data-club="${escapeHtml(team.abbr)}" title="Open latest player game">${escapeHtml(r.name)}</button>
             </td>
-            <td>${formatMMSS(r.MIN)}</td>
+            <td>${minText(r.MIN)}</td>
             <td>${r.PTS}</td>
             <td>${r.REB}</td>
             <td>${r.AST}</td>
@@ -4618,7 +4702,7 @@ function renderBoxScore(game, enriched) {
             ${rowsHtml || `<tr><td colspan="10">No player stats in this period split.</td></tr>`}
             <tr class="total">
               <td>Team totals</td>
-              <td>${formatMMSS(tot.MIN)}</td>
+              <td>${minText(tot.MIN)}</td>
               <td>${tot.PTS}</td>
               <td>${tot.REB}</td>
               <td>${tot.AST}</td>
@@ -4858,7 +4942,7 @@ function latestDrive(game){return Math.max(0,...game.plays.map(p=>p.dr||0));}
 function driveOpen(game,n){return (isLiveGame(game)?n===latestDrive(game):n<=2)!==state.expandedDrives.has(n);}
 function renderTable(game, filtered) {
   const tbody = document.getElementById("tableBody"), plays = computeEnrichedPlays(game);
-  document.getElementById("tableHead").innerHTML = `<span>Eastern wall clock</span><span>Play</span>${WORK?`<span class="workCol">Player, this game</span><span class="workCol">${isHockey()?"Assist or other player":"Second player, this game"}</span>`:""}<span>Score</span><span>${isHockey() ? "Per" : "Qtr"} / clock</span>`;
+  document.getElementById("tableHead").innerHTML = `<span>Eastern wall clock</span><span>Play</span>${WORK?`<span class="workCol">Player, this game</span><span class="workCol">${isHockey()?"Assist or other player":"Second player, this game"}</span>`:""}<span>Score</span><span>${isHockey() ? "Per" : state.league === "cbb" ? "Half" : "Qtr"} / clock</span>`;
   document.getElementById("tableStatus").textContent = `Showing ${filtered.length.toLocaleString()} of ${game.plays.length.toLocaleString()} plays`;
   document.getElementById("logLatest").hidden = !isLiveGame(game) || !filtered.length;
   const activeFilters = [];
@@ -5114,7 +5198,10 @@ function render() {
 
   document.getElementById("kpiScore").textContent = `${game.away.abbr} ${game.away.score}  @  ${game.home.abbr} ${game.home.score}`;
   document.getElementById("kpiVenue").textContent = `${game.venue || "Verified venue"} · ${enriched[0]?.fc.dateStr || ""}`;
-  document.getElementById("kpiWindowLabel").textContent = isBasketball() ? "Tip-Off → Final Buzzer" : isHockey() ? "Puck Drop → Final Horn" : "Kickoff → Final Whistle";
+  // Only a finished game has a final, so until then the labels stop at the latest play.
+  const over = gameFinished(game);
+  document.getElementById("kpiScoreLabel").textContent = over ? "Matchup and final" : "Matchup and score";
+  document.getElementById("kpiWindowLabel").textContent = `${isBasketball() ? "Tip-Off" : isHockey() ? "Puck Drop" : "Kickoff"} → ${!over ? "Latest Play" : isBasketball() ? "Final Buzzer" : isHockey() ? "Final Horn" : "Final Whistle"}`;
   const first = enriched.find(p=>!p.reversedClock);
   const last = enriched.findLast(p=>!p.reversedClock);
   document.getElementById("kpiWindow").textContent = first && last
@@ -5432,7 +5519,7 @@ document.getElementById("btnToggleBox").addEventListener("click", e => {
   render();
 });
 document.getElementById("btnLast2Min").addEventListener("click", () => {
-  const finalReg = isHockey() ? 3 : 4;
+  const finalReg = finalPeriod();
   state.quarter = String(finalReg);
   const game = getCurrentGame();
   const q4End = game.plays.filter(p => p.q === finalReg && clockToSec(p.clk) <= 120);
@@ -5443,7 +5530,7 @@ document.getElementById("btnLast2Min").addEventListener("click", () => {
     state.timeTo = endFc.hhmm;
     document.getElementById("timeFrom").value = state.timeFrom;
     document.getElementById("timeTo").value = state.timeTo;
-    showToast(`Filtered to final 2 min of Q4 (${startFc.hhmm}–${endFc.hhmm})`);
+    showToast(`Filtered to final 2 min of ${quarterLabel(finalReg)} (${startFc.hhmm}–${endFc.hhmm})`);
   }
   render();
 });
@@ -5857,16 +5944,23 @@ function dayStatus(g){
  if(/IN_PROGRESS|HALFTIME|HALF_TIME|OVERTIME|END_PERIOD|FIRST_HALF|SECOND_HALF|BREAK|INTERMISSION/.test(g.statusName))return "Live"+(g.statusText&&g.statusText!=="Live"?" · "+g.statusText:"");
  return g.statusText||"Status unavailable";
 }
+// Asked thousands of times while a page draws, mostly about the same game times. A new Intl formatter each time was most of
+// that cost, so each zone keeps one and each answer is kept. var, because this is called before the script reaches these lines.
+var etFormats, etDates;
 function getEtIsoDate(utcStr) {
   if (!utcStr) return "";
   try {
+    const tz = state.tzMode === "fixed" ? "Etc/GMT+5" : "America/New_York", key = tz + utcStr, known = (etDates ||= new Map()).get(key);
+    if (known !== undefined) return known;
     const dt = new Date(utcStr);
     if (isNaN(dt.getTime())) return "";
-    const tz = state.tzMode === "fixed" ? "Etc/GMT+5" : "America/New_York";
-    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(dt);
+    const format = (etFormats ||= {})[tz] ||= new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" });
+    const parts = format.formatToParts(dt);
     const y = parts.find(p => p.type === "year").value;
     const m = parts.find(p => p.type === "month").value;
     const d = parts.find(p => p.type === "day").value;
+    if (etDates.size > 20000) etDates.clear();
+    etDates.set(key, `${y}-${m}-${d}`);
     return `${y}-${m}-${d}`;
   } catch (e) { return ""; }
 }
@@ -6035,7 +6129,11 @@ function fmtSpreadPair(g) {
   if (absSp !== null && absSp > 0) {
     const det = String(o.details || "").trim();
     const m = det.match(/^([A-Z0-9&]+)\s+([-+]?\d+(?:\.\d+)?)/i);
-    if (m) {
+    // NHL details name the moneyline ("SEA -118"), so the puck line comes from the spread, which is the home side's.
+    if ((m && Math.abs(Number(m[2])) >= 100) || !det || det === "EVEN") {
+      const home = Number(o.spread);
+      homeSp = home > 0 ? `+${home}` : `${home}`; awaySp = home > 0 ? `${-home}` : `+${-home}`;
+    } else if (m) {
       const favAbbr = m[1].toUpperCase();
       const val = Math.abs(parseFloat(m[2]));
       const valStr = Number.isInteger(val) ? `${val}` : val.toFixed(1);

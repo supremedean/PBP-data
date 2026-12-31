@@ -245,6 +245,8 @@ ${shown.length ? `<h3>Latest</h3><div class="alList">${shown.map((p, i) => `<but
   panel.onclick = e => { const b = e.target.closest("[data-al]"); if (b) press(b.dataset.al); };
   document.addEventListener("click", e => { if (!panel.hidden && !e.composedPath().some(n => n === panel || n === bell || n === stack)) showPanel(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") showPanel(false); });
+  // Browser Back changes the page under the panel, so the panel closes with it.
+  window.addEventListener("popstate", () => showPanel(false));
   document.addEventListener("pointerup", ready);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { boards.forEach(b => { b.next = 0; }); check(); } });
   drawBell(); check();
