@@ -5,7 +5,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from sim.ingest.build import club_reports
+from sim.ingest.build import club_reports, without_repeats
 from sim.ingest.ids import IdMap
 from sim.ingest.store import AS_OF, Store
 from sim.models import midweek as mw
@@ -105,5 +105,22 @@ def test_club_reports_from_the_news_job(tmp_path):
     d = club_reports(kicks, ids, file)
     # Two players of that name: neither is guessed.
     assert d.select("game_id", "gsis_id", "practice_status", "report_primary_injury", "as_of").rows() == [("g", "00-1", DNP, None, WED), ("g", "00-1", LP, None, THU)]
+    # A version that only fills in the injury is not another practice.
+    page = json.loads(file.read_text())
+    page["teams"]["WSH"].append({"at": "2026-11-06T21:00:00.000Z", "rows": [{**row("Sam Smith Jr.", LP), "injury": "Knee"}]})
+    file.write_text(json.dumps(page))
+    assert club_reports(kicks, ids, file).select("report_primary_injury", "as_of_estimated").rows() == [(None, False), (None, False), ("Knee", True)]
     file.write_text(json.dumps({"schema": 1, "season": 2026, "week": 10, "teams": {}}))
     assert len(club_reports(kicks, ids, file)) == 0
+
+
+def test_a_newer_report_wins_over_the_file_without_times():
+    now, evening = THU + timedelta(hours=1), THU
+    schema = {"game_id": pl.String, "gsis_id": pl.String, "report_status": pl.String, "practice_status": pl.String, "as_of_estimated": pl.Boolean, "as_of": AS_OF}
+    row = lambda p, practice, sure, at: {"game_id": "g", "gsis_id": p, "report_status": None, "practice_status": practice, "as_of_estimated": not sure, "as_of": at}
+    file = pl.DataFrame([row("a", DNP, False, now), row("b", FP, False, now)], schema=schema)          # as new as can be, for want of a time
+    saved_ = pl.DataFrame([row("a", LP, True, WED - timedelta(days=1)), row("a", DNP, True, WED), row("b", LP, True, WED)], schema=schema)
+    page = pl.DataFrame([row("a", FP, True, evening), row("b", LP, True, evening)], schema=schema)
+    d = pl.concat([without_repeats(file, saved_), saved_, page])
+    said = dict(Store({"injuries": d}).view(now).latest("injuries", ["game_id", "gsis_id"]).select("gsis_id", "practice_status").iter_rows())
+    assert said == {"a": FP, "b": FP}                                 # b's row in the file is news to us, so it is newer than the page

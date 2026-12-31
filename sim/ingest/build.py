@@ -90,16 +90,27 @@ def saved_injuries(kicks, folder=SAVED / "injuries"):
 
 def club_reports(kicks, ids, path=SAVED.parent / "news" / "nfl-report.json"):
     """The clubs' reports of this week from NFL.com, saved by the news job (news/CONTRACT.md) the evening they come out. nflverse's file
-    has them the next morning, with the injury, which this page often leaves empty at first."""
+    has them the next morning, with the injury, which this page often leaves empty at first. A version that only fills in injuries is not
+    a new day's practice, so its time counts as estimated."""
     page = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     if page.get("schema") != 1:
         return None
+    said = lambda v: v and sorted((r["name"], r["practice"] or "", r["status"] or "") for r in v["rows"])
     rows = [{"season": page["season"], "week": page["week"], "team": team(club), "gsis_id": ids.by_name(r["name"], club), "position": r["pos"], "full_name": r["name"], "report_status": r["status"],
-             "report_primary_injury": r["injury"] or None, "practice_status": r["practice"], "as_of_estimated": False, "as_of": utc(v["at"])}
-            for club, versions in page["teams"].items() for v in versions for r in v["rows"]]
+             "report_primary_injury": r["injury"] or None, "practice_status": r["practice"], "as_of_estimated": said(v) == said(before), "as_of": utc(v["at"])}
+            for club, versions in page["teams"].items() for before, v in zip([None, *versions], versions) for r in v["rows"]]
     texts = ("team", "gsis_id", "position", "full_name", "report_status", "report_primary_injury", "practice_status")
     d = pl.DataFrame(rows, schema={"season": pl.Int32, "week": pl.Int32, **{k: pl.String for k in texts}, "as_of_estimated": pl.Boolean, "as_of": AS_OF})
     return d.drop_nulls("gsis_id").join(kicks.select("season", "week", "team", "game_id"), on=["season", "week", "team"], how="inner")
+
+
+def without_repeats(injuries, seen):
+    """nflverse's file has no times, so each row counts as new now. One that we saved before with the same words is as old as that copy, and a
+    newer report from elsewhere must win over it."""
+    words = ["game_id", "gsis_id", "report_status", "practice_status"]
+    newest = seen.sort("as_of", maintain_order=True).unique(["game_id", "gsis_id"], keep="last").select(words)
+    known = injuries.with_row_index("row").filter("as_of_estimated").join(newest, on=words, how="semi", nulls_equal=True)["row"]
+    return injuries.with_row_index("row").filter(~pl.col("row").is_in(known.implode())).drop("row")
 
 
 def prop_lines_table(ids, folder=SAVED / "lines"):
@@ -166,7 +177,7 @@ def build(seasons, now, with_weather=True, weather_from=2022):
     if len(seen):
         who = injuries.select("game_id", "season", "week", "team", "gsis_id", "position", "full_name").unique(["game_id", "gsis_id"])
         seen = seen.join(who, on=["season", "week", "gsis_id"], how="inner").with_columns(pl.lit(False).alias("as_of_estimated"))
-        store.put("injuries", pl.concat([injuries, seen.select(injuries.columns)]))
+        store.put("injuries", pl.concat([without_repeats(injuries, seen), seen.select(injuries.columns)]))
     page = club_reports(kicks, ids)
     if page is not None:
         both = pl.concat([store.table("injuries"), page.select(injuries.columns)]).sort("as_of", maintain_order=True)
