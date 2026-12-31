@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910229","kickoff":"2026-12-31T20:00:00Z","as_of":"2026-12-31T19:10:51Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910229","kickoff":"2026-12-31T20:00:00Z","as_of":"2026-12-31T19:20:56Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4017837","Ivica Zubac","home","C","REB",20,-0.033,10.51,10.16,"High",1],
 ["4398207","Jalen Slawson","home","F","REB",21,-0.0308,3.01,2.92,"High",0.883],
 ["4017837","Ivica Zubac","home","C","PRA",24,-0.0314,25.14,24.35,"High",1],
