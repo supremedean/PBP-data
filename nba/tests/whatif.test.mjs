@@ -38,3 +38,10 @@ test("a team without enough players says so", async () => {
   const match = await W.load(get, "AAA", "BBB", { neutral: true }), out = Object.fromEntries(match.teams[0].players.slice(0, 5).map(p => [p.id, { play: "out" }]));
   await assert.rejects(W.play(match, { players: out }), /need at least eight players/);
 });
+
+test("a player set to Out has no line of his own", async () => {
+  const { createRequire } = await import("node:module"), Page = createRequire(import.meta.url)("../../whatif-page.js");
+  const run = v => ({ players: [{ id: "1", name: "A", side: 0, plays: 1, stats: { PTS: v } }, { id: "2", name: "B", side: 0, plays: 1, stats: { PTS: [10, 12] } }] });
+  const [a, b] = Page.rows(run([20, 22]), run([28, 30]), "PTS", new Set(["1"]));
+  assert.deepEqual([a.id, a.after, a.swap, a.before.n], ["1", null, true, 2]); assert.equal(b.after.n, 2);
+});

@@ -12,7 +12,7 @@ const WhatifNfl = (() => {
   // Shares of the throws and runs are of the team's, in games he plays.
   const DIALS = [{ key: "snaps", label: "Snaps", unit: "%", min: 0, max: 100, pos: ["RB", "WR", "TE"] }, { key: "targets", label: "Share of throws", unit: "%", min: 0, max: 60, pos: ["RB", "WR", "TE"] }, { key: "carries", label: "Share of called runs", unit: "%", min: 0, max: 95, pos: ["RB", "WR", "QB"] }];
   const [RUN, PASS, , SCRAMBLE, KNEEL, SPIKE, , FIELD_GOAL] = Array(8).keys(), COMPLETE = 1, INTERCEPTED = 4, GOOD = 6, TOUCHDOWN = 1, DEFENSIVE_TOUCHDOWN = 2;
-  const NOTE = "Players and team strength are as of today. There is no weather in it, and no betting line unless you type one. When a good team loses its usual quarterback, sportsbooks move the spread about twice as far as the model does, so consider typing your own.";
+  const NOTE = "Players and team strength are as of today. There is no weather in it, and no betting line unless you type one.";
   const clamp = (v, a, b) => Math.min(Math.max(v, a), b), sum = v => v.reduce((a, b) => a + b, 0), logit = p => { p = clamp(p, .005, .995); return Math.log(p / (1 - p)); }, back = x => 1 / (1 + Math.exp(-x));
   const given = v => v !== null && v !== undefined && v !== "" && Number.isFinite(+v);
 
@@ -49,6 +49,8 @@ const WhatifNfl = (() => {
     // Nobody left at quarterback: the last one listed plays.
     const passers = players.filter(p => p.group === "QB");
     if (passers.length && passers.every(p => p.active === 0)) passers.at(-1).active = 1;
+    // The simulator puts the first one listed in when nobody is healthy, so when he was ruled out someone else must always be ready.
+    else if (passers.length && of(passers[0]).play === "out") passers.findLast(p => p.active > 0).active = 1;
     const lead = passers.find(p => p.active > 0);
     if (lead) lead.lead = true;
     // Snaps typed in for one player come from, or go to, the others at his position.
@@ -117,7 +119,8 @@ const WhatifNfl = (() => {
   async function play(match, { players = {}, lines = {} } = {}, tell = () => {}, n = GAMES) {
     const { file, engine, home, away, neutral } = match, squads = [home, away].map(t => squad(file.teams[t], players));
     const base = { playoff: false, pull: file.pull, weather: null, win: engine.edges.map(() => null).concat(null), sides: squads }, ready = q => SimEngine.prepare(engine, { ...base, shifts: shifts(file, home, away, neutral, q) });
-    let quality = need(file, home, away, neutral), part = 0;
+    // A backup who starts costs his team more than his own numbers say.
+    let quality = need(file, home, away, neutral).map((q, i) => q + (file.teams[[home, away][i]].backups?.[squads[i].players.find(p => p.lead)?.id] || 0)), part = 0;
     const aimed = given(lines.spread) || given(lines.total), work = n + (aimed ? AIM * ROUNDS : 0), say = m => f => { tell((part + f * m) / work); if (f === 1) part += m; };
     // A game line typed in: both offenses are moved, with these players on the field, until the simulated score fits it. A half left empty stays ours.
     if (aimed) {

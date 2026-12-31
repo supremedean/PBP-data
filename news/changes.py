@@ -5,6 +5,7 @@ stays in each simulator's own model. Standard library only, because planning run
 """
 import json
 import re
+import subprocess
 import unicodedata
 from datetime import timedelta
 from pathlib import Path
@@ -19,7 +20,9 @@ EASTERN = ZoneInfo("America/New_York")
 LIVE = True                     # False stops news from starting simulations. Planned runs go on as before
 RANK = {"active": 0, "questionable": 1, "doubtful": 2, "out": 3, "reserve": 3}
 SPACING = timedelta(minutes=10)  # least time between two runs of one game for news, so that a burst of reports makes one run
-LOOK = timedelta(minutes=10)     # how often a waiting run reads the news again
+LOOK = timedelta(minutes=10)     # how often a waiting run reads the news again when nobody told it of any
+POLL = timedelta(seconds=10)     # how often it asks git whether the collector has pushed some
+EARLY = timedelta(minutes=5)     # a projection made this soon after the news may still have the books' lines from before it
 MINUTES, SHARE = 12, .25         # a player listed as out matters when he usually plays this much
 CATCHERS = ("QB", "RB", "FB", "WR", "TE", "HB")
 
@@ -136,13 +139,70 @@ def pending(league, rows, folder, at, home=HOME):
     return out
 
 
+def settling(league, rows, folder, at, home=HOME):
+    """{ESPN game id: changes} for coming games last simulated within minutes of a regular going out or coming back. The books can need longer
+    than that to move, and both simulators lean on their lines. So SPACING later such a game runs once more: by then its run is no longer EARLY."""
+    out = {}
+    for r in rows if LIVE else ():
+        made = utc(r["as_of"])
+        if not made + SPACING <= at < utc(r["kickoff"]) or not (folder / r["file"]).exists():
+            continue
+        teams = {r["home"]["abbr"], r["away"]["abbr"]}
+        mine = [c for c in read(league, made - EARLY, made, home) + noted(league, r["kickoff"], made - EARLY, made, home) if c["team"] in teams and max(RANK[c["from"]], RANK[c["to"]]) >= 2]
+        main = json.loads((folder / r["file"]).read_text(encoding="utf-8")) if mine else None
+        if found := [c for c in net(mine) if matters(league, main, c)]:
+            out[str(r["espn"])] = found
+    return out
+
+
 def safe(league, rows, folder, at, home=HOME):
-    """`pending`, but a fault here only means no extra runs."""
+    """`pending`, but a fault here only means no extra runs. NFL games get no second run: each one buys player prices."""
     try:
-        return pending(league, rows, folder, at, home)
+        found = pending(league, rows, folder, at, home)
+        return {**settling(league, rows, folder, at, home), **found} if league == "nba" else found
     except Exception as err:
         print(f"::warning::news not read for {league}: {type(err).__name__}: {err}", flush=True)
         return {}
+
+
+class Arrivals:
+    """Tells a waiting run within seconds that the collector pushed news for its league. `mark` notes what the run has read. Calling it asks git
+    whether main has something else. A fault says no, and the run reads the news at its next LOOK as before."""
+
+    def __init__(self, league, root=ROOT):
+        self.league, self.root, self.known = league, root, None
+
+    def git(self, *command):
+        return subprocess.run(["git", *command], cwd=self.root, capture_output=True, text=True, timeout=30, check=True).stdout
+
+    def said(self, commit):
+        """The league's log and, for the NBA, the notes about one game, which are not in the log."""
+        logs = [row for row in self.git("ls-tree", commit, "data/news/log/").splitlines() if f"/{self.league}-" in row]
+        if self.league != "nba":
+            return logs
+        players = json.loads(self.git("show", f"{commit}:data/news/nba.json"))["players"]
+        return logs, sorted((i, n["day"], n["to"], n["seen"]) for i, p in players.items() if (n := p.get("note")))
+
+    def mark(self):
+        try:
+            self.known = self.said("HEAD")
+        except Exception as err:
+            self.known = None
+            print(f"new {self.league} news is only looked for every {LOOK.seconds // 60} minutes: {type(err).__name__}", flush=True)
+
+    def __call__(self):
+        try:
+            if self.known is None:
+                return False
+            self.git("fetch", "-q", "origin", "main")
+            return self.said("origin/main") != self.known
+        except Exception:
+            return False
+
+
+def settled(times, at):
+    """When games made just now may run again: SPACING after each of the times that is still to come."""
+    return [t + SPACING for t in times if t and t + SPACING > at]
 
 
 def read_time(espn, path=ROOT / "data" / "props.json"):

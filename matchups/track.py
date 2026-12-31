@@ -15,6 +15,15 @@ How it is judged was fixed on 2026-12-27, before any result was looked at:
   - "top" has each player's strongest market once. "all" has every market. (Since later that day the page puts teammates with the same
     market on one row. The groups here stay as they were fixed.)
   - Players in one game rise and fall together, so a game is one piece of evidence in every range.
+
+NBA scores changed on 2026-12-31: a league-wide drop in scoring had pushed most points scores toward Trap (matchups/REPORTS.md). `since` holds
+the same totals for games from then on, so the two kinds of score are not mixed.
+
+"trap_unders" is a test on NFL games not yet played when it was written, on 2026-12-31. The idea was found on weeks 1 to 16 of 2026 after looking,
+so none of those games count. Don't change it; another cutoff is a new group.
+  - The bet: the under, at the last line saved before the game, on a score of 25 or less for a back's rushing yards or carries or a quarterback's
+    attempts or completions. One per player and game: his lowest score, ties in that order of markets. Pushes don't count.
+  - It passes if at least 174 of the first 300 win and betting them returned more than was staked. It stops early if fewer than 80 of the first 150 win.
 """
 import argparse
 import csv
@@ -32,6 +41,9 @@ UP, DOWN, STANDS_OUT, STRONG = 60, 40, .03, 25   # the same limits as in sim-pag
 NO_LINE = ("TGT",)                               # listed on the page only when asked for, because no book has a line
 KEPT = ("id", "name", "team", "pos", "stat", "score", "change", "avg", "vs", "confidence", "p_play")
 FIELDS = ("game", "kickoff", "as_of", *KEPT, "first_line", "line", "over", "under", "book_over", "actual", "result")
+NEW_SCORES = {"nba": "2026-12-31T12:00:00Z"}     # games from here on have the scores of the later method
+TRAP_FROM, TRAP_SCORE, TRAP_MARKETS = "2026-12-31T12:00:00Z", 25, {"RUSHY": "RB", "RUSH": "RB", "ATT": "QB", "CMP": "QB"}
+TRAP_BETS, TRAP_WINS, TRAP_LOOK, TRAP_LEAST = 300, 174, 150, 80
 NUMBERS = ("score", "change", "avg", "vs", "p_play", "first_line", "line", "over", "under", "book_over", "actual")
 
 
@@ -131,8 +143,32 @@ def tally(rows, way):
     return out
 
 
+def trap_unders(rows):
+    """The one fixed test (see the top of this file), on its first 300 bets."""
+    order, best = list(TRAP_MARKETS), {}
+    for r in sorted((r for r in rows if r["kickoff"] >= TRAP_FROM and r["score"] <= TRAP_SCORE and r["pos"] == TRAP_MARKETS.get(r["stat"]) and r["result"] in ("over", "under", "push")), key=lambda r: (r["score"], order.index(r["stat"]))):
+        best.setdefault((r["game"], r["id"]), r)
+    bets = sorted((r for r in best.values() if r["result"] != "push"), key=lambda r: (r["kickoff"], r["game"], r["id"]))[:TRAP_BETS]
+    wins = lambda n: sum(r["result"] == "under" for r in bets[:n])
+    out = {"from": TRAP_FROM, "state": "running", **tally(bets, "under")}
+    if len(bets) >= TRAP_LOOK and wins(TRAP_LOOK) < TRAP_LEAST:
+        out["state"] = "stopped"
+    elif len(bets) == TRAP_BETS:
+        out["state"] = "passed" if wins(TRAP_BETS) >= TRAP_WINS and out.get("money", {}).get("got", 0) > 0 else "failed"
+    return out
+
+
 def record(league, rows, at):
-    out = {"schema": 1, "league": league, "updated": iso(at), "from": min((r["kickoff"] for r in rows), default=None), "to": max((r["kickoff"] for r in rows), default=None), "games": len({r["game"] for r in rows}), "lists": {}}
+    out = {"schema": 1, "league": league, "updated": iso(at), **totals(rows)}
+    if later := [r for r in rows if league in NEW_SCORES and r["kickoff"] >= NEW_SCORES[league]]:
+        out["since"] = totals(later)
+    if league == "nfl":
+        out["trap_unders"] = trap_unders(rows)
+    return out
+
+
+def totals(rows):
+    out = {"from": min((r["kickoff"] for r in rows), default=None), "to": max((r["kickoff"] for r in rows), default=None), "games": len({r["game"] for r in rows}), "lists": {}}
     first = {(r["game"], r["id"], r["stat"]) for r in top([r for r in rows if side(r)])}
     for name, way in (("nightmares", "over"), ("traps", "under")):
         every = [r for r in rows if side(r) == way]

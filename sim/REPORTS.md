@@ -1727,5 +1727,79 @@ Checked against the Python engine on 16 pairs of all 32 teams, 2,500 games each:
 
 Averages are over players with a real role. Misses of about 1 yard are simulation noise. Passing yards come out about 1% lower in the browser.
 
-- **A missing quarterback moves our spread too little.** In 196 first games without the usual one (2021 to 2026) we took off 1.8 points from the team's rating and the closing line 2.7; for the 55 good teams 1.9 and 3.9. The real margin was 1.7 points worse than ours (error 0.9). The page says so. Not fixed.
+- **A missing quarterback moves our spread too little.** In 196 first games without the usual one (2021 to 2026) we took off 1.8 points from the team's rating and the closing line 2.7; for the 55 good teams 1.9 and 3.9. The real margin was 1.7 points worse than ours (error 0.9). Fixed on 31 December 2026, below.
 - There is no weather in it, and no betting line unless one is typed in.
+
+## Our own spread, without a betting line (31 December 2026)
+
+Where a game has no line, the engine was held at team ratings made of points alone. It is now aimed at a spread of our own, `sim/models/handicap.py`: how well a team plays from snap to snap (big plays capped), the quarterback
+rated apart from his team, the last two months, a backup starting, and who is missing on the offensive line, at receiver and on defense. The total stays what the engine gives. This touches our openers, Build a Line and games
+that have no line yet. Games with a line are aimed at the line as before.
+
+What each input is worth was learned from the closing lines of 2021 to 2025 (`python -m sim.backtest.handicap`, to be run again after each season), because a line says what a missing lineman costs with far less noise than a score. No line of the game, or of the season being played, is an input.
+Squared error of the spread against real margins:
+
+| Games | Points ratings with players, as replayed before | New | Closing line |
+|---|---|---|---|
+| 2017 to 2020, weeks 3 to 18 (897) | 179.1 | 172.5 (z -4.0) | 169.8 |
+| 2016, weeks 1 and 2, playoffs to 2020, never looked at before (440) | | 149.2 | 147.0 |
+| 2021 to 2026, each season with sizes from the others (1,406) | 164.3 | 162.3 (z -1.2) | 156.8 |
+
+- The old column used ratings one week older, which is worth about half a point of it.
+- A week ahead, with nobody's absence known, it beats the ratings alone: 180.8 to 177.6 on 2017 to 2020 (z -2.1), 171.6 to 166.6 on 2021 to 2026 (z -3.8).
+- The years 2017 to 2020 had been used once before for an earlier version, so they are not fully unseen.
+- **It is not an edge.** Where it was 3 or more off the closing line our side covered 55.2% of 281 games to 2020 and 51.1% of 305 since. Break-even is 52.4%.
+- The same method for totals failed (190.7 to 194.1), so totals did not change.
+- Week 17 of 2026, whose lines were not used: average distance from the books' spread 2.4 points with the ratings alone, 1.8 now.
+- The table and the replays used sizes learned with 2026 in. Without it, as shipped, the figures are 172.4 (897 games) and 149.4 (440), and 2026 itself, which those sizes never saw, is 146.6 against 141.5 for the line.
+- In Build a Line a backup quarterback who starts now costs what this spread says he does (`backups` in whatif-players.json). All 32 teams at home and away, his team alone changed: the margin falls 2.2 points in the browser, 2.3 asked, typical difference 0.4, largest 1.1. The total falls 1.5.
+
+The full simulator with no line, old aim against new, same seeds, 2024 to 2026 (783 games). The sizes used here were learned with the closing lines of 2021 to 2026, so this checks the rest of the simulator, not the spread itself:
+
+| | Old | New | Closing line |
+|---|---|---|---|
+| Margin, squared error | 159.2 | 154.9 (z -2.5) | 150.7 |
+| Margin, average miss | 9.86 | 9.70 | 9.55 |
+| Average distance from the closing spread | 2.19 | 1.91 | |
+| Total, squared error | 176.4 | 176.5 (z 0.2) | 168.3 |
+
+The margin was better in each season. Player stats (CRPS, lower is better) moved by less than half a percent, and none got worse by more than chance: passing touchdowns -0.39%, passing yards -0.32% (z -2.2), completions -0.19%, carries -0.09%, rushing yards -0.09%, receptions -0.01%, receiving yards +0.04% (z 0.8).
+
+## Practice reports from Wednesday on (31 December 2026)
+
+Until now a limited or missed practice changed nothing before the club gave a game status, and a player who wasn't on a published report counted as healthy whether or not he had played last week. `sim/models/midweek.py` now turns the first and
+second practice report into a chance to play, from the practice pattern, the injury, his last game, his role, his position and a short week. Someone off the report gets the rate of players like him who did or didn't play last week. Game statuses are used as before.
+
+**Who plays.** Fitted on 2020 to 2023, form chosen on 2024, then opened once on 2025 and 2026 to week 16 (458 games). Brier score, present rule with ESPN's midweek "Questionable" against the new one:
+
+| Known | Before | Now |
+|---|---|---|
+| After the first report | .0919 | .0572 |
+| After the second | .0882 | .0511 |
+
+**Player numbers.** Full simulator, no line, as known on Thursday 9 pm Eastern, games of Sunday and Monday, with the 2020 to 2023 numbers. CRPS over all player stats, lower is better:
+
+| Season | Games | Change |
+|---|---|---|
+| 2024 | 228 | -0.78% (z -1.9) |
+| 2025 | 229 | -1.86% (z -4.5) |
+| 2026 to week 16 | 197 | -1.66% (z -3.7) |
+| All | 654 | -1.40% (z -5.8) |
+
+Quarterbacks -2.3%, backs -0.9%, tight ends -0.9%, receivers -0.5%. Passing yards -3.0%, carries -1.6%, receiving yards -0.4%, no stat worse.
+
+- **One of the marks was missed.** On 2025 and 2026 alone the squared error of our no-line spread rose from 156.4 to 158.5 (z 2.1), over the limit set. So 2024 was run as one more check with three marks written first: spread no worse (170.2 to 168.9, passed), distance from the closing
+  spread no worse over all three seasons (7.11 to 6.96, passed), and players better by 2 standard errors on 2024 alone (1.94, just missed). Over the three seasons the spread went from 161.2 to 162.1 (z 1.1) and the total from 173.3 to 174.3 (z 1.1), both within chance.
+- Openers are made on Tuesday, before any report, and most games have a betting line by Wednesday that sets the score, so this mostly moves players.
+- A practice report counts from the moment our own copy of it was saved. nflverse's file is usually read the next morning.
+- `sim/snapshot.py` used to save a status only when it changed, so a player who missed two practices in a row looked as if he had left the report. Now a club's whole report is saved once for each day it reports, changed or not. The replays
+  above had every day's report, so live runs match them only from the first full week after this went in. News from ESPN about one player no longer counts as a new practice report of his club.
+- **After the final reports.** Someone off the report also gets his rate from last week then, until the inactive lists. Checked on 27 weeks of 2024 to 2026 as of Saturday 9 pm Eastern, Sunday games: Brier over all 11,123 players .0747 to .0460,
+  better in each season. Half of them moved by more than 2 points, mostly healthy scratches such as third quarterbacks.
+- **The next quarterback up** is the exception (`Usage.starting`): the passer the books list, or the first on the club's chart who is not ruled out, gets a starter's chance even if he was the third man last week. Without it Jameis Winston, who started
+  for the Giants in week 11 of 2025, stood at 29%. All 81 quarterbacks this moves by more than 2 points in those 27 weeks were active.
+- **Player numbers on Saturday evening**, with the betting line, 296 games: all stats -0.09% (z -0.5), so no proven gain overall. Backs -0.49% (z -3.4), tight ends -0.59% (z -3.4), carries -0.85% (z -4.2). By season +1.39% (z 2.0), -0.53% (z -1.9) and -1.29% (z -3.4).
+  2024 is worse because its charts, from an older weekly source, had the wrong starter in 26 of 198 team games; since 2025 the daily charts had 17 of 394 wrong. Where the right man was first, passing yards got better in all three seasons. Margin and total unchanged.
+- Known limit: when the chart is wrong and the books list no passer yet, we are now surer of the wrong man than before.
+- The numbers that ship were fitted again on 2020 to 2026. The daily reports they come from are public pages of the clubs, collected at github.com/dllaird/NFL-Will-He-Play (no licence given) and github.com/russellkt/practice-report-archive. Only fitted numbers are kept here, no rows.
+- Scripts and pass marks: the project's files, news/early/nfl and nfl-check/midweek.

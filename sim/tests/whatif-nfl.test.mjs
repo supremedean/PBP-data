@@ -70,3 +70,9 @@ test("a backup quarterback who is picked starts", async () => {
   const two = { ...file, engine: "week/engine.json", teams: { ...file.teams, H: t } }, m = await W.load(async p => p === "whatif-players.json" ? two : engine, "H", "A");
   assert.ok(Math.abs(m.teams[0].players[1].chance - .08) < 1e-9);
 });
+
+test("a quarterback who is out never takes the field", () => {
+  const t = file.teams.H, of = c => Object.fromEntries(W.squad(t, c).players.map(p => [p.id, p.active]));
+  assert.deepEqual([of({ q1: { play: "out" } }).q1, of({ q1: { play: "out" } }).q2], [0, 1]);   // the engine falls back on the first one listed
+  assert.equal(of({ q2: { play: "in" } }).q1, 0); assert.equal(of({ q2: { play: "out" } }).q1, .9); assert.equal(of({}).q2, .8);
+});

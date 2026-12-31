@@ -17,6 +17,7 @@ away price, and ML is book, null, home price, away price. A price nobody shows i
 "game": {stat: {book: [first, second]}}}, with links that put that pick on the book's bet slip (FanDuel and DraftKings).
 
 day/<league>/<ESPN id>.json is where the middle of the books stood through the day, with no book named (day.py).
+close/<league>/<ESPN id>.json is where they stood just before the start, kept two months for the bet log (closes.py).
 
 "more", when present, holds the extra books and pick apps in the same rows, apart from the rest; see feeds/CONTRACT.md.
 """
@@ -34,7 +35,7 @@ from statistics import median
 from sim.ingest.ids import normalize
 from sim.timeutil import iso, utc
 
-from . import day, registry
+from . import closes, day, registry
 from .adapters.common import Error
 from .adapters.propline import PropLine
 from .match import ALIASES, NEAR, ROOT, TEAMS, first_last, short
@@ -202,6 +203,16 @@ def _even(price):
     return price - 100 if price > 0 else price + 100
 
 
+def _stale(league, page, path):
+    """The books that haven't moved since the file at `path`. A fault here must never cost the prices themselves."""
+    try:
+        from . import stale                      # needs numpy and scipy, which the prices themselves don't
+        return stale.flags(league, page, json.loads(path.read_text(encoding="utf-8")) if path.exists() else None)
+    except Exception as e:
+        print(f"{league}: no stale flags, {type(e).__name__}: {e}", flush=True)
+        return {}
+
+
 def read(root, out, source, now, asked=None, marks=None):
     """Asks once for each league with a coming game and writes its files. Returns (files written, requests left or None, fault).
 
@@ -235,12 +246,18 @@ def read(root, out, source, now, asked=None, marks=None):
                 continue
             path = Path(out) / league / f"{row['espn']}.json"
             path.parent.mkdir(parents=True, exist_ok=True)
+            if found := _stale(league, page, path):
+                page["stale"] = found
             path.write_text(json.dumps(page, separators=(",", ":")), encoding="utf-8")
             written += 1
             try:
                 day.add(out, league, row["espn"], page, {} if marks is None else marks)
             except Exception as e:      # whatever is wrong with it, the chart's file must not cost the site its prices
                 print(f"line's day {league} {row['espn']}: {type(e).__name__} {e}", flush=True)
+            try:
+                closes.add(out, league, row["espn"], page)
+            except Exception as e:
+                print(f"close {league} {row['espn']}: {type(e).__name__} {e}", flush=True)
         wrote += written
         if not written and any(utc(r["kickoff"]).timestamp() - now <= CLOSE for r, _ in games):
             fault = f"{league}: no prices for a game about to start"
@@ -266,7 +283,7 @@ def tried(what, *args, sleep):
             what(*args)
             return None
         except subprocess.CalledProcessError as e:
-            why = f"GitHub refused {what.__name__}: {((e.stderr or '').strip().splitlines() or ['no reason given'])[-1]}"
+            why = f"GitHub refused {what.__name__}: {((e.stderr if isinstance(e.stderr, str) else (e.stderr or b'').decode(errors='replace')).strip().splitlines() or ['no reason given'])[-1]}"
         if wait:
             sleep(wait)
     print(why, flush=True)
@@ -280,13 +297,16 @@ def renew(root):
 
 
 def fetch(root, out, branch):
-    """Starts from what the site shows now, so one league's failed request doesn't take its prices away."""
-    try:
-        _git(root, "fetch", "--depth", "1", "origin", branch)
-        archive = subprocess.run(["git", "-C", str(root), "archive", "FETCH_HEAD"], check=True, capture_output=True).stdout
-        subprocess.run(["tar", "-x", "-C", str(out)], input=archive, check=True)
-    except subprocess.CalledProcessError:
+    """Starts from what the branch holds now: a failed request must not take a league's prices away, nor a restart the closing prices bets are graded on.
+
+    Only a branch that isn't there gives an empty start. Anything else is an error, because the next push replaces the whole branch.
+    """
+    if not _git(root, "ls-remote", "--heads", "origin", f"refs/heads/{branch}"):
         print(f"starting without a {branch} branch", flush=True)
+        return
+    _git(root, "fetch", "--depth", "1", "origin", branch)
+    archive = subprocess.run(["git", "-C", str(root), "archive", "FETCH_HEAD"], check=True, capture_output=True).stdout
+    subprocess.run(["tar", "-x", "-C", str(out)], input=archive, check=True)
 
 
 def push(root, out, branch):
@@ -346,7 +366,8 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
     source, out, until = source or PropLine(key), Path(a.out).resolve(), clock() + a.minutes * 60
     out.mkdir(parents=True, exist_ok=True)
     if a.branch:
-        fetch(a.root, out, a.branch)
+        if tried(fetch, a.root, out, a.branch, sleep=sleep):
+            return 1                       # the next start is half an hour away at most, and the branch keeps what it has
     if spent(out, clock()):                # a new start must not ask only to learn that
         print("the rest of today's requests are for the collector")
         return 0
@@ -358,8 +379,9 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
         tidy(out, clock())
         try:
             day.tidy(out, clock())
+            closes.tidy(out, clock())
         except OSError as e:
-            print(f"line's day: {e}", flush=True)
+            print(f"old files: {e}", flush=True)
         if left is not None:               # the run watcher warns when the day's requests run low
             now = clock()
             soon = any(utc(r["kickoff"]).timestamp() - now <= DAY for league in FOLDERS for r, _ in coming(a.root, league, now))

@@ -44,7 +44,7 @@ def test_facts_only_when_they_fit():
     assert say(False, 1) == say(True, 32) == say(True, 16) == []
     sacks = lambda up, rank: lists.facts("PASSY", up, {"sacks": (.08, rank)}, lists.NFL_FACTS, lists.NFL_WORDS, 32)
     assert sacks(False, 3) == ["gets a sack on 8% of pass plays (3rd most)"] and sacks(True, 3) == []
-    assert lists.facts("AST", False, {"ast": (.08, 29)}, lists.NBA_FACTS, lists.NBA_WORDS, 30) == ["allows 8% fewer assists than usual (2nd fewest)"]
+    assert lists.facts("AST", False, {"ast": (.08, 29)}, lists.NBA_FACTS, lists.NBA_WORDS, 30) == ["allows 8% fewer assists than average (2nd fewest)"]
 
 
 def test_the_average_opponent_keeps_his_own_team():

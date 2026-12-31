@@ -108,3 +108,11 @@ def test_a_game_is_known_after_it_ends_and_later_ones_change_nothing():
     assert_frame_equal(nba.opponents(at, 2026, bad), nba.opponents(at, 2026, clean))
     assert_frame_equal(nba.diets(at, bad), nba.diets(at, clean))
     assert nba.opponents(at, 2026, clean)["games"].max() == 4 and nba.opponents(at - timedelta(minutes=1), 2026, clean)["games"].max() == 3
+
+
+def test_a_league_wide_drop_is_not_the_defenses_doing():
+    b = box_scores(12)
+    late = b["tip"] > sorted(b["tip"].unique())[len(b["tip"].unique()) // 2]
+    low = b.with_columns(pts=pl.when(late).then(pl.col("pts") * .8).otherwise(pl.col("pts")))
+    o = nba.opponents(datetime(2025, 12, 31, tzinfo=UTC), 2026, low).filter(pl.col("stat") == "pts")
+    assert abs(o["ratio"].mean() - 1) < 1e-9

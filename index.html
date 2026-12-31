@@ -2,16 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-9FwqSv6HSspePf6lzNhLDmS+V/1tAcJd0S9J1OWeD6s='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-U8VKz4ekCFdQ9DzIvp9HA5T7WO5Ji9u0t0Cvsv7Wlwo='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
   <meta name="theme-color" content="#1b3036">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css?v=a5287e47">
-  <link rel="stylesheet" href="site.css?v=e61e774d">
+  <link rel="stylesheet" href="site.css?v=f50d9e63">
   <link rel="stylesheet" href="props-page.css?v=b2d6b15f">
   <link rel="stylesheet" href="firsttd-page.css?v=103877e8">
-  <link rel="stylesheet" href="sim-page.css?v=a750628a">
+  <link rel="stylesheet" href="sim-page.css?v=be942cec">
+  <link rel="stylesheet" href="script-page.css?v=144a63c7">
   <link rel="stylesheet" href="tennis-page.css?v=5c3ec1c3">
   <link rel="stylesheet" href="alerts.css?v=a415eb84">
   <link rel="stylesheet" href="news-page.css?v=cccafd33">
@@ -70,7 +71,7 @@
 
 <p id="openingNote" role="status">Opening the game…</p>
 <span id="main" tabindex="-1"></span>
-<main id="researchView" class="hidden"></main><main id="firsttdView" class="hidden"></main><main id="simView" class="hidden"></main><main id="tennisView" class="hidden"></main><main id="matchView" class="hidden"></main><main id="previewView" class="hidden"></main><main id="teamView" class="hidden"></main>
+<main id="researchView" class="hidden"></main><main id="firsttdView" class="hidden"></main><main id="simView" class="hidden"></main><main id="tennisView" class="hidden"></main><main id="betsView" class="hidden"></main><main id="matchView" class="hidden"></main><main id="previewView" class="hidden"></main><main id="teamView" class="hidden"></main>
 
   <main id="searchView" class="hidden">
     <h1>Players</h1>
@@ -595,16 +596,16 @@ function extractNflPlay(tx, cat, sc) {
   let body = clean.replace(/^(?:\([^)]*\)\s*)+/, "");
   body = body.replace(/^(?:No Huddle[- ]Shotgun|No Huddle[- ]Pistol|No Huddle|Shotgun|Pistol|Wildcat|Direct Snap)\s+/i, "");
   body = body.replace(/#\d+\s+/g, "");
-  body = body.replace(/^[A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?\s+reported in as eligible\.\s*/i, "");
+  body = body.replace(/^[A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?\s+reported in as eligible\.\s*/i, "");
   body = body.replace(/^(?:\([^)]*\)\s*)+/, "");
   body = body.replace(/^(?:No Huddle[- ]Shotgun|No Huddle[- ]Pistol|No Huddle|Shotgun|Pistol|Wildcat|Direct Snap)\s+/i, "");
 
-  const passIntRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\b.*?INTERCEPTED by\s+([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)/i;
-  const sackRe    = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+sacked\b/i;
-  const passIncRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\s+incomplete/i;
-  const passCmpRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\b.*?\bto\s+([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)/i;
-  const rushVerbRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+(?:rush\b|up the middle|left |right |scrambles|kneels)/i;
-  const leadNameRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\b/;
+  const passIntRe = /^([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\b.*?INTERCEPTED by\s+([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)/i;
+  const sackRe    = /^([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+sacked\b/i;
+  const passIncRe = /^([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\s+incomplete/i;
+  const passCmpRe = /^([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\b.*?\bto\s+([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)/i;
+  const rushVerbRe = /^([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+(?:rush\b|up the middle|left |right |scrambles|kneels)/i;
+  const leadNameRe = /^([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\b/;
 
   let player = "";
   let secondary = "";
@@ -1990,7 +1991,7 @@ async function showClub(lg,team,restore=false){
   const form=document.getElementById("clubForm");
   if(recent.length){
     const diff=recent.reduce((a,b)=>a+b.margin,0)/recent.length;
-    form.innerHTML=`<div>Last ${recent.length} <div class="clubRun">${recent.map(r=>`<b title="vs ${escapeHtml(r.opp)}" class="${r.margin>0?"won":r.margin<0?"lost":"tie"}">${r.margin>0?"W":r.margin<0?"L":"T"}</b>`).join("")}</div></div><div>Avg. margin<strong>${diff>0?"+":""}${diff.toFixed(1)}</strong></div>`;
+    form.innerHTML=`<div>Last ${recent.length} <div class="clubRun">${recent.map(r=>`<b title="vs ${escapeHtml(r.opp)}" class="${r.margin>0?"won":r.margin<0?"lost":"tie"}">${r.margin>0?"W":r.margin<0?"L":"T"}</b>`).join("")}</div></div><div>Avg. margin, last ${recent.length}<strong>${diff>0?"+":""}${diff.toFixed(1)}</strong></div>`;
   }else form.textContent="";
   list.innerHTML=games.map((g,i)=>{
    const away=g.away.abbr===team,us=away?g.away:g.home,them=away?g.home:g.away;
@@ -2914,7 +2915,8 @@ function rosterMinutes(data,lg,lines,splits){
   parts.forEach((part,i)=>part.MIN=(q[i+1]||0)/60);
  }
 }
-function computeNbaMinClient(plays, starters, playerTeams, isLive, college=false) {
+// clock: ESPN's time left in the period being played, when a live game has one.
+function computeNbaMinClient(plays, starters, playerTeams, isLive, college=false, clock="") {
   const qSecs = {};
   const add = (name, q, s) => {
     if (s <= 0) return;
@@ -2929,9 +2931,9 @@ function computeNbaMinClient(plays, starters, playerTeams, isLive, college=false
     const stintStart = {};
     Object.values(lineup).forEach(set => set.forEach(pl => { stintStart[pl] = qLen; }));
     const qp = plays.filter(p => p.q === q);
-    // College counts a live half only up to its latest play; NBA still counts the whole quarter.
+    // A period being played counts only up to the game clock, or to its latest play when that is further along.
     const endClk = (isLive && q === quarters[quarters.length - 1])
-      ? Math.min(...qp.map(p => clockToSec(p.clk)).filter(x => x < 9999), ...(college ? [] : [0]))
+      ? Math.min(...qp.map(p => clockToSec(p.clk)).filter(x => x < 9999), clockToSec(clock))
       : 0;
     qp.forEach(p => {
       if (p.cat === "sub") {
@@ -3066,7 +3068,7 @@ async function openNbaDayGame(meta, opts = {}) {
     if (plays.length === 0 && (existing?.plays?.length || !/^(in|post)$/.test(comp.status?.type?.state))) throw new Error("No play-by-play data returned for this game.");
     const isLive = meta.statusName !== "STATUS_FINAL";
     if(_bTargetLeague==="nba")saveLineup(data,meta.id);
-    const minByQ = computeNbaMinClient(plays, starters, playerTeams, isLive, _bTargetLeague === "cbb");
+    const nowOn = comp.status, minByQ = computeNbaMinClient(plays, starters, playerTeams, isLive, _bTargetLeague === "cbb", nowOn?.period === plays.at(-1)?.q ? nowOn.displayClock : "");
     // College play-by-play can miss a substitution or a credit, so the full game shows ESPN's own box score.
     const espnBox = _bTargetLeague === "cbb" ? espnBoxLines(data) : null;
     const _safeIsoDate = meta.date || (meta.startUtc ? getEtIsoDate(meta.startUtc) : "") || (opts.league === "cbb" ? state.cbbDate : state.scoreboardDate) || "";
@@ -3851,12 +3853,13 @@ async function previewGame(lg,g,restore=false){
 }
 document.addEventListener("click",e=>{
  const card=e.target.closest("[data-preview]");
- if(!card||e.target.closest(".clubAnchor"))return;
+ if(!card)return;
  const lg=card.dataset.preview,g=pfSchedule(lg).find(t=>String(t.id)===card.dataset.event);
  if(!g||g.statusName!=="STATUS_SCHEDULED")return;
  e.preventDefault();e.stopPropagation();previewGame(lg,g);
 },true);
 
+// The whole card opens the game. Team pages are a tap away on the game's own page.
 function sportCard(g,preloadedIds,lg,idx=null) {
   const startFc = formatWallClock(g.startUtc);
   const isFinal = g.statusName === "STATUS_FINAL", isSched = g.statusName === "STATUS_SCHEDULED", isLive = !isFinal && !isSched;
@@ -3866,7 +3869,7 @@ function sportCard(g,preloadedIds,lg,idx=null) {
   const qHeaders = Array.from({ length: periods }, (_, i) => i < reg ? (lg==="nhl"?`${i+1}P`:(reg===2?"H":"Q")+(i+1)) : (i === reg ? "OT" : (lg==="nhl"&&i===reg+1?"SO":`OT${i-reg+1}`)));
   const kind=idx!==null?"homeCard":({nba:"nba-day-card",nfl:"nfl-wk-card",nhl:"nhl-day-card",cfb:"cfb-game-card",cbb:"cbb-game-card"})[lg];
   const key=idx!==null?"home-idx":({nba:"nba-day-game",nfl:"nfl-week-game",nhl:"nhl-day-game",cfb:"cfb-game",cbb:"cbb-game"})[lg];
-  const team=k=>{const t=g[k],o=g[k==="away"?"home":"away"];return `<span class="tileTeam${isFinal&&t.score<o.score?" lost":""}"><i style="background:${clubColor(t.color)}"></i><span class="tileName">${t.rank?`<small>#${escapeHtml(String(t.rank))}</small> `:""}${clubName(lg,t)}${t.rec?` <small>${escapeHtml(t.rec)}</small>`:""}</span><strong>${isSched?"":escapeHtml(String(t.score??""))}</strong></span>`;};
+  const team=k=>{const t=g[k],o=g[k==="away"?"home":"away"];return `<span class="tileTeam${isFinal&&t.score<o.score?" lost":""}"><i style="background:${clubColor(t.color)}"></i><span class="tileName">${t.rank?`<small>#${escapeHtml(String(t.rank))}</small> `:""}${escapeHtml(t.name||t.abbr||"")}${t.rec?` <small>${escapeHtml(t.rec)}</small>`:""}</span><strong>${isSched?"":escapeHtml(String(t.score??""))}</strong></span>`;};
   const lineRow=(t,ls)=>`<span><b>${escapeHtml(t.abbr)}</b>${qHeaders.map((_,i)=>`<span>${ls[i]??"—"}</span>`).join("")}<b>${escapeHtml(String(t.score??""))}</b></span>`;
   const o=g.odds||{},line=isSched&&!WORK?[o.details,o.ou>0&&"Total "+o.ou].filter(Boolean).join(", "):"";
   return `<button type="button" ${isSched?`data-preview="${lg}" data-event="${escapeHtml(String(g.id))}"`:""} ${otMark(g,lg)} data-${key}="${escapeHtml(String(idx??g.id))}" class="tile ${kind}${isSched?" later":""}">
@@ -5132,10 +5135,10 @@ function renderPhone(){
 }
 // ---------- SECTIONS ----------
 // Four sections hold every page. The bar at the bottom of a phone and the one in the header are the same element.
-const SECTIONS={home:"games",scoreboard:"games",explorer:"games",preview:"games",player:"players",team:"games",tennis:"games",match:"games",sim:"lines",research:"lines",firsttd:"lines",search:"players"};
+const SECTIONS={home:"games",scoreboard:"games",explorer:"games",preview:"games",player:"players",team:"games",tennis:"games",match:"games",sim:"lines",research:"lines",firsttd:"lines",search:"players",bets:"lines"};
 // The simulator's pages sit in three sections: its games and What if under Simulator, its saved results in Record, its lists in Lines.
 const sectionNow=()=>{const top=state.view==="sim"&&typeof SimPage!=="undefined"&&SimPage.top();return top==="games"&&SimPage.inGame()?"games":top==="games"||top==="whatif"?"sim":top==="record"?"record":SECTIONS[state.view];};
-const VIEWS={home:"homeView",scoreboard:"scoreboardView",explorer:"explorerView",preview:"previewView",player:"playerView",team:"teamView",tennis:"tennisView",match:"matchView",sim:"simView",research:"researchView",firsttd:"firsttdView",search:"searchView"};
+const VIEWS={home:"homeView",scoreboard:"scoreboardView",explorer:"explorerView",preview:"previewView",player:"playerView",team:"teamView",tennis:"tennisView",match:"matchView",sim:"simView",research:"researchView",firsttd:"firsttdView",search:"searchView",bets:"betsView"};
 const DETAIL=["explorer","preview","player","team","match"];
 const researchRoot=document.getElementById("researchView"),firsttdRoot=document.getElementById("firsttdView");
 // The parts of Research. A new part needs one entry here, its own <main> in VIEWS and SECTIONS, and an open function. on() hides or shows it everywhere.
@@ -5191,10 +5194,22 @@ function drawShell(){
  document.getElementById("tzBtnFixed").setAttribute("aria-pressed",String(state.tzMode==="fixed_est"));
 }
 // The larger page scripts load after the first screen is up. Anything that needs one waits here.
-const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","live-sim.js","picks-card.js","soccer-page.js"],"tennis-page.js"];
+const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","script-core.js","script-page.js","live-sim.js","picks-card.js","soccer-page.js"],"tennis-page.js"];
 let pagesLoaded=false;
 const pagesReady=Promise.all(PAGE_SCRIPTS.map(src=>new Promise(done=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=s.onerror=done;setTimeout(()=>document.head.append(s),0);}))).then(()=>{pagesLoaded=true;if(state.view==="explorer"||state.view==="preview")render();});
 function withPages(f){if(pagesLoaded){f();return;}pagesReady.then(f);}
+// The bet log, a preview: nothing links to it yet, and its script and styles load the first time #bets is opened. To take it out, remove what says bets.
+let betLog=null,betFiles=null;
+function openBets(restore=false){
+  state.view="bets";const root=document.getElementById("betsView");
+  if(restore)replaceAppHistory();else pushAppHistory();
+  render();window.scrollTo(0,0);
+  if(betLog){betLog.look();return;}
+  root.innerHTML='<p class="quiet" role="status">Loading the bet log…</p>';
+  const add=(tag,o)=>new Promise((yes,no)=>document.head.append(Object.assign(document.createElement(tag),o,{onload:yes,onerror:no})));
+  betFiles||=Promise.all([add("link",{rel:"stylesheet",href:"bets.css"}),add("script",{src:"bets.js"}),pagesReady]);
+  betFiles.then(()=>{betLog||=BetsPage.mount(root,betsIo);},()=>{betFiles=null;root.innerHTML='<p class="empty" role="alert">The bet log didn\'t load. Check your connection and reload the page.</p>';});
+}
 function render() {
   if(state.league==="soccer"&&state.view==="explorer")state.view="scoreboard";
   drawShell();
@@ -5203,7 +5218,7 @@ function render() {
   if(pfActive&&state.view!=="player")pfStop();
   if(typeof drawSimHost==="function")drawSimHost();
   if(typeof drawTennisHost==="function")drawTennisHost();
-  if(state.view==="sim"||state.view==="tennis"||state.view==="search")return;
+  if(state.view==="sim"||state.view==="tennis"||state.view==="search"||state.view==="bets")return;
   if(state.view==="research"){drawResearch();return;}
   if(state.view==="firsttd"){drawFirstTd();return;}
   if(state.view==="preview"){drawPreview();return;}
@@ -5372,6 +5387,7 @@ function buildHistoryHash() {
   if(state.view==="preview"&&preview)return "#preview/"+preview.lg+"/"+encodeURIComponent(preview.g.id);
   if (state.view === "home") return `#home`;
   if (state.view === "search") return "#search";
+  if (state.view === "bets") return "#bets";
   if (state.view === "explorer" && state.gameId) {
     return `#${state.league}-game-${encodeURIComponent(state.gameId)}`;
   }
@@ -5391,7 +5407,7 @@ function openAddress(hash,st){
     state.league=lg;
     const loaded=getLeagueGames().some(m=>String(m.id)===id);
     if(!g&&!loaded)return false;
-    if(!loaded&&!startedGame(g)&&Date.parse(g.startUtc)>Date.now()){previewGame(lg,g,true);return true;}
+    if(!loaded&&!startedGame(g)&&Date.parse(g.startUtc)>Date.now()){previewGame(lg,g,true);replaceAppHistory();return true;}
     // The saved schedule can be hours old and still call a game that is on now scheduled.
     const game=g&&g.statusName==="STATUS_SCHEDULED"?{...g,statusName:"STATUS_IN_PROGRESS"}:g;
     try{history.replaceState({...buildHistoryState(),view:"explorer",league:lg,gameId:id},"","#"+lg+"-game-"+encodeURIComponent(id));}catch{}
@@ -5432,10 +5448,13 @@ function replaceAppHistory() {
 }
 window.addEventListener("popstate", (e) => {
   const st = e.state;
-  if(!st&&location.hash.startsWith("#play/")){openSharedPlay(location.hash);return;}
+  // The skip link moves the reader within the page. Any other entry without a state is an address typed, pasted or tapped into this tab.
+  if(!st&&location.hash==="#main"){replaceAppHistory();return;}
+  if(!st){appSteps++;openLink(location.hash);return;}
   _isPoppingHistory = true;appSteps=Math.max(0,appSteps-1);
   try {
     if(st?.view==="search"||location.hash==="#search"){openSearch(true);return;}
+    if(!WORK&&(st?.view==="bets"||location.hash==="#bets")){openBets(true);return;}
     if(st?.view==="research"){withPages(()=>openResearch(true,st.prop));return;}
     if(st?.view==="firsttd"){withPages(()=>openFirstTd(true,st.firsttd));return;}
     if(st?.view==="sim"){withPages(()=>openSim(true,st.sim));return;}
@@ -6689,7 +6708,7 @@ function drawBigPlays(){
   return hit?.plays||[];
  }).sort((a,b)=>b.ms-a.ms);
  const shown=bigPlaysOpen?plays:plays.slice(0,6);
- const note=!targets.length?"Big plays will show up here once today's games start.":waiting?"Checking today's games…":plays.length?"":"No big plays yet today.";
+ const note=!targets.length?"Big plays will show up here once today's games start.":plays.length?"":waiting?"Checking today's games…":"No big plays yet today.";
  el.innerHTML=`<div class="bpHead"><h2>Today's big plays</h2><span>${plays.length?plays.length+" so far, newest first":""}</span></div>
  ${note?`<p class="bpNote" role="status">${note}</p>`:""}${failed?`<p class="bpNote" role="status">Couldn't load ${failed} game${failed===1?"":"s"} from ESPN. Trying again shortly.</p>`:""}
  <div class="bpGrid">${shown.map((p,i)=>{
@@ -6746,8 +6765,10 @@ function renderHome() {
   withPages(()=>globalThis.NewsPage&&NewsPage.whatChanged(document.getElementById("homeChanged"),state.homeLeague==="all"?["nfl","nba"]:[state.homeLeague],(lg,id)=>{const hit=nightCounts.find(x=>x.lg===lg&&String(x.g.id)===id)?.g||pfSchedule(lg).find(g=>String(g.id)===id);if(hit)teamOpenGame(lg,hit);}));
   drawBigPlays();
   refreshBigPlays();
-  document.getElementById("homeTodayFold").hidden = !todayItems.length;
-  renderHomeSection(document.getElementById("homeTodaySection"), "Today's games", nowIso, todayItems, state.homeTodayExpanded, "homeTodayExpanded");
+  // Periods exist only once a game is on.
+  const begun = todayItems.filter(it => it.g.statusName !== "STATUS_SCHEDULED" && startedGame(it.g));
+  document.getElementById("homeTodayFold").hidden = !begun.length;
+  renderHomeSection(document.getElementById("homeTodaySection"), "Games so far", nowIso, begun, state.homeTodayExpanded, "homeTodayExpanded");
   renderHomeSection(document.getElementById("homeYesterdaySection"), "Yesterday's games", yestIso, yestItems, state.homeYesterdayExpanded, "homeYesterdayExpanded");
 }
 
@@ -6866,27 +6887,33 @@ if (_btnToggleInjury) {
   document.getElementById("menuAlerts").addEventListener("click", e => { e.stopPropagation(); if (document.getElementById("alertsPanel").hidden) document.getElementById("alertsButton").click(); });
 })();
 
-window.addEventListener("DOMContentLoaded", () => {
-  const fromLink=playPersonQuery(location.hash);if(fromLink){pfStart(fromLink,true);replaceAppHistory();return;}
-  if(location.hash==="#search"){openSearch(true);return;}
-  const link=location.hash,page=WORK&&!/^#tennis/.test(link)?null:/^#sim(?:\/|$)/.test(link)?["sim",()=>openSim(true,link)]:/^#tennis(?:\/|$)/.test(link)?["tennis",()=>openTennis(true,link)]:/^#(?:research|props)/.test(link)?["research",()=>openResearch(true,readPropsHash(link))]:/^#firsttd(?:\/|$)/.test(link)?["firsttd",()=>openFirstTd(true,readFirstTdHash(link))]:null;
+// Opens the page an address names, when the site loads and when the address changes in an open tab.
+function openLink(hash) {
+  const fromLink=playPersonQuery(hash);if(fromLink){pfStart(fromLink,true);replaceAppHistory();return;}
+  if(hash==="#search"){openSearch(true);return;}
+  if(!WORK&&hash==="#bets"){openBets(true);return;}
+  const link=hash,page=WORK&&!/^#tennis/.test(link)?null:/^#sim(?:\/|$)/.test(link)?["sim",()=>openSim(true,link)]:/^#tennis(?:\/|$)/.test(link)?["tennis",()=>openTennis(true,link)]:/^#(?:research|props)/.test(link)?["research",()=>openResearch(true,readPropsHash(link))]:/^#firsttd(?:\/|$)/.test(link)?["firsttd",()=>openFirstTd(true,readFirstTdHash(link))]:null;
   // Mark the section right away; the page itself follows when its script is in.
   if(page){for(const b of phoneTabs.children)if(b.dataset.go===SECTIONS[page[0]])b.setAttribute("aria-current","page");document.body.dataset.section=SECTIONS[page[0]];withPages(page[1]);return;}
-  if(location.hash.startsWith("#soccer/")&&openMatch(location.hash.slice(8),true))return;
-  if(location.hash.startsWith("#preview/")){const [,lg,id]=location.hash.split("/");if(openPreviewLink(lg,decodeURIComponent(id||"")))return;}
-  if(location.hash.startsWith("#play/")){const link=location.hash;replaceAppHistory();render();openSharedPlay(link);return;}
+  if(hash.startsWith("#soccer/")&&openMatch(hash.slice(8),true)){replaceAppHistory();return;}
+  if(hash.startsWith("#preview/")){const [,lg,id]=hash.split("/");let game="";try{game=decodeURIComponent(id||"");}catch{}if(openPreviewLink(lg,game)){replaceAppHistory();return;}}
+  if(hash.startsWith("#play/")){state.view="home";replaceAppHistory();render();openSharedPlay(hash);return;}
   if(history.state?.view==="team"&&history.state.team){showClub(history.state.league,history.state.team,true);return;}
   if (history.state?.view==="player" && history.state.player) {pfStart(history.state.player,true);return;}
   // A team or player link opened in a new tab.
-  const named=location.hash.match(/^#(team|player)-(nfl|nba|nhl|cfb|cbb)-(.+)$/);
+  const named=hash.match(/^#(team|player)-(nfl|nba|nhl|cfb|cbb)-(.+)$/);
   if(named)try{
     if(named[1]==="team"){const team=decodeURIComponent(named[3]);if(pfClubs.has(named[2]+":"+team)){showClub(named[2],team,true);replaceAppHistory();return;}}
     else{const cut=named[3].lastIndexOf("-"),name=decodeURIComponent(named[3].slice(0,cut)),team=decodeURIComponent(named[3].slice(cut+1));if(name.length>1&&name.length<100){pfStart({lg:named[2],name,team},true);replaceAppHistory();return;}}
   }catch{}
-  if(openAddress(location.hash,history.state))return;
+  if(openAddress(hash,history.state))return;
+  state.view="home";
   replaceAppHistory();
   render();
-});
+  window.scrollTo(0,0);
+  if(!/^(#(home)?)?$/.test(hash))showToast("That link doesn't match a page here, so this is Today.");
+}
+window.addEventListener("DOMContentLoaded",()=>openLink(location.hash));
 </script>
 <script src="alerts.js?v=2"></script>
 </body>

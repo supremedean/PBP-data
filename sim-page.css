@@ -140,7 +140,7 @@
  #simView{padding:0 14px 26px}.smTop{margin-bottom:14px}.smTop>div{padding:0 14px 0 6px}.smGames{margin:0 -14px;border-width:1px 0}.sim .smTitle h1{font-size:28px}
 }
 @media(max-width:420px){.smTop>div{padding:0 8px 0 2px}.sim .smTop button{padding:0 9px;font-stretch:88%;font-size:14px}}
-@media(max-width:359px){.smTop>div{gap:0}.sim .smTop button{padding:0 7px;font-stretch:76%}}
+@media(max-width:359px){.smTop>div{gap:0}.sim .smTop button{padding:0 5px;font-stretch:76%}}
 @media(max-width:760px){
  .sim{padding:12px 10px 26px}.sim h1{font-size:25px}.smHead h1{font-size:20px}.smCard{padding:14px;margin-bottom:11px}.smGrid{gap:11px}
  .smTiles{grid-template-columns:1fr 1fr;gap:8px}.smTwo{grid-template-columns:1fr;gap:14px}
@@ -334,6 +334,7 @@
 .sim .smDay .dayRef{height:0;border-top:2px dashed var(--muted);border-radius:0}.sim .smDay .dayTri{width:10px;height:8px;border-radius:0;background:var(--warn-line);clip-path:polygon(0 0,100% 0,50% 100%)}
 /* Whether the books agree on a line. Only a book on its own gets a box, since that is the one to look at twice. */
 .smAgree{display:block;width:fit-content;max-width:100%;margin-top:3px;font-size:12px;font-weight:500;line-height:1.35;color:var(--muted);white-space:normal}.smAgree.one{padding:1px 6px;border:1px dashed currentColor;border-radius:var(--radius);color:var(--ink);font-weight:650}
+.smAgree.smWait{padding:1px 6px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-2)}
 .opRow summary>.smAgree{grid-column:1/-1;justify-self:start;margin:0;text-align:left}
 @media(max-width:899px){.opGrid .opRow summary>.smAgree{position:sticky;left:0}}
 @media(min-width:900px){.opGrid .opRow summary>span.smAgree{text-align:left}}
@@ -351,13 +352,13 @@
 .sim .lrBar .lrOne select{padding-right:30px;max-width:210px}
 .lrBar .smSearch{flex:1 1 170px;max-width:360px;margin:0}.sim .lrBar .smSearch input{max-width:none;min-height:44px}
 .lrMenu .smSearch{margin:0}.lrGroup+.lrGroup,.lrMenu .n+.lrGroup{margin-top:12px}.sim .lrGroup h3{display:flex;align-items:center;gap:4px;margin:0 0 4px;font-size:13px;color:var(--muted)}
-.sim .lrMenu .lrGroup h3 button{min-height:32px;padding:0 9px;border:0;font-size:13px;color:var(--accent)}.sim .lrMenu .smOptions button{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px}.sim .lrMenu .smMenuEnd [data-reset]{color:var(--accent)}
+.sim .lrMenu .lrGroup h3 button{min-width:44px;min-height:44px;margin:-6px 0;padding:0 9px;border:0;font-size:13px;color:var(--accent)}.sim .lrMenu .smOptions button{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px}.sim .lrMenu .smMenuEnd [data-reset]{color:var(--accent)}
 .lrPicks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}.lrPicks label{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
 .lrCard{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);overflow:hidden}.lrCard>.smNote,.lrCard [data-rows]>.smNote{padding:0 14px}.lrCard [data-rows]>.smBack{margin:10px 14px}.sim .lrMore .smBack{margin:8px 0 0}.sim .lrMore :is(th,td):first-child{text-align:left}.lrCard+.smBack{margin-top:10px}
 .sim [data-rows]>.lrCard~.smCard{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:0 16px;margin-top:14px}.lrCard~.smCard>*{grid-column:1/-1}.lrCard~.smCard>details{grid-column:auto;margin:0}.lrCard~.smCard>details[open]{grid-column:1/-1}.sim .lrCard~.smCard>details>summary{line-height:1.35}.lrCard~.smCard>:is(h2,p){margin:0 0 6px}
 @media(min-width:900px){.sim [data-rows]>.lrCard~.smCard{grid-template-columns:repeat(4,1fr)}}
 .lrKey{margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}.sim details.lrKey{margin-top:0}.lrKey p{margin:0 0 8px}
-.lr .n,.lrBar .n,.lrMenu .n{display:none}
+.lr .n,.lrBar .n,.lrMenu .n,.lrSwipe{display:none}
 .sim .lr{font-size:14px;line-height:1.3}.sim .lr :is(th,td){padding:6px;text-align:center;vertical-align:middle;white-space:nowrap}
 .sim .lr thead th{padding-top:0;padding-bottom:0;height:44px;font-size:12px;vertical-align:middle}.sim .lr thead button{min-height:44px;font-weight:700}
 .sim .lr :is(small,b){display:block}.lr small{font-size:12px;font-weight:500;color:var(--muted)}.lr td b{font-size:15px;font-weight:700}
@@ -387,8 +388,10 @@
 .lrBar{flex-wrap:nowrap;gap:6px;margin-bottom:6px}.lrBar .w,.lrBar>span.w,.lr .w{display:none}.lrBar .n,.lrMenu .n{display:block}.sim .lrBar .lrDrop.lrDrop{flex:1 1 auto;padding:0 8px}.sim .lrBar .lrDrop.lrDrop[data-menu=find]{flex:0 0 44px;padding:0}
 .lrMenu .lrDrop{margin-top:10px;min-height:44px;padding:0 12px}
 .lrCard{margin:0 -4px}
+.lrSwipe{display:inline}.sim .lrA td .n{display:inline}.sim .lrA:not(.lrText) thead th{white-space:normal;line-height:1.25}.sim .lrA thead button{white-space:nowrap}
+.smWideBox:has(>.lrA){background:linear-gradient(var(--surface),var(--surface)) right/26px 100% no-repeat local,linear-gradient(90deg,transparent,rgb(0 0 0/.2)) right/14px 100% no-repeat scroll}
 .sim .lrA .n{display:table-cell}.smAge .w,.sim .lrA .lr-bet,.lrA:not(.lrText) .lrAt{display:none}.sim .lr .lrBetP{display:block;color:var(--ink);font-weight:650}
-.sim .lrA .lrWho{min-width:146px;max-width:158px;padding-left:10px;white-space:normal;border-right:1px solid var(--line)}.sim .lrA .lrWho small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sim :is(.lrA,.lrText) .lrTag{margin-left:4px}:is(.lrA,.lrText) :is(.lrTag:not(.warn),.lrTag i),.lrText .lrAt{display:none}:is(.lrA,.lrText) .lrP{display:inline}.sim .lrA .lrName{font-size:14px;font-stretch:90%}.sim .lrA:not(.lrText) :is(th,td){padding-top:5px;padding-bottom:5px}
+.sim .lrA .lrWho{min-width:146px;max-width:166px;padding-left:10px;white-space:normal;border-right:1px solid var(--line)}.sim .lrA .lrWho small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sim :is(.lrA,.lrText) .lrTag{margin-left:4px}:is(.lrA,.lrText) :is(.lrTag:not(.warn),.lrTag i),.lrText .lrAt{display:none}:is(.lrA,.lrText) .lrP{display:inline}.sim .lrA .lrName{font-size:14px;font-stretch:90%}.sim .lrA:not(.lrText) :is(th,td){padding-top:5px;padding-bottom:5px}
 .sim .lrB,.sim .lrB>tbody{display:block}.sim .lrB>thead{display:none}
 .sim .lrB .lrRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:9px 12px;border-top:1px solid var(--line)}.sim .lrB .lrRow:first-child{border-top:0}.sim .lrB .lrRow>*{display:block;border:0;padding:0;position:static}
 .sim .lrB:not(.lrText) .lrBetP{display:none}.sim .lrB .lr-price{grid-column:2;grid-row:1;text-align:right}.sim .lrB .lr-bet{grid-column:1;grid-row:2;margin-top:4px;white-space:normal}.sim .lrB .lr-bet>b,.sim .lrB .lr-bet>b+small:not(.lrFacts){display:inline;margin-right:5px;font-size:14px;color:var(--ink)}.sim .lr.lrB .lrFacts{display:block}
@@ -397,8 +400,8 @@
 .sim .lrB .lrBk:has(.best){border:2px solid var(--accent)}.sim .lrB .lrBk:has(.other){border-style:dashed}.sim .lrB .lrBk .lrPill{min-width:0;padding:0;border:0}
 .sim .lrB .lrMore,.sim .lrB .lrMore>td{display:block}
 .sim .lrText,.sim .lrText>tbody{display:block}.sim .lrText>thead{display:none}.sim .lr.lrText .lrRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 12px;border-top:1px solid var(--line)}.sim .lrText .lrRow:first-child{border-top:0}
-.sim .lr.lrText .lrRow>*{display:block;border:0;padding:0;position:static;width:auto;min-width:0;max-width:none;grid-column:1;text-align:left;margin:0}.sim .lr.lrText .lrRow>.lr-bet{display:none}.sim .lr.lrText .lrWho{white-space:normal}.sim .lr.lrText .lrBetP,.sim .lr.lrText .lrBetP+small{display:inline}.lrText .lrBetP:after{content:" · "}.sim .lr.lrText .lrName{display:block}
-.sim .lr.lrText .lrRow>:is(.lr-hit,.lr-model){grid-column:2;text-align:right}.sim .lr.lrText .lrRow{position:relative}.sim .lr.lrText .lrRow>.lrWho{grid-column:1/-1;padding-right:74px}.sim .lr.lrText .lrRow>.lr-hit{position:absolute;z-index:2;top:8px;right:12px;text-align:right}.sim .lr.lrText .lrRow>:is(.lr-gain,.lr-model){grid-row:2}.sim .lr.lrText :is(.lr-gain,.lr-model)>*{display:inline;margin-right:6px}.sim .lr.lrText .lr-model>small{margin-right:0}.sim .lr.lrText .lr-model:before{content:"Book line ";font-size:12px;color:var(--muted)}
+.sim .lr.lrText .lrRow>*{display:block;border:0;padding:0;position:static;width:auto;min-width:0;max-width:none;grid-column:1;text-align:left;margin:0}.sim .lr.lrText .lrRow>.lr-bet{display:none}.sim .lr.lrText :is(.lrWho,.lrWho small){white-space:normal}.sim .lr.lrText .lrBetP,.sim .lr.lrText .lrBetP+small{display:inline}.lrText .lrBetP:after{content:" · "}.sim .lr.lrText .lrName{display:block}
+.sim .lr.lrText .lrRow>:is(.lr-hit,.lr-model){grid-column:2;text-align:right}.sim .lr.lrText .lrRow{position:relative}.sim .lr.lrText .lrRow>.lrWho{grid-column:1/-1;padding-right:84px}.sim .lr.lrText .lrRow>.lr-hit{position:absolute;z-index:2;top:8px;right:12px;text-align:right}.sim .lr.lrText .lrRow>:is(.lr-gain,.lr-model){grid-row:2}.sim .lr.lrText :is(.lr-gain,.lr-model)>*{display:inline;margin-right:6px}.sim .lr.lrText .lr-model>small{margin-right:0}.sim .lr.lrText .lr-model:before{content:"Book line ";font-size:12px;color:var(--muted)}
 .sim .lr.lrText .lrRow>.lr-why{grid-column:1/-1;margin-top:3px}
 }
 .lrBar:not(:has([data-menu=bm],[data-menu=om])) .smSearch{max-width:none}

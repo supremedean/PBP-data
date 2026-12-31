@@ -211,6 +211,18 @@ def early_week(coming, practice="none"):
     return pl.DataFrame(rows), start + timedelta(days=9)
 
 
+def test_the_quarterback_who_is_to_start_gets_a_starters_chance():
+    def look(reports, depth=(1, 2, 3), named=None, practice="none", public=True):
+        d = pl.DataFrame({"game_id": ["g"] * 3, "team": ["X"] * 3, "group": ["QB"] * 3, "depth": depth, "report": reports, "practice": [practice] * 3, "starts_at_qb": [i == named if named is not None else None for i in range(3)]},
+                         schema_overrides={"depth": pl.Int32, "starts_at_qb": pl.Boolean})
+        return us.Usage.starting(SimpleNamespace(active=[0, 0, 0, 0.99]), d, np.full(3, 0 if public else 4 * us.UNKNOWN), np.full(3, 0.3)).tolist()
+
+    assert look(["none"] * 3) == [0.99, 0.3, 0.3] and look(["out", "none", "none"]) == [0.3, 0.99, 0.3]
+    assert look(["questionable", "none", "none"]) == [0.3, 0.3, 0.3] == look(["none"] * 3, practice="limited")      # the club has said something, and the next man isn't up yet
+    assert look(["none"] * 3, public=False) == [0.3, 0.3, 0.3] and look(["none"] * 3, public=False, named=2) == [0.3, 0.3, 0.99]
+    assert look(["none"] * 3, depth=(None, None, None)) == [0.3, 0.3, 0.3]
+
+
 def test_who_was_ruled_out_last_game_is_less_likely_to_play_until_the_report():
     # One season earlier, a quarter of such men were back a game later.
     d, at = early_week("none")
@@ -233,9 +245,10 @@ def test_who_was_ruled_out_last_game_is_less_likely_to_play_until_the_report():
     assert chance(lag.with_columns(pl.when(pl.col("game_id").str.ends_with("-1")).then(pl.lit("ACT")).otherwise("status").alias("status")), at, "b") < 0.5
     # While that game is still on, the one before it counts.
     assert chance(lag, at - timedelta(days=2) + timedelta(hours=3), "b") > 0.9
-    # Off a report that names a teammate he counts as healthy, and a man both opponents had in their last games still gets one row.
-    named = d.with_columns(pl.when((pl.col("gsis_id").str.ends_with("a")) & ~pl.col("played_game")).then(pl.lit("limited")).otherwise("practice").alias("practice"))
-    assert chance(named, at, "b") == pytest.approx(0.9)
+    # Off a report that names a teammate, he is as likely to play as such men were before: here one in four. A man both opponents had in their last games still gets one row.
+    note = lambda x: x.with_columns(pl.when(pl.col("gsis_id").str.ends_with("a") & pl.col("game_id").str.ends_with("-2")).then(pl.lit("limited")).otherwise("practice").alias("practice"))
+    named, past = note(d), note(past)
+    assert chance(named, at, "b") < 0.5 and chance(named, at, "c") > 0.9
     meet = d.with_columns(pl.when(~pl.col("played_game") & (pl.col("team") == "T1")).then(pl.lit("0-2")).otherwise("game_id").alias("game_id"))
     moved = pl.concat([meet, meet.filter((pl.col("gsis_id") == "0c") & (pl.col("game_id") == "0-1")).with_columns(pl.lit("1-1").alias("game_id"), pl.lit("T1").alias("team"))])
     rows = us.last_game(moved, at).filter(~pl.col("later") & (pl.col("gsis_id") == "0c"))

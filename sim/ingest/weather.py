@@ -118,8 +118,9 @@ def build(games, now, first_season=2022):
 
     def one(job):
         host, kind, suffix, gs, place, d0, d1 = job
-        # Once the service says we are over its limit, asking for more past seasons only waits and fails.
-        if limited and kind != "live":
+        # Once the service says we are over its limit, asking for more only waits and fails: 160 seconds for a week of coming games on
+        # 2026-12-28, in the last two hours before kickoff. A coming game then keeps the forecast it had (sim/ingest/live.py).
+        if limited:
             failed.append(f"{gs[0]['game_id']} {kind}: not asked, over the limit")
             return []
         try:

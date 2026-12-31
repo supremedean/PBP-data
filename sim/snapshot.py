@@ -9,7 +9,8 @@ data/sim/lines/<season>-wk<week>.json   {game: {ko, props: {"espnId|STAT": {o, m
     o opening line, m [[UTC minute, line], ...] seen before kickoff, l and u ESPN's last line and its
     update time once the game is final (u can be after kickoff, so l is not proven to be the closing line)
 data/sim/injuries/<season>-<month>.jsonl   one row per change: [seen, source, player, week, status, practice, injury, source time]
-    ESPN rows saved from 2026-12-26 on end with its expected return date
+    ESPN rows saved from 2026-12-26 on end with its expected return date. nflverse rows are also saved once for each day a club reports
+    practice, changed or not: missing two practices in a row says more than missing one
 """
 import csv
 import io
@@ -21,8 +22,11 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
+EASTERN = ZoneInfo("America/New_York")
 ROOT = Path(__file__).resolve().parents[1]
+MORNING = timedelta(hours=15)  # what is first seen before 3 pm Eastern is about the day before
 SITE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/"
 CORE = "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/"
 NFLVERSE = "https://github.com/nflverse/nflverse-data/releases/download/injuries/injuries_{}.csv"
@@ -101,6 +105,26 @@ def injury_changes(last, rows, seen):
     return out
 
 
+def report_day(t):
+    """The day of practice that a copy seen at this time is about."""
+    return (t.astimezone(EASTERN) - MORNING).date()
+
+
+def practice_reports(rows, clubs, new, saved, now):
+    """nflverse rows with a practice status that did not change but belong to a new day's report. Call after injury_changes().
+
+    clubs: {player: club}, saved: {(source, player, week): when his last row was seen}. A club has reported again once any of its rows changed.
+    By the morning the file holds every club's report of the day before, so then one changed row anywhere is enough.
+    """
+    day, seen = report_day(now), now.strftime("%Y-%m-%dT%H:%MZ")
+    weeks = {r[2] for r in rows if r[0] == "nflverse"}
+    today = {r[2] for r in new if r[1] == "nflverse"} | {p for (source, p, week), t in saved.items() if source == "nflverse" and week in weeks and report_day(t) == day}
+    said = {clubs[p] for p in today if p in clubs}
+    if said and now.astimezone(EASTERN).hour < MORNING.seconds // 3600:
+        said = set(clubs.values())
+    return [[seen, *r] for r in rows if r[0] == "nflverse" and r[4] and r[1] not in today and clubs.get(r[1]) in said]
+
+
 def write(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
@@ -155,35 +179,45 @@ def espn_injuries():
 
 
 def nflverse_injuries(season):
+    """This week's rows and {player: club}."""
     rows = list(csv.DictReader(io.StringIO(get(NFLVERSE.format(season)).decode("utf-8"))))
     week = max(int(float(r["week"])) for r in rows)
+    out, clubs = [], {}
     clean = lambda v: None if v in ("", "NA", None) else v
     for r in rows:
         if int(float(r["week"])) == week and r.get("gsis_id"):
-            yield ["nflverse", r["gsis_id"], week, clean(r["report_status"]), clean(r["practice_status"]), clean(r["report_primary_injury"]) or clean(r["practice_primary_injury"]), None]
+            clubs[r["gsis_id"]] = r["team"]
+            out.append(["nflverse", r["gsis_id"], week, clean(r["report_status"]), clean(r["practice_status"]), clean(r["report_primary_injury"]) or clean(r["practice_primary_injury"]), None])
+    return out, clubs
 
 
 def snapshot_injuries(root, now):
     season, folder = season_of(now), root / "data/sim/injuries"
-    last = {}
+    last, saved, clubs = {}, {}, {}
     for f in sorted(folder.glob(f"{season}-*.jsonl")):
         for line in f.read_text(encoding="utf-8").splitlines():
-            _, source, player, week, *state = json.loads(line)
+            seen, source, player, week, *state = json.loads(line)
             last[(source, player, week)] = state
+            saved[(source, player, week)] = datetime.fromisoformat(seen.replace("Z", "+00:00"))
     rows = []
-    for name, load in (("espn", espn_injuries), ("nflverse", lambda: nflverse_injuries(season))):
+    for name in ("espn", "nflverse"):
         try:
-            rows += list(load())
+            if name == "espn":
+                rows += list(espn_injuries())
+            else:
+                found, clubs = nflverse_injuries(season)
+                rows += found
         except Exception as err:
             print(f"{name} injuries skipped: {err}")
     # Players ESPN lists as active matter only once they have been listed as something else.
     rows = [r for r in rows if not (r[0] == "espn" and r[3] == "Active" and ("espn", r[1], None) not in last)]
     new = injury_changes(last, rows, now.strftime("%Y-%m-%dT%H:%MZ"))
-    if new:
+    again = practice_reports(rows, clubs, new, saved, now)
+    if new or again:
         path = folder / f"{season}-{now:%m}.jsonl"
         old = path.read_text(encoding="utf-8") if path.exists() else ""
-        write(path, old + "".join(json.dumps(r, separators=(",", ":"), ensure_ascii=False) + "\n" for r in new))
-    print(f"injuries: {len(rows)} rows read, {len(new)} changes saved")
+        write(path, old + "".join(json.dumps(r, separators=(",", ":"), ensure_ascii=False) + "\n" for r in new + again))
+    print(f"injuries: {len(rows)} rows read, {len(new)} changes and {len(again)} repeated practice reports saved")
 
 
 def main(argv=()):

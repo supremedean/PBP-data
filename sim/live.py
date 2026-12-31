@@ -5,7 +5,7 @@
     python -m sim.live --minutes 320 --publish  stay for the pregame runs in the next 320 minutes, and push each result
 
 GitHub often starts scheduled runs hours late, so a run that finds a pregame time in the next 11 hours waits for it instead of
-relying on another start. It waits for a daily or evening run in the next 5 hours too. While it waits it reads the news every 10 minutes,
+relying on another start. It waits for a daily or evening run in the next 5 hours too. While it waits it hears within seconds of news,
 and simulates only the games whose players' availability changed. Only --publish touches git.
 """
 import argparse
@@ -314,7 +314,7 @@ def refresh_matchups(league, seconds=600):
         return False
 
 
-def refresh_whatif(seconds=400):
+def refresh_whatif(seconds=600):
     """Rebuilds the numbers for a game between any two teams (sim/whatif.py). An extra too: if it fails, the last ones stay."""
     file = OUT / "whatif.json"
     try:
@@ -391,13 +391,14 @@ def code_version():
     return subprocess.run(["git", "rev-parse", "HEAD:sim", "HEAD:feeds", "HEAD:picks", "HEAD:phone", "HEAD:news", "HEAD:matchups"], cwd=ROOT, capture_output=True, text=True).stdout
 
 
-def loop(minutes, work, state, clock=now, sleep=time.sleep, idle=lambda at: None, version=lambda: "", failed=None, news=None):
+def loop(minutes, work, state, clock=now, sleep=time.sleep, idle=lambda at: None, version=lambda: "", failed=None, news=None, arrived=None):
     """Does what is due, then waits for the next pregame time, and does any daily or evening run that comes up on the way.
 
     work(jobs) returns the games that worked. state(now) returns the plan's games. GitHub ends a job after six hours, so
     when the next pregame time is too late for this run, it waits until a fresh run could reach it and returns True: start one.
     It also returns True when the code changed while it waited. idle(now) is called every half hour of waiting.
-    `failed` counts the tries that failed, by game and planned time. news(now) returns the changes for plan.due, read again every 10 minutes.
+    `failed` counts the tries that failed, by game and planned time. news(now) returns the changes for plan.due, read again every 10 minutes,
+    and at once when arrived() says that there are new ones.
     """
     end, began, began_at = clock() + timedelta(minutes=minutes), version(), clock() - CHECK
     failed, rested = {} if failed is None else failed, began_at
@@ -434,14 +435,19 @@ def loop(minutes, work, state, clock=now, sleep=time.sleep, idle=lambda at: None
         stop = planned if planned < until and planned + MARGIN <= end else until
         if stop > at:
             print(f"waiting until {iso(stop)}, for the run planned at {iso(ahead)}", flush=True)
-        look = min(stop, clock() + changes.LOOK) if news else stop
+        # A game made minutes ago waits for news.changes.SPACING, so look when that is over.
+        look = min([stop, clock() + changes.LOOK, *changes.settled([g.done for g in games], clock())]) if news else stop
         while (left := look - clock()) > timedelta(0):
             if not news or clock() >= rested + CHECK:
                 idle(clock())
                 rested = clock()
-            sleep(min(left, CHECK).total_seconds())
-        if look == stop == until and not here:
-            return True
+            sleep(min(left, changes.POLL if arrived else CHECK).total_seconds())
+            if arrived and arrived():
+                print("new news", flush=True)
+                break
+        else:
+            if look == stop == until and not here:
+                return True
 
 
 def anything_due(games, at, news=None):
@@ -508,8 +514,12 @@ def main():
         start_site_job(at)
         start_watch()
     failed = {}
-    told = lambda at: lineups.with_reruns("nfl", changes.safe("nfl", read_index(DATA)["games"], DATA, at), at)
-    again = loop(a.minutes, work, state, **(dict(idle=idle, version=code_version, news=told) if a.publish else {}), failed=failed)
+    arrived = changes.Arrivals("nfl")
+
+    def told(at):
+        arrived.mark()
+        return lineups.with_reruns("nfl", changes.safe("nfl", read_index(DATA)["games"], DATA, at), at)
+    again = loop(a.minutes, work, state, **(dict(idle=idle, version=code_version, news=told, arrived=arrived) if a.publish else {}), failed=failed)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
             f.write(f"again={'true' if again else 'false'}\n")

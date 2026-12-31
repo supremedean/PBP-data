@@ -1,0 +1,14 @@
+{
+ "home": 1.606,
+ "points": {
+  "quarterback_play": 0.5223,
+  "points": 0.5046,
+  "form": 0.3504,
+  "backup": -1.1755,
+  "line": -0.5119,
+  "receivers": -0.7653,
+  "defense": -0.455,
+  "new_quarterback": -0.4617,
+  "bye": 0.9725
+ }
+}

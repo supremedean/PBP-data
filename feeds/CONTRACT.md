@@ -50,12 +50,18 @@ reads it: `saved.books()` turns a file into records. Don't write a second file o
 - `at` is when we asked, not when a book last moved its price. A file stays up if a later read fails, so check `at` before calling a price current.
 - `more`, when present, holds books shown beside the rest and never counted with them: `{books, pick_apps, game, players}`, with rows shaped like the main ones. `books` in it are exchanges and smaller sportsbooks. `pick_apps` sell picks, so their line is real but their prices are null, except Underdog's, which includes its payout multiplier. Best price, consensus, fair chance and the models must not read `more`. Kalshi is left out: its terms bar storing its data.
 - `agree`, when present, is `{player id: {market: [state, line, same, of, book]}}` for the nine books, only where at least 3 show a line: `state` is "agree", "one" (one book off, named in `book`) or "split" (two or more off, or fewer than 3 books at the usual line, such as two against two). Yes-only markets (TD, first TD, first basket, double-double) are left out; `line` the line most use, `same` the books at it, `of` the books with a line.
+- `stale`, when present, is `{player id: {market: [[book, side, since]]}}`, NBA only: that book was unchanged while most others moved, first seen at `since`, and has not moved since, and `side` ("over" or "under") is the one it is still behind on. Say "hasn't moved yet in our feed", never that it is wrong. Rule and test in `oddsdb/stale.py`.
 - `links` is `{book: url}`, the book's page for the game. `slips` is `{"players": {id: {stat: {book: [over, under]}}}, "game": {stat: {book: [first, second]}}}`: links that put that pick, at the row's line, on the bet slip (FanDuel and DraftKings). Either can be missing for any book. They are only ever https addresses on the book's own site.
 - A game's file leaves when the game starts. A missing file doesn't mean the books took the game down: PropLine drops a team's next game while that team is playing.
 
 `day/<league>/<ESPN id>.json` on the same branch is for a chart of each line's day: `{v, kickoff, from, game: {stat: [point]}, players: {id: {stat: [point]}}}`, a point being
 `[minutes since from, line, chance of the over in percent]`, the home team's chance for a spread or moneyline. It holds until the next point; two nulls are a gap. Player ids and
 stat names are those of the price files. It is the middle of the books, never one book. Format and rules: `oddsdb/day.py`.
+
+`close/<league>/<ESPN id>.json` on the same branch is where each line stood just before the start, for grading a bet against the close. It is written from 45 minutes before the start on and kept 60 days:
+`{v, rules, kickoff, game: {stat: {early, lines: [[line, chance, books]]}}, players: {id: {stat: [line, chance, mean, books, early]}}, yes: {id: {stat: [chance, books, early]}}, shapes: {stat: [a, b]}}`.
+`chance` is the percent for the over or the home team without the books' cut, pushes left out; `early` is minutes before the start. `mean` and the stat's shape price any other line: a negative
+binomial with variance `a * mean + b * mean^2`, never under `mean * 1.0001`. In `yes` the cut is still in, so those only compare price with price. An average of several books, never one. Rules: `oddsdb/closes.py`.
 
 ## Who changes what
 

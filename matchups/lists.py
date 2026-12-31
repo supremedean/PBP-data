@@ -35,8 +35,8 @@ NFL_FACTS = {"RUSHY": ("run_yards",), "RUSH": ("run_yards",), "PASSY": ("pass_ya
 MORE = ("most", "fewest")
 NFL_WORDS = {"run_yards": ("allows {v:.1f} yards per run ({place})", MORE, 1), "pass_yards": ("allows {v:.1f} yards per pass play ({place})", MORE, 1), "sacks": ("gets a sack on {v:.0%} of pass plays ({place})", MORE, -1)}
 NBA_FACTS = {"PTS": ("pts", "fta", "rim_a", "t3a"), "PRA": ("pts", "ast", "drb"), "AST": ("ast",), "REB": ("drb", "orb"), "3PM": ("t3m", "t3a"), "BLK": ("blk", "rim_a")}
-NBA_WORDS = {k: ("allows {v:.0%} {way} " + text + " ({place})", MORE, 1) for k, text in {"pts": "points than usual", "fta": "free throws", "rim_a": "shots at the rim", "t3a": "three-point tries", "t3m": "made threes",
-             "ast": "assists than usual", "drb": "defensive rebounds than usual", "orb": "offensive rebounds than usual", "blk": "blocks than usual"}.items()}
+NBA_WORDS = {k: ("allows {v:.0%} {way} " + text + " ({place})", MORE, 1) for k, text in {"pts": "points than average", "fta": "free throws", "rim_a": "shots at the rim", "t3a": "three-point tries", "t3m": "made threes",
+             "ast": "assists than average", "drb": "defensive rebounds than average", "orb": "offensive rebounds than average", "blk": "blocks than average"}.items()}
 PRA = ("PTS", "REB", "AST")
 
 
