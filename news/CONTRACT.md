@@ -62,7 +62,7 @@ The league puts out a PDF every quarter hour. Dean chose to use it on 2026-12-27
 
 The collector lays it over ESPN's list for each team's next game, and the result makes changes like any other read, `by` "the NBA's injury report" and `confirmed`. `nba/feed.py` (`official`, `word`) reads this file and decides the same way:
 1. The newer word wins: `since` against ESPN's own date. An Out in the report holds for 30 minutes against ESPN, whose writers can still be repeating the report before, and holds whenever a report more than 30 minutes after ESPN's word still says it.
-2. A player ESPN listed and then dropped was cleared after the report, unless the report has him Out.
+2. A player ESPN listed and then dropped was cleared after the report, unless the report has him Out. When the report clears him and ESPN has just dropped him, he is active at once, without rule 2 above (two reads).
 3. A team that has not submitted, and a player who isn't in the report, say nothing. G League assignments are kept here but make no news and don't reach the simulator.
 4. A report over three hours old counts for nothing, and one whose layout isn't the known one is refused whole. ESPN's list then decides alone, as before.
 
@@ -116,7 +116,7 @@ On the minute-level prices of 2026-12-26 (29 games) this hid one game, Thunder a
 
 ## How soon we hear
 
-While a job waits between reads it looks at the injury list of each league with an NFL or NBA game in the next day, once a minute. When a status or a note about a game changed, or the NBA has a new official report, the full read comes at once instead of up to 10 minutes later, though never twice within a minute. When this folder's code changes on main, the job hands over to a fresh one after its next push.
+While a job waits between reads it looks at the injury list of each league with an NFL or NBA game in the next day, once a minute. When a status or a note about a game changed, or the NBA has a new official report, the full read comes at once instead of up to 10 minutes later, though never twice within a minute for ESPN's lists. The report is asked for every 3 seconds from 3 to 30 seconds after each quarter hour, then once a minute until it is there. When this folder's code changes on main, the job hands over to a fresh one after its next push.
 
 The news is read round the clock: every 10 minutes, or 5 in the 90 minutes before an NFL or NBA game. A job stays 320 minutes and then starts the one that follows it. If that start fails, `sim/watch.py` starts one after a quiet hour.
 

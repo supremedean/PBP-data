@@ -19,6 +19,8 @@ const CLUB = process.env.CLUB_URL || "https://github.com/nflverse/nflverse-data/
 const DATA = process.env.PBP_DATA || path.join(ROOT, "data");
 const REPORT = process.env.REPORT_URL || Report.HOME;
 const HOUR = 36e5, DAY = 864e5, MIN = 6e4, TOO_BIG = 290_000;
+// The NBA's report is out about 4 seconds after a quarter hour. It is asked for from OUT on, every AGAIN, until TRIED. After that the look of each minute does it.
+const OUT = 3000, AGAIN = 3000, TRIED = 30_000;
 const SOCCER = ["eng.1", "esp.1", "ger.1", "ita.1", "fra.1", "uefa.champions", "usa.1", "uefa.europa", "eng.2", "ned.1", "por.1", "sco.1", "tur.1"];
 export const LEAGUES = {
   nfl: { paths: ["football/nfl"], injuries: true, moves: true },
@@ -207,7 +209,7 @@ export async function league(lg, old, sched, now, count, report = null, last = {
         try { report = await official(report, read, teams, now, count); }
         catch (err) { console.log(`::warning::the NBA's injury report was not read: ${err.message}`); }
         // Also with the last good one: a bad report must not make anyone healthy.
-        read = Report.over(read, report, sched[lg].games, now);
+        read = Report.over(read, report, sched[lg].games, now, old?.players);
       }
       const was = { players: old?.players || {}, at: old?.sources?.injuries?.at || null }, r = M.refresh(was, read, now);
       const size = Object.values(read).filter(p => p.level !== "active").length;
@@ -373,6 +375,23 @@ export const listed = players => JSON.stringify(Object.entries(players).filter((
 // The leagues with a game in the next day, whose injury lists are looked at every minute.
 export const watched = (sched, now) => Object.keys(SOON).filter(lg => coming(sched[lg]?.games || [], now).some(g => Date.parse(g.startUtc) - now <= DAY));
 
+// Whether the NBA has an official report that we don't have yet. True once for each.
+async function newReport(last, out, count) {
+  const [slot] = Report.slots(clock(), 1), have = Date.parse(readJson(path.join(out, "nba-report.json"), null)?.at || 0);
+  if (slot <= have || last.report === slot) return false;
+  try { if (!await get(Report.address(slot, REPORT), count, "bytes")) return false; }
+  catch (err) { console.log(`nba: official report not looked at: ${err.message}`); return false; }
+  last.report = slot;
+  console.log("nba: a new official report");
+  return true;
+}
+// How long until the next quick look for it, in milliseconds. `last.report` is the newest one found.
+export function untilReport(now, last) {
+  const [slot] = Report.slots(now, 1), since = now - slot;
+  if (last.report !== slot && since < TRIED) return since < OUT ? OUT - since : AGAIN;
+  return slot + 15 * MIN + OUT - now;
+}
+
 // Looks at the scoreboards and the injury lists once a minute until the next read. It ends early when a list changed, so that the read comes at once.
 // `last` lives as long as the job and holds the lists as last read, not as last looked at: ESPN's servers can answer the read with an older copy
 // than the look before it, and then the change is still open and brings another read. A fault here never stops the news.
@@ -388,7 +407,7 @@ export async function pause(ms, sched, last, out, end = Date.now() + ms) {
           found += rows.length;
         } catch (err) { console.log(`${lg} lines not read: ${err.message}`); }
       }));
-      let changed = false;
+      let changed = false, report = false;
       await Promise.all(watched(sched, clock()).map(async lg => {
         try {
           const now = listed(E.players(lg, await get(`${SITE}${LEAGUES[lg].paths[0]}/injuries`, count))), was = last["list " + lg];
@@ -397,21 +416,25 @@ export async function pause(ms, sched, last, out, end = Date.now() + ms) {
         } catch (err) { console.log(`${lg} injury list not looked at: ${err.message}`); }
       }));
       // A new official report is read at once too. It comes out seconds after the quarter hour.
-      if (watched(sched, clock()).includes("nba")) {
-        const [slot] = Report.slots(clock(), 1), have = Date.parse(readJson(path.join(out, "nba-report.json"), null)?.at || 0);
-        if (slot > have && last.report !== slot) {
-          try { if (await get(Report.address(slot, REPORT), count, "bytes")) { last.report = slot; changed = true; console.log("nba: a new official report"); } }
-          catch (err) { console.log(`nba: official report not looked at: ${err.message}`); }
-        }
-      }
+      if (watched(sched, clock()).includes("nba") && await newReport(last, out, count)) report = true;
       if (count.requests) usage(out, clock(), { clock_requests: count.requests, clock_failed: count.failed });
-      // At once, but not twice within a minute: ESPN's servers can give the old and the new list in turns.
-      if (changed && !(Date.now() - last.early < MIN)) { last.early = Date.now(); return found; }
+      // At once, but not twice within a minute: ESPN's servers can give the old and the new list in turns. A report comes once.
+      if (report || changed && !(Date.now() - last.early < MIN)) { if (changed) last.early = Date.now(); return found; }
       if (changed) early = true;
     }
     const left = end - Date.now();
     if (left <= 0) return found;
-    await new Promise(res => setTimeout(res, Math.min(left, Math.max(0, MIN - (Date.now() - began)))));
+    const next = Date.now() + Math.min(left, Math.max(0, MIN - (Date.now() - began)));
+    // Until the next look only the report is asked for.
+    while (Clock.LIVE && watched(sched, clock()).includes("nba")) {
+      const wait = untilReport(clock(), last), count = { requests: 0, failed: 0, bytes: 0, slowest_ms: 0 };
+      if (Date.now() + wait >= next) break;
+      await new Promise(res => setTimeout(res, wait));
+      const fresh = await newReport(last, out, count);
+      if (count.requests) usage(out, clock(), { clock_requests: count.requests, clock_failed: count.failed });
+      if (fresh) return found;
+    }
+    await new Promise(res => setTimeout(res, Math.max(0, next - Date.now())));
     if (early || end - Date.now() < 1000) return found;
   }
 }

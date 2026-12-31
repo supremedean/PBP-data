@@ -115,7 +115,8 @@ const league = r => /^G League/i.test(r.reason);
 const LATE = 30 * MIN;              // writers still repeat the report before for a while after a player is ruled out
 // ESPN's list with the official report over it. The newer word wins: ESPN's by its own date, the report's by `since`. nba/feed.py does the same.
 // Marks in `report` whom ESPN has listed since, because someone ESPN then drops was cleared after the report's word.
-export function over(players, report, games, now) {
+// `before` is whom we had listed. ESPN drops a cleared player, and the report's word then makes him active without a second look at ESPN.
+export function over(players, report, games, now, before = {}) {
   if (!report || !(now - Date.parse(report.at) <= FRESH)) return players;
   const out = { ...players }, days = Object.keys(report.days).sort();
   for (const team of new Set(days.flatMap(d => Object.keys(report.days[d])))) {
@@ -124,7 +125,7 @@ export function over(players, report, games, now) {
     const next = mine.find(d => games.some(g => [g.away.abbr, g.home.abbr].includes(team) && today(Date.parse(g.startUtc)) === d && Date.parse(g.startUtc) > now)) || mine.at(-1);
     for (const [id, r] of Object.entries(report.days[next]?.[team] || {})) {
       if (league(r)) continue;                                   // assigned to the G League: the report has it, but it isn't news
-      const p = players[id];
+      const p = players[id], cleared = !p && r.to === "active" && !r.listed && before[id]?.team === team;
       if (p && p.level !== "active") r.listed = true;
       else if (!p && r.listed && r.to !== "out") continue;
       const word = Date.parse(p?.at || r.since), since = Date.parse(r.since);
@@ -132,7 +133,7 @@ export function over(players, report, games, now) {
       const newer = r.to === "out" ? word - since > LATE && Date.parse(report.at) - word <= LATE : word > since;
       // ESPN's status can stay at Day-To-Day while its newer note repeats the report's word for this game.
       if (newer && (p.note?.day === next ? p.note.to : p.level) !== r.to) continue;
-      if ((p ? p.level : "active") === r.to) {
+      if (!cleared && (p ? p.level : "active") === r.to) {
         // ESPN's general Out can come with a return date that lets him play tonight. The report's Out is about tonight, so it is kept like ESPN's own note on a game.
         if (r.to === "out") out[id] = { ...p, note: { to: "out", day: next, by: "the NBA's injury report", url: report.url } };
         continue;
