@@ -272,7 +272,7 @@ def test_the_under_on_a_windy_game_goes_in_once_a_day_ahead():
     look = lambda hours: {**catch_look(kickoff - hours * 3600, []), "game": {"TOTAL": [["draftkings", 41.5, -110, -110], ["fanduel", 42.5, -108, -112], ["betmgm", 42.5, -115, -105], ["pinnacle", 43.5, -110, -110]]}}
     [b] = log.windy(p, wind(kickoff), look(20), [], "c0de")
     assert (b["group"], b["side"], b["line"], b["book"], b["price"], b["wind"]) == ("G", "under", 42.5, "betmgm", -105, 20.0)
-    assert log.windy(p, wind(kickoff), look(19), [b], "c0de") == [] and log.windy(p, wind(kickoff), look(30), [], "c0de") == []
+    assert log.windy(p, wind(kickoff), look(19), [b], "c0de") == [] and log.windy(p, wind(kickoff), look(30), [], "c0de") == [] == log.windy(p, wind(kickoff), look(17), [], "c0de")
     for s in (wind(kickoff, 15), wind(kickoff, roof="retractable"), wind(kickoff, age=10), {"meta": {"roof": "dome"}}):
         assert log.windy(p, s, look(20), [], "c0de") == []
     assert log.settle([b], {("G", "", "TOTAL"): 40}) and b["units"] == pytest.approx(100 / 105, abs=1e-3)

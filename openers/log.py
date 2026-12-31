@@ -23,7 +23,7 @@ AWAY = ("out", "reserve")
 LIST_START = "2026-12-28T08:00:00Z"     # D: the same for the day's ten
 WEEK_18 = "2027-01-05T08:00:00Z"        # F and G: the same for these two
 CATCHES, CATCHES_LINE = .60, 1.5        # F: our chance of the under, and the smallest line
-WIND, WIND_HOURS = 10 * 1.609344, 26    # G: the forecast in km/h, and how long before kickoff the first look may be. The forecast is no older than that either
+WIND, WIND_HOURS = 10 * 1.609344, (26, 18)    # G: the forecast in km/h, and how many hours before kickoff the look may be. The forecast is no older than the first of these
 US = ("draftkings", "fanduel", "betmgm", "caesars", "fanatics", "betrivers", "hardrock")          # D: books that take bets in the US
 
 
@@ -81,12 +81,12 @@ def catches(page, at, log, code):
 
 
 def windy(page, sim, prices, log, code):
-    """Group G: the under on a windy game's total, at the first look in the last WIND_HOURS, at the highest line of the US books and the best price for it."""
+    """Group G: the under on a windy game's total, at the first look about a day ahead, at the highest line of the US books and the best price for it."""
     air, at = sim["meta"].get("weather"), utc(prices["at"])
     left = lambda t: (utc(page["kickoff"]) - utc(t)).total_seconds() / 3600
-    if page["league"] != "nfl" or at < utc(WEEK_18) or not 0 < left(prices["at"]) <= WIND_HOURS or any(x["group"] == "G" and x["game"] == page["game"] for x in log):
+    if page["league"] != "nfl" or at < utc(WEEK_18) or not WIND_HOURS[1] <= left(prices["at"]) <= WIND_HOURS[0] or any(x["group"] == "G" and x["game"] == page["game"] for x in log):
         return []
-    if sim["meta"].get("roof") != "outdoor" or not air or not utc(air["at"]) <= at or left(air["at"]) > WIND_HOURS or air["wind_kmh"] < WIND:
+    if sim["meta"].get("roof") != "outdoor" or not air or not utc(air["at"]) <= at or left(air["at"]) > WIND_HOURS[0] or air["wind_kmh"] < WIND:
         return []
     sold = [r for r in usable(prices.get("game", {}).get("TOTAL", []), "TOTAL") if r[0] in US]
     if not sold:
