@@ -63,6 +63,23 @@ var BDApp = (() => {
   const priceHtml = (a, p) => `<span class="num ${p == null || a == null ? "" : BD.ev(p, a) > 0.0005 ? "up" : ""}">${BD.show(a)}</span>`;
   const signed = (v, d = 1) => v == null || !Number.isFinite(v) ? "–" : (v > 0 ? "+" : "") + (v * 100).toFixed(d) + "%";
 
+  // ---- picks from Game script --------------------------------------------------------------------------------------------------
+  const SCRIPT = "pbp-desk-slip";
+  // Takes the picks waiting in storage, puts them on the slip and says what happened. Null when there are none.
+  function takeScript() {
+    let sent; try { sent = JSON.parse(localStorage.getItem(SCRIPT)); localStorage.removeItem(SCRIPT); } catch { return null; }
+    if (!sent?.legs?.length) return null;
+    const legs = sent.legs.map(l => ({ mid: sent.game + "~" + (l.pid ? l.pid + "~" : "") + l.code, side: l.side, line: l.line, book: null, typed: null }))
+      .filter(l => BD.market(l.mid)).map(l => BD.market(l.mid).noLine ? { ...l, line: null } : l);
+    if (!legs.length) return "Those picks aren't in the desk's games yet. Add them by hand, or try again after the next update.";
+    state.slip.length = 0; state.slip.push(...legs); emit("sent"); emit("slip");
+    const missed = sent.legs.length - legs.length + (sent.left?.length || 0);
+    return `Your game script is on the slip.${sent.left?.length ? ` Left out, because the desk can't price it: ${sent.left.join(", ")}.` : ""}${missed > (sent.left?.length || 0) ? " Some lines aren't in the desk yet." : ""}`;
+  }
+
+  // Sent picks land below the paste box, so the page is moved down to them.
+  function showSlip(said) { toast(said); setTimeout(() => $("#slipBody")?.scrollIntoView({ block: "start" }), 400); }   // after the frame has grown to fit (tool-look.js)
+
   // ---- start ----------------------------------------------------------------------------------------------------------------
   function go(id, push = true) {
     const t = tabs.find(t => t.id === id) || tabs[0]; state.tab = t.id; save();
@@ -99,6 +116,7 @@ var BDApp = (() => {
     const saved = await latest(data);
     BD.use(data);
     state.slip = state.slip.filter(l => BD.market(l.mid));
+    const sent = takeScript();
     const pxAt = data.games.map(g => g.pxAt).filter(Boolean).sort().pop(), n = { nba: data.games.filter(g => g.lg === "nba").length, nfl: data.games.filter(g => g.lg === "nfl").length };
     $("#fresh").innerHTML = `${n.nba} NBA and ${n.nfl} NFL games. Book prices read <b>${pxAt ? new Date(pxAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "never"}</b> (${pxAt ? BD.ago(pxAt) : ""}).${saved ? ` ${saved === data.games.length ? "These are saved prices, because the latest couldn't be loaded." : `${saved} game${saved > 1 ? "s show" : " shows"} saved prices.`}` : ""}${data.made ? ` Model numbers were worked out ${new Date(data.made).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}.` : ""} Reload for newer prices, and check the book before you bet.`;
     $("#nav").innerHTML = tabs.map(t => `<button type="button" data-tab="${t.id}">${t.name}${t.id === "slip" ? `<b id="slipCount" class="count" hidden></b>` : ""}</button>`).join("");
@@ -107,7 +125,10 @@ var BDApp = (() => {
     document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (b) { go(b.dataset.go); $("#toast").hidden = true; } });
     on("slip", badge); badge();
     addEventListener("hashchange", () => go(location.hash.slice(1), false));
-    go(tabs.some(t => "#" + t.id === location.hash) ? location.hash.slice(1) : state.tab);
+    go(sent ? "slip" : tabs.some(t => "#" + t.id === location.hash) ? location.hash.slice(1) : state.tab);
+    if (sent) showSlip(sent);
+    // Already open when the picks are sent: the site writes them to storage and this page hears of it.
+    addEventListener("storage", e => { if (e.key !== SCRIPT || !e.newValue) return; const said = takeScript(); if (said) { go("slip"); showSlip(said); } });
     window.claude?.hot?.snapshot?.(() => state);
   }
   return { tab, start, state, on, emit, save, addLeg, dropLeg, myBooks, bookKeys, picker, booksBar, toast, priceHtml, signed, go, $ };

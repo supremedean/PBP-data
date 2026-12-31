@@ -29,18 +29,18 @@ const ScriptPage = (() => {
   // Everything that can be picked about the game itself. `m` legs are about the margin and `t` legs about the total: one of each at most.
   function gameLegs(file, league) {
     const H = file.meta.home.abbr, A = file.meta.away.abbr, out = [], M = file.margin, T = file.total, S = Core.shares;
-    const add = (code, group, label, lo, hi, row) => { const p = Math.min(1, hi) - Math.max(0, lo); if (p > .03 && p < .97) out.push({ code, group, label, key: group === "t" ? "total" : "margin", lo, hi, p, row }); };
+    const add = (code, group, label, lo, hi, row, at) => { const p = Math.min(1, hi) - Math.max(0, lo); if (p > .03 && p < .97) out.push({ code, group, label, key: group === "t" ? "total" : "margin", lo, hi, p, row, at }); };
     add("w.h", "m", `${H} wins`, 1 - file.win.home, 1.01, "Winner"); add("w.a", "m", `${A} wins`, 0, file.win.away, "Winner");
     const sp = M.line?.value ?? file.meta.market?.home_by;
-    if (sp != null) { const s = S(M, sp); add("s.h", "m", `${H} ${sp === 0 ? "PK" : signed(-sp)}`, s.below + s.at, 1.01, "Spread"); add("s.a", "m", `${A} ${sp === 0 ? "PK" : signed(sp)}`, 0, s.below, "Spread"); }
+    if (sp != null) { const s = S(M, sp); add("s.h", "m", `${H} ${sp === 0 ? "PK" : signed(-sp)}`, s.below + s.at, 1.01, "Spread", sp); add("s.a", "m", `${A} ${sp === 0 ? "PK" : signed(sp)}`, 0, s.below, "Spread", sp); }
     const big = BIG[league], close = CLOSE[league];
-    add("m.h", "m", `${H} by ${big}+`, S(M, big).below, 1.01, "Margin"); { const s = S(M, -big); add("m.a", "m", `${A} by ${big}+`, 0, s.below + s.at, "Margin"); }
+    add("m.h", "m", `${H} by ${big}+`, S(M, big).below, 1.01, "Margin", big); { const s = S(M, -big); add("m.a", "m", `${A} by ${big}+`, 0, s.below + s.at, "Margin", big); }
     { const a = S(M, -close), b = S(M, close); add("m.c", "m", `Decided by ${close} or less`, a.below, b.below + b.at, "Margin"); }
     const tot = T.line?.value ?? file.meta.market?.total;
     if (tot != null) {
-      const s = S(T, tot); add("t.o", "t", `Over ${line(tot)}`, s.below + s.at, 1.01, "Total"); add("t.u", "t", `Under ${line(tot)}`, 0, s.below, "Total");
+      const s = S(T, tot); add("t.o", "t", `Over ${line(tot)}`, s.below + s.at, 1.01, "Total", tot); add("t.u", "t", `Under ${line(tot)}`, 0, s.below, "Total", tot);
       const hi = Math.ceil(tot + SWING[league]), lo = Math.floor(tot - SWING[league]), l = S(T, lo);
-      add("g.hi", "t", `${hi} points or more`, S(T, hi).below, 1.01, "Total"); add("g.lo", "t", `${lo} points or fewer`, 0, l.below + l.at, "Total");
+      add("g.hi", "t", `${hi} points or more`, S(T, hi).below, 1.01, "Total", hi); add("g.lo", "t", `${lo} points or fewer`, 0, l.below + l.at, "Total", lo);
     }
     return out;
   }
@@ -59,6 +59,25 @@ const ScriptPage = (() => {
   const codeOf = (r, side) => `p.${r.p.id}.${r.stat}.${side}`;
   // An American price as the chance it needs to break even, or null.
   const needs = text => { const v = Number(String(text).replace(/[−–]/g, "-").replace(/\s/g, "")); return Number.isFinite(v) && Math.abs(v) >= 100 ? v < 0 ? -v / (100 - v) : 100 / (v + 100) : null; };
+
+  // The picks as Bet desk slip legs: a player line, or the winner, spread or total. A margin or a points mark is the same bet as an
+  // alternate spread or total half a point away. "Decided by N or less" and who plays aren't bets the desk can price.
+  function deskLegs(mine) {
+    const legs = [], left = [];
+    for (const l of mine) {
+      const side = l.code.endsWith(".a") || l.code.endsWith(".u") || l.code === "g.lo" ? 1 : 0;
+      if (l.row?.key) legs.push({ pid: l.row.p.id, code: l.row.stat, side: l.code.endsWith(".u") ? 1 : 0, line: l.row.line });
+      else if (/^w\./.test(l.code)) legs.push({ code: "ML", side, line: null });
+      else if (/^s\./.test(l.code)) legs.push({ code: "SPREAD", side, line: -l.at });
+      else if (l.code === "m.h") legs.push({ code: "SPREAD", side: 0, line: .5 - l.at });
+      else if (l.code === "m.a") legs.push({ code: "SPREAD", side: 1, line: l.at - .5 });
+      else if (/^t\./.test(l.code)) legs.push({ code: "TOTAL", side: l.code === "t.u" ? 1 : 0, line: l.at });
+      else if (l.code === "g.hi") legs.push({ code: "TOTAL", side: 0, line: l.at - .5 });
+      else if (l.code === "g.lo") legs.push({ code: "TOTAL", side: 1, line: l.at + .5 });
+      else left.push(l.label);
+    }
+    return { legs, left };
+  }
 
   // o: { league, index (index.json), game, legs (codes from the address), get, split, betAt, odds, pct, badge, when, label, small, boxOf, changed(game, codes), now }
   function mount(el, o) {
@@ -118,6 +137,7 @@ const ScriptPage = (() => {
         <div class="gsYours"><small><label for="gsPrice">Your book's price</label></small><input id="gsPrice" type="text" inputmode="text" autocomplete="off" placeholder="+450" value="${esc(st.price)}" aria-describedby="gsVerdict"><small>American odds</small></div></div>
         <p class="smNote" id="gsVerdict" role="status">${verdict(p)}</p>
         ${said ? `<p class="smLead">${said}</p>` : ""}${thin}
+        ${o.price && deskLegs(mine).legs.length ? `<p class="gsDesk"><button type="button" data-gs-price>Price ${many ? "this stack" : "this pick"} in Bet desk</button><span>Compare the books, and ask FanDuel for its own same game price.</span></p>` : ""}
         <p class="gsShare"><button type="button" data-gs-copy>Copy summary</button>${typeof navigator !== "undefined" && navigator.share ? `<button type="button" data-gs-share>Share</button>` : ""}<span role="status" data-gs-copied></span></p>
         <p class="smNote">From ${count(sample.m)} plays of this game in your browser.${sat} A fair price only breaks even if the model is right. Books build these links into same-game parlay prices too, and nothing here has been tested against their prices.</p></section>`;
     }
@@ -295,6 +315,7 @@ const ScriptPage = (() => {
       else if (d.gsDrop) toggle(d.gsDrop);
       else if ("gsClear" in d) { st.codes = []; changed(); }
       else if ("gsMore" in d) { st.more = true; paint(); }
+      else if ("gsPrice" in d) o.price({ game: st.game, ...deskLegs(legs()), at: clock });
       else if ("gsCopy" in d || "gsShare" in d) {
         const w = work(); if (!w.all) return;
         const text = summary(w), done = t => { const n = el.querySelector("[data-gs-copied]"); if (n) n.textContent = t; };
@@ -307,6 +328,6 @@ const ScriptPage = (() => {
     open();
     return { game: () => st.game, codes: () => st.codes };
   }
-  return { mount, needs, gameLegs, rowsOf, legOf };
+  return { mount, needs, gameLegs, rowsOf, legOf, deskLegs };
 })();
 if (typeof module !== "undefined") module.exports = ScriptPage;

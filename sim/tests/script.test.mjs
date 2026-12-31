@@ -82,3 +82,12 @@ for (const [league, dir] of [["nfl", "sim/"], ["nba", "sim-nba/"]]) test(`a publ
   const big = legs.find(l => l.code === "m.h") || legs.find(l => l.code === "w.h");
   if (big) { const cond = Core.together(s, [big]).mask, top = rows.filter(x => x.p.team === "home" && ["TD", "PTS"].includes(x.stat)).sort((a, b) => b.x.mean - a.x.mean)[0]; if (top) assert.ok(Core.given(s, cond, { key: top.key, lo: 1 - top.c.over, hi: 1.01 }).p > top.c.over - .02); }
 });
+
+test("picks become the Bet desk's slip legs, and what it can't price is named", () => {
+  const row = { key: "7|PASSTD", stat: "PASSTD", line: 2.5, p: { id: "7" } };
+  const { legs, left } = Page.deskLegs([{ code: "p.7.PASSTD.u", row }, { code: "w.a" }, { code: "s.h", at: 3.5 }, { code: "m.h", at: 14 }, { code: "m.a", at: 14 },
+    { code: "g.hi", at: 58 }, { code: "g.lo", at: 44 }, { code: "t.u", at: 51.5 }, { code: "m.c", label: "Decided by 8 or less" }, { code: "x.7.0", label: "A sits" }]);
+  assert.deepEqual(legs.map(l => [l.code, l.side, l.line]), [["PASSTD", 1, 2.5], ["ML", 1, null], ["SPREAD", 0, -3.5], ["SPREAD", 0, -13.5], ["SPREAD", 1, 13.5], ["TOTAL", 0, 57.5], ["TOTAL", 1, 44.5], ["TOTAL", 1, 51.5]]);
+  assert.equal(legs[0].pid, "7");
+  assert.deepEqual(left, ["Decided by 8 or less", "A sits"]);
+});

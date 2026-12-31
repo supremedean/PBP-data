@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-u+6xdLicK+Yia9+ZetRSaV3zaNcDnLWETfZOGmqS790='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-wqKRYFBlFGJQWWOPftXKceTm5iewoI9gRzwSHyitpRo='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
   <meta name="theme-color" content="#1b3036">
@@ -12,12 +12,12 @@
   <link rel="stylesheet" href="props-page.css?v=b2d6b15f">
   <link rel="stylesheet" href="firsttd-page.css?v=103877e8">
   <link rel="stylesheet" href="sim-page.css?v=be942cec">
-  <link rel="stylesheet" href="script-page.css?v=144a63c7">
+  <link rel="stylesheet" href="script-page.css?v=5c7df638">
   <link rel="stylesheet" href="tennis-page.css?v=5c3ec1c3">
   <link rel="stylesheet" href="alerts.css?v=a415eb84">
   <link rel="stylesheet" href="news-page.css?v=cccafd33">
   <link rel="stylesheet" href="profile-page.css?v=343e6032">
-  <link rel="stylesheet" href="tape.css?v=9f05963c">
+  <link rel="stylesheet" href="tape.css?v=bd89d0c3">
 <link rel="preload" href="news/model.js" as="script" fetchpriority="low">
 <link rel="preload" href="news/providers/espn.js" as="script" fetchpriority="low">
 <link rel="preload" href="news-page.js" as="script" fetchpriority="low">
@@ -70,6 +70,7 @@
     </div>
   </div>
   <!-- The parts of Research. Filled from RESEARCH_PARTS. -->
+  <div id="deskBar" class="subbar" hidden><div class="seg" role="group" aria-label="Bet desk"><button type="button" data-desk="slip">Slip check</button><button type="button" data-desk="script">Game script</button></div></div>
   <div id="playersBar" class="subbar" hidden><div class="seg" role="group" aria-label="Players"><button type="button" data-players="search">Search</button><button type="button" data-players="lab">Player Lab</button></div></div>
   <div id="researchBar" class="subbar" hidden><div class="seg" role="group" aria-label="Research tools"></div></div>
 
@@ -5199,7 +5200,7 @@ function renderPhone(){
 // Four sections hold every page. The bar at the bottom of a phone and the one in the header are the same element.
 const SECTIONS={home:"games",scoreboard:"games",explorer:"games",preview:"games",player:"players",team:"games",tennis:"games",match:"games",sim:"lines",research:"lines",firsttd:"lines",search:"players",bets:"lines",lab:"players",desk:"desk"};
 // The simulator's pages sit in three sections: its games and What if under Simulator, its saved results in Record, its lists in Lines.
-const sectionNow=()=>{const top=state.view==="sim"&&typeof SimPage!=="undefined"&&SimPage.top();return top==="games"&&SimPage.inGame()?"games":top==="games"||top==="whatif"?"sim":top==="record"?"record":SECTIONS[state.view];};
+const sectionNow=()=>{const top=state.view==="sim"&&typeof SimPage!=="undefined"&&SimPage.top();return TAPE&&top==="script"?"desk":top==="games"&&SimPage.inGame()?"games":top==="games"||top==="whatif"?"sim":top==="record"?"record":SECTIONS[state.view];};
 const VIEWS={home:"homeView",scoreboard:"scoreboardView",explorer:"explorerView",preview:"previewView",player:"playerView",team:"teamView",tennis:"tennisView",match:"matchView",sim:"simView",research:"researchView",firsttd:"firsttdView",search:"searchView",bets:"betsView",lab:"labView",desk:"deskView"};
 const DETAIL=["explorer","preview","player","team","match"];
 const researchRoot=document.getElementById("researchView"),firsttdRoot=document.getElementById("firsttdView");
@@ -5250,6 +5251,7 @@ function drawShell(){
  if(section==="lines"&&RESEARCH_PARTS.some(p=>p.view===state.view&&p.on()))kept("pbp-research",state.view);
  document.getElementById("btnBackScores").classList.toggle("hidden",!DETAIL.includes(state.view)&&!(state.view==="sim"&&SimPage.inGame()));
  {const bar=document.getElementById("playersBar"),on=TAPE&&(state.view==="search"||state.view==="lab");bar.hidden=!on;for(const b of bar.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.players===state.view));}
+ {const bar=document.getElementById("deskBar"),script=section==="desk"&&state.view==="sim";bar.hidden=!(TAPE&&section==="desk");for(const b of bar.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.desk===(script?"script":"slip")));}
  drawResearchBar();
  const show=state.view==="scoreboard"&&state.league==="soccer"?"soccerView":VIEWS[state.view];
  for(const id of [...Object.values(VIEWS),"soccerView"])document.getElementById(id).classList.toggle("hidden",id!==show);
@@ -5271,6 +5273,11 @@ function openTool(name,restore=false){
   if(!root.firstChild)root.append(Object.assign(document.createElement("iframe"),{src:TOOLS[name][0],title:TOOLS[name][1]}));
 }
 phoneTabs.querySelector('[data-go="desk"]').hidden=!TAPE;
+// A game script's picks go to the slip check through this browser's storage: the desk reads them when it loads, or at once if it is open.
+let lastScript="#sim/script";   // so coming back from the slip keeps the game and its picks
+const keepScript=()=>{if(/^#sim(\/nba)?\/script/.test(location.hash))lastScript=location.hash;};
+function priceAtDesk(picks){keepScript();kept("pbp-desk-slip",JSON.stringify(picks));openTool("desk");}
+document.getElementById("deskBar").onclick=e=>{const v=e.target.closest("[data-desk]")?.dataset.desk;keepScript();if(v==="slip")openTool("desk");else if(v)withPages(()=>openSim(false,lastScript));};
 document.getElementById("playersBar").onclick=e=>{const v=e.target.closest("[data-players]")?.dataset.players;if(v==="lab")openTool("lab");else if(v)openSearch();};
 // The bet log, a preview: nothing links to it yet, and its script and styles load the first time #bets is opened. To take it out, remove what says bets.
 let betLog=null,betFiles=null;
