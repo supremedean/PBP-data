@@ -271,7 +271,7 @@ def tried(what, *args, sleep):
             what(*args)
             return None
         except subprocess.CalledProcessError as e:
-            why = f"GitHub refused {what.__name__}: {((e.stderr or '').strip().splitlines() or ['no reason given'])[-1]}"
+            why = f"GitHub refused {what.__name__}: {((e.stderr if isinstance(e.stderr, str) else (e.stderr or b'').decode(errors='replace')).strip().splitlines() or ['no reason given'])[-1]}"
         if wait:
             sleep(wait)
     print(why, flush=True)
@@ -285,13 +285,16 @@ def renew(root):
 
 
 def fetch(root, out, branch):
-    """Starts from what the site shows now, so one league's failed request doesn't take its prices away."""
-    try:
-        _git(root, "fetch", "--depth", "1", "origin", branch)
-        archive = subprocess.run(["git", "-C", str(root), "archive", "FETCH_HEAD"], check=True, capture_output=True).stdout
-        subprocess.run(["tar", "-x", "-C", str(out)], input=archive, check=True)
-    except subprocess.CalledProcessError:
+    """Starts from what the branch holds now: a failed request must not take a league's prices away, nor a restart the closing prices bets are graded on.
+
+    Only a branch that isn't there gives an empty start. Anything else is an error, because the next push replaces the whole branch.
+    """
+    if not _git(root, "ls-remote", "--heads", "origin", f"refs/heads/{branch}"):
         print(f"starting without a {branch} branch", flush=True)
+        return
+    _git(root, "fetch", "--depth", "1", "origin", branch)
+    archive = subprocess.run(["git", "-C", str(root), "archive", "FETCH_HEAD"], check=True, capture_output=True).stdout
+    subprocess.run(["tar", "-x", "-C", str(out)], input=archive, check=True)
 
 
 def push(root, out, branch):
@@ -351,7 +354,8 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
     source, out, until = source or PropLine(key), Path(a.out).resolve(), clock() + a.minutes * 60
     out.mkdir(parents=True, exist_ok=True)
     if a.branch:
-        fetch(a.root, out, a.branch)
+        if tried(fetch, a.root, out, a.branch, sleep=sleep):
+            return 1                       # the next start is half an hour away at most, and the branch keeps what it has
     if spent(out, clock()):                # a new start must not ask only to learn that
         print("the rest of today's requests are for the collector")
         return 0

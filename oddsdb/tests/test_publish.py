@@ -261,6 +261,23 @@ def test_the_branch_is_one_commit_and_the_checkout_is_untouched(tmp_path):
     again.mkdir()
     publish.fetch(here, again, "prices")
     assert (Path(again) / "nfl/1.json").read_text() == "two"
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    publish.fetch(here, empty, "none")                  # no such branch yet
+    assert not list(empty.iterdir())
+    git(here, "remote", "set-url", "origin", str(tmp_path / "gone.git"))
+    with pytest.raises(subprocess.CalledProcessError):
+        publish.fetch(here, empty, "prices")
+
+
+def test_a_branch_that_cant_be_read_is_never_replaced(root, tmp_path, monkeypatch, capsys):
+    def git(root, *args, **more):
+        assert "push" not in args
+        raise subprocess.CalledProcessError(128, args, stderr="fatal: unable to access\n")
+    monkeypatch.setattr(publish, "_git", git)
+    source = Source([look(Q("player_pass_yds", "over", -110, 220.5))])
+    assert publish.main(["--root", str(root), "--out", str(tmp_path / "out"), "--branch", "prices"], lambda: NOW, lambda s: None, source) == 1
+    assert source.asked == [] and "GitHub refused fetch: fatal: unable to access" in capsys.readouterr().out
 
 
 def test_requests_beyond_our_own_show_the_collector_is_asking():

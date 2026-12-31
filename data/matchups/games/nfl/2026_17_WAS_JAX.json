@@ -1,17 +1,17 @@
-{"schema":1,"league":"nfl","game":"2026_17_WAS_JAX","kickoff":"2027-01-02T21:30:00Z","as_of":"2026-12-31T01:32:21Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
-["00-0040242","Jacory Croskey-Merritt","away","RB","RUSHY",5,-0.2114,61.28,48.33,"High",0.962],
-["00-0040242","Jacory Croskey-Merritt","away","RB","RUSH",8,-0.0907,14.94,13.58,"Low",0.962],
-["00-0036971","Trevor Lawrence","home","QB","CMP",79,0.0409,19.45,20.25,"Moderate",0.986],
-["00-0037809","Chig Okonkwo","away","TE","TGT",78,0.0384,5.87,6.1,"Moderate",0.977],
-["00-0041040","Antonio Williams","away","WR","TGT",77,0.0363,7.02,7.27,"Moderate",0.984],
-["00-0039910","Jayden Daniels","away","QB","ATT",77,0.0354,30.08,31.14,"Moderate",0.994],
-["00-0039910","Jayden Daniels","away","QB","CMP",71,0.0275,18.88,19.4,"Moderate",0.994],
-["00-0034960","Jakobi Meyers","home","WR","TGT",71,0.0274,6.9,7.09,"Moderate",0.982],
-["00-0038606","Parker Washington","home","WR","TGT",70,0.0253,7.78,7.98,"Moderate",0.996],
-["00-0036971","Trevor Lawrence","home","QB","ATT",69,0.0245,30.26,31.0,"Moderate",0.986],
-["00-0038935","Brenton Strange","home","TE","TGT",63,0.0159,4.45,4.52,"Moderate",0.971],
-["00-0036158","J.K. Dobbins","home","RB","RUSHY",42,-0.0279,37.3,36.26,"High",0.912],
-["00-0040719","Bhayshul Tuten","home","RB","RUSHY",48,-0.0088,64.06,63.49,"High",0.97],
-["00-0040719","Bhayshul Tuten","home","RB","RUSH",52,0.0027,14.24,14.27,"Low",0.97],
-["00-0036158","J.K. Dobbins","home","RB","RUSH",49,-0.0012,8.34,8.33,"Low",0.912]
+{"schema":1,"league":"nfl","game":"2026_17_WAS_JAX","kickoff":"2027-01-02T21:30:00Z","as_of":"2026-12-31T04:35:26Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0039910","Jayden Daniels","away","QB","CMP",91,0.0676,18.38,19.62,"Moderate",0.994],
+["00-0037809","Chig Okonkwo","away","TE","TGT",85,0.0511,5.85,6.15,"Moderate",0.977],
+["00-0039910","Jayden Daniels","away","QB","ATT",79,0.0402,29.97,31.18,"Moderate",0.994],
+["00-0041040","Antonio Williams","away","WR","TGT",79,0.0401,7.01,7.29,"Moderate",0.984],
+["00-0038606","Parker Washington","home","WR","TGT",74,0.0311,7.81,8.05,"Moderate",0.996],
+["00-0036971","Trevor Lawrence","home","QB","CMP",71,0.0284,19.53,20.09,"Moderate",0.986],
+["00-0036971","Trevor Lawrence","home","QB","ATT",66,0.0206,30.41,31.04,"Moderate",0.986],
+["00-0040242","Jacory Croskey-Merritt","away","RB","RUSHY",35,-0.0539,53.33,50.45,"High",0.962],
+["00-0036158","J.K. Dobbins","home","RB","RUSHY",36,-0.0516,37.45,35.52,"High",0.912],
+["00-0038935","Brenton Strange","home","TE","TGT",64,0.017,4.43,4.5,"Moderate",0.971],
+["00-0034960","Jakobi Meyers","home","WR","TGT",61,0.0141,7.02,7.12,"Moderate",0.982],
+["00-0040242","Jacory Croskey-Merritt","away","RB","RUSH",42,-0.0147,13.67,13.46,"Low",0.962],
+["00-0040719","Bhayshul Tuten","home","RB","RUSHY",43,-0.0258,63.5,61.86,"High",0.97],
+["00-0040719","Bhayshul Tuten","home","RB","RUSH",45,-0.0081,14.18,14.06,"Low",0.97],
+["00-0036158","J.K. Dobbins","home","RB","RUSH",47,-0.0044,8.32,8.28,"Low",0.912]
 ]}
