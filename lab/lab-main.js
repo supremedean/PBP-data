@@ -1,10 +1,10 @@
 // Player Lab: state, routing and clicks.
 
-const TABS = [["slate", "Slate"], ["player", "Player"], ["teammates", "With / without"], ["defense", "Defenses"], ["compare", "Compare"], ["movers", "Movers"]];
-const VIEW = { slate: viewSlate, player: viewPlayer, teammates: viewMates, defense: viewDefense, compare: viewCompare, movers: viewMovers };
+const TABS = [["answer", "Answer"], ["slate", "Slate"], ["player", "Player"], ["teammates", "With / without"], ["defense", "Defenses"], ["compare", "Compare"], ["movers", "Movers"]];
+const VIEW = { answer: viewAnswer, slate: viewSlate, player: viewPlayer, teammates: viewMates, defense: viewDefense, compare: viewCompare, movers: viewMovers };
 const KEY = "playerlab-v1";
 const S = {
-  lg: "nba", tab: "slate", player: {}, stat: null, line: null, win: 10, filt: [], minMin: 0, logAll: false,
+  lg: "nba", tab: "answer", side: "over", player: {}, stat: null, line: null, win: 10, filt: [], minMin: 0, logAll: false,
   wwMode: "with", mateSel: {}, defPos: null, defStat: null, defNext: false, defTeam: {},
   cmp: {}, mov: "minUp", movStat: null, movNext: true,
   slGame: {}, slStat: {}, slSort: "game", slDir: 1, slQ: "", slMin: false, slAll: false, dark: null
@@ -58,10 +58,13 @@ const ACT = {
     S.lg = lg; S.player[lg] = v; resetPlayerView();
     if (el.dataset.stat) S.stat = el.dataset.stat;
     if (el.dataset.line) S.line = +el.dataset.line;
-    if (S.tab !== "player" && S.tab !== "teammates") return go("player"), false;
+    if (el.dataset.side) S.side = el.dataset.side;
+    if (S.tab !== "player" && S.tab !== "teammates" && S.tab !== "answer") return go(S.tab === "slate" ? "answer" : "player"), false;
     scrollTo(0, 0);
   },
   stat(v) { S.stat = v; S.line = null; },
+  side(v) { S.side = v; },
+  altLine(v) { S.line = +v; S.side = "over"; scrollTo(0, 0); },
   line(v) { const cur = parseFloat(document.getElementById("lineIn").value); S.line = Math.max(0.5, (isNaN(cur) ? 0.5 : cur) + +v); },
   setLine(v) { S.line = +v; },
   win(v) { S.win = v === "all" ? "all" : +v; },
@@ -116,7 +119,7 @@ async function start(saved) {
   try { await loadAll(); } catch (e) { view().innerHTML = `<p class="empty">The saved games did not load. Reload the page to try again.</p>`; return; }
   restore(saved);
   const h = location.hash.slice(1);
-  if (VIEW[h]) S.tab = h; else if (!VIEW[S.tab]) S.tab = "slate";
+  if (VIEW[h]) S.tab = h; else if (!VIEW[S.tab]) S.tab = "answer";
   render();
   window.claude?.hot?.snapshot?.(() => S);
 }

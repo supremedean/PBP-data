@@ -38,11 +38,13 @@ let META = null;
 async function loadAll() {
   META = await (await fetch("data/meta.json")).json();
   await Promise.all(LEAGUES.map(async lg => {
-    const [games, players] = await Promise.all([
+    const [games, players, model] = await Promise.all([
       fetch(`data/${lg}-games.json`).then(r => r.json()),
-      fetch(`data/${lg}-players.json`).then(r => r.json())
+      fetch(`data/${lg}-players.json`).then(r => r.json()),
+      fetch(`data/${lg}-model.json`).then(r => r.json()).catch(() => ({}))
     ]);
     DB[lg] = index(lg, games, players);
+    DB[lg].model = model;
   }));
 }
 

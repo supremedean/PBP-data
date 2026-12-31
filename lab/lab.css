@@ -176,3 +176,25 @@ table.grid{border-collapse:collapse;width:100%;font-size:var(--t2);font-variant-
 .slate tr.again:hover th small{visibility:visible}
 .mov td:last-child svg{margin-left:auto}
 .legend span{white-space:nowrap}
+
+/* Answer card */
+.answer{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:var(--radius);padding:var(--s4);display:grid;gap:var(--s3);grid-template-columns:minmax(0,1fr)}
+.ansHead span{font-size:var(--t2);font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.ansHead h2{font-size:var(--t6);font-stretch:108%}
+.reads{display:grid;gap:var(--s2);grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:900px){.reads{grid-template-columns:1.25fr repeat(4,minmax(0,1fr))}}
+@media(max-width:899px){.reads .big{grid-column:1/-1}}
+.reads .tile{background:var(--surface-2)}
+.reads .tile.big{background:var(--board)}
+.reads .tile strong{overflow-wrap:anywhere}
+.verdict{background:var(--warn-bg);border-left:4px solid var(--warn);border-radius:var(--radius);padding:var(--s3) var(--s4);font-size:var(--t3)}
+.cases h3{font-size:var(--t3);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:var(--s2)}
+.cases ul{margin:0;padding:0;list-style:none;display:grid;gap:var(--s2)}
+.cases li{font-size:var(--t2);padding:var(--s2) var(--s3);background:var(--surface-2);border-radius:var(--radius);border-left:3px solid var(--rule)}
+.cases li.main{border-left-color:var(--warn);font-weight:600}
+.seg2{display:flex;border:1px solid var(--rule);border-radius:var(--radius);overflow:hidden}
+.seg2 button{border:0;background:var(--surface-2);min-height:var(--tap);padding:0 var(--s4);font-weight:800;cursor:pointer}
+.seg2 button[aria-pressed=true]{background:var(--action);color:var(--on)}
+.steps{margin-top:var(--s2)}
+.chip.link{display:inline-flex;align-items:center;text-decoration:none;color:var(--accent)}
+@media(max-width:600px){.ansHead h2{font-size:26px}}

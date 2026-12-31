@@ -111,7 +111,7 @@ for lg in ["nba", "nfl", "nhl"]:
                         line, over = best[0] - 0.5, best[1]
                     if line is None:
                         continue
-                    rows.append([l["name"], l["team"], l["stat"], line, over, under, l.get("open")])
+                    rows.append([l["name"], l["team"], l["stat"], line, over, under, l.get("open"), l.get("alts") or [], [[m[0][:16], m[1], m[2], m[3]] for m in (l.get("moves") or [])]])
                 upcoming.append({"id": g["id"], "at": g["startUtc"], "away": g["away"]["abbr"], "home": g["home"]["abbr"],
                                  "spread": sp, "total": o.get("ou"), "lines": rows})
 
@@ -190,6 +190,57 @@ for lg in ["nba", "nfl", "nhl"]:
     print(lg, len(games), "games", len(out), "players", len(upcoming), "upcoming",
           sum(len(u["lines"]) for u in upcoming), "lines")
 
+
+# The simulator's own numbers for games that have not started: how often each result came up in its runs,
+# who it has as out, and how each average was built. Read from the published files in data/sim and data/sim-nba.
+def model(lg):
+    base = "data/sim" if lg == "nfl" else "data/sim-nba"
+    idx = jf(base + "/index.json", {"games": []})
+    rec = jf(base + "/record.json", {"stats": []})
+    want = {u["id"]: u for u in meta["leagues"][lg]["upcoming"]}
+    keep = set(STATS[lg]) | {"PRA", "P+R", "P+A", "R+A", "TD"}
+    out = {"record": {s["stat"]: [s["n"], s["brier"].get("sim"), s["brier"].get("book")] for s in rec.get("stats", [])},
+           "record_from": rec.get("from"), "record_to": rec.get("to"), "games": {}, "players": {}}
+    for g in idx.get("games", []):
+        if g.get("espn") not in want or g.get("sample"):
+            continue
+        d = jf(base + "/" + g["file"])
+        if not d:
+            continue
+        side = {"home": d["meta"]["home"]["abbr"], "away": d["meta"]["away"]["abbr"]}
+        fac = d.get("factors") or {}
+        outs = []
+        if lg == "nba":
+            for o in d["meta"].get("out") or []:
+                outs.append([side[o["team"]], o["name"], o.get("status") or "", o.get("injury") or "", o.get("per_game")])
+        else:
+            for sd_ in ("home", "away"):
+                for o in ((d.get("absent") or {}).get(sd_) or {}).get("players", []):
+                    outs.append([side[sd_], o["name"], o.get("status") or "", o.get("injury") or "", o.get("pos")])
+        out["games"][g["espn"]] = {"as_of": d["meta"]["as_of"][:16] + "Z", "out": outs, "labels": (fac.get("labels") or [])[fac.get("from", 0):],
+                                   "lineups": d["meta"].get("lineups")}
+        for p in d["players"]:
+            st = {}
+            for k, v in p["stats"].items():
+                if k not in keep or not v.get("n"):
+                    continue
+                r = {"f": v["from"], "n": v["n"], "m": v["mean"]}
+                ln = v.get("line")
+                if ln:
+                    r["l"] = [ln.get("value"), ln.get("over"), ln.get("raw")]
+                steps = ((fac.get("players") or {}).get(p["id"]) or {}).get(k)
+                if steps:
+                    r["s"] = steps
+                st[k] = r
+            if st:
+                out["players"][p["name"]] = {"g": g["espn"], "t": side[p["team"]], "pp": p.get("p_play"), "st": p.get("status"),
+                                             "why": p.get("reasons") or [], "min": p.get("minutes") or p.get("snap_share"), "s": st}
+    json.dump(out, open(os.path.join(OUT, f"{lg}-model.json"), "w"), separators=(",", ":"), ensure_ascii=False)
+    print(lg, "model:", len(out["games"]), "games", len(out["players"]), "players")
+
+model("nba")
+model("nfl")
+json.dump({}, open(os.path.join(OUT, "nhl-model.json"), "w"))
 json.dump(meta, open(os.path.join(OUT, "meta.json"), "w"), separators=(",", ":"), ensure_ascii=False)
 for f in sorted(os.listdir(OUT)):
     print(f, os.path.getsize(os.path.join(OUT, f)))
