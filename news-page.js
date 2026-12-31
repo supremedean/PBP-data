@@ -209,9 +209,9 @@ var NewsPage = (() => {
    const H = row.home.abbr, A = row.away.abbr, line = u.line, moved = lineMoved(line), [b, a] = u.score || [], pair = v => `${A} ${v[1].toFixed(1)}, ${H} ${v[0].toFixed(1)}`;
    return `<li class="wcRow"><p class="wcTop"><time datetime="${esc(u.at)}">${esc(when(u.at, now))}</time><button type="button" class="wcGame" data-wcgame="${i}">${esc(A)} at ${esc(H)}<small>${lg.toUpperCase()}</small></button></p>
  <ul class="npWhy">${sized(u).map(w => changeLine(w, now)).join("")}</ul>
- <dl class="wcNums">${moved ? `<div><dt>Line</dt><dd>${esc(lineText(line[0], H, A))} → <b>${esc(lineText(line[1], H, A))}</b></dd></div>` : ""}${b && a ? `<div><dt>Our score</dt><dd>${esc(pair(b))} → <b>${esc(pair(a))}</b></dd></div>` : ""}</dl></li>`;
+ <dl class="wcNums">${moved ? `<div><dt>Line</dt><dd>${esc(lineText(line[0], H, A))} → <b>${esc(lineText(line[1], H, A))}</b></dd></div>` : ""}${b && a ? `<div><dt>Model score</dt><dd>${esc(pair(b))} → <b>${esc(pair(a))}</b></dd></div>` : ""}</dl></li>`;
   };
-  return `<div class="bpHead"><h2>What changed</h2><span>News that moved our numbers, newest first</span></div><ul class="wcList">${(more ? rows : rows.slice(0, ROWS)).map(entry).join("")}</ul>${rows.length > ROWS ? `<button type="button" class="bpMore" data-wcmore aria-expanded="${more}">${more ? "Show fewer" : `Show ${rows.length - ROWS} more`}</button>` : ""}<p class="npFoot">The time is when our new numbers were ready. A line can also move for other reasons.</p>`;
+  return `<div class="bpHead"><h2>What changed</h2><span>News that moved the model's numbers, newest first</span></div><ul class="wcList">${(more ? rows : rows.slice(0, ROWS)).map(entry).join("")}</ul>${rows.length > ROWS ? `<button type="button" class="bpMore" data-wcmore aria-expanded="${more}">${more ? "Show fewer" : `Show ${rows.length - ROWS} more`}</button>` : ""}<p class="npFoot">The time is when the model's new numbers were ready. A line can also move for other reasons.</p>`;
  }
  // The section on Today. open(lg, espn id) opens a game; lgs: the leagues to show.
  function whatChanged(el, lgs, open) {
@@ -242,7 +242,7 @@ var NewsPage = (() => {
  function row(i, changed, now) {
   const kind = i.tags?.includes("coaching") ? "Coaching" : KINDS.find(k => k[0] === i.kind)?.[2] || "News", loud = hot(i, now), word = confidenceWord(i);
   const time = i.dayOnly ? `<time datetime="${esc(i.at)}">${esc(dayOf(i.at))}</time>` : `<time datetime="${esc(i.at)}" title="${esc(full(i.at))}" aria-label="${esc(full(i.at))}">${esc(ago(i.at, now))}</time>`;
-  return `<li class="npRow${loud ? " hot" : ""}"><p class="npMeta"><b class="npKind">${loud ? "Breaking · " : ""}${esc(kind)}</b>${word ? `<span class="npWord${i.confidence === "rumor" ? " rumor" : ""}">${word}</span>` : ""}${changed ? `<span class="npTag">Changed our projection</span>` : ""}</p>
+  return `<li class="npRow${loud ? " hot" : ""}"><p class="npMeta"><b class="npKind">${loud ? "Breaking · " : ""}${esc(kind)}</b>${word ? `<span class="npWord${i.confidence === "rumor" ? " rumor" : ""}">${word}</span>` : ""}${changed ? `<span class="npTag">Changed the projection</span>` : ""}</p>
  ${safeUrl(i.source?.url) ? `<a class="npTitle" href="${esc(i.source.url)}" target="_blank" rel="noopener">${esc(i.title)}</a>` : `<p class="npTitle">${esc(i.title)}</p>`}<p class="npFrom">${esc(i.source?.name || "")}${i.source?.name ? " · " : ""}${time}</p></li>`;
  }
  // Who is hurt on one team. The game page's own list is the freshest, then the saved league list.
@@ -301,7 +301,7 @@ var NewsPage = (() => {
    const sky = m?.weather, indoor = /^(dome|closed)$/i.test(m?.roof || "") || o.summary?.gameInfo?.venue?.indoor;
    const wet = sky?.snow_cm ? `${sky.snow_cm} cm of snow` : sky?.precip_mm ? `${sky.precip_mm} mm of rain` : "";
    const text = sky ? [`${Math.round(sky.temp_c * 1.8 + 32)}°F`, `wind ${Math.round(sky.wind_kmh * .621)} mph`, `gusts ${Math.round(sky.gust_kmh * .621)} mph`, wet].filter(Boolean).join(", ") : sum?.weather?.text;
-   if (!indoor && text) out.push(["Weather", `<p>${esc(text)}</p><p class="npNote">${sky ? `${work() ? "Forecast" : "Forecast used by our simulation"}${sky.at ? `, from ${esc(when(sky.at, c.now))}` : ""}` : sourceLink(sum.weather.link, "ESPN forecast")}</p>`]);
+   if (!indoor && text) out.push(["Weather", `<p>${esc(text)}</p><p class="npNote">${sky ? `${work() ? "Forecast" : "Forecast used by the simulation"}${sky.at ? `, from ${esc(when(sky.at, c.now))}` : ""}` : sourceLink(sum.weather.link, "ESPN forecast")}</p>`]);
   }
   return out.length ? `<div class="npFacts">${out.map(([title, body]) => `<div><h3>${title}</h3>${body}</div>`).join("")}</div>` : "";
  }
@@ -318,13 +318,13 @@ var NewsPage = (() => {
    if (!mine.length) mine = originalVsCurrent(doc).filter(x => samePlayer(x.name, o.name)).map(x => [x.id, x.name, x.team, x.stat, x.before, x.after]);
    const me = (u.why || []).filter(w => samePlayer(w.name, o.name));
    if (!mine.length && !me.length) return "";
-   return `<div class="npSim"><h3>Our projection for ${esc(name)} changed</h3><ul class="npWhy">${(u.why || []).map(w => changeLine(w, c.now)).join("")}</ul>${mine.length ? moveList(mine, meta, false) : ""}<p class="npNote">Updated ${esc(when(u.at, c.now))}. Original projection from ${esc(when(doc.baseline?.at, c.now))}.</p></div>`;
+   return `<div class="npSim"><h3>The projection for ${esc(name)} changed</h3><ul class="npWhy">${(u.why || []).map(w => changeLine(w, c.now)).join("")}</ul>${mine.length ? moveList(mine, meta, false) : ""}<p class="npNote">Updated ${esc(when(u.at, c.now))}. Original projection from ${esc(when(doc.baseline?.at, c.now))}.</p></div>`;
   }
   const [before, after] = u.score || [], pair = v => v ? `${A} ${v[1].toFixed(1)}, ${H} ${v[0].toFixed(1)}` : "";
   const price = p => typeof Odds !== "undefined" ? Odds.html(p) : `${Math.round(p * 100)}%`;
   const wins = u.win ? [[H, u.win[0], u.win[1]], [A, 1 - u.win[0], 1 - u.win[1]]].reverse() : [];
   const moves = topMoves(u.players), all = originalVsCurrent(doc);
-  return `<div class="npSim"><h3>Our projection changed</h3><ul class="npWhy">${(u.why || []).map(w => changeLine(w, c.now)).join("")}</ul>
+  return `<div class="npSim"><h3>The projection changed</h3><ul class="npWhy">${(u.why || []).map(w => changeLine(w, c.now)).join("")}</ul>
  <dl class="npFigures">${before && after ? `<div><dt>Projected score</dt><dd>${esc(pair(before))} → <b>${esc(pair(after))}</b></dd></div>` : ""}${wins.map(([t, b, a]) => `<div><dt>${esc(t)} to win, fair price</dt><dd>${price(b)} → ${price(a)}</dd></div>`).join("")}</dl>
  ${moves.length ? `<h4>Biggest player changes</h4>${moveList(moves, meta)}` : ""}
  <p class="npNote">Updated ${esc(when(u.at, c.now))}. Original projection from ${esc(when(doc.baseline?.at, c.now))}.</p>

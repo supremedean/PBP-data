@@ -595,16 +595,16 @@ function extractNflPlay(tx, cat, sc) {
   let body = clean.replace(/^(?:\([^)]*\)\s*)+/, "");
   body = body.replace(/^(?:No Huddle[- ]Shotgun|No Huddle[- ]Pistol|No Huddle|Shotgun|Pistol|Wildcat|Direct Snap)\s+/i, "");
   body = body.replace(/#\d+\s+/g, "");
-  body = body.replace(/^[A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?\s+reported in as eligible\.\s*/i, "");
+  body = body.replace(/^[A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?\s+reported in as eligible\.\s*/i, "");
   body = body.replace(/^(?:\([^)]*\)\s*)+/, "");
   body = body.replace(/^(?:No Huddle[- ]Shotgun|No Huddle[- ]Pistol|No Huddle|Shotgun|Pistol|Wildcat|Direct Snap)\s+/i, "");
 
-  const passIntRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\b.*?INTERCEPTED by\s+([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)/i;
-  const sackRe    = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+sacked\b/i;
-  const passIncRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\s+incomplete/i;
-  const passCmpRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\b.*?\bto\s+([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)/i;
-  const rushVerbRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+(?:rush\b|up the middle|left |right |scrambles|kneels)/i;
-  const leadNameRe = /^([A-Z]\.[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\b/;
+  const passIntRe = /^([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\b.*?INTERCEPTED by\s+([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)/i;
+  const sackRe    = /^([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+sacked\b/i;
+  const passIncRe = /^([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\s+incomplete/i;
+  const passCmpRe = /^([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+pass\b.*?\bto\s+([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)/i;
+  const rushVerbRe = /^([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\s+(?:rush\b|up the middle|left |right |scrambles|kneels)/i;
+  const leadNameRe = /^([A-Z]\.(?:St\.\s*)?[A-Za-z'\-]+(?:\s+(?:Jr\.|Sr\.|II|III|IV))?)\b/;
 
   let player = "";
   let secondary = "";

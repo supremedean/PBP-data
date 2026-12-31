@@ -100,7 +100,7 @@
     return `${d.done ? headed ? "" : `<p class="pkRecord">${summary(d)}</p>` : started ? `<p class="pvNote">Won or Lost shows once the game is over and graded.</p>` : ""}
       ${d.lines.length ? `<h3>Game lines</h3><ul class="pkList">${d.lines.map(x => row(KIND[x.kind], `<strong>${lineName(x)}${price(x.price)}</strong>`, `${pct(x.chance)}${x.chance < .53 ? ", toss-up" : ""}`, x.result)).join("")}</ul>` : ""}
       ${d.top.length ? `<h3>Top ${d.top.length} props</h3><ul class="pkList">${d.top.map(x => row(`${e(x.name)} · ${e(x.team)}`, `<strong>${x.side === "over" ? "OVER" : "UNDER"} ${x.line} ${e(names[x.stat] || x.stat)}${price(x.price)}</strong>`, `${pct(x.chance)}${x.got == null ? "" : `, got ${x.got}`}`, x.result)).join("")}</ul>` : ""}
-      <p class="pvNote">The percent is our simulation's chance. Props are ranked by how far it is from the book's line, and these leans haven't been shown to make money.</p>`;
+      <p class="pvNote">The percent is the simulation's chance. Props are ranked by how far it is from the book's line, and these leans haven't been shown to make money.</p>`;
   }
 
   global.PicksCard = { load, build, official, html, summary, folder, settle, actual };
