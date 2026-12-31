@@ -407,3 +407,17 @@
 .lrBar:not(:has([data-menu=bm],[data-menu=om])) .smSearch{max-width:none}
 @media(max-width:374px){.lrBar{gap:4px}.sim .lrBar .lrDrop.lrDrop{padding:0 4px;font-size:13px;font-stretch:88%}.sim .lrBar .lrDrop i{display:none}}
 @media(min-width:900px){.sim .lr.lrB .lrRow>*{padding-top:5px;padding-bottom:5px}}
+/* Skycam (skycam.js): the field, court and rink from the broadcast camera, main site only. The crowd is the box's background picture. */
+.sky{position:relative;overflow:hidden;border-radius:var(--radius);background:#05070f center/100% 100% no-repeat;isolation:isolate}.sky.skyDay{background-color:#aebfd6}
+.sky svg{display:block;margin:0;max-width:none}.sky .skBack,.sky .skOver{position:absolute;inset:0;width:100%;height:100%}
+.sky .skPlane{position:absolute;transform-origin:50% 50%}.sky .skPlane svg{width:100%;height:100%}
+.skTogo{fill:#fff;opacity:.1}.skScrim{fill:#1f63e0;opacity:.92}.skFirst{fill:#ffd60a;opacity:.92}
+.skPlay{fill:none;stroke:#fff;stroke-linecap:round;opacity:.6}.skPlay.air{stroke-dasharray:5 4}.skPlay.now{stroke-width:3.6;opacity:1}.skPlay.draw{stroke-dasharray:1;animation:smDraw var(--t) ease-out}
+.skCasing{fill:none;stroke:#0b2413;stroke-width:6.5;stroke-linecap:round;opacity:.4}.skShade{fill:none;stroke:#0b2413;stroke-width:1.6;stroke-dasharray:3 4;opacity:.45}
+.skStop{fill:#fff;opacity:.9}.skLost{fill:none;stroke:#ff6b7a;stroke-width:3;stroke-linecap:round}
+.skBall.go{offset-rotate:0deg;offset-distance:100%;animation:smTravel var(--t) ease-out}.skShadow{fill:#000;opacity:.34}
+.skMade{stroke:#fff;stroke-width:1.5;opacity:.85}.skMade.now{opacity:1;stroke-width:2.4}.skMiss{fill:none;stroke-linecap:round}
+.skFlight{fill:none;stroke:#1a1208;stroke-width:2;stroke-dasharray:5 5;stroke-linecap:round;opacity:.6}
+.skPuck{stroke:#fff;stroke-width:1.2;opacity:.85}.skPuck.goalIn{opacity:1;stroke:#ffd60a;stroke-width:2.6;paint-order:stroke}.skPuck.now{opacity:1;stroke-width:3}
+.skFlash{fill:#fff;animation:skFlash .5s ease-in-out infinite}@keyframes skFlash{0%,100%{opacity:0}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.skFlash{animation:none;opacity:0}}
