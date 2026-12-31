@@ -2092,7 +2092,7 @@ const SimPage = (() => {
         else if (!row) body = `<button type="button" class="smBack" data-top="games">← All games</button><p class="smNote">That game isn't simulated.</p>`;
         else {
           // A finished game has a report. Until then the page is the projection alone.
-          const over = Date.parse(row.kickoff) + 54e5 < Date.now() ? (await get("reports/index.json").catch(() => null))?.games.find(g => g.game === st.game) : null, rep = over ? await get(over.file).catch(() => null) : null, tab = st.tab === "report" && !rep ? "game" : rep && ["yours", "replay"].includes(st.tab) ? "report" : st.tab;   // a finished game has nothing left to play
+          const over = Date.parse(row.kickoff) + 54e5 < Date.now() ? (await get("reports/index.json").catch(() => null))?.games.find(g => g.game === st.game) : null, rep = over ? await get(over.file).catch(() => null) : null, tab = st.tab === "report" && !rep ? "game" : rep && ["yours", "replay", "play"].includes(st.tab) ? "report" : ["charts", "play"].includes(st.tab) ? "game" : st.tab;   // a finished game has nothing left to play
           const wants = firstTd && st.league === "nfl" && !ix.sample && (st.player || tab === "game"), [file, first, costs] = await Promise.all([get(row.file), wants ? firstTd.find(row).catch(() => null) : null, st.player || ["game", "box"].includes(tab) ? priceFor(ix, row) : null]), d = current(file, costs), m = d.meta; sample = d.sample; shown = d;
           // A finished game may have no report yet, so the score comes from the site's schedule.
           let result = null;
@@ -2135,7 +2135,7 @@ const SimPage = (() => {
     if (inHub) onHub?.();
     drawDays();
     try { paint(); drawReplay(); } catch (e) { if (!renew?.()) throw e; return; }
-    for (const b of root.querySelectorAll(":is(.smChips:not(.smBooks),.smSlots) [aria-pressed=true], .smTabs.main [aria-current=page]")) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 40;
+    for (const b of root.querySelectorAll(":is(.smChips:not(.smBooks),.smSlots) [aria-pressed=true], .smTabs.main [aria-current=page], .gameTabs.one [aria-current=page]")) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 40;
     const bookRow = root.querySelector(".smBooks");
     if (bookRow) bookRow.scrollLeft = booksAt;
     const wideBox = root.querySelector(".smWideBox");

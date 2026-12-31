@@ -534,3 +534,11 @@ test("books agree: a tag for each state, nothing without one, and a lone book's 
   assert.equal(list(true)[0], "aRUSHY"); assert.equal(list(true, lone).at(-1), "aRUSHY");
   assert.deepEqual(list(false), ["aRUSHY", "bRUSHY"]); assert.deepEqual(list(false, lone), ["aRECY", "bRUSHY"]);
 });
+
+test("an upcoming game's own tabs have addresses, and its first card lists three absences a team", () => {
+  for (const tab of ["charts", "box", "play"]) assert.equal(P.readHash(`#sim/g/${tab}`).tab, tab);
+  assert.equal(P.readHash("#sim/g/nothing").tab, "game");
+  const out = ["A", "B", "C", "D"].map((name, i) => ({ name, team: "away", status: "Out", per_game: 10 + i })), top = P.topOut({ meta: { league: "nba", out, away: {}, home: {} } });
+  assert.deepEqual(top.away.list.map(p => p.name), ["D", "C", "B"]);
+  assert.equal(top.count, 4); assert.deepEqual(top.home.list, []);
+});
