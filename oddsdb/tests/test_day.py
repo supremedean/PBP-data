@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from oddsdb import day
+from oddsdb import day, publish
 from sim.timeutil import utc
 
 PAGE = lambda at, rows, game=None: {"at": at, "kickoff": "2026-12-27T00:00:00Z", "game": game or {}, "players": {"7": {"PTS": rows}}}
@@ -63,3 +63,20 @@ def test_files_leave_three_days_after_the_start(tmp_path):
     assert (tmp_path / "day/nba/1.json").exists()
     day.tidy(tmp_path, start + day.KEEP)
     assert not (tmp_path / "day/nba/1.json").exists()
+
+
+def test_a_point_is_never_one_book():
+    assert day.middle({"a": (22.5, .5), "b": (23.5, .5), "c": (24.5, .5)}) == (None, None)
+    assert day.middle({"a": (22.5, .40), "b": (22.5, .50), "c": (22.5, .54)}) == (22.5, 48)
+
+
+@pytest.mark.parametrize("text", ["{", "[]", "{}", '{"kickoff": null}', '{"kickoff": 5}', '{"v": 1, "kickoff": "2026-12-27T00:00:00Z", "from": 0, "game": [], "players": []}'])
+def test_a_damaged_file_never_stops_the_prices(tmp_path, text):
+    from oddsdb.tests import test_publish as t
+    root = t.root.__wrapped__(tmp_path) if hasattr(t.root, "__wrapped__") else t.root.__pytest_wrapped__.obj(tmp_path)
+    path = tmp_path / "out/day/nfl/1.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(text)
+    source = t.Source([t.look(t.Q("player_pass_yds", "over", -110, 220.5))])
+    assert publish.main(["--root", str(root), "--out", str(tmp_path / "out")], lambda: t.NOW, None, source) == 0
+    assert (tmp_path / "out/nfl/1.json").exists() and (tmp_path / "out/usage.json").exists()

@@ -206,7 +206,7 @@ def read(root, out, source, now, asked=None, marks=None):
             written += 1
             try:
                 day.add(out, league, row["espn"], page, {} if marks is None else marks)
-            except (ValueError, KeyError, TypeError, OSError) as e:      # the chart's file must not cost the site its prices
+            except Exception as e:      # whatever is wrong with it, the chart's file must not cost the site its prices
                 print(f"line's day {league} {row['espn']}: {type(e).__name__} {e}", flush=True)
         wrote += written
         if not written and any(utc(r["kickoff"]).timestamp() - now <= CLOSE for r, _ in games):
@@ -323,7 +323,10 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
         asked = []
         wrote, left, fault = read(a.root, out, source, clock(), asked, marks)
         tidy(out, clock())
-        day.tidy(out, clock())
+        try:
+            day.tidy(out, clock())
+        except OSError as e:
+            print(f"line's day: {e}", flush=True)
         if left is not None:               # the run watcher warns when the day's requests run low
             now = clock()
             soon = any(utc(r["kickoff"]).timestamp() - now <= DAY for league in FOLDERS for r, _ in coming(a.root, league, now))

@@ -5,14 +5,14 @@ publish.py calls `add` with the page it just wrote, so this costs no request. On
     {"v": 1, "kickoff": ..., "from": 1798700000, "game": {"TOTAL": [[0, 226.5, 50], [95, 228, 49]]}, "players": {id: {"PTS": [[0, 24.5, 52], [40, null, null]]}}}
 
 A point is [minutes since `from`, line, chance of the over in percent without the cut] and holds until the next one. A spread and a moneyline give the
-home team's chance, and a moneyline's line is null. A point with neither line nor chance means fewer than BOOKS books had a price.
+home team's chance, and a moneyline's line is null. A point with neither line nor chance means fewer than BOOKS books had a price, or no two had the same line.
 
 It is only ever the middle of several books. No book's name or price goes in, and nothing here is a history of any one book.
 """
 import json
 from collections import Counter
 from pathlib import Path
-from statistics import median
+from statistics import mean, median
 
 from sim.timeutil import utc
 
@@ -33,13 +33,15 @@ def usable(rows):
 
 
 def middle(books):
-    """(line, chance): the line most books use, the one nearest the middle on a tie, and the middle chance among the books using it."""
+    """(line, chance): the line most books use, the one nearest the middle on a tie, and the average chance of the books using it, two or more."""
     if len(books) < BOOKS:
         return None, None
     count = Counter(line for line, _ in books.values())
     centre = 0 if None in count else median(line for line, _ in books.values())
     line = min(count, key=lambda x: (-count[x], abs((x or 0) - centre), x or 0))
-    return line, round(100 * median(p for x, p in books.values() if x == line))
+    if count[line] < 2:                    # or the point would be one book's
+        return None, None
+    return line, round(100 * mean(p for x, p in books.values() if x == line))
 
 
 def moved(a, b):
@@ -89,7 +91,11 @@ def add(out, league, espn, page, seen):
 
 
 def tidy(out, now):
-    """Takes away the games that started KEEP ago."""
+    """Takes away the games that started KEEP ago, and any file that can't be read."""
     for path in Path(out).glob("day/*/*.json"):
-        if utc(json.loads(path.read_text(encoding="utf-8"))["kickoff"]).timestamp() + KEEP <= now:
-            path.unlink()
+        try:
+            old = utc(json.loads(path.read_text(encoding="utf-8"))["kickoff"]).timestamp() + KEEP <= now
+        except Exception:                  # a damaged file would come back with the branch at every start
+            old = True
+        if old:
+            path.unlink(missing_ok=True)
