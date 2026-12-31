@@ -525,7 +525,7 @@ const SimPage = (() => {
   // The betting lists share a row of tabs. The games list and the track record have their own place in the site's tab bar.
   const LEADERS_TAB = false;  // hidden for now at Dean's ask; the page and its address still work
   const onBoard = () => st.top === "plays" && !st.day;
-  const topBar = () => `<div class="smTop"><div>${["games", "record", "whatif"].includes(st.top) ? "" : `<div class="smTabs main" role="group" aria-label="Lines">${[["plays", "Board"], ["openers", "Openers"], ["matchups", "Matchups"], ...(scriptFor() ? [["script", "Game script"]] : []), ...(LEADERS_TAB ? [["lists", "Leaders"]] : [])].map(([k, t]) => `<button type="button" data-top="${k}" ${(st.top === "plays" && !onBoard() ? "lists" : st.top) === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`}${onBoard() || LAYOUT && ["openers", "matchups"].includes(st.top) ? "" : `<div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.top !== "whatif" && st.league === k}">${t}</button>`).join("")}${["games", "whatif"].includes(st.top) && whatifFor(st.league) ? `<button type="button" data-top="whatif" aria-pressed="${st.top === "whatif"}">Build a Line</button>` : ""}</div>`}</div></div>`;
+  const topBar = () => `<div class="smTop"><div>${["games", "record", "whatif"].includes(st.top) || st.top === "script" && scriptAtDesk() ? "" : `<div class="smTabs main" role="group" aria-label="Lines">${[["plays", "Board"], ["openers", "Openers"], ["matchups", "Matchups"], ...(scriptFor() && !scriptAtDesk() ? [["script", "Game script"]] : []), ...(LEADERS_TAB ? [["lists", "Leaders"]] : [])].map(([k, t]) => `<button type="button" data-top="${k}" ${(st.top === "plays" && !onBoard() ? "lists" : st.top) === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`}${onBoard() || LAYOUT && ["openers", "matchups"].includes(st.top) ? "" : `<div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.top !== "whatif" && st.league === k}">${t}</button>`).join("")}${["games", "whatif"].includes(st.top) && whatifFor(st.league) ? `<button type="button" data-top="whatif" aria-pressed="${st.top === "whatif"}">Build a Line</button>` : ""}</div>`}</div></div>`;
   // The saved row of a game, also when it has left the main list.
   async function findRow(ix, id) {
     const here = ix.games.find(g => g.game === id), key = here ? null : Object.keys(ix.past || {}).find(k => ix.past[k].includes(id));
@@ -2077,11 +2077,13 @@ const SimPage = (() => {
   }
 
   // The page that asks "if this happens, what else moves?" (script-page.js). It plays the game in the browser, so it needs both engines.
+  // Under the new look Game script lives in the Bet desk section, beside the slip check that prices what it builds.
+  const scriptAtDesk = () => typeof TAPE !== "undefined" && TAPE;
   const scriptFor = () => typeof ScriptPage !== "undefined" && typeof ScriptCore !== "undefined" && typeof SimEngine !== "undefined" && typeof NbaEngine !== "undefined";
   async function mountScript(el) {
     const league = st.league, index = await get("index.json");
     if (!el.isConnected) return;
-    ScriptPage.mount(el, { league, index, game: st.sg, legs: st.sl, get, split, betAt, odds, pct, when, label, small, boxOf, booksFor, bestAt, isPrice, implied, pays,
+    ScriptPage.mount(el, { league, index, price: scriptAtDesk() ? priceAtDesk : null, game: st.sg, legs: st.sl, get, split, betAt, odds, pct, when, label, small, boxOf, booksFor, bestAt, isPrice, implied, pays,
       prices: espn => prices ? prices(league, espn).then(goodPrices, () => null) : null,
       changed: (sg, sl) => { const before = hash(); Object.assign(st, { sg, sl: [...sl] }); if (hash() !== before) changed?.(hash()); } });
   }

@@ -25,6 +25,7 @@
       <div id="slipBody"></div>`;
     BDApp.booksBar($("#slipBooks", el));
     pick = BDApp.picker($("#slipPick", el), { id: "sp", value: state.tool.slipPick, onChange: m => { draft = { side: 0, line: null }; state.tool.slipPick = m?.id; BDApp.save(); drawDraft(); } });
+    BDApp.on("sent", () => { parlayTyped = null; fromBook = null; });   // a slip sent from elsewhere starts without the last one's parlay price
     BDApp.on("slip", drawBody); BDApp.on("books", () => { drawDraft(); drawBody(); });
     el.addEventListener("click", click); el.addEventListener("change", change);
     drawDraft(); drawBody();
