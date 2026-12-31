@@ -57,6 +57,11 @@ reads it: `saved.books()` turns a file into records. Don't write a second file o
 `[minutes since from, line, chance of the over in percent]`, the home team's chance for a spread or moneyline. It holds until the next point; two nulls are a gap. Player ids and
 stat names are those of the price files. It is the middle of the books, never one book. Format and rules: `oddsdb/day.py`.
 
+`close/<league>/<ESPN id>.json` on the same branch is where each line stood just before the start, for grading a bet against the close. It is written from 45 minutes before the start on and kept 60 days:
+`{v, rules, kickoff, game: {stat: {early, lines: [[line, chance, books]]}}, players: {id: {stat: [line, chance, mean, books, early]}}, yes: {id: {stat: [chance, books, early]}}, shapes: {stat: [a, b]}}`.
+`chance` is the percent for the over or the home team without the books' cut, pushes left out; `early` is minutes before the start. `mean` and the stat's shape price any other line: a negative
+binomial with variance `a * mean + b * mean^2`, never under `mean * 1.0001`. In `yes` the cut is still in, so those only compare price with price. An average of several books, never one. Rules: `oddsdb/closes.py`.
+
 ## Who changes what
 
 | Part | Owner thread |
