@@ -89,7 +89,7 @@ html.tape .tpZoom button[aria-pressed=true]{background:var(--clock);border-color
 html.tape .tpTrack{position:relative;height:190px;margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);cursor:ew-resize;touch-action:pan-y;-webkit-user-select:none;user-select:none;overflow:hidden}
 html.tape .tpTrack.noWin{height:100px}
 html.tape .tpWin{position:absolute;left:0;top:0;width:100%;height:90px;display:block}
-html.tape .tpWl{position:absolute;left:8px;font-size:11px;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none}.tpWl.t{top:5px}.tpWl.b{top:72px}
+html.tape .tpWl{position:absolute;left:8px;font-size:11px;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none}html.tape .tpWl.t{top:5px}html.tape .tpWl.b{top:72px}
 html.tape .tpLane{position:absolute;left:0;right:0;top:98px;height:58px;background:#ffffff08;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 html.tape .tpTrack.noWin .tpLane{top:8px}
 html.tape .tpTick{position:absolute;bottom:0;width:2px;height:26px;margin-left:-1px;border-radius:1px}
@@ -99,7 +99,7 @@ html.tape .tpStop{position:absolute;top:0;bottom:0;background:repeating-linear-g
 html.tape .tpStop u{position:absolute;top:3px;left:50%;transform:translateX(-50%);text-decoration:none;font-style:normal;font-size:10px;font-weight:700;color:var(--warn);white-space:nowrap}
 html.tape .tpQ{position:absolute;top:-98px;bottom:-34px;width:0;border-left:1px dashed #fff5}
 html.tape .tpQ u{position:absolute;top:100px;left:4px;text-decoration:none;font:800 12px var(--disp);font-style:normal;letter-spacing:.05em;color:#fff9}
-html.tape .tpTrack.noWin .tpQ{top:-8px}.tpTrack.noWin .tpQ u{top:10px}
+html.tape .tpTrack.noWin .tpQ{top:-8px}html.tape .tpTrack.noWin .tpQ u{top:10px}
 html.tape .tpAxis{position:absolute;left:0;right:0;bottom:0;height:30px}
 html.tape .tpAxis span{position:absolute;top:8px;transform:translateX(-50%);font-size:12px;font-weight:600;color:var(--muted)}
 html.tape .tpAxis span::before{content:"";position:absolute;left:50%;top:-8px;height:6px;border-left:1px solid var(--muted)}
@@ -110,14 +110,14 @@ html.tape .tpTime time{display:block;min-width:4.6ch;font:900 56px/.9 var(--disp
 html.tape .tpTime small{font-size:13px;color:var(--muted)}
 html.tape .tpMeta{display:grid;grid-template-columns:auto auto;gap:6px 18px}
 html.tape .tpMeta dt{font-size:12px;color:var(--muted)}
-html.tape .tpMeta dd{font:800 18px/1.1 var(--disp);white-space:nowrap}.tpMeta dd.st{color:var(--warn)}
+html.tape .tpMeta dd{font:800 18px/1.1 var(--disp);white-space:nowrap}html.tape .tpMeta dd.st{color:var(--warn)}
 html.tape .tpPlay{display:flex;gap:10px;align-items:flex-start;min-width:0}
 html.tape .tpPlay>b{flex:none;min-width:38px;padding:4px 6px;border-radius:6px;font:800 14px/1 var(--disp);letter-spacing:.04em;text-align:center;color:#070c1a}
 html.tape .tpPlay p{font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 html.tape .tpPlay p span{color:var(--muted);font-weight:600}
 html.tape .tpField{position:relative;height:28px;margin-bottom:14px;border-radius:6px;background:linear-gradient(90deg,transparent 49.5%,#fff8 49.5% 50.5%,transparent 50.5%),repeating-linear-gradient(90deg,#0c3b2b 0 10%,#0e4633 10% 20%)}
 html.tape .tpField i{position:absolute;top:-4px;bottom:-4px;width:8px;margin-left:-4px;border-radius:3px;border:2px solid #fff}
-html.tape .tpField span{position:absolute;bottom:-16px;font-size:10px;color:var(--muted)}.tpField span:last-child{right:0}
+html.tape .tpField span{position:absolute;bottom:-16px;font-size:10px;color:var(--muted)}html.tape .tpField span:last-child{right:0}
 html.tape .tpBtns{display:flex;flex-wrap:wrap;gap:6px;max-width:210px}
 html.tape .tpBtns button{min-height:40px;min-width:44px;padding:0 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);font-size:13px;font-weight:600;white-space:nowrap}
 html.tape .tpBtns button:hover{border-color:var(--clock)}
@@ -127,10 +127,10 @@ html.tape .tpPace b{display:block;font:900 30px/1 var(--disp)}
 html.tape .tpPace small{font-size:12px;color:var(--muted)}
 html.tape .tpDrives{margin-top:12px}
 html.tape .tpDrives summary{min-height:40px;display:flex;align-items:center;gap:8px;font-weight:650;cursor:pointer}
-html.tape .tpDrives summary::after{content:"▾";color:var(--muted)}.tpDrives[open] summary::after{content:"▴"}
+html.tape .tpDrives summary::after{content:"▾";color:var(--muted)}html.tape .tpDrives[open] summary::after{content:"▴"}
 html.tape .tpDrives svg{display:block;width:100%;height:auto}
 html.tape .tpDrives p{margin-top:6px;font-size:13px;color:var(--muted)}
-html.tape .tpDrive{cursor:pointer}.tpDrive:is(:hover,:focus) rect{stroke:#fff;stroke-width:2}.tpDrive:focus{outline:none}
+html.tape .tpDrive{cursor:pointer}html.tape .tpDrive:is(:hover,:focus) rect{stroke:#fff;stroke-width:2}html.tape .tpDrive:focus{outline:none}
 @media(max-width:900px){
  html.tape .tpRead{grid-template-columns:auto minmax(0,1fr);gap:12px 16px}
  html.tape .tpPlay,html.tape .tpField,html.tape .tpBtns{grid-column:1/-1;max-width:none}
@@ -188,7 +188,7 @@ html.tape .gameTabs [aria-current]{background:none;color:var(--clock);box-shadow
 html.tape .smCard{border-radius:14px;background:linear-gradient(180deg,#131d36,var(--surface))}
 html.tape .smTiles>div{border-radius:10px;background:var(--bg)}
 html.tape .smTiles strong{font:900 32px/1.25 var(--disp);letter-spacing:.02em}
-html.tape .smWin{height:26px}.smWin span{border-radius:6px}
+html.tape .smWin{height:26px}html.tape .smWin span{border-radius:6px}
 
 /* Board, Openers, Matchups, Game script, Record */
 html.tape .sim .lrSeg button[aria-pressed=true]{background:var(--clock);color:#070c1a;box-shadow:none}
@@ -198,6 +198,9 @@ html.tape .sim .lr thead th{font-family:var(--disp);font-size:14px;font-weight:8
 @media(max-width:700px){
  html.tape .smGames{margin:0;gap:10px}
  html.tape .sim .smTitle h1{font-size:36px}
+ html.tape .smGame .smTeam>b{font-size:17px;letter-spacing:.01em}
+ html.tape .smGame .smTeam>span{font-size:19px}
+ html.tape .smGame .smTeam{gap:7px}
 }
 
 /* Score pages: each game is a card */
@@ -226,7 +229,7 @@ html.tape .nameLine h1{font-size:clamp(40px,6.4vw,84px);font-weight:900;line-hei
 html.tape .nameLine .nameBadge{width:60px;height:60px;border-radius:14px;font:900 24px/1 var(--disp);letter-spacing:.03em}
 html.tape :is(.headStats,#clubForm) strong{font:900 30px/1.1 var(--disp);letter-spacing:.02em}
 html.tape .clubRun b{width:26px;height:26px;border-radius:6px;font-family:var(--disp);font-size:15px;font-weight:800}
-html.tape .clubRun .won{background:var(--hit);color:#06281b}.clubRun .lost{background:var(--miss);color:#3d0912}
+html.tape .clubRun .won{background:var(--hit);color:#06281b}html.tape .clubRun .lost{background:var(--miss);color:#3d0912}
 html.tape .pageTabs{background:#0b1224;border-bottom:1px solid var(--line)}
 html.tape .pageTabs [aria-selected=true]{color:var(--clock);box-shadow:inset 0 -3px 0 var(--clock)}
 html.tape .profileActions button{border-radius:999px}

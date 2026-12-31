@@ -75,6 +75,9 @@ var BDApp = (() => {
   async function start(kept) {
     restore(kept);
     let data; try { data = await (await fetch("data.json")).json(); } catch (e) { $("#main").innerHTML = `<p class="warn" role="alert">The games and prices could not be loaded. Reload the page to try again.</p>`; return; }
+    // The saved copy can be older than its games, so games past their start are left out.
+    data.games = data.games.filter(g => !(Date.parse(g.kick) <= Date.now()));
+    if (!data.games.length) { $("#fresh").textContent = "No games ahead in the saved prices."; $("#main").innerHTML = `<p class="warn" role="status">Every game in the saved prices has already started. New games show here after the next update.</p>`; return; }
     BD.use(data);
     state.slip = state.slip.filter(l => BD.market(l.mid));
     const pxAt = data.games.map(g => g.pxAt).filter(Boolean).sort().pop(), n = { nba: data.games.filter(g => g.lg === "nba").length, nfl: data.games.filter(g => g.lg === "nfl").length };

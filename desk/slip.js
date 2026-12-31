@@ -20,7 +20,7 @@
       <p class="lede"><b>Paste your slip, get a straight answer.</b> What it should pay, how much the book keeps, the best book for each leg, the leg that hurts it most and a swap worth a look. Legs from one game are counted together the way the simulator's games moved, not just multiplied.</p>
       <div class="card"><header><h2>Paste a slip</h2><button type="button" class="btn ghost sm" data-example>Try an example</button></header>
         <label class="field"><span>One leg per line, the way your book writes it. Add the parlay price on its own line if you have it.</span><textarea id="slipPaste" rows="5" placeholder="Joe Burrow Over 279.5 Passing Yards&#10;Ja'Marr Chase 90+ Receiving Yards&#10;Bengals -10.5&#10;Parlay +750"></textarea></label>
-        <div class="row"><button type="button" class="btn" data-paste>Check this slip</button><span class="note">Tonight's NFL and NBA games only. Nothing you paste leaves this page.</span></div><div id="slipMiss"></div></div>
+        <div class="row"><button type="button" class="btn" data-paste>Check this slip</button><span class="note">NFL and NBA games that haven't started only. Nothing you paste leaves this page.</span></div><div id="slipMiss"></div></div>
       <div class="card"><header><h2>Or add a leg</h2><div id="slipBooks"></div></header><div id="slipPick"></div><div id="slipDraft"></div></div>
       <div id="slipBody"></div>`;
     BDApp.booksBar($("#slipBooks", el));
