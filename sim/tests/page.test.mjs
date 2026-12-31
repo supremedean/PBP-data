@@ -402,6 +402,16 @@ test("the first matchups mix teams and markets, and teammates in one stat share 
   assert.deepEqual(got({ up: false }), [["g REB", ""]]);
 });
 
+test("the matchup lists' record gives no verdict on a short run", () => {
+  const t = (w, l, games, range) => ({ top: { n: w + l, games, record: [w, l, 0], rate: w / (w + l), money: { n: w + l, got: .256, range } } });
+  const show = (a, b, more = {}) => P.matchupRecord({ league: "nfl", games: a.top.games, lists: { nightmares: a, traps: b }, ...more });
+  const early = show(t(15, 7, 11, [.1, .4]), t(7, 6, 11, null));
+  assert.match(early, /15–7</); assert.ok(!/68%|\$26/.test(early)); assert.equal(early.match(/too early to tell/g).length, 2); assert.ok(!early.includes("NBA"));
+  const late = show(t(200, 100, 60, [.1, .4]), t(100, 200, 60, [-.4, -.1]), { league: "nba" });
+  assert.match(late, /ahead so far.*67%.*\+\$26.*behind so far.*NBA scores were corrected/s); assert.match(show(t(100, 100, 60, [-.1, .1]), t(1, 1, 60, null)), /no clear edge.*no clear edge/s);
+  assert.equal(P.matchupRecord(null), ""); assert.equal(show(t(0, 0, 3, null), t(0, 0, 3, null)), "");
+});
+
 test("the matchups page has its own address, for a week or a day", () => {
   assert.equal(P.readHash("#sim/matchups/2026-wk16").day, "2026-wk16"); assert.equal(P.readHash("#sim/nba/matchups").league, "nba"); assert.equal(P.readHash("#sim/matchups/nonsense").day, null);
 });
