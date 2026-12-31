@@ -3,6 +3,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { Sender } from "./core.js";
 import { sendPush } from "./push.js";
+import { guard, price } from "./sgp.js";
 
 async function get(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
@@ -23,6 +24,16 @@ export class AlertSender extends DurableObject {
     } catch (e) {
       if (!e.status) console.error(e);
       return { status: e.status || 500, data: { error: e.status ? e.message : "Something went wrong in the sender." } };
+    }
+  }
+  // Counted here because this object is the one thing with storage.
+  async parlay(code, body) {
+    try {
+      await guard(this.ctx.storage, this.env.SGP_CODE, code, Date.now());
+      return { status: 200, data: await price({ fetch: (...a) => fetch(...a), key: this.env.PROPLINE_API_KEY }, body) };
+    } catch (e) {
+      if (!e.status) console.error(e.message);
+      return { status: e.status || 500, data: { error: e.status ? e.message : "Something went wrong getting the price." } };
     }
   }
   async alarm() {
@@ -49,7 +60,8 @@ export default {
       const text = await request.text();
       try { if (text.length > 20000) throw 0; body = JSON.parse(text || "{}") || {}; } catch { return Response.json({ error: "Bad request" }, { status: 400, headers }); }
     }
-    const { status, data } = await sender(env).call(request.method, url.pathname, (request.headers.get("Authorization") || "").replace(/^Bearer /, ""), body);
+    const token = (request.headers.get("Authorization") || "").replace(/^Bearer /, "");
+    const { status, data } = url.pathname === "/sgp" && request.method === "POST" ? await sender(env).parlay(token, body) : await sender(env).call(request.method, url.pathname, token, body);
     return Response.json(data, { status, headers });
   },
   async scheduled(event, env) { await sender(env).wake(); },

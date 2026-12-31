@@ -53,7 +53,7 @@ AHEAD = 7 * 86400            # games further off have no props
 # 1,000 requests a day, shared with the collector, bind first. The fastest pace is kept to the last hours.
 SOON, CLOSE = 3 * 3600, 6 * 3600
 OFTEN, STEADY, SELDOM = 5 * 60, 15 * 60, 30 * 60
-# A paid plan shows as more requests left than the free one's whole day. Then data binds (100 GB a month on the biggest we use), so a read a minute is
+# A paid plan shows as more requests left than the free one's whole day. Its data limit (100 GB a day) is far away, and a read a minute is
 # kept to the last hours. Going back to a small plan brings the paces above back by itself.
 BIG, FAST = 20_000, 60
 PATIENCE = 3600              # how long reads may fail before the run ends red. The site drops prices after 3 hours
