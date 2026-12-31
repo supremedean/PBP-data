@@ -186,7 +186,7 @@ def read(root, out, source, now, asked=None):
         if asked is not None:
             asked.append(league)
         try:
-            looks, meta = source.odds(league, markets, list(names), **({"links": True} if source.name == "propline" else {}))
+            looks, meta = source.odds(league, markets, list(names), **({"links": True, "main": True} if source.name == "propline" else {}))  # main lines are all the files hold
         except Error as e:
             left = e.meta.left if e.meta.left is not None else left
             fault = f"{league}: {e}"

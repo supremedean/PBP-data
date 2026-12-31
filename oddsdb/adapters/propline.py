@@ -253,7 +253,7 @@ class PropLine:
             raise Error(failed[0], failed[1], failed[2], meta, failed[3])
         return data, meta
 
-    def odds(self, league, markets, books, aside=(), links=False):
+    def odds(self, league, markets, books, aside=(), links=False, main=False):
         """([Look], Meta): every game the source lists, live ones included. Pick'em apps in `aside` come back in Meta.aside, never in a Look."""
         theirs = {ours: raw for raw, ours in registry.SOURCE_BOOKS[NAME].items()}
         query = {"markets": ",".join(dict.fromkeys(map(source_key, markets))), "bookmakers": ",".join([*(theirs.get(b, b) for b in books), *aside])}
@@ -261,6 +261,8 @@ class PropLine:
             query["period"] = "all"                          # every period including the full game; left out, the full game only
         if links:                                            # in the same request, on the free plan too
             query["includeLinks"] = query["includeBookIds"] = "true"
+        if main:                                             # no alternate lines or N+ rungs, so a far smaller answer. Never for the collector, which keeps them
+            query["line_type"] = "main"
         data, meta = self._get(league, query)
         if not isinstance(data, list):
             raise Error("unexpected answer", meta=meta)

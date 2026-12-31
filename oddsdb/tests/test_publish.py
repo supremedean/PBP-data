@@ -29,7 +29,8 @@ class Source:
     def __init__(self, looks, left=900, fail=()):
         self.looks, self.left, self.fail, self.asked = looks, left, fail, []
 
-    def odds(self, league, markets, books, links=False):
+    def odds(self, league, markets, books, links=False, main=False):
+        assert links and main
         self.asked.append((league, markets, books))
         if league in self.fail:
             raise Error("refused with 500", 500, True, Meta(left=self.left))

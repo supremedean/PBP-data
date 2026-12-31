@@ -97,7 +97,9 @@ def test_one_gzip_request_with_the_key_in_a_header():
     assert not any("alternate" in k or "milestone" in k or "team_totals" in k for k in keys)
     assert asked[0].unredirected_hdrs == {"X-api-key": KEY} and asked[0].get_header("Accept-encoding") == "gzip"
     PropLine(KEY, opener).odds("nba", registry.PROPLINE_GROUPS["lines"]["nba"], ["draftkings"])
-    assert "period" not in asked[-1].full_url
+    assert "period" not in asked[-1].full_url and "line_type" not in asked[-1].full_url      # the collector keeps alternates
+    PropLine(KEY, opener).odds("nba", ["h2h"], ["draftkings"], main=True)
+    assert asked[-1].full_url.endswith("line_type=main")
 
 
 @pytest.mark.parametrize("code,body", [(429, "daily_bandwidth_exceeded"), (429, "burst_limit_exceeded"), (503, ""), (401, "")])
