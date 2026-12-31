@@ -525,7 +525,7 @@ const SimPage = (() => {
   // The betting lists share a row of tabs. The games list and the track record have their own place in the site's tab bar.
   const LEADERS_TAB = false;  // hidden for now at Dean's ask; the page and its address still work
   const onBoard = () => st.top === "plays" && !st.day;
-  const topBar = () => `<div class="smTop"><div>${["games", "record", "whatif"].includes(st.top) ? "" : `<div class="smTabs main" role="group" aria-label="Lines">${[["plays", "Board"], ["openers", "Openers"], ["matchups", "Matchups"], ...(LEADERS_TAB ? [["lists", "Leaders"]] : [])].map(([k, t]) => `<button type="button" data-top="${k}" ${(st.top === "plays" && !onBoard() ? "lists" : st.top) === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`}${onBoard() || LAYOUT && ["openers", "matchups"].includes(st.top) ? "" : `<div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.top !== "whatif" && st.league === k}">${t}</button>`).join("")}${["games", "whatif"].includes(st.top) && whatifFor(st.league) ? `<button type="button" data-top="whatif" aria-pressed="${st.top === "whatif"}">Build a Line</button>` : ""}</div>`}</div></div>`;
+  const topBar = () => `<div class="smTop"><div>${["games", "record", "whatif"].includes(st.top) ? "" : `<div class="smTabs main" role="group" aria-label="Lines">${[["plays", "Board"], ["openers", "Openers"], ["matchups", "Matchups"], ...(scriptFor() ? [["script", "Game script"]] : []), ...(LEADERS_TAB ? [["lists", "Leaders"]] : [])].map(([k, t]) => `<button type="button" data-top="${k}" ${(st.top === "plays" && !onBoard() ? "lists" : st.top) === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`}${onBoard() || LAYOUT && ["openers", "matchups"].includes(st.top) ? "" : `<div class="smLeague" role="group" aria-label="League">${[["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => `<button type="button" data-league="${k}" aria-pressed="${st.top !== "whatif" && st.league === k}">${t}</button>`).join("")}${["games", "whatif"].includes(st.top) && whatifFor(st.league) ? `<button type="button" data-top="whatif" aria-pressed="${st.top === "whatif"}">Build a Line</button>` : ""}</div>`}</div></div>`;
   // The saved row of a game, also when it has left the main list.
   async function findRow(ix, id) {
     const here = ix.games.find(g => g.game === id), key = here ? null : Object.keys(ix.past || {}).find(k => ix.past[k].includes(id));
@@ -2042,10 +2042,20 @@ const SimPage = (() => {
     return `${top}<label class="smPick wiLeague">League <select data-wleague>${["nfl", "nba"].map(k => `<option value="${k}" ${k === st.league ? "selected" : ""}>${k.toUpperCase()}</option>`).join("")}</select></label><div data-whatif></div>`;
   }
 
+  // The page that asks "if this happens, what else moves?" (script-page.js). It plays the game in the browser, so it needs both engines.
+  const scriptFor = () => typeof ScriptPage !== "undefined" && typeof ScriptCore !== "undefined" && typeof SimEngine !== "undefined" && typeof NbaEngine !== "undefined";
+  async function mountScript(el) {
+    const league = st.league, index = await get("index.json");
+    if (!el.isConnected) return;
+    ScriptPage.mount(el, { league, index, game: st.sg, legs: st.sl, get, split, betAt, odds, pct, when, label, small, boxOf,
+      changed: (sg, sl) => { const before = hash(); Object.assign(st, { sg, sl: [...sl] }); if (hash() !== before) changed?.(hash()); } });
+  }
+  const scriptHtml = () => `${titleHtml("Game script", "Pick what happens in a game. See which player lines move.")}${scriptFor() ? `<div data-script></div>` : `<p class="smNote" role="status">This page couldn't load. Reload it and try again.</p>`}`;
+
   // ---------- routing ----------
   // #sim, #sim/2026-wk17 (a week), #sim/plays, #sim/plays/2026-12-25 (a day), #sim/record, #sim/<game>/<tab> and #sim/<game>/player/<id>/<stat>
   // NBA pages have #sim/nba, #sim/nba/2026-12-26 (a day), #sim/nba/plays and #sim/nba/record. An NBA game's id starts with nba-, so its links look like the NFL's.
-  function hash() { const e = encodeURIComponent, home = st.league === "nba" ? "#sim/nba" : "#sim"; return st.top === "lists" ? `${home}/${st.day ? "plays/" + st.day : "lists"}` : st.top === "openers" ? `${home}/openers${st.opv && st.opv !== "diff" ? "/" + st.opv : ""}` : st.top === "whatif" ? `${home}/whatif${st.wa && st.wh ? `/${st.wa}/${st.wh}${st.wn ? "/neutral" : ""}` : ""}`  : st.top === "record" ? `${home}/record${st.rv && st.rv !== "picks" ? "/" + st.rv : ""}` : st.top !== "games" ? `${home}/${st.top}${["plays", "matchups"].includes(st.top) && st.day ? "/" + st.day : ""}` : !st.game ? st.slot && st.slot !== nowSlot ? `${home}/${st.slot}` : home : st.player ? `#sim/${e(st.game)}/player/${e(st.player)}${st.stat ? "/" + st.stat : ""}` : `#sim/${e(st.game)}/${st.tab}`; }
+  function hash() { const e = encodeURIComponent, home = st.league === "nba" ? "#sim/nba" : "#sim"; return st.top === "lists" ? `${home}/${st.day ? "plays/" + st.day : "lists"}` : st.top === "openers" ? `${home}/openers${st.opv && st.opv !== "diff" ? "/" + st.opv : ""}` : st.top === "whatif" ? `${home}/whatif${st.wa && st.wh ? `/${st.wa}/${st.wh}${st.wn ? "/neutral" : ""}` : ""}`  : st.top === "script" ? `${home}/script${st.sg ? `/${e(st.sg)}${st.sl?.length ? "/" + st.sl.map(e).join(",") : ""}` : ""}` : st.top === "record" ? `${home}/record${st.rv && st.rv !== "picks" ? "/" + st.rv : ""}` : st.top !== "games" ? `${home}/${st.top}${["plays", "matchups"].includes(st.top) && st.day ? "/" + st.day : ""}` : !st.game ? st.slot && st.slot !== nowSlot ? `${home}/${st.slot}` : home : st.player ? `#sim/${e(st.game)}/player/${e(st.player)}${st.stat ? "/" + st.stat : ""}` : `#sim/${e(st.game)}/${st.tab}`; }
   const isClub = (league, c) => league === "nba" ? /^[A-Z]{2,4}$/.test(c || "") : !!NFL_CLUBS[c];
   function readHash(h) {
     const p = String(h || "").split("/").slice(1).map(v => { try { return decodeURIComponent(v); } catch { return ""; } });
@@ -2054,6 +2064,7 @@ const SimPage = (() => {
     if (p[0] === "record") return { league, top: p[0], ...(["edges", "openers", "accuracy"].includes(p[1]) ? { rv: p[1] } : {}) };
     if (p[0] === "lists") return { league, top: p[0] };
     if (p[0] === "whatif") return { league, top: p[0], wa: isClub(league, p[1]) ? p[1] : null, wh: isClub(league, p[2]) ? p[2] : null, wn: p[3] === "neutral" };
+    if (p[0] === "script") return { league, top: p[0], sg: p[1] || null, sl: p[2] ? p[2].split(",").filter(Boolean).slice(0, 6) : [] };
     if (p[0] === "openers") return p[1] === "record" ? { league, top: "record", rv: "openers" } : { league, top: p[0], opv: p[1] === "moves" ? p[1] : "diff" };
     if (p[0] === "plays") return { league, top: p[0], day: /^\d{4}-\d\d-\d\d$/.test(p[1] || "") ? p[1] : null };
     if (p[0] === "matchups") return { league, top: p[0], day: SLOT.test(p[1] || "") ? p[1] : null };
@@ -2082,6 +2093,7 @@ const SimPage = (() => {
       if (st.top === "record") { const r = await recordPage(); body = r.html; sample = r.sample; }
       else if (st.top === "openers") body = await openersHtml();
       else if (st.top === "whatif") body = whatifHtml();
+      else if (st.top === "script") body = scriptHtml();
       else if (onBoard()) ({ html: body, sample, late } = await boardHtml());
       else if (st.top === "plays" || st.top === "lists") { const ix = await get("index.json"); sample = ix.sample; body = await playsHtml(ix); }
       else if (st.top === "matchups") { const ix = await get("index.json"); sample = ix.sample; body = await matchupsPage(ix); }
@@ -2128,6 +2140,8 @@ const SimPage = (() => {
     if (edges) globalThis.EdgesPage?.mount(edges, edges.dataset.edges, get);
     const what = root.querySelector("[data-whatif]");
     if (what) mountWhatif(what);
+    const script = root.querySelector("[data-script]");
+    if (script) mountScript(script).catch(() => { if (script.isConnected) script.innerHTML = `<p class="smAlert" role="status">The games couldn't be loaded. Reload the page and try again.</p>`; });
     say(root.querySelector("[data-say]")?.dataset.say);
     const slot = shown && root.querySelector("[data-news]");
     if (slot) news?.(slot, shown);
@@ -2165,7 +2179,7 @@ const SimPage = (() => {
     if (!b) { if (e.target.closest("a")) return; const tr = e.target.closest("tr[data-open]"); if (tr && root.contains(tr)) go({ row: st.row === tr.dataset.open ? null : tr.dataset.open }, false); return; }
     if (!root.contains(b)) return;
     const d = b.dataset;
-    if (d.league) go({ ...(st.top === "whatif" ? { top: "games" } : {}), league: d.league, wa: null, wh: null, wn: false, game: null, player: null, tab: "game", record: "all", prop: "all", day: null, slot: null, where: "all", team: "all", sure: "all", opn: 25 });
+    if (d.league) go({ ...(st.top === "whatif" ? { top: "games" } : {}), league: d.league, wa: null, wh: null, wn: false, sg: null, sl: [], game: null, player: null, tab: "game", record: "all", prop: "all", day: null, slot: null, where: "all", team: "all", sure: "all", opn: 25 });
     else if (d.slot || d.step) go({ slot: d.slot || d.step }, false);
     else if (d.hub) HUB.includes(d.hub) ? go({ tab: d.hub }) : shared?.(d.hub);
     else if (d.side) shared?.team(+d.side);
@@ -2277,7 +2291,7 @@ const simRoot = typeof document !== "undefined" && document.getElementById("simV
 function simRenew() {
   const key = "simRenewed";
   try { if (Date.now() - Number(sessionStorage.getItem(key) || 0) < 6e5) return false; sessionStorage.setItem(key, String(Date.now())); } catch { return false; }
-  Promise.allSettled([location.pathname, "hold.js", "sim-page.js", "sim-page.css", "sim-engine.js", "nba-engine.js", "whatif-nba.js", "whatif-nfl.js", "whatif-page.js", "live-page.js", "live-sim.js", "firsttd-page.js"].map(f => fetch(f, { cache: "reload" }).then(r => r.arrayBuffer()))).then(() => location.reload());
+  Promise.allSettled([location.pathname, "hold.js", "sim-page.js", "sim-page.css", "sim-engine.js", "nba-engine.js", "whatif-nba.js", "whatif-nfl.js", "whatif-page.js", "script-core.js", "script-page.js", "script-page.css", "live-page.js", "live-sim.js", "firsttd-page.js"].map(f => fetch(f, { cache: "reload" }).then(r => r.arrayBuffer()))).then(() => location.reload());
   return true;
 }
 // Our saved openers and what the books did with them, on a branch of their own (openers/). Null when a file isn't there.
