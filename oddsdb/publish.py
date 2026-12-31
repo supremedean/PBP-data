@@ -53,6 +53,9 @@ AHEAD = 7 * 86400            # games further off have no props
 # 1,000 requests a day, shared with the collector, bind first. The fastest pace is kept to the last hours.
 SOON, CLOSE = 3 * 3600, 6 * 3600
 OFTEN, STEADY, SELDOM = 5 * 60, 15 * 60, 30 * 60
+# A paid plan shows as more requests left than the free one's whole day. Then data binds (100 GB a month on the biggest we use), so a read a minute is
+# kept to the last hours. Going back to a small plan brings the paces above back by itself.
+BIG, FAST = 20_000, 60
 PATIENCE = 3600              # how long reads may fail before the run ends red. The site drops prices after 3 hours
 AGREE = 3                    # books with a line needed before saying whether they agree
 OFF_LINE = 0.05              # a line this share away from the usual one, and at least 1, puts a book off
@@ -203,11 +206,24 @@ def _even(price):
     return price - 100 if price > 0 else price + 100
 
 
-def _stale(league, page, path):
-    """The books that haven't moved since the file at `path`. A fault here must never cost the prices themselves."""
+def _stale(league, page, path, marks):
+    """The books that haven't moved since a read some minutes back. A fault here must never cost the prices themselves.
+
+    The test looked at least 5 minutes back, so with faster reads the earlier ones are kept in `marks` until one is old enough to compare with.
+    What was already flagged comes from the newest file, at `path`.
+    """
     try:
         from . import stale                      # needs numpy and scipy, which the prices themselves don't
-        return stale.flags(league, page, json.loads(path.read_text(encoding="utf-8")) if path.exists() else None)
+        latest = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+        if latest is None:
+            return stale.flags(league, page, None)
+        seen = marks.setdefault(("stale", str(path)), [])
+        if not seen or seen[-1]["at"] != latest["at"]:
+            seen.append(latest)
+        old = [p for p in seen if utc(page["at"]).timestamp() - utc(p["at"]).timestamp() >= stale.SINCE[0]]
+        base = old[-1] if old else latest
+        del seen[:max(len(old) - 1, 0)]
+        return stale.flags(league, page, {**base, "stale": latest.get("stale", {})})
     except Exception as e:
         print(f"{league}: no stale flags, {type(e).__name__}: {e}", flush=True)
         return {}
@@ -219,6 +235,7 @@ def read(root, out, source, now, asked=None, marks=None):
     marks: what day.py keeps from one read to the next. fault says which league has no prices and why, or is None: its request failed, or a game is close and no file came out of the answer.
     """
     wrote, left, fault = 0, None, None
+    marks = {} if marks is None else marks
     names = [*registry.SOURCE_BOOKS[source.name].values()]
     if source.name == "propline":                            # named in the same request, so they cost none of their own
         names += [*registry.MORE_BOOKS, *registry.PICK_APPS]
@@ -246,12 +263,12 @@ def read(root, out, source, now, asked=None, marks=None):
                 continue
             path = Path(out) / league / f"{row['espn']}.json"
             path.parent.mkdir(parents=True, exist_ok=True)
-            if found := _stale(league, page, path):
+            if found := _stale(league, page, path, marks):
                 page["stale"] = found
             path.write_text(json.dumps(page, separators=(",", ":")), encoding="utf-8")
             written += 1
             try:
-                day.add(out, league, row["espn"], page, {} if marks is None else marks)
+                day.add(out, league, row["espn"], page, marks)
             except Exception as e:      # whatever is wrong with it, the chart's file must not cost the site its prices
                 print(f"line's day {league} {row['espn']}: {type(e).__name__} {e}", flush=True)
             try:
@@ -343,13 +360,14 @@ def spent(out, now):
     return bool(last) and utc(last["at"]).date() == datetime.fromtimestamp(now, timezone.utc).date() and last["left"] <= STOP
 
 
-def pause(root, now):
+def pause(root, now, big=False):
     """Seconds until the next read, or None when no game is coming."""
     starts = [utc(r["kickoff"]).timestamp() for league in FOLDERS for r, _ in coming(root, league, now)]
     if not starts:
         return None
     gap = min(starts) - now
-    return OFTEN if gap <= SOON else STEADY if gap <= CLOSE else SELDOM
+    soon, close, later = (FAST, OFTEN, STEADY) if big else (OFTEN, STEADY, SELDOM)
+    return soon if gap <= SOON else close if gap <= CLOSE else later
 
 
 def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
@@ -389,7 +407,7 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
             (out / "usage.json").write_text(json.dumps({"at": iso(datetime.fromtimestamp(int(now), timezone.utc)), "left": left, "others_at": seen}), encoding="utf-8")
         if a.branch and (wrote or left is not None):
             fault = tried(push, a.root, out, a.branch, sleep=sleep) or fault      # the files stay in `out`, so the next push has them
-        wait = pause(a.root, clock())
+        wait = pause(a.root, clock(), left is not None and left > BIG)
         if wait and left is not None and left <= TIGHT:
             wait = max(wait, SELDOM)
             wait = min(wait, DAY - int(clock()) % DAY + 60)          # the count starts again at 00:00 UTC

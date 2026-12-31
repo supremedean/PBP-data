@@ -1,3 +1,5 @@
+import json
+
 from oddsdb import stale
 
 
@@ -27,3 +29,16 @@ def test_nothing_is_flagged_without_a_recent_move_or_outside_the_nba():
     assert stale.flags("nba", page(T5, NEW), page(T0, NEW)) == {}              # apart, but nobody just moved
     assert stale.flags("nba", page("2026-12-31T00:30:00Z", NEW), page(T0, OLD)) == {}   # the last read is too old
     assert stale.flags("nfl", page(T5, NEW), page(T0, OLD)) == {} and stale.flags("nba", page(T5, NEW), None) == {}
+
+
+def test_reading_every_minute_still_compares_five_minutes_back(tmp_path):
+    from oddsdb import publish
+    path, marks, found = tmp_path / "1.json", {}, []
+    for minute in range(9):
+        new = page(f"2026-12-31T00:{minute:02}:00Z", OLD if minute < 2 else NEW)      # four books move at minute 2
+        if flags := publish._stale("nba", new, path, marks):
+            new["stale"] = flags
+        found.append(flags.get("1", {}).get("PTS"))
+        path.write_text(json.dumps(new), encoding="utf-8")
+    since = [["e", "over", "2026-12-31T00:04:00Z"]]                                    # the first read with one 4 minutes back, the least the check takes
+    assert found == [None] * 4 + [since] * 5
