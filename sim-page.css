@@ -224,10 +224,15 @@
 .sim .smBooks button,.sim .smGridBoard th{position:relative}
 .smLogo:has(img){min-width:30px;width:30px;height:30px;padding:0}.smLogo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff}
 .sim .smGridBoard .w{display:none}
-@media(min-width:900px){.sim .smGridBoard .w{display:table-cell}.sim .smGridBoard small.w{display:block}.sim .smGridBoard th span.w{display:inline}.sim .smGridBoard th span.n{display:none}.sim .smProps.smGridBoard :is(b,small).n{display:none}#simView .smCard:has(.smProps.smGridBoard){max-width:none}.sim .smGridBoard td small{white-space:nowrap}.sim .smBoard.smGridBoard{table-layout:auto;width:100%}
-.smWideBox{position:relative;overflow-x:auto}.sim .smBoard.smGridBoard :is(th,td){padding:8px 5px;text-align:center;vertical-align:middle}.sim .smBoard.smGridBoard :is(th,td):first-child{width:auto;min-width:170px;text-align:left}
+@media(min-width:900px){.sim .smGridBoard .w{display:table-cell}.sim .smGridBoard small.w{display:block}.sim .smGridBoard th span.w{display:inline}.sim .smGridBoard th span.n{display:none}.sim .smProps.smGridBoard :is(b,small).n{display:none}#simView .smCard:has(.smProps.smGridBoard){max-width:none}
+.sim .smBoard.smGridBoard :is(th,td){padding:8px 5px}.sim .smBoard.smGridBoard :is(th,td):first-child{width:auto;min-width:170px;text-align:left;position:sticky;left:0;z-index:1;background:var(--surface)}}
+/* Every width: the book columns scroll sideways and the names stay put. */
+.smWideBox{position:relative;overflow-x:auto;container-type:inline-size}.sim .smBoard.smGridBoard{table-layout:auto;width:100%}.sim .smBoard.smGridBoard :is(th,td){text-align:center;vertical-align:middle}.sim .smGridBoard td small{white-space:nowrap}
 .sim .smGridBoard .smAt small{display:block;font-size:13px}.sim .smGridBoard .smAt span{display:inline-block;min-width:46px;padding:2px 7px;border:1px solid var(--line);border-radius:999px;font-size:14px;font-weight:750;color:var(--ink)}.sim .smGridBoard .smAt span.best{border:2px solid var(--accent)}.sim .smGridBoard .smAt span.other{border-style:dashed}
-.sim .smGridBoard .smOdds{display:inline-block;padding:4px 8px;border-radius:7px;background:var(--surface-2);font-size:15px;font-weight:800;color:var(--ink)}.sim .smGridBoard .smOdds.up{background:color-mix(in srgb,var(--hit) 24%,var(--surface))}}
+.sim .smGridBoard .smOdds{display:inline-block;padding:4px 8px;border-radius:7px;background:var(--surface-2);font-size:15px;font-weight:800;color:var(--ink)}.sim .smGridBoard .smOdds.up{background:color-mix(in srgb,var(--hit) 24%,var(--surface))}
+.sim .smOrder{display:inline-grid;place-items:center;min-width:34px;min-height:var(--tap);padding:0}.sim .smOrder[draggable=true]{cursor:grab}.smLogo img{pointer-events:none}
+@media(max-width:899px){.sim .smBoard.smGridBoard :is(th,td){padding:8px 4px}.sim .smBoard.smGridBoard :is(thead tr,.smRow)>:first-child{width:auto;min-width:116px;text-align:left;position:sticky;left:0;z-index:1;background:var(--surface);border-right:1px solid var(--line)}.sim .smBoard.smGridBoard .smAt{min-width:52px}.sim .smBoard.smGridBoard .smMore td{text-align:left}}
+.sim .smGridBoard .smShop{position:sticky;left:0;width:calc(100cqw - 10px)}
 .smMenu{margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}.smOptions,.smMenuEnd{display:flex;flex-wrap:wrap;gap:8px}.smMenuEnd{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .sim .smMenu button{min-height:var(--tap);padding:0 14px;border:1px solid var(--line);border-radius:var(--radius);font-size:14px;font-weight:640}.sim .smOptions button{color:var(--muted)}.sim .smOptions button[aria-pressed=true]{color:var(--ink);border-color:currentColor}.smOptions button[aria-pressed=true]::before{content:"✓ "}
 .sim .smProps :is(th,td):first-child{width:40%}
@@ -302,17 +307,23 @@
 @media(max-width:520px){.wiWho li{grid-template-columns:minmax(0,1fr) auto}.wiWho:not(.many) li>label{grid-column:1/-1}.wiWho.many li{grid-template-columns:minmax(0,1fr) minmax(0,46%)}}
 @media(max-width:359px){.wiTeam .smBadge{display:none}.sim .wiLines{font-size:12px}}
 /* Openers on wide screens: the same one-column-a-book layout as the Board. */
-.opGrid .w,.opBkNote{display:none}
+.opGrid .w{display:none}
+.opGrid .opBk{padding:3px 0;border:2px solid transparent;border-radius:9px;text-align:center}.opGrid .opBk.best{border-color:var(--accent)}.opGrid .opBk b,.opGrid .opBk small{display:block}.opGrid .opBk b{white-space:nowrap}.opGrid .opBkHead{justify-self:center}
+/* Phones: the same book columns, reached by swiping, with the names held at the left. */
+@media(max-width:899px){
+.opGrid{min-width:calc(330px + var(--n)*64px)}
+.opGrid .opHead,.opGrid .opRow summary{grid-template-columns:112px 68px 66px 58px repeat(var(--n),minmax(56px,1fr));gap:6px}
+.opGrid .opHead>span:first-child,.opGrid .opName{position:sticky;left:0;z-index:1;align-self:stretch;background:var(--surface)}
+.opGrid .opWarn{position:sticky;left:0;justify-self:start;white-space:nowrap}
+.opGrid .opRow>:not(summary){position:sticky;left:0;width:100cqw}
+}
 @media(min-width:900px){
 #simView .smCard:has(.opGrid){max-width:none}.sim .opBkNote{display:block}.opGrid .n{display:none}.opGrid .w{display:block}
 .opGrid{min-width:calc(530px + var(--n)*58px)}
 .opGrid .opHead,.opGrid .opRow summary{grid-template-columns:minmax(170px,1.7fr) 88px 52px 82px 72px repeat(var(--n),minmax(52px,1fr));gap:6px;align-items:center;text-align:center}
 .opGrid .opHead>span:first-child,.opGrid .opName{text-align:left}.opGrid .opRow summary>span:not(.opName,.opWarn){text-align:center}
-.opGrid .opBk{padding:3px 0;border:2px solid transparent;border-radius:9px}.opGrid .opBk.best{border-color:var(--accent)}
-.opGrid .opBk b,.opGrid .opBk small{display:block}.opGrid .opBk b{white-space:nowrap}
 }
 /* A price that opens at its book. */
 .sim .smGridBoard .smAt a{display:inline-block;padding:4px 0;text-decoration:none;color:inherit}.sim .smGridBoard .smAt a:hover span{background:var(--soft)}.sim .smShop strong a{display:inline-block;min-height:32px;line-height:32px;color:var(--accent)}
 /* With every book there are more columns than fit, so the names stay put while the books scroll. */
-@media(min-width:900px){.sim .smBoard.smGridBoard :is(th,td):first-child{position:sticky;left:0;z-index:1;background:var(--surface)}}
 .sim .smBar select[data-choose=rv]{min-width:230px}

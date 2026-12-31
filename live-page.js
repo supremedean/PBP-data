@@ -147,7 +147,7 @@ var LiveCard = (() => {
     return `<div class="lcWin"><span>Fair to win, ESPN</span>${badge(teams[lead])}${odds.html((lead ? away : home) / 100)}<span class="lcOther">${esc(teams[1 - lead].abbr)} ${odds.text((lead ? home : away) / 100)}</span><div class="lcBar" role="img" aria-label="${esc(teams[1].abbr)} ${say(away)}, ${esc(teams[0].abbr)} ${say(home)}, from ESPN"><i style="width:${away}%;background:${color(teams[1])}"></i><i style="width:${home}%;background:${color(teams[0])}"></i></div></div>`;
   }
   function paint(host, model, i, { game, teams, win, time }, move) {
-    const p = model.items[i], head = model.head(i), last = i === model.items.length - 1, where = model.where(i), w = Math.floor(host.clientWidth - 2 * parseFloat(getComputedStyle(host).paddingLeft));
+    const p = model.items[i], head = model.head(i), last = i === model.items.length - 1, where = model.where(i), w = Math.min(document.body.hasAttribute("data-work") ? Infinity : 900, Math.floor(host.clientWidth - 2 * parseFloat(getComputedStyle(host).paddingLeft)));
     if (w < 100) return;
     const mark = JSON.stringify([p.id, p.tx, head, w, win?.at(-1)?.home, last]);
     if (!move && host.dataset.mark === mark) return;

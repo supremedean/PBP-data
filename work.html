@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-q2SneH59YrZ2TPtV7Cx/QUUEPKD1gTQ9s37NyMXdwfQ='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-VFJVEyKQkSBd35BQg7IvgT0GLp2zUkedr9suwNIFh/w='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Scores</title>
   <meta name="theme-color" content="#1b3036">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css?v=a5287e47">
-  <link rel="stylesheet" href="site.css?v=7e3327bd">
+  <link rel="stylesheet" href="site.css?v=740c2e81">
   <link rel="stylesheet" href="props-page.css?v=b2d6b15f">
   <link rel="stylesheet" href="firsttd-page.css?v=103877e8">
-  <link rel="stylesheet" href="sim-page.css?v=6177b94c">
+  <link rel="stylesheet" href="sim-page.css?v=533f3232">
   <link rel="stylesheet" href="tennis-page.css?v=5c3ec1c3">
   <link rel="stylesheet" href="alerts.css?v=a415eb84">
   <link rel="stylesheet" href="news-page.css?v=cccafd33">
@@ -70,7 +70,7 @@
 
 <p id="openingNote" role="status">Opening the game…</p>
 <span id="main" tabindex="-1"></span>
-<main id="researchView" class="hidden"></main><main id="firsttdView" class="hidden"></main><main id="simView" class="hidden"></main><main id="tennisView" class="hidden"></main><main id="previewView" class="hidden"></main><main id="teamView" class="hidden"></main>
+<main id="researchView" class="hidden"></main><main id="firsttdView" class="hidden"></main><main id="simView" class="hidden"></main><main id="tennisView" class="hidden"></main><main id="matchView" class="hidden"></main><main id="previewView" class="hidden"></main><main id="teamView" class="hidden"></main>
 
   <main id="searchView" class="hidden">
     <h1>Players</h1>
@@ -5004,11 +5004,11 @@ function renderPhone(){
 }
 // ---------- SECTIONS ----------
 // Four sections hold every page. The bar at the bottom of a phone and the one in the header are the same element.
-const SECTIONS={home:"games",scoreboard:"games",explorer:"games",preview:"games",player:"players",team:"games",tennis:"games",sim:"lines",research:"lines",firsttd:"lines",search:"players"};
+const SECTIONS={home:"games",scoreboard:"games",explorer:"games",preview:"games",player:"players",team:"games",tennis:"games",match:"games",sim:"lines",research:"lines",firsttd:"lines",search:"players"};
 // The simulator's pages sit in three sections: its games and What if under Simulator, its saved results in Record, its lists in Lines.
 const sectionNow=()=>{const top=state.view==="sim"&&typeof SimPage!=="undefined"&&SimPage.top();return top==="games"||top==="whatif"?"sim":top==="record"?"record":SECTIONS[state.view];};
-const VIEWS={home:"homeView",scoreboard:"scoreboardView",explorer:"explorerView",preview:"previewView",player:"playerView",team:"teamView",tennis:"tennisView",sim:"simView",research:"researchView",firsttd:"firsttdView",search:"searchView"};
-const DETAIL=["explorer","preview","player","team"];
+const VIEWS={home:"homeView",scoreboard:"scoreboardView",explorer:"explorerView",preview:"previewView",player:"playerView",team:"teamView",tennis:"tennisView",match:"matchView",sim:"simView",research:"researchView",firsttd:"firsttdView",search:"searchView"};
+const DETAIL=["explorer","preview","player","team","match"];
 const researchRoot=document.getElementById("researchView"),firsttdRoot=document.getElementById("firsttdView");
 // The parts of Research. A new part needs one entry here, its own <main> in VIEWS and SECTIONS, and an open function. on() hides or shows it everywhere.
 const RESEARCH_PARTS=[
@@ -5063,7 +5063,7 @@ function drawShell(){
  document.getElementById("tzBtnFixed").setAttribute("aria-pressed",String(state.tzMode==="fixed_est"));
 }
 // The larger page scripts load after the first screen is up. Anything that needs one waits here.
-const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","live-sim.js","picks-card.js"],"tennis-page.js"];
+const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","live-sim.js","picks-card.js","soccer-page.js"],"tennis-page.js"];
 let pagesLoaded=false;
 const pagesReady=Promise.all(PAGE_SCRIPTS.map(src=>new Promise(done=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=s.onerror=done;setTimeout(()=>document.head.append(s),0);}))).then(()=>{pagesLoaded=true;if(state.view==="explorer"||state.view==="preview")render();});
 function withPages(f){if(pagesLoaded){f();return;}pagesReady.then(f);}
@@ -5079,6 +5079,7 @@ function render() {
   if(state.view==="research"){drawResearch();return;}
   if(state.view==="firsttd"){drawFirstTd();return;}
   if(state.view==="preview"){drawPreview();return;}
+  if(state.view==="match"){updateLivePollButton();return;}
   if(state.view==="team"||state.view==="player"){updateLivePollButton();return;}
   if(state.view==="home"){renderHome();return;}
   if(state.view==="scoreboard"){if(state.league==="soccer")renderSoccer();else renderScoreboard();return;}
@@ -5208,6 +5209,7 @@ function buildHistoryState() {
     firsttd:state.view==="firsttd"?firstTdState():null,
     sim:state.view==="sim"?SimPage.hash():null,
     tennis:state.view==="tennis"?TennisPage.hash():null,
+    match:state.view==="match"?matchKey:null,
     previewId:state.view==="preview"?String(preview?.g.id):null,
     team:activeTeam?.team,
     player: state.view==="player" ? pfActive?.query : null,
@@ -5235,6 +5237,7 @@ function buildHistoryHash() {
   if(state.view==="firsttd")return firstTdHash();
   if(state.view==="sim")return SimPage.hash();
   if(state.view==="tennis")return TennisPage.hash();
+  if(state.view==="match")return "#soccer/"+matchKey;
   if(state.view==="preview"&&preview)return "#preview/"+preview.lg+"/"+encodeURIComponent(preview.g.id);
   if (state.view === "home") return `#home`;
   if (state.view === "search") return "#search";
@@ -5306,6 +5309,7 @@ window.addEventListener("popstate", (e) => {
     if(st?.view==="firsttd"){withPages(()=>openFirstTd(true,st.firsttd));return;}
     if(st?.view==="sim"){withPages(()=>openSim(true,st.sim));return;}
     if(st?.view==="tennis"){withPages(()=>openTennis(true,st.tennis));return;}
+    if(st?.view==="match"&&openMatch(st.match,true))return;
     if(st?.view==="preview"&&openPreviewLink(st.league,st.previewId))return;
     if(st?.view==="team"&&st.team){showClub(st.league,st.team,true);return;}
     if (st?.view==="player" && st.player) {pfStart(st.player,true);return;}
@@ -5699,6 +5703,7 @@ async function runLivePollRefresh() {
   updateLivePollButton();
   try {
     if(state.view==="tennis")await TennisPage.refresh();
+    else if(state.view==="match")await window.SoccerPage?.refresh();
     else if(state.view==="home"){await refreshVisibleScores(true);if(state.view==="home")renderHome()}
     else if (state.view==="player") await pfLoad(pfActive);
     else if (state.view === "explorer" && state.gameId) {
@@ -5906,6 +5911,18 @@ async function fetchSoccerDayFromEspn(isoDate, listOnly = false) {
   }
 }
 
+// One match and its play-by-play (soccer-page.js). Main site only. key is "<league code>/<ESPN id>".
+let matchKey="";
+function openMatch(key,restore=false){
+  if(WORK||!/^[a-z0-9._-]+\/\d+$/i.test(key||""))return false;
+  matchKey=key;state.league="soccer";state.view="match";
+  if(!restore)pushAppHistory();
+  render();window.scrollTo(0,0);
+  const [code,id]=key.split("/");
+  withPages(()=>{if(state.view==="match"&&matchKey===key)window.SoccerPage?.mount(document.getElementById("matchView"),code,id,{time:formatWallClock,color:clubColor});});
+  return true;
+}
+document.getElementById("soccerContent").addEventListener("click",e=>{const b=e.target.closest("[data-match]");if(b)openMatch(b.dataset.match);});
 function renderSoccer() {
   const all = Array.isArray(EMBEDDED_DATA.soccer) ? EMBEDDED_DATA.soccer : [], e = escapeHtml;
   const pillsEl = document.getElementById("soccerLeaguePills"), contentEl = document.getElementById("soccerContent"), stripEl = document.getElementById("soccerDateStrip");
@@ -5950,6 +5967,7 @@ function renderSoccer() {
     return `<article id="soccer-match-${e(String(m.id))}" ${otMark(m,"soccer")} class="panel match">
       <div class="tileTop"><span><b>${e(m.league)}</b> ${live ? `<b class="live">${e(m.statusText || "Live")}</b>` : e(isFinal ? "FT" : m.statusText || "")}</span><span>Kickoff ${e(start.short)} ${e(start.tz)}</span></div>
       ${team("away")}${team("home")}${buildSoccerOddsBarHtml(m)}
+      ${WORK||isSched||!m.leagueCode?"":`<button type="button" class="scOpen" data-match="${e(m.leagueCode)}/${e(String(m.id))}">Play by play →</button>`}
       ${isSched ? "" : !goals.length ? `<p class="quiet">No goals recorded.</p>` : `<table class="goals"><thead><tr><th>Eastern time</th><th>Minute</th><th>Team</th><th>Scorer and assist</th></tr></thead><tbody>${goals.map(g => { const fc = g.wc ? formatWallClock(g.wc) : null; return `<tr><td class="mono">${fc ? e(`${fc.short} ${fc.tz}`) : "—"}</td><td>${e(g.min || "—")}</td><td><b class="club" style="background:${clubColor(g.teamColor)}">${e(g.teamAbbr || "")}</b></td><td><b>${e(g.scorer || "Unknown")}</b>${soccerGoalBadge(g.type)}<small>${g.assist ? "Assist: " + e(g.assist) : "Unassisted"}</small></td></tr>`; }).join("")}</tbody></table>`}
     </article>`;
   }).join("");
@@ -6712,6 +6730,7 @@ window.addEventListener("DOMContentLoaded", () => {
   const link=location.hash,page=WORK&&!/^#tennis/.test(link)?null:/^#sim(?:\/|$)/.test(link)?["sim",()=>openSim(true,link)]:/^#tennis(?:\/|$)/.test(link)?["tennis",()=>openTennis(true,link)]:/^#(?:research|props)/.test(link)?["research",()=>openResearch(true,readPropsHash(link))]:/^#firsttd(?:\/|$)/.test(link)?["firsttd",()=>openFirstTd(true,readFirstTdHash(link))]:null;
   // Mark the section right away; the page itself follows when its script is in.
   if(page){for(const b of phoneTabs.children)if(b.dataset.go===SECTIONS[page[0]])b.setAttribute("aria-current","page");document.body.dataset.section=SECTIONS[page[0]];withPages(page[1]);return;}
+  if(location.hash.startsWith("#soccer/")&&openMatch(location.hash.slice(8),true))return;
   if(location.hash.startsWith("#preview/")){const [,lg,id]=location.hash.split("/");if(openPreviewLink(lg,decodeURIComponent(id||"")))return;}
   if(location.hash.startsWith("#play/")){const link=location.hash;replaceAppHistory();render();openSharedPlay(link);return;}
   if(history.state?.view==="team"&&history.state.team){showClub(history.state.league,history.state.team,true);return;}

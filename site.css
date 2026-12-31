@@ -424,6 +424,10 @@
 .workOnly{display:none}
 [data-work] .workOnly:not([hidden]){display:flex;max-width:420px;margin-bottom:10px}
 .pStats,#tableHead .workCol{display:none}
+/* The field drawing is made 900px wide at most, so its box and animation layer stop there too. */
+body:not([data-work]) #explorerView .lcDraw{width:100%;max-width:900px;margin-inline:auto}
+/* Zoomed out or on a very wide screen, the play-by-play takes the extra room and the side column keeps its width. Delete this rule to undo. */
+@media(min-width:1500px){body:not([data-work]) #explorerView:not(.hidden){max-width:1900px;grid-template-columns:minmax(0,1fr) 460px}}
 /* Wide desktop: the game's summary and box score sit on top, and the plays use the whole width below them. */
 @media(min-width:1180px){
  [data-work] #explorerView:not(.hidden){display:flex;flex-direction:column;align-items:stretch;max-width:1680px}
@@ -464,3 +468,11 @@
 .pkPrice{font-weight:500;color:var(--muted)}.pkRecord{font-weight:700}
 .pkEnd{font-size:var(--t2);padding:1px 8px;border-radius:6px;border:1.5px solid currentColor}.pk-won{color:var(--hit)}.pk-lost{color:var(--miss)}.pk-push,.pk-void{color:var(--muted)}
 #gamePicks summary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;min-height:44px;cursor:pointer}#gamePicks summary h2{margin:0}
+/* A soccer match and its play-by-play */
+.scOpen{justify-self:start;min-height:44px;font-weight:700}
+#matchView{max-width:860px;margin-inline:auto}#matchView>*+*{margin-top:10px}.scStats summary{min-height:44px;line-height:44px;cursor:pointer;font-weight:700}
+.scTools{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.scTools button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface)}.scTools button[aria-pressed=true]{border-color:var(--accent);font-weight:750}.scTools input{flex:1 1 200px;min-height:44px;min-width:0}
+.scFeed{list-style:none;margin:0;padding:0}.scLine{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.scAt b{display:block;font-variant-numeric:tabular-nums;white-space:nowrap}.scAt small{display:block;color:var(--muted)}
+.scType{display:block}.scType em{font-style:normal;font-weight:500;color:var(--muted);margin-left:8px}
+.scLine.goal{background:color-mix(in srgb,var(--accent) 12%,transparent)}.scLine.goal .scType{font-size:16px}
