@@ -268,6 +268,7 @@ class Usage:
         self.active[4 * UNKNOWN:] = [active[done & (role == r)].mean() for r in range(4)]
         chance = self.before_report(df, view.at, self.active[code])
         chance = midweek.chances(view, df, last_game(df, view.at), chance)
+        chance = self.starting(df, code, chance)
         # The clock alone doesn't make the list known. ESPN can be minutes late with it, and until a team has its inactives its report counts.
         # On 2026-12-27 a run 90 minutes before kickoff had LeQuint Allen at 77% two days after he was ruled out.
         # Any position counts: some teams leave out only linemen and defenders.
@@ -326,6 +327,17 @@ class Usage:
 
     def kicker(self, game_id, team):
         return self.kickers.get((game_id, team))
+
+    def starting(self, df, code, chance):
+        """`chance` with the quarterback who is to start put at a starter's, whatever he did last week, unless his club's report has something on him.
+
+        That is the passer the books list or, once the report is out, the first on the club's chart of those not ruled out.
+        Jameis Winston was the third man in week 10 of 2025 and started week 11."""
+        able = pl.when((pl.col("group") == "QB") & ~pl.col("report").is_in(["out", "doubtful"])).then("depth")
+        up = (able == able.min().over("game_id", "team")).fill_null(False) & pl.lit(pl.Series(code // 4 != UNKNOWN))
+        named = pl.col("starts_at_qb").fill_null(False) & (pl.col("group") == "QB")
+        well = (named | up) & (pl.col("report") == "none") & pl.col("practice").is_in(["none", "full"])
+        return np.where(df.select(well).to_series().to_numpy(), np.maximum(chance, self.active[3]), chance)  # 3: a regular who is not on the report
 
     def before_report(self, df, at, chance):
         """Chances to play, with those of coming games whose injury report is not out taken from each player's last game."""

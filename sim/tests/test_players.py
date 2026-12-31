@@ -211,6 +211,18 @@ def early_week(coming, practice="none"):
     return pl.DataFrame(rows), start + timedelta(days=9)
 
 
+def test_the_quarterback_who_is_to_start_gets_a_starters_chance():
+    def look(reports, depth=(1, 2, 3), named=None, practice="none", public=True):
+        d = pl.DataFrame({"game_id": ["g"] * 3, "team": ["X"] * 3, "group": ["QB"] * 3, "depth": depth, "report": reports, "practice": [practice] * 3, "starts_at_qb": [i == named if named is not None else None for i in range(3)]},
+                         schema_overrides={"depth": pl.Int32, "starts_at_qb": pl.Boolean})
+        return us.Usage.starting(SimpleNamespace(active=[0, 0, 0, 0.99]), d, np.full(3, 0 if public else 4 * us.UNKNOWN), np.full(3, 0.3)).tolist()
+
+    assert look(["none"] * 3) == [0.99, 0.3, 0.3] and look(["out", "none", "none"]) == [0.3, 0.99, 0.3]
+    assert look(["questionable", "none", "none"]) == [0.3, 0.3, 0.3] == look(["none"] * 3, practice="limited")      # the club has said something, and the next man isn't up yet
+    assert look(["none"] * 3, public=False) == [0.3, 0.3, 0.3] and look(["none"] * 3, public=False, named=2) == [0.3, 0.3, 0.99]
+    assert look(["none"] * 3, depth=(None, None, None)) == [0.3, 0.3, 0.3]
+
+
 def test_who_was_ruled_out_last_game_is_less_likely_to_play_until_the_report():
     # One season earlier, a quarter of such men were back a game later.
     d, at = early_week("none")

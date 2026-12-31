@@ -1794,7 +1794,12 @@ Quarterbacks -2.3%, backs -0.9%, tight ends -0.9%, receivers -0.5%. Passing yard
 - A practice report counts from the moment our own copy of it was saved. nflverse's file is usually read the next morning.
 - `sim/snapshot.py` used to save a status only when it changed, so a player who missed two practices in a row looked as if he had left the report. Now a club's whole report is saved once for each day it reports, changed or not. The replays
   above had every day's report, so live runs match them only from the first full week after this went in. News from ESPN about one player no longer counts as a new practice report of his club.
-- **After the final reports.** Someone off the report also gets his rate from last week then, until the inactive lists. Checked on 27 weeks of 2024 to 2026 as of Saturday 9 pm Eastern, Sunday games: Brier over all 11,123 players .0747 to .0461 (z -19.8),
-  better in each season. Half of them moved by more than 2 points (.1064 to .0504), mostly healthy scratches such as third quarterbacks. The 863 that moved by more than 15 points had been given 85%, now 40%, and 34% were active. Regulars (45% of snaps or more) .0528 to .0237.
+- **After the final reports.** Someone off the report also gets his rate from last week then, until the inactive lists. Checked on 27 weeks of 2024 to 2026 as of Saturday 9 pm Eastern, Sunday games: Brier over all 11,123 players .0747 to .0460,
+  better in each season. Half of them moved by more than 2 points, mostly healthy scratches such as third quarterbacks.
+- **The next quarterback up** is the exception (`Usage.starting`): the passer the books list, or the first on the club's chart who is not ruled out, gets a starter's chance even if he was the third man last week. Without it Jameis Winston, who started
+  for the Giants in week 11 of 2025, stood at 29%. All 81 quarterbacks this moves by more than 2 points in those 27 weeks were active.
+- **Player numbers on Saturday evening**, with the betting line, 296 games: all stats -0.09% (z -0.5), so no proven gain overall. Backs -0.49% (z -3.4), tight ends -0.59% (z -3.4), carries -0.85% (z -4.2). By season +1.39% (z 2.0), -0.53% (z -1.9) and -1.29% (z -3.4).
+  2024 is worse because its charts, from an older weekly source, had the wrong starter in 26 of 198 team games; since 2025 the daily charts had 17 of 394 wrong. Where the right man was first, passing yards got better in all three seasons. Margin and total unchanged.
+- Known limit: when the chart is wrong and the books list no passer yet, we are now surer of the wrong man than before.
 - The numbers that ship were fitted again on 2020 to 2026. The daily reports they come from are public pages of the clubs, collected at github.com/dllaird/NFL-Will-He-Play (no licence given) and github.com/russellkt/practice-report-archive. Only fitted numbers are kept here, no rows.
 - Scripts and pass marks: the project's files, news/early/nfl and nfl-check/midweek.
