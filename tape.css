@@ -4,7 +4,7 @@
 @font-face{font-family:"Big Shoulders Display";src:url(fonts/big-shoulders-display.woff2) format("woff2");font-weight:500 900;font-display:swap}
 @font-face{font-family:"Instrument Sans";src:url(fonts/instrument-sans.woff2) format("woff2");font-weight:400 700;font-stretch:75% 100%;font-display:swap}
 html.tape,html.tape.afterDark,
-html.tape.tapeLight :is(body>header,#night,.pvHero,.profileHead,#phoneGame,#tapeBox){
+html.tape.tapeLight :is(body>header,#night,.pvHero,.profileHead,#phoneGame,#tapeBox,.rtBox){
  color-scheme:dark;
  --bg:#070c1a;--surface:#0f172b;--surface-2:#162038;--line:#263353;--rule:#3a4a72;--ink:#f1f4ff;--muted:#93a0c2;--accent:#9dbdff;--action:#f1f4ff;--on:#070c1a;--soft:#1c2947;
  --board:#0b1224;--board-2:#162038;--board-line:#263353;--board-ink:#f1f4ff;--board-muted:#93a0c2;
@@ -274,7 +274,7 @@ html.tape.tapeLight{
  --band:#fff;--card-top:#fff;--tabs:#fffffff5;
 }
 html.tape.tapeLight body{background:radial-gradient(1100px 520px at 12% -8%,#c9d6ff88,transparent 70%),radial-gradient(900px 480px at 100% 0,#e7d3ff66,transparent 70%),var(--bg);background-attachment:fixed}
-html.tape.tapeLight :is(body>header,#night,.pvHero,.profileHead,#phoneGame,#tapeBox){color-scheme:dark;color:var(--ink)}
+html.tape.tapeLight :is(body>header,#night,.pvHero,.profileHead,#phoneGame,#tapeBox,.rtBox){color-scheme:dark;color:var(--ink)}
 html.tape.tapeLight .tileTeam.lost{color:var(--muted)}
 html.tape.tapeLight :is(.panel,.smCard,.tile,.smGame){box-shadow:0 1px 2px #0b122412}
 html.tape.tapeLight #phoneTabs{border-top:1px solid var(--line)}

@@ -1998,7 +1998,7 @@ const SimPage = (() => {
     const view = st.rv || "picks", head = `${titleHtml(`${st.league === "nba" ? "NBA" : "NFL"} Track Record`, "How the simulator's picks, lines and projections have done")}<div class="smBar"><label>Show <select data-choose="rv">${RECORDS.map(([k, t]) => `<option value="${k}"${k === view ? " selected" : ""}>${t}</option>`).join("")}</select></label></div>`;
     if (view === "openers") return { html: head + await openersRecordHtml() };
     if (view === "edges") return { html: `${head}<div class="egHost" data-edges="${st.league}"></div>` };
-    if (view === "picks") return { html: head + savedHtml(await get(picksFile("record.json")).catch(() => null)) };
+    if (view === "picks") return { html: `${head}<div class="rtHost" data-tape="${st.league}"></div>${savedHtml(await get(picksFile("record.json")).catch(() => null))}` };
     const x = await get("record.json");
     return { html: head + recordHtml(x), sample: x.sample };
   }
@@ -2175,6 +2175,8 @@ const SimPage = (() => {
     if (focus) root.querySelector(`[data-${focus[0]}="${CSS.escape(focus[1])}"]`)?.focus({ preventScroll: true });
     const edges = root.querySelector("[data-edges]");
     if (edges) globalThis.EdgesPage?.mount(edges, edges.dataset.edges, get);
+    const tape = root.querySelector("[data-tape]");
+    if (tape) globalThis.TapePage?.mount(tape, tape.dataset.tape, get, STAT);
     const what = root.querySelector("[data-whatif]");
     if (what) mountWhatif(what);
     const script = root.querySelector("[data-script]");
