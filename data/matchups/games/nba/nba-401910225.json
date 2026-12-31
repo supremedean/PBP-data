@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910225","kickoff":"2026-12-31T03:00:00Z","as_of":"2026-12-31T00:17:23Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910225","kickoff":"2026-12-31T03:00:00Z","as_of":"2026-12-31T00:31:08Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3213","Al Horford","home","C","REB",11,-0.0468,4.01,3.82,"High",0.89],
 ["4709138","Brandin Podziemski","home","G","REB",12,-0.0447,4.75,4.54,"High",1],
 ["4397040","Brandon Williams","home","G","REB",14,-0.0419,3.01,2.88,"High",0.999],

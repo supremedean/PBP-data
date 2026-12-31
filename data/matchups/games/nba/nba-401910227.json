@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910227","kickoff":"2026-12-31T20:00:00Z","as_of":"2026-12-31T00:17:23Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910227","kickoff":"2026-12-31T20:00:00Z","as_of":"2026-12-31T00:31:08Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["2490149","CJ McCollum","home","G","3PM",84,0.068,1.71,1.83,"High",0.997],
 ["4278039","Nickeil Alexander-Walker","home","G","3PM",84,0.068,3.43,3.66,"High",1],
 ["4280151","Corey Kispert","home","F","3PM",84,0.068,2.07,2.21,"High",0.997],
