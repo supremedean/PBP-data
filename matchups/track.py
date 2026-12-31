@@ -146,9 +146,9 @@ def tally(rows, way):
 def trap_unders(rows):
     """The one fixed test (see the top of this file), on its first 300 bets."""
     order, best = list(TRAP_MARKETS), {}
-    for r in sorted((r for r in rows if r["kickoff"] >= TRAP_FROM and r["score"] <= TRAP_SCORE and r["pos"] == TRAP_MARKETS.get(r["stat"]) and r["result"] in ("over", "under")), key=lambda r: (r["score"], order.index(r["stat"]))):
+    for r in sorted((r for r in rows if r["kickoff"] >= TRAP_FROM and r["score"] <= TRAP_SCORE and r["pos"] == TRAP_MARKETS.get(r["stat"]) and r["result"] in ("over", "under", "push")), key=lambda r: (r["score"], order.index(r["stat"]))):
         best.setdefault((r["game"], r["id"]), r)
-    bets = sorted(best.values(), key=lambda r: (r["kickoff"], r["game"], r["id"]))[:TRAP_BETS]
+    bets = sorted((r for r in best.values() if r["result"] != "push"), key=lambda r: (r["kickoff"], r["game"], r["id"]))[:TRAP_BETS]
     wins = lambda n: sum(r["result"] == "under" for r in bets[:n])
     out = {"from": TRAP_FROM, "state": "running", **tally(bets, "under")}
     if len(bets) >= TRAP_LOOK and wins(TRAP_LOOK) < TRAP_LEAST:

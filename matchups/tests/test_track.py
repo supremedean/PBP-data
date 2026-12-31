@@ -83,7 +83,7 @@ def test_a_failure_never_stops_the_picks(monkeypatch, capsys):
 
 def test_trap_unders_takes_one_bet_a_player_and_only_later_games():
     row = lambda who, stat, score, result="under", pos="RB", game="g", kickoff="2027-01-03T18:00:00Z": {"game": game, "kickoff": kickoff, "id": who, "pos": pos, "stat": stat, "score": score, "result": result, "line": 50.5, "under": -110, "over": -110, "book_over": .5, "avg": 50., "vs": 45., "actual": 40.}
-    rows = [row("a", "RUSH", 10), row("a", "RUSHY", 10, "over"), row("b", "ATT", 25, pos="QB"), row("b", "CMP", 26, pos="QB"), row("c", "RUSHY", 5, pos="QB"), row("d", "RUSHY", 8, "push"), row("e", "RUSHY", 8, "void"),
+    rows = [row("a", "RUSH", 10), row("a", "RUSHY", 10, "over"), row("b", "ATT", 25, pos="QB"), row("b", "CMP", 26, pos="QB"), row("c", "RUSHY", 5, pos="QB"), row("d", "RUSHY", 8, "push"), row("d", "RUSH", 20), row("e", "RUSHY", 8, "void"),
             row("f", "RUSHY", 5, kickoff="2026-12-28T18:00:00Z"), row("g", "TGT", 5)]
     d = track.trap_unders(rows)
     assert d["record"] == [1, 1, 0] and d["state"] == "running"   # a's yards, by the order of markets, and b's attempts
