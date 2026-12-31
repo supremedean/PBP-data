@@ -1,0 +1,6 @@
+# Exact versions, as in sim/requirements.txt.
+numpy==2.6.0
+polars==2.2.0
+polars-runtime-32==2.2.0
+scipy==1.18.1
+pytest==9.2.0

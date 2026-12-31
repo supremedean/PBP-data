@@ -1,0 +1,49 @@
+name: Update parlay links
+
+# Each team's current roles, this season's lines and results, and the test on this season, for the Parlay tab.
+# The links themselves are fitted on finished seasons and do not move. It writes only data/parlay.
+# To stop it, disable this workflow under Actions.
+
+on:
+  schedule:
+    # Wednesday morning in the US, after nflverse has the week's box scores. GitHub often starts these late.
+    - cron: '23 13 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-parlay
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: parlay/requirements.txt
+      - run: pip install -r parlay/requirements.txt
+      - run: python -m parlay.fit
+      - run: python -m parlay.test
+      - run: python -m pytest -q parlay/tests/test_copula.py -k saved_model
+      - name: Commit and push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/parlay
+          git diff --staged --quiet && exit 0
+          git commit -m "Update parlay roles, history and test"
+          # Other jobs push to main all day, and one can land between our pull and our push, so try several times.
+          for wait in 3 6 12 24 48; do
+            git push && exit 0
+            sleep "$wait"
+            git pull --rebase || { git rebase --abort; exit 1; }
+          done
+          git push
