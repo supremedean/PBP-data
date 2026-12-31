@@ -128,7 +128,7 @@ Set `"fallback": "the-odds-api"` to have it run while PropLine has been failing 
 
 ## Current prices for the website
 
-`publish.py` gives the site each book's current spread, total, moneyline and main player lines for the games in the simulator. `.github/workflows/player-prices.yml` runs it on GitHub, so it works without the Mac. It asks PropLine once per league every 15 minutes when a game starts within 6 hours, and every 30 otherwise.
+`publish.py` gives the site each book's current spread, total, moneyline and main player lines for the games in the simulator. `.github/workflows/player-prices.yml` runs it on GitHub, so it works without the Mac. It asks PropLine once per league every 5 minutes when a game starts within 6 hours, and every 30 otherwise.
 
 - The files go to the `prices` branch, `nfl/<ESPN id>.json` and `nba/<ESPN id>.json`. That branch holds one commit and is replaced every time: no history, no alternates, and nothing on main. The format is at the top of `publish.py`.
 - It uses the same PropLine account as the Mac, from the repository secret `PROPLINE_API_KEY`, and stops for the day with 60 requests left. With 200 or fewer it reads every 30 minutes at most. `usage.json` on the branch says how many are left, for the run watcher. The collector keeps 50 back and spreads what is left over the day, so it slows down a little when both are busy.

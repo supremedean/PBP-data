@@ -43,7 +43,7 @@ DAY, DAY_FULL, QUIET_OK = 86400, 1000, 150  # PropLine's requests a day, and so 
 TIGHT = 200                  # with this few left it reads every half hour, even close to a game
 GAME = ("SPREAD", "TOTAL", "ML")
 AHEAD = 7 * 86400            # games further off have no props
-CLOSE, OFTEN, SELDOM = 6 * 3600, 15 * 60, 30 * 60
+CLOSE, OFTEN, SELDOM = 6 * 3600, 5 * 60, 30 * 60
 PATIENCE = 3600              # how long reads may fail before the run ends red. The site drops prices after 3 hours
 
 
