@@ -452,6 +452,8 @@ const SimPage = (() => {
     if (!files.has(path)) files.set(path, Promise.resolve(load(name, league)).catch(e => { throw Object.assign(new Error(e.message), { missing: true }); }).then(d => { if (!d || d.schema !== SCHEMA) throw new Error("This page doesn't understand that file yet."); return d; }).catch(e => { files.delete(path); throw e; }));
     return files.get(path);
   }
+  // The price files the page on screen was drawn with: where each came from, and when it was read.
+  let priced = new Map();
   // The games on this page whose edges are hidden, because DraftKings took them down or moved their line since we simulated them: { game: held }.
   let watched = [];
   const holdsOf = async metas => new Map((await Promise.all(metas.map(async m => [m.game, holding ? await holding(leagueOf(m), m).catch(() => null) : null]))).filter(([, h]) => h));
@@ -563,6 +565,7 @@ const SimPage = (() => {
   }
   // Results come from the site's schedule, which its own score check keeps fresh. Redraws the list when a score on it changed.
   async function refresh() {
+    if (root && await newPrices()) return draw();
     // A page of edges left open looks again whether a line has jumped.
     if (root && watched[0]?.length) {
       const mine = watched, now = await holdsOf(mine[0]);
@@ -781,6 +784,55 @@ const SimPage = (() => {
     const lead = !top.over && !top.under ? `No book has its main line at ${line} right now.` : `Best ${yes ? "price" : `prices at ${line}`}: ${[["over", yes ? "to score" : "over"], ["under", yes ? "not to score" : "under"]].filter(([k]) => top[k]).map(([k, t]) => `${t} <b>${odds(top[k][k])}</b> at ${esc(top[k].book)}`).join(", ")}.`;
     return `<section class="smCard"><h2>Prices at each book</h2><p class="smLead">${lead}</p><table class="smBooks"><thead><tr><th scope="col">Book</th>${yes ? "" : `<th scope="col">Line</th>`}<th scope="col">${yes ? "Scores" : "Over"}</th><th scope="col">${yes ? "Doesn't" : "Under"}</th></tr></thead><tbody>${rows.map(r => `<tr><th scope="row">${esc(r.book)}</th>${yes ? "" : `<td>${r.line}</td>`}${cell(r, "over")}${cell(r, "under")}</tr>`).join("")}</tbody></table><p class="smNote">${yes ? "" : "The highlighted price is the best at the line you picked. A book with another line isn't compared. "}Read ${esc(when(costs.at))}, so check the book before you bet.</p></section>`;
   }
+  // DraftKings often moves a line after the run. A game file is then read at the line it has now: the simulator's own chance there is
+  // recovered from the file (the pull toward the book shifts every line's log odds alike), pulled again the way the export does it,
+  // and the distribution slid to match. nba/export.py's slide and sim/calibrate's toward_line are the rules copied here.
+  const logOdds = p => Math.log(p / (1 - p)), sigmoid = z => 1 / (1 + Math.exp(-z)), open01 = p => p > 1e-6 && p < 1 - 1e-6;
+  function moveLine(x, stat, meta, row, at) {
+    const l = x.line, [, line, over, under] = row, nba = isNba(meta);
+    // Only a price read after the run is news to it, and a yes-only price has no second side to go by.
+    if (line == null || line === l.value || Date.parse(at) <= Date.parse(meta.as_of) || l.raw == null || !open01(l.raw) || nba && l.price?.[1] == null) return x;
+    const trust = !nba && PRICED.includes(stat) && meta.trust?.priced || meta.trust, book = nba ? fairOver([over, under]) : null;
+    if (trust?.trust == null || nba && book == null) return x;
+    const all = size(x);
+    // The whole distribution slid by a shift of every chance's log odds, and the shift that puts the over at a line where it should be.
+    const slide = (n, shift) => { let count = 0, done = 0; return n.map(v => { count += v; const f = count / all, to = f <= 0 ? 0 : f >= 1 - 1e-12 ? 1 : sigmoid(logOdds(f) + shift), step = to - done; done = to; return step * all; }); };
+    const chanceAt = (n, v) => { const c = split({ from: x.from, n, total: all }, v); return c.over / (c.over + c.under); };
+    const solve = (n, v, goal) => { let a = -30, b = 30; for (let i = 0; i < 40; i++) { const mid = (a + b) / 2, p = chanceAt(slide(n, mid), v); if (Number.isNaN(p) || p > goal) a = mid; else b = mid; } return (a + b) / 2; };
+    const own = slide(x.n, solve(x.n, l.value, l.raw)), raw = chanceAt(own, line);   // the simulator before any pull
+    if (!open01(raw)) return x;
+    const chance = nba ? sigmoid(logOdds(book) + trust.trust * (logOdds(raw) - logOdds(book))) : sigmoid((trust.lift || 0) + trust.trust * clamp(logOdds(raw), -4, 4));
+    const n = slide(own, solve(own, line, chance)), slid = { ...x, n }, set = split(slid, line);
+    const level = q => { let t = 0; return x.from + Math.max(0, n.findIndex(v => (t += v) >= q * all - 1e-9)); };
+    return { ...slid, mean: n.reduce((a, v, i) => a + v * (x.from + i), 0) / all, q: [.1, .25, .5, .75, .9].map(level),
+      line: { ...l, value: line, price: [over ?? null, under ?? null], over: set.over, push: set.push, raw, was: { value: l.value, over: l.over / (1 - l.push), price: l.price }, ...(nba ? { book_over: book } : {}) },
+      ...(x.alts ? { alts: x.alts.map(([a, , , ...rest]) => { const c = split(slid, a); return [a, c.over, c.push, ...rest]; }) } : {}) };
+  }
+  // True when a side is worth a look only because the line moved after the run. A move often means news the model hasn't seen,
+  // so such a side never ranks above one the run itself saw.
+  function lateEdge(x, side) {
+    const was = x.line?.was, price = was?.price?.[side === "over" ? 0 : 1];
+    return !!was && !(isPrice(price) && (side === "over" ? was.over : 1 - was.over) - implied(price) >= .005);
+  }
+  const rank = r => r.edge - (r.late ? 2 : 0), movedFrom = x => x.line?.was ? `<small>was ${x.line.was.value}</small>` : "";
+  // The game file with every player line DraftKings has moved. costs is the game's price file, or null to leave the file alone.
+  function current(d, costs) {
+    if (!costs?.players || !d?.players) return d;
+    let changed = false;
+    const players = d.players.map(p => {
+      const rows = costs.players[p.id]; if (!rows) return p;
+      let mine = null;
+      for (const [stat, x] of Object.entries(p.stats)) {
+        const row = x.line && rows[stat]?.find(r => r[0] === "draftkings"); if (!row) continue;
+        const next = moveLine(x, stat, d.meta, row, costs.at);
+        if (next !== x) (mine ||= { ...p.stats })[stat] = next;
+      }
+      if (!mine) return p;
+      changed = true;
+      return { ...p, stats: mine };
+    });
+    return changed ? { ...d, players } : d;
+  }
   // The best price at any book for one bet, or null. A yes-only market has a null line.
   const topPrice = (costs, id, stat, line, side = "over") => bestAt(booksFor(costs, id, stat), line, side);
   // Spread, moneyline and total at each book, from the file's "game" key. A spread row holds the home team's line, then the home and away prices.
@@ -818,7 +870,7 @@ const SimPage = (() => {
     if (nba && x.line) posted.set(x.line.value, x.line.price[0]);
     return `${back}<section class="smCard"><div class="smHead">${badge(m[p.team])}<div><h1>${esc(p.name)}</h1><p>${esc(p.pos)} · ${esc(m[p.team].name)} ${p.team === "home" ? "vs" : "at"} ${esc(m[p.team === "home" ? "away" : "home"].name)} · ${esc(when(m.kickoff))}</p></div></div>${p.status || p.p_play < .97 ? `<p class="smAlert">${p.status ? `Listed as <b>${esc(p.status)}</b>. ` : ""}${p.p_play < .97 ? `Plays in ${pct(p.p_play)} of sims. The numbers below only count those.` : ""}</p>` : ""}
     ${resultLine(rep, p, stat)}<div class="smChips" role="group" aria-label="Stat">${stats.map(s => `<button type="button" data-pick="${s}" aria-pressed="${s === stat}">${label(s)}</button>`).join("")}</div>
-    <div class="smTiles"><div><small>Line</small><input id="smLine" type="number" inputmode="decimal" step="0.5" min="0" value="${line}" aria-label="Line, type any number"><small>${esc(book)}</small></div><div><small>Bet the over at</small><strong>${odds(betAt(c.over, c.under))}</strong><small>${quote(price?.[0] ?? posted.get(line), "over")}</small></div><div><small>Bet the under at</small><strong>${odds(betAt(c.under, c.over))}</strong><small>${quote(price?.[1], "under")}</small></div><div><small>Median</small><strong>${num(x.q[2], 0)}</strong><small>average ${num(x.mean)}</small></div></div>${m.trust && x.line && nba ? `<p class="smAlert"><b>Pulled toward DraftKings' price.</b> In past games the simulator hasn't beaten that price, so this chart starts from it. With the book's cut removed, its price on over ${x.line.value} works out to ${odds(betAt(x.line.book_over, 1 - x.line.book_over))}. On its own, the simulator would have said ${odds(betAt(x.line.raw, 1 - x.line.raw))}.</p>` : m.trust && x.line ? `<p class="smAlert"><b>Pulled toward the book's line of ${x.line.value}.</b> In past games the simulator hasn't beaten the book, so this chart leans on the line.${x.line.raw != null ? ` On its own, the simulator would have put the over at ${odds(betAt(x.line.raw, 1 - x.line.raw))}.` : ""}</p>` : ""}${c.push ? `<p class="smNote">${pct(c.push)} of sims land exactly on ${line}, which is a push. The prices allow for it.</p>` : ""}<p class="smNote">These are the worst odds that still break even${corrected ? " if our corrected chance is right" : " if the simulator's own chance is right. Nothing has corrected it, and it has been overconfident"}. They haven't been shown to beat the book.${price && m.prices_at ? ` DraftKings' prices are from ${esc(when(m.prices_at))} and may have moved since.` : ""}</p>${stat === "TD" ? `<p class="smNote">First touchdown of the game: bet at <b>${odds(betAt(p.first_td, 1 - p.first_td))}</b> or better, from the simulator's own chance.${early ? ` Our first touchdown model says <b>${early}</b>.` : ""} ${scorer ? `The best price is <b>${odds(scorer.over)}</b> at ${esc(scorer.book)}.` : "We have no book price for it."}</p>` : ""}${yesLine(p, costs)}${foot}</section>
+    <div class="smTiles"><div><small>Line</small><input id="smLine" type="number" inputmode="decimal" step="0.5" min="0" value="${line}" aria-label="Line, type any number"><small>${esc(book)}</small></div><div><small>Bet the over at</small><strong>${odds(betAt(c.over, c.under))}</strong><small>${quote(price?.[0] ?? posted.get(line), "over")}</small></div><div><small>Bet the under at</small><strong>${odds(betAt(c.under, c.over))}</strong><small>${quote(price?.[1], "under")}</small></div><div><small>Median</small><strong>${num(x.q[2], 0)}</strong><small>average ${num(x.mean)}</small></div></div>${m.trust && x.line && nba ? `<p class="smAlert"><b>Pulled toward DraftKings' price.</b> In past games the simulator hasn't beaten that price, so this chart starts from it. With the book's cut removed, its price on over ${x.line.value} works out to ${odds(betAt(x.line.book_over, 1 - x.line.book_over))}. On its own, the simulator would have said ${odds(betAt(x.line.raw, 1 - x.line.raw))}.</p>` : m.trust && x.line ? `<p class="smAlert"><b>Pulled toward the book's line of ${x.line.value}.</b> In past games the simulator hasn't beaten the book, so this chart leans on the line.${x.line.raw != null ? ` On its own, the simulator would have put the over at ${odds(betAt(x.line.raw, 1 - x.line.raw))}.` : ""}</p>` : ""}${x.line?.was ? `<p class="smNote">DraftKings moved this line from ${x.line.was.value} after the model last ran. A move often means news the model hasn't seen.</p>` : ""}${c.push ? `<p class="smNote">${pct(c.push)} of sims land exactly on ${line}, which is a push. The prices allow for it.</p>` : ""}<p class="smNote">These are the worst odds that still break even${corrected ? " if our corrected chance is right" : " if the simulator's own chance is right. Nothing has corrected it, and it has been overconfident"}. They haven't been shown to beat the book.${price && m.prices_at ? ` DraftKings' prices are from ${esc(when(m.prices_at))} and may have moved since.` : ""}</p>${stat === "TD" ? `<p class="smNote">First touchdown of the game: bet at <b>${odds(betAt(p.first_td, 1 - p.first_td))}</b> or better, from the simulator's own chance.${early ? ` Our first touchdown model says <b>${early}</b>.` : ""} ${scorer ? `The best price is <b>${odds(scorer.over)}</b> at ${esc(scorer.book)}.` : "We have no book price for it."}</p>` : ""}${yesLine(p, costs)}${foot}</section>
     ${pricesCard(costs, p.id, stat, line)}
     ${vs ? playerMatchup(d, vs, p.id) : ""}<div class="smGrid">${chart("player", noun, w => histogram(w, x, { title: `${p.name}, ${noun}`, line, lineLabel: `${own ? "Line" : "Your line"} ${line}`, unit: noun, height: 230 }), foot, { lead: `Over ${line}: fair ${px(c.over, c.under)}${corrected ? " after the pull toward the book" : ""}. Half of sims land between ${num(x.q[1], 0)} and ${num(x.q[3], 0)}, and 80% between ${num(x.q[0], 0)} and ${num(x.q[4], 0)}.`, key: key(["under", "Under"], ["over", "Over"]) })}
     <section class="smCard"><h2>Other lines</h2><table><thead><tr><th scope="col">${esc(noun)}</th><th scope="col">Bet over at</th>${posted.size ? `<th scope="col">Book, over</th>` : ""}<th scope="col">Bet under at</th></tr></thead><tbody>${ladder.map(v => { const q = split(x, v); return `<tr${v === line ? ' class="on"' : ""}><th scope="row"><button type="button" class="smName" data-line="${v}">${v}</button></th><td>${odds(betAt(q.over, q.under))}</td>${posted.size ? `<td>${odds(posted.get(v))}</td>` : ""}<td>${odds(betAt(q.under, q.over))}</td></tr>`; }).join("")}</tbody></table><p class="smNote">${price && nba ? posted.size ? "Book is DraftKings' price on the over. " : "" : nba ? x.line ? "Book is DraftKings' price on the over. " : "DraftKings has no line for this, so nothing has checked these chances. " : price ? "" : own ? "We have no price for this line right now, so compare these with your own book. " : "Compare these with your own book. "}“Bet at” is the worst price that breaks even, so take that or better.</p>${foot}</section>
@@ -1050,11 +1102,11 @@ const SimPage = (() => {
         if (!l || !isNba(d.meta) && PRICED.includes(s) && !l.price) return null;
         const side = ownOver(l) >= .5 ? "over" : "under", c = split(x, l.value), win = c[side], lose = c[side === "over" ? "under" : "over"], top = topPrice(costs.get(d.meta.game), p.id, s, l.value, side);
         const price = top ? top[side] : l.price?.[side === "over" ? 0 : 1];
-        return isPrice(price) && win + lose > 0 ? { d, p, stat: s, x, side, line: l.value, price, book: top ? top.book : "DraftKings", edge: win / (win + lose) - implied(price) } : null;
-      }).filter(r => r && (every || r.edge >= .005)).sort((a, b) => b.edge - a.edge);
+        return isPrice(price) && win + lose > 0 ? { d, p, stat: s, x, side, line: l.value, price, book: top ? top.book : "DraftKings", edge: win / (win + lose) - implied(price), late: lateEdge(x, side) } : null;
+      }).filter(r => r && (every || r.edge >= .005)).sort((a, b) => rank(b) - rank(a));
       out.push(...every ? all : all.slice(0, 1));
     }
-    return out.sort((a, b) => b.edge - a.edge);
+    return out.sort((a, b) => rank(b) - rank(a));
   }
   // log (optional): a player's recent games. With it the list is the full board: recent hits, sorting, one game at a time and every book's price.
   function aboveCard(all, foot, costs = new Map(), log = null, holds = new Map()) {
@@ -1064,14 +1116,14 @@ const SimPage = (() => {
     const only = board && every.some(r => r.d.meta.game === st.only) ? st.only : "all", sort = board ? st.sort : "edge";
     // How often the player cleared this line, on the side picked, in his last ten games.
     const hits = r => { const last = log ? log(st.league, r.p.name, r.d.meta[r.p.team].abbr, r.stat).slice(0, 10) : []; return last.length ? { n: last.filter(v => r.side === "over" ? v > r.line : v < r.line).length, of: last.length } : null; };
-    const recent = new Map(every.map(r => [r, hits(r)])), by = { edge: r => r.edge, hit: r => recent.get(r) && recent.get(r).of >= 5 ? recent.get(r).n / recent.get(r).of : -1, gap: r => Math.abs(ownOf(r.x).mean - r.line) / (r.line || 1) };
+    const recent = new Map(every.map(r => [r, hits(r)])), by = { edge: rank, hit: r => recent.get(r) && recent.get(r).of >= 5 ? recent.get(r).n / recent.get(r).of : -1, gap: r => Math.abs(ownOf(r.x).mean - r.line) / (r.line || 1) };
     const list = every.filter(r => only === "all" || r.d.meta.game === only).sort((a, b) => by[sort](b) - by[sort](a) || b.edge - a.edge).slice(0, board ? 40 : 12);
     const head = (k, t) => board ? `<th scope="col" aria-sort="${sort === k ? "descending" : "none"}"><button type="button" data-sort="${k}">${t}${sort === k ? " ▾" : ""}</button></th>` : `<th scope="col">${t}</th>`;
     const books = r => booksFor(costs.get(r.d.meta.game), r.p.id, r.stat).filter(b => b.line === r.line && isPrice(b[r.side]));
     const row = r => {
       const key = `${r.d.meta.game}|${r.p.id}|${r.stat}`, open = board && st.row === key, hit = recent.get(r), all = open ? books(r) : [];
       const price = `<b>${odds(r.price)}</b><small>${esc(r.book)}</small>`;
-      return `<tr>${who(r, `${esc(small(r.stat))} · sim ${num(ownOf(r.x).mean)}`)}<td><b>${r.side === "over" ? "Over" : "Under"}</b><small>${r.line}</small></td>${board ? `<td class="smHits"><b>${hit ? `${hit.n}/${hit.of}` : "—"}</b></td>` : ""}<td>${board ? `<button type="button" class="smAll" data-row="${esc(key)}" aria-expanded="${open}">${price}</button>` : price}</td><td><b>+${Math.round(r.edge * 100)}%</b></td></tr>${open ? `<tr class="smMore"><td colspan="5">${all.length ? all.map(b => `<span>${esc(b.book)} <b>${odds(b[r.side])}</b></span>`).join("") : "<span>Only DraftKings has this line right now.</span>"}</td></tr>` : ""}`;
+      return `<tr>${who(r, `${esc(small(r.stat))} · sim ${num(ownOf(r.x).mean)}`)}<td><b>${r.side === "over" ? "Over" : "Under"}</b><small>${r.line}</small>${movedFrom(r.x)}</td>${board ? `<td class="smHits"><b>${hit ? `${hit.n}/${hit.of}` : "—"}</b></td>` : ""}<td>${board ? `<button type="button" class="smAll" data-row="${esc(key)}" aria-expanded="${open}">${price}</button>` : price}</td><td><b>+${Math.round(r.edge * 100)}%</b></td></tr>${open ? `<tr class="smMore"><td colspan="5">${all.length ? all.map(b => `<span>${esc(b.book)} <b>${odds(b[r.side])}</b></span>`).join("") : "<span>Only DraftKings has this line right now.</span>"}</td></tr>` : ""}`;
     };
     const games = board && files.length > 1 ? `<label class="smPick">Game <select data-choose="only"><option value="all">Every game</option>${files.map(d => `<option value="${esc(d.meta.game)}"${d.meta.game === only ? " selected" : ""}>${esc(d.meta.away.abbr)} at ${esc(d.meta.home.abbr)}</option>`).join("")}</select></label>` : "";
     return `<section class="smCard wide"><h2>Sim against the line</h2><p class="smLead">Where the model's numbers beat the price by the most.</p>${heldNote(all, holds)}<div class="smChips" role="group" aria-label="Prop">${[["all", "All props"], ...stats.map(s => [s, label(s)])].map(([k, x]) => `<button type="button" data-prop="${k}" aria-pressed="${k === (stat || "all")}">${x}</button>`).join("")}</div>${games}${list.length ? `<table class="smPlays smVs${board ? " smBoard" : ""}"><thead><tr><th scope="col">Player</th><th scope="col">Pick</th>${board ? head("hit", "Last 10") : ""}<th scope="col">Best price</th>${head("edge", "Edge")}</tr></thead><tbody>${list.map(row).join("")}</tbody></table>` : `<p class="smNote">${files.every(d => Date.parse(d.meta.kickoff) <= Date.now()) ? "These games have started, so there is no list now." : "No price is better than the model's numbers right now."}</p>`}${board ? `<p class="smNote"><b>Last 10</b> is how many of the player's last games landed on the picked side of this line; a few games say little. Tap a price for every book.</p>` : ""}<p class="smNote"><b>Edge</b> is the model's chance for the pick minus the chance the price implies, so +5% means we give it 5 points more than the price needs to break even. The model's chance leans on the book, because the simulator alone has been overconfident. These edges haven't been shown to win. <b>Sim</b> is the simulator's own average before that lean.</p>${foot}</section>`;
@@ -1135,7 +1187,19 @@ const SimPage = (() => {
     for (const g of [...ix.games, ...reports]) { const k = dayKey(g.kickoff); if (k < today) (out[k] ||= new Set()).add(g.game); }
     return out;
   }
-  const priceFor = async (ix, row, league = st.league) => prices && !ix.sample && Date.now() < Date.parse(row.kickoff) ? prices(league, row.espn).then(goodPrices, () => null) : null;
+  const priceFor = async (ix, row, league = st.league) => {
+    if (!prices || ix.sample || Date.now() >= Date.parse(row.kickoff)) return null;
+    const seen = priced, file = await prices(league, row.espn).then(goodPrices, () => null);
+    seen.set(`${league}/${row.espn}`, { league, espn: row.espn, at: file?.at || null });
+    return file;
+  };
+  // Has a newer price file arrived for anything on screen? Not while the reader is typing or has a list open, so nothing moves under them.
+  async function newPrices() {
+    const mine = priced;
+    if (!mine.size || !prices || st.menu || root.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return false;
+    const found = await Promise.all([...mine.values()].map(async v => { const file = await prices(v.league, v.espn).then(goodPrices, () => null); return !!file && file.at !== v.at; }));
+    return mine === priced && found.some(Boolean);
+  }
   async function playsHtml(ix) {
     const today = dayKey(Date.now()), reports = ix.sample ? [] : (await get("reports/index.json").catch(() => null))?.games || [], before = daysBefore(ix, reports, today), last = Object.keys(before).sort().at(-1);
     const days = [...new Set(ix.games.map(g => dayKey(g.kickoff)))].filter(k => k >= today).sort(), open = ix.games.filter(g => Date.parse(g.kickoff) > Date.now()).map(g => dayKey(g.kickoff)).sort()[0];
@@ -1200,7 +1264,7 @@ const SimPage = (() => {
         days.push([lg, open]);
         await Promise.all(rows.map(async g => {
           const [d, c] = await Promise.all([get(g.file, lg).catch(() => null), priceFor(ix, g, lg)]);
-          if (!d) failed++; else all.push(d);
+          if (!d) failed++; else all.push(current(d, c));
           if (c) costs.set(g.game, c);
         }));
       } catch { failed++; }
@@ -1233,7 +1297,7 @@ const SimPage = (() => {
     const hits = r => { const last = log ? log(leagueOf(r.d.meta), r.p.name, r.d.meta[r.p.team].abbr, r.stat).slice(0, 10) : []; return last.length ? { n: last.filter(v => r.side === "over" ? v > r.line : v < r.line).length, of: last.length } : null; };
     const recent = new Map(every.map(r => [r, hits(r)])), rate = r => recent.get(r) && recent.get(r).of >= 5 ? recent.get(r).n / recent.get(r).of : -1;
     const middle = r => ownOf(r.x).q?.[2] ?? ownOf(r.x).mean;
-    const sort = preset === "hot" ? "hit" : st.sort, by = { edge: r => r.edge, hit: rate, gap: r => Math.abs(middle(r) - r.line) / (r.line || 1) };
+    const sort = preset === "hot" ? "hit" : st.sort, by = { edge: rank, hit: rate, gap: r => Math.abs(middle(r) - r.line) / (r.line || 1) };
     const list = [...every].sort((a, b) => by[sort](b) - by[sort](a) || b.edge - a.edge), count = st.bn || 40;
     const head = (k, t) => `<th scope="col" aria-sort="${sort === k ? "descending" : "none"}">${preset === "hot" ? t : `<button type="button" data-sort="${k}">${t}${sort === k ? " ▾" : ""}</button>`}</th>`;
     const percent = v => `${Math.round(v * 100) > 0 ? "+" : Math.round(v * 100) < 0 ? "−" : ""}${Math.abs(Math.round(v * 100))}%`;
@@ -1246,7 +1310,7 @@ const SimPage = (() => {
           return `<td class="smAt">${b ? `<small>${b.line ?? ""}</small>${isPrice(b[r.side]) ? `<span class="${b.line != null && b.line !== r.line ? "other" : ""}">${odds(b[r.side])}</span>` : ""}` : ""}</td>`; }
         const k = books.find(x => x.book === name) || (!books.length && name === r.book ? { line: r.line, [r.side]: r.price } : null);
         return `<td class="smAt">${k && isPrice(k[r.side]) ? `<small>${k.line}</small>${linked(betLink(m.game, r.p.id, r.stat, name, r.side), `<span class="${k.line !== r.line ? "other" : best && k[r.side] === best[r.side] ? "best" : ""}">${odds(k[r.side])}</span>`, name, k[r.side])}` : ""}</td>`; }).join("");
-      return `<tr class="smRow" data-open="${esc(key)}"><th scope="row"><button type="button" class="smName" data-row="${esc(key)}" aria-expanded="${open}">${esc(r.p.name)} <i aria-hidden="true">${open ? "▴" : "▾"}</i></button><small>${esc(m[r.p.team].abbr)} v ${esc(other)}<span class="n"> · ${esc(small(r.stat))}</span>${r.p.p_play < .97 ? ` · ${pct(r.p.p_play)} to play` : ""}</small><small class="w">${esc(when(m.kickoff))}</small></th><td class="w">${esc(small(r.stat))}</td><td class="w">${side}</td><td><b>${num(middle(r), Number.isInteger(middle(r)) ? 0 : 1)}</b><small>${side} ${r.line}</small></td><td class="smHits"><b>${hit && hit.of >= 5 ? `${hit.n}/${hit.of}` : "—"}</b></td><td><button type="button" class="smAll" data-take="${esc(key)}" data-row="${esc(key)}" aria-expanded="${open}"><span class="smTake"><b class="n">${odds(r.price)}</b><em${r.edge >= .005 ? ' class="up"' : ""}>${percent(r.edge)}</em></span><small class="n">${esc(r.book)}</small></button></td><td><span class="smOdds${r.edge >= .005 ? " up" : ""}">${Math.round(chance * 100)}%</span><small>${fairPrice(chance) === "+100" ? "−100" : fairPrice(chance)}</small></td>${cells}</tr>${open ? `<tr class="smMore"><td colspan="${WIDE?.matches ? span : span - 2}" data-wide="${span}">${shop(r, side, player)}</td></tr>` : ""}`;
+      return `<tr class="smRow" data-open="${esc(key)}"><th scope="row"><button type="button" class="smName" data-row="${esc(key)}" aria-expanded="${open}">${esc(r.p.name)} <i aria-hidden="true">${open ? "▴" : "▾"}</i></button><small>${esc(m[r.p.team].abbr)} v ${esc(other)}<span class="n"> · ${esc(small(r.stat))}</span>${r.p.p_play < .97 ? ` · ${pct(r.p.p_play)} to play` : ""}</small><small class="w">${esc(when(m.kickoff))}</small></th><td class="w">${esc(small(r.stat))}</td><td class="w">${side}</td><td><b>${num(middle(r), Number.isInteger(middle(r)) ? 0 : 1)}</b><small>${side} ${r.line}</small>${movedFrom(r.x)}</td><td class="smHits"><b>${hit && hit.of >= 5 ? `${hit.n}/${hit.of}` : "—"}</b></td><td><button type="button" class="smAll" data-take="${esc(key)}" data-row="${esc(key)}" aria-expanded="${open}"><span class="smTake"><b class="n">${odds(r.price)}</b><em${r.edge >= .005 ? ' class="up"' : ""}>${percent(r.edge)}</em></span><small class="n">${esc(r.book)}</small></button></td><td><span class="smOdds${r.edge >= .005 ? " up" : ""}">${Math.round(chance * 100)}%</span><small>${fairPrice(chance) === "+100" ? "−100" : fairPrice(chance)}</small></td>${cells}</tr>${open ? `<tr class="smMore"><td colspan="${WIDE?.matches ? span : span - 2}" data-wide="${span}">${shop(r, side, player)}</td></tr>` : ""}`;
     };
     // The drop-down under a player: every ticked book's line and price for the side picked. The row's line comes first, best price first.
     const shop = (r, side, player) => {
@@ -1257,7 +1321,7 @@ const SimPage = (() => {
       const tile = b => { const p = chance(b.line), edge = p == null ? null : p - implied(b[r.side]); return `<li class="${b.line !== r.line ? "other" : best && b[r.side] === best[r.side] ? "best" : ""}"><span>${esc(b.book)}</span><b>${b.line}</b><strong>${linked(betLink(r.d.meta.game, r.p.id, r.stat, b.book, r.side), odds(b[r.side]), b.book, b[r.side])}</strong><small>${edge == null ? "" : percent(edge)}${b.line === r.line && best && b[r.side] === best[r.side] ? '<span class="smSr">, best price at this line</span>' : ""}</small></li>`; };
       const beside = moreFor(r.d.meta.game, r.p.id, r.stat).filter(b => !picks.size || picks.has(b.key));
       const plain = b => `<li><span>${esc(b.book)}</span><b>${b.line ?? ""}</b><strong>${isPrice(b[r.side]) ? odds(b[r.side]) : "line only"}</strong><small></small></li>`;
-      return `<div class="smShop"><p><b>${side} ${r.line}</b>${ours == null ? "" : ` · model chance ${pct(ours)}`}</p><ul>${books.map(tile).join("")}</ul>${beside.length ? `<p class="smShopNote">Also, for comparison only: exchanges, pick apps and other books. They don't set the best price or the edge.</p><ul>${beside.map(plain).join("")}</ul>` : ""}<p class="smShopNote">Outlined: best price at ${r.line}. Dashed: a book with a different line. The small number is our edge there.</p><button type="button" class="smBack" ${player}>Player page →</button></div>`;
+      return `<div class="smShop"><p><b>${side} ${r.line}</b>${ours == null ? "" : ` · model chance ${pct(ours)}`}</p>${r.x.line.was ? `<p class="smShopNote">DraftKings moved the line from ${r.x.line.was.value} after the model last ran. A move often means news the model hasn't seen.${r.late ? " This side looks good only because of the move, so it ranks last." : ""}</p>` : ""}<ul>${books.map(tile).join("")}</ul>${beside.length ? `<p class="smShopNote">Also, for comparison only: exchanges, pick apps and other books. They don't set the best price or the edge.</p><ul>${beside.map(plain).join("")}</ul>` : ""}<p class="smShopNote">Outlined: best price at ${r.line}. Dashed: a book with a different line. The small number is our edge there.</p><button type="button" class="smBack" ${player}>Player page →</button></div>`;
     };
     const chip = (attr, value, now, text) => `<button type="button" data-${attr}="${value}" aria-pressed="${value === now}">${text}</button>`;
     const presets = `<div class="smChips" role="group" aria-label="Board">${[["edges", "Best edges"], ["all", "All props"]].map(([k, t]) => chip("preset", k, preset, t)).join("")}${chip("preset", "hot", preset, "Hot streaks")}</div>`;
@@ -1721,7 +1785,7 @@ const SimPage = (() => {
     const mine = ++turn;
     if (!["replay", "yours"].includes(st.tab) || st.player || st.top !== "games") stop();
     let head = "", body, sample = false;
-    shared = null; watched = [];
+    shared = null; watched = []; priced = new Map();
     if (!root.firstChild) root.innerHTML = `${st.game && st.top === "games" ? "" : topBar()}<p class="smNote" role="status">Loading…</p>`;
     charts.clear();
     let shown = null;
@@ -1740,7 +1804,7 @@ const SimPage = (() => {
         else {
           // A finished game has a report. Until then the page is the projection alone.
           const over = Date.parse(row.kickoff) + 54e5 < Date.now() ? (await get("reports/index.json").catch(() => null))?.games.find(g => g.game === st.game) : null, rep = over ? await get(over.file).catch(() => null) : null, tab = st.tab === "report" && !rep ? "game" : rep && ["yours", "replay"].includes(st.tab) ? "report" : st.tab;   // a finished game has nothing left to play
-          const wants = firstTd && st.league === "nfl" && !ix.sample && (st.player || tab === "game"), [d, first, costs] = await Promise.all([get(row.file), wants ? firstTd.find(row).catch(() => null) : null, st.player || tab === "game" ? priceFor(ix, row) : null]), m = d.meta; sample = d.sample; shown = d;
+          const wants = firstTd && st.league === "nfl" && !ix.sample && (st.player || tab === "game"), [file, first, costs] = await Promise.all([get(row.file), wants ? firstTd.find(row).catch(() => null) : null, st.player || tab === "game" ? priceFor(ix, row) : null]), d = current(file, costs), m = d.meta; sample = d.sample; shown = d;
           const late = rep ? "" : Date.now() > Date.parse(m.kickoff) ? "This game has started. The projection was made before it began and doesn't change." : Date.now() - Date.parse(m.as_of) > 36e5 * 30 ? "This run is more than a day old, so check for injury news." : "";
           shared = !st.player && !rep && hub ? hub(st.league, m.espn) : null;
           head = st.player ? "" : `<button type="button" class="smBack" data-top="games">← All games</button><div class="smHead game">${badge(m.away)}<div><h1>${esc(m.away.name)} at ${esc(m.home.name)}</h1><p>${esc(when(m.kickoff))}${m.venue ? " · " + esc(m.venue) : ""}</p>${rep ? `<p class="smFinalScore"><b>Final${rep.final.overtime ? " in overtime" : ""}: ${esc(finals(rep))}</b></p>` : ""}</div>${badge(m.home)}</div>${rep && ["game", "why"].includes(tab) ? `<p class="smAlert">This is the projection from before the game, and it doesn't change. The model report shows how it did.</p>` : ""}${late ? `<p class="smAlert">${late}</p>` : ""}${shared ? hubTabs() : ""}<div class="smTabs" role="group" aria-label="Game views">${TABS.filter(([k]) => k === "report" ? rep : k === "yours" ? !rep && canRun(d) : k !== "replay" || !rep && (row.replay || row.replay || !isNba(m) && Date.now() < Date.parse(m.kickoff))).map(([k, t]) => `<button type="button" data-tab="${k}" ${tab === k ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</div>`;
@@ -1886,7 +1950,7 @@ const SimPage = (() => {
   }
   const show = h => { st = { ...st, line: null, slot: null, rv: null, ...readHash(h) }; return draw({ top: true }); };
   const KINDS = { RUN, PASS, SACK, PUNT, FIELD_GOAL, KICKOFF, PENALTY, COMPLETE, INCOMPLETE, INTERCEPTED, FUMBLE_LOST, GOOD, TOUCHDOWN, DEFENSIVE_TOUCHDOWN, THREE, SAFETY };
-  return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopJoin, hoopText, hoopBox, stretches, court, turnover, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, firstCard, edgeResults, tallyBets, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
+  return { top: () => st?.top, list: () => st?.top === "games" && !st.game, KINDS, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopJoin, hoopText, hoopBox, stretches, court, turnover, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, openerRecord, firstCard, edgeResults, tallyBets, current, booksFor, bestAt, goodPrices, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 
@@ -1901,13 +1965,14 @@ function simRenew() {
 }
 // Our saved openers and what the books did with them, on a branch of their own (openers/). Null when a file isn't there.
 const simOpeners = (league, path) => fetch(`https://raw.githubusercontent.com/supremedean/PBP-data/openers/${league}/${path}`, { cache: "no-cache", signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.json() : null).catch(() => null);
-// Each book's current player prices, on a branch of their own (oddsdb/publish.py). Asked for again after five minutes; a slow answer is not waited for.
+// Each book's current player prices, on a branch of their own (oddsdb/publish.py). Asked for again after a minute; a slow answer is not waited for.
+// The minute in the address gets past GitHub's five-minute cache.
 const simPrices = (() => {
   const kept = new Map();
   return (league, espn) => {
     const name = `${league}/${espn}`, old = kept.get(name);
-    if (old && Date.now() - old.at < 3e5) return old.file;
-    const file = fetch(`https://raw.githubusercontent.com/supremedean/PBP-data/prices/${name}.json`, { signal: AbortSignal.timeout(4000) }).then(r => r.ok ? r.json() : null).catch(() => { kept.delete(name); return null; });
+    if (old && Date.now() - old.at < 6e4) return old.file;
+    const file = fetch(`https://raw.githubusercontent.com/supremedean/PBP-data/prices/${name}.json?t=${Math.floor(Date.now() / 6e4)}`, { signal: AbortSignal.timeout(4000) }).then(r => r.ok ? r.json() : null).catch(() => { kept.delete(name); return null; });
     kept.set(name, { at: Date.now(), file });
     return file;
   };
@@ -1939,7 +2004,9 @@ function openSim(restore = false, hash = "#sim") {
   render(); window.scrollTo(0, 0);
 }
 if (simRoot) {
-  setInterval(() => { if (state.view === "sim" && !document.hidden) SimPage.refresh(); }, 60000);
+  const simLook = () => { if (state.view === "sim" && !document.hidden) SimPage.refresh(); };
+  setInterval(simLook, 60000);
+  document.addEventListener("visibilitychange", simLook);
   document.addEventListener("click", e => { const b = e.target.closest?.("[data-sim-game]"); if (b) openSim(false, "#sim/" + encodeURIComponent(b.dataset.simGame) + (b.dataset.simPlayer ? "/player/" + encodeURIComponent(b.dataset.simPlayer) : "")); });
   if (!document.body.hasAttribute("data-work")) simFile("index.json").then(ix => {
     if (ix.sample || !ix.games?.length) return;
