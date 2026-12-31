@@ -16,7 +16,12 @@ for (const view of VIEWS) {
     await page.goto(site + view, { waitUntil: "load", timeout: 60000 });
     await page.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});   // live scores keep some pages busy for good
     await page.waitForTimeout(1500);
-    const seen = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, text: (document.querySelector("main:not([hidden]):not(.hidden)") || document.body).innerText.trim().length }));
+    const seen = await page.evaluate(() => {
+      // The site clips sideways overflow, which hides it from scrollWidth, so the clip comes off before measuring.
+      // innerWidth can't be used either: a phone browser zooms out to fit, and it grows with the page.
+      for (const e of [document.documentElement, document.body]) e.style.overflowX = "visible";
+      return { wide: document.documentElement.scrollWidth - 390, text: (document.querySelector("main:not([hidden]):not(.hidden)") || document.body).innerText.trim().length };
+    });
     if (seen.wide > 2) say(`the page is ${seen.wide}px wider than the screen`);
     if (seen.text < 40) say("the page stayed empty");
   } catch (e) { say(`did not load: ${e.message.split("\n")[0]}`); }
