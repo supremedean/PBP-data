@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-o6bHJUe7v31uF9wn8fvOGJyw3BIUXkjb024XU7LuWvM='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-55vOfpNs0A2oGd18winUMzBU3SuPI+L5ltmCsvLIhqk='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
   <meta name="theme-color" content="#1b3036">
@@ -2433,12 +2433,13 @@ new ResizeObserver(([entry])=>{
  const w=Math.round(entry.contentRect.width);
  if(w&&w!==trendWidth&&state.view==="player"&&pfActive?.previous){trendWidth=w;pfTrendDraw(pfActive)}
 }).observe(pfEl("Graph"));
-// The book's line for a stat in the player's next game: DraftKings, else FanDuel. Full games are under players, first quarters under q1.
+// The book's line for a stat in the player's next game: DraftKings, else FanDuel. Full games are under players, first quarters under q1,
+// where neither may have one, so Hard Rock or BetRivers stands in. None of this shows on the work site.
 function pfBookLine(x,market,period){
   const from=period==="all"?"players":period==="1"?"q1":null;
-  if(!from)return null;
+  if(!from||WORK)return null;
   const rows=x.prices?.costs[from]?.[x.prices.id]?.[market]||[];
-  for(const [key,book] of [["draftkings","DraftKings"],["fanduel","FanDuel"]]){
+  for(const [key,book] of [["draftkings","DraftKings"],["fanduel","FanDuel"],...from==="q1"?[["hardrock","Hard Rock"],["betrivers","BetRivers"]]:[]]){
     const r=rows.find(r=>r[0]===key&&Number.isFinite(r[1]));
     if(r)return {book,line:r[1],over:r[2],under:r[3],at:x.prices.costs.at};
   }
@@ -2447,12 +2448,12 @@ function pfBookLine(x,market,period){
 }
 function pfShowBook(x,line,market){
   const button=pfEl("Book"),period=pfEl("Period");
-  button.hidden=!line&&!x.prices&&!x.bookLines?.length;
+  button.hidden=WORK||!line&&!x.prices&&!x.bookLines?.length;
   if(button.hidden)return;
   button.disabled=!line;
   const price=(side,v)=>Number.isFinite(v)?" · "+side+" "+Odds.show(v):"";
   const what=(period.value==="all"?"":period.selectedOptions[0].textContent+" ")+(pfEl("Market").selectedOptions[0]?.textContent||market);
-  button.textContent=line?line.book+" line "+line.line+price("Over",line.over)+price("Under",line.under)+(line.at?" · read "+readAt({at:line.at}):""):"No DraftKings or FanDuel line for "+what+" right now";
+  button.textContent=line?line.book+" line "+line.line+price("Over",line.over)+price("Under",line.under)+(line.at?" · read "+readAt({at:line.at}):""):"No sportsbook line for "+what+" right now";
 }
 pfEl("Book").onclick=()=>{
   const x=pfActive,line=pfBookLine(x,pfEl("Market").value,pfEl("Period").value);
