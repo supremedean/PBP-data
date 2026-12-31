@@ -34,12 +34,12 @@ const WhatifPage = (() => {
     return (1 + (z < 0 ? -erf : erf)) / 2;
   }
   // Each player's line for one stat before and after. The biggest real changes come first, then the highest lines.
-  // A player in under 3% of the games is out: a few stray games give no line.
-  function rows(before, after, stat) {
+  // A player in under 3% of the games is out: a few stray games give no line. out: the ids the reader ruled out, who get no line whatever the run says.
+  function rows(before, after, stat, out = new Set()) {
     const seen = new Map();
     for (const [k, run] of [["before", before], ["after", after]]) for (const p of run?.players || []) {
       const r = seen.get(p.id) || { id: p.id, name: p.name, side: p.side, before: null, after: null };
-      r[k] = p.plays >= .03 ? summary(p.stats[stat]) : null; seen.set(p.id, r);
+      r[k] = p.plays >= .03 && !(k === "after" && out.has(p.id)) ? summary(p.stats[stat]) : null; seen.set(p.id, r);
     }
     for (const r of seen.values()) { r.change = r.before && r.after && real(r.before, r.after) ? r.after.mean - r.before.mean : 0; r.swap = !!after && !r.before !== !r.after; }
     const top = r => Math.max(r.before?.mean || 0, r.after?.mean || 0);
@@ -143,7 +143,7 @@ const WhatifPage = (() => {
     }
     function props() {
       if (!before) return "";
-      const all = rows(before, after?.run, s.stat), shown = s.all ? all : all.slice(0, SHOWN);
+      const all = rows(before, after?.run, s.stat, new Set(Object.keys(after?.want.players || {}).filter(id => after.want.players[id].play === "out"))), shown = s.all ? all : all.slice(0, SHOWN);
       const cell = v => v ? `<b>${v.line}</b><small>avg ${v.mean.toFixed(1)}</small>` : "Out";
       const change = r => !r.before ? "Now in" : !r.after ? "Now out" : !r.change ? `<small>About the same</small>` : `<b>${r.change > 0 ? "+" : "−"}${Math.abs(r.change).toFixed(1)}</b>`;
       return `<section class="smCard wi"><h2>Player lines</h2><div class="smChips" role="group" aria-label="Stat">${engine.STATS.map(k => `<button type="button" data-wi="stat" data-v="${k}" aria-pressed="${k === s.stat}">${esc(small(k))}</button>`).join("")}</div>

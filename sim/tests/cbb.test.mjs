@@ -43,3 +43,14 @@ test("college steals, blocks and fouls are credited", () => {
   assert.equal(extractNbaPlayers("Foul on B Two.", roster).player, "B Two");
   assert.equal(extractNbaPlayers("A One bad pass (B Two steals)", roster).secRole, "STL");
 });
+
+test("a live quarter counts minutes only up to the game clock", () => {
+  const on = [{ q: 1, clk: "12:00", tx: "", cat: "miss" }, sub(1, "6:00", "B Two enters the game for A One"), { q: 1, clk: "4:06", tx: "", cat: "miss" }], live = (plays, clock) => computeNbaMinClient(plays, { AAA: ["A One"] }, teams, true, false, clock);
+  assert.deepEqual(live(on), { "A One": { 1: 360 }, "B Two": { 1: 114 } });          // to the latest play
+  assert.deepEqual(live(on, "3:50"), { "A One": { 1: 360 }, "B Two": { 1: 130 } });  // the clock is further along
+  assert.deepEqual(live(on, "30.5"), { "A One": { 1: 360 }, "B Two": { 1: 330 } });  // under a minute there is no colon
+  // An earlier quarter is whole, and so is one that has ended.
+  assert.deepEqual(live([...on, { q: 2, clk: "10:00", tx: "", cat: "miss" }])["B Two"], { 1: 360, 2: 120 });
+  assert.equal(live([...on, { q: 1, clk: "0.0", tx: "End of the 1st Quarter", cat: "end" }])["B Two"][1], 360);
+  assert.equal(computeNbaMinClient(on, { AAA: ["A One"] }, teams, false)["B Two"][1], 360);
+});

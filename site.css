@@ -145,6 +145,8 @@
  .linkRow strong{display:block;font-size:var(--t4);font-stretch:84%;font-weight:750}.linkRow small{font-size:14px;color:var(--muted)}
  .linkRow+.linkRow{margin-top:-27px}
  #homeTodayFold summary,summary{min-height:48px;display:flex;align-items:center;font-weight:680;cursor:pointer}
+ #homeTodayFold summary{gap:10px;list-style:none}#homeTodayFold summary::-webkit-details-marker{display:none}
+ #homeTodayFold summary::after{content:"";width:8px;height:8px;margin-top:-5px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg)}#homeTodayFold[open] summary::after{margin-top:5px;transform:rotate(225deg)}
 
  /* Scores */
  .leagueRail{display:flex;align-items:stretch;margin:0 -10px}
@@ -422,7 +424,7 @@
 }
 
 /* Team names on a score card: a finger needs 24px. (accessibility critique, 2026-12-27) */
-.tile .clubAnchor{display:inline-block;padding-block:4px;margin-block:-4px}
+
 
 /* work.html: scores, play-by-play, teams and players only. */
 [data-work] :is(#phoneTabs [data-go="lines"],#phoneTabs [data-go="record"],#phoneTabs [data-go="sim"],#leagueBtnTennis,#alertsButton,#alertsPanel,#alertStack,#menuAlerts,#menuRecords,#homeChanged,#homeProps,#homeResearch,#homeSim,#gameNews,#explorerOddsBox,#winChart,#liveSim,#liveProps,#propTracker,.lcWin,.oddsLine){display:none!important}
