@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { address, keep, over, parse, slots } from "../providers/nba-report.mjs";
+import { address, keep, over, parse, slots, fresh } from "../providers/nba-report.mjs";
 import { pdf } from "./report-pdf.mjs";
 
 const TITLE = "Injury Report: 12/27/26 12:45 PM";
@@ -88,4 +88,18 @@ test("the newer of the report and ESPN decides", () => {
   assert.equal(get({}, report("out", {}, "14:59")), undefined, "too old");
   // His game has begun: the row stays while the report has nothing later.
   assert.equal(get({}, report("out", {}, "21:00"), games, Date.parse(at("21:05"))), "out");
+});
+
+test("when each team first reported on a game, also with nobody on it", () => {
+  const day = "2026-12-27", read = (t, rows, teams) => ({ at: at(t), rows, waiting: teams.map(team => ({ day, team })) }), told = r => r.report.told[day];
+  const a = keep(null, read("17:00", [], ["OKC", "HOU", "DAL"]), ids, "u"), b = keep(a.report, read("17:15", [row("Out", "out")], ["DAL"]), ids, "u"), c = keep(b.report, read("17:30", [], []), ids, "u");
+  assert.equal(told(a), undefined);
+  assert.deepEqual(told(b), { OKC: at("17:15"), HOU: at("17:15") });
+  assert.deepEqual(told(c), { OKC: at("17:15"), HOU: at("17:15"), DAL: at("17:30") });
+  assert.deepEqual(fresh(b.report, c.report), [{ team: "DAL", day }]);
+  assert.deepEqual(fresh(null, c.report), []);
+  // A file from before this was kept.
+  const { told: gone, ...old } = b.report, d = keep(old, read("17:30", [row("Out", "out")], ["DAL"]), ids, "u");
+  assert.equal(told(d).OKC, at("17:15"));
+  assert.deepEqual(fresh(old, d.report), [], "not everybody at once on the first read");
 });

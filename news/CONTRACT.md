@@ -62,7 +62,9 @@ Every version of each club's report of the current week, from NFL.com's injuries
 
 ## `data/news/nba-report.json`, the NBA's official injury report
 The league puts out a PDF every quarter hour. Dean chose to use it on 2026-12-27, told that NBA.com's terms bar use of its statistics with gambling. On the night of 2026-12-26 it had 30 changes a median 23 minutes before our read of ESPN. We keep facts only, not the PDF:
-`{schema: 1, at: the report's time, url, waiting: {day: [teams that have not submitted]}, days: {day: {team: {espn id: {name, pos, status, to, reason, since, listed}}}}}`. `day` is the game's Eastern date and `team` ESPN's abbreviation. `to` is our level, `active` for Available and Probable. `since` is when the report first gave this status; after a gap, the last report that didn't have it, or three hours back. `listed` means ESPN has listed him since.
+`{schema: 1, at: the report's time, url, waiting: {day: [teams that have not submitted]}, told: {day: {team: time of the first report with its word on that day's game}}, days: {day: {team: {espn id: {name, pos, status, to, reason, since, listed}}}}}`. `day` is the game's Eastern date and `team` ESPN's abbreviation. `to` is our level, `active` for Available and Probable. `since` is when the report first gave this status; after a gap, the last report that didn't have it, or three hours back. `listed` means ESPN has listed him since.
+
+`told` starts one more simulation of a coming game whose projection is older (`posted` in `news/changes.py`), also when the report changes nobody. A team that was never seen waiting and lists nobody is not in it.
 
 The collector lays it over ESPN's list for each team's next game, and the result makes changes like any other read, `by` "the NBA's injury report" and `confirmed`. `nba/feed.py` (`official`, `word`) reads this file and decides the same way:
 1. The newer word wins: `since` against ESPN's own date. An Out in the report holds for 30 minutes against ESPN, whose writers can still be repeating the report before, and holds whenever a report more than 30 minutes after ESPN's word still says it.

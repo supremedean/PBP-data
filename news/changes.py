@@ -155,11 +155,40 @@ def settling(league, rows, folder, at, home=HOME):
     return out
 
 
+def told(home=HOME):
+    """{day: {team: when the NBA's report first had its word on that day's game}}, or nothing when the report is missing or not readable."""
+    try:
+        return json.loads((home / "nba-report.json").read_text(encoding="utf-8")).get("told") or {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def posted(rows, at, home=HOME):
+    """{ESPN game id: [who reported]} for coming NBA games last simulated before a team's first report on that game. Such a report often changes nobody.
+    Still it settles who plays, on the second night of a back to back only hours before the tip, and without a run the projection stays from before it."""
+    out, days = {}, told(home) if LIVE else {}
+    for r in rows if days else ():
+        made = utc(r["as_of"])
+        if utc(r["kickoff"]) <= at or at - made < SPACING:
+            continue
+        teams = days.get(f"{utc(r['kickoff']).astimezone(EASTERN):%Y-%m-%d}", {})
+        if found := [{"team": t, "seen": teams[t]} for t in (r["home"]["abbr"], r["away"]["abbr"]) if t in teams and made < utc(teams[t]) <= at]:
+            out[str(r["espn"])] = found
+    return out
+
+
 def safe(league, rows, folder, at, home=HOME):
     """`pending`, but a fault here only means no extra runs. NFL games get no second run: each one buys player prices."""
     try:
         found = pending(league, rows, folder, at, home)
-        return {**settling(league, rows, folder, at, home), **found} if league == "nba" else found
+        if league != "nba":
+            return found
+        try:
+            first = posted(rows, at, home)
+        except Exception as err:   # half a report must not cost the runs for real changes
+            first = {}
+            print(f"::warning::first reports not read: {type(err).__name__}: {err}", flush=True)
+        return {**first, **settling(league, rows, folder, at, home), **found}
     except Exception as err:
         print(f"::warning::news not read for {league}: {type(err).__name__}: {err}", flush=True)
         return {}
@@ -176,12 +205,13 @@ class Arrivals:
         return subprocess.run(["git", *command], cwd=self.root, capture_output=True, text=True, timeout=30, check=True).stdout
 
     def said(self, commit):
-        """The league's log and, for the NBA, the notes about one game, which are not in the log."""
+        """The league's log and, for the NBA, the notes about one game and which teams have reported. Neither is in the log."""
         logs = [row for row in self.git("ls-tree", commit, "data/news/log/").splitlines() if f"/{self.league}-" in row]
         if self.league != "nba":
             return logs
         players = json.loads(self.git("show", f"{commit}:data/news/nba.json"))["players"]
-        return logs, sorted((i, n["day"], n["to"], n["seen"]) for i, p in players.items() if (n := p.get("note")))
+        teams = json.loads(self.git("show", f"{commit}:data/news/nba-report.json")).get("told") if "nba-report.json" in self.git("ls-tree", commit, "data/news/") else None
+        return logs, sorted((i, n["day"], n["to"], n["seen"]) for i, p in players.items() if (n := p.get("note"))), teams
 
     def mark(self):
         try:
