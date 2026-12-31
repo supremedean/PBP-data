@@ -1,0 +1,98 @@
+/* The soccer and tennis pages in the Skycam look. Every rule sits under html.tape, so the work page and the earlier look never change. */
+html.tape :is(.svPitch,.svCourt){display:block;width:100%;height:auto;border-radius:12px}
+html.tape .svMini{flex:none;border-radius:4px}
+
+/* Soccer match */
+html.tape #matchView.scSky{max-width:1180px}
+html.tape .scBand{position:relative;overflow:hidden;border-radius:16px;border:1px solid #263353;background:#0b1224;color:#f1f4ff}
+html.tape .scBeam{position:absolute;top:0;bottom:0;left:0;width:46%;opacity:.42;pointer-events:none}
+html.tape .scBeam.r{left:auto;right:0}
+html.tape .scScore{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:22px;padding:18px 26px}
+html.tape .scT{display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0}
+html.tape .scT.away{flex-direction:row-reverse;text-align:right}
+html.tape .scName{font:900 clamp(20px,3.2vw,34px)/1 var(--disp);letter-spacing:.015em;text-transform:uppercase}
+html.tape .scWho{margin-top:5px;font-size:13px;color:#dbe2f4}
+html.tape .scT strong{font:900 clamp(44px,7vw,76px)/1 var(--disp)}
+html.tape .scMid{text-align:center}
+html.tape .scMid small{display:block;margin-top:5px;font-size:13px;color:#b9c3de}
+html.tape .scState{display:inline-block;padding:2px 10px;border-radius:999px;background:#ffffff1f;font-size:12px;font-weight:700;white-space:nowrap}
+html.tape .scMid .live{display:inline-block;padding:2px 10px;border-radius:999px;background:#ffd23f;color:#070c1a;font-size:12px;font-weight:800;white-space:nowrap}
+html.tape .scMeta{position:relative;display:flex;flex-wrap:wrap;gap:4px 18px;margin:0;padding:9px 26px;border-top:1px solid #ffffff1c;font-size:13px;color:#b9c3de}
+html.tape .scMeta b{color:#f1f4ff}
+html.tape .scGrid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start;margin-top:16px}
+html.tape .scGrid>*{margin:0;min-width:0}
+html.tape .scGrid>:not(.scKey){grid-column:1}
+html.tape .scKey{grid-column:2;grid-row:1/span 3;padding-inline:0}
+html.tape .scKey h2{padding:0 14px 8px}
+html.tape .scHeadRow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:10px}
+html.tape .scHeadRow .scTools{margin:0}
+html.tape .scSky .scTools button[aria-pressed=true]{background:var(--clock);border-color:var(--clock);color:#070c1a}
+html.tape .scLegend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;font-size:13px;color:var(--muted)}
+html.tape .scLegend i{display:inline-block;width:12px;height:12px;margin-right:6px;border-radius:50%;vertical-align:-1px}
+html.tape .scLegend i.on{background:var(--muted)}
+html.tape .scLegend i.off{border:2px solid var(--muted)}
+html.tape .scLegend i.ball{background:#fff;border:3px solid var(--muted)}
+html.tape :is(.scGoal,.scMoment){display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center}
+html.tape .scGoal{margin:6px 10px;padding:12px 14px;border-radius:12px}
+html.tape .scGoal h3{margin:0;font:900 30px/1 var(--disp);letter-spacing:.015em;text-transform:uppercase}
+html.tape .scGoal h3 span{opacity:.8}
+html.tape .scGoal p{margin:3px 0 0;font-size:13px;line-height:1.35}
+html.tape .scMoment{padding:9px 14px;border-top:1px solid var(--line)}
+html.tape .scMoment b{font:800 16px/1.2 var(--disp);letter-spacing:.05em;text-transform:uppercase}
+html.tape .scMoment p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+html.tape .scClock{font:800 20px/1.05 var(--disp);letter-spacing:.03em;font-variant-numeric:tabular-nums}
+html.tape .scMoment .scClock{font-size:17px;color:var(--clock-ink)}
+html.tape .scClock small{display:block;margin-top:3px;font:600 12px var(--font);letter-spacing:0;opacity:.85}
+html.tape .scMoment .scClock small{color:var(--muted);opacity:1}
+html.tape .scCard{display:inline-block;width:10px;height:14px;margin-right:7px;border-radius:2px;background:#ffd23f;vertical-align:-2px;box-shadow:0 0 0 1px #0b122433}
+html.tape .scCard.red{background:#e5263a}
+html.tape .scRow{display:grid;grid-template-columns:44px minmax(0,1fr) 132px minmax(0,1fr) 44px;gap:10px;align-items:center;padding:6px 0;font-size:14px;font-variant-numeric:tabular-nums}
+html.tape .scRow>b:first-child{text-align:right}
+html.tape .scRow.head b:nth-child(2){text-align:right}
+html.tape .scRow.head b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.tape .scLabel{text-align:center;font-size:13px;color:var(--muted)}
+html.tape .scBar{display:flex;height:8px;border-radius:4px;background:var(--soft)}
+html.tape .scBar.l{justify-content:flex-end}
+html.tape .scBar i{display:block;height:8px;border-radius:4px}
+html.tape .scSky .scAt b{font:800 17px/1.2 var(--disp);letter-spacing:.03em;color:var(--clock-ink)}
+@media(max-width:900px){
+ html.tape .scGrid{grid-template-columns:minmax(0,1fr)}
+ html.tape .scKey{grid-column:1;grid-row:auto}
+ html.tape .scScore{gap:10px;padding:14px}
+ html.tape .scT{flex-direction:column;align-items:flex-start;gap:4px}
+ html.tape .scT.away{flex-direction:column;align-items:flex-end}
+ html.tape .scMeta{padding:9px 14px}
+ html.tape .scRow{grid-template-columns:34px minmax(0,1fr) 104px minmax(0,1fr) 34px;gap:6px}
+}
+
+/* Soccer day list: the match as a strip of pitch, a dot for each goal */
+html.tape .scStrip{position:relative;height:34px;border-radius:7px;overflow:hidden;background:linear-gradient(90deg,#2f8a3e,#3fa34d 49%,#fff 49%,#fff 51%,#3fa34d 51%,#2f8a3e)}
+html.tape .scStrip i{position:absolute;top:3px;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid #fff}
+html.tape .scStrip i.a{top:19px}
+
+/* Tennis: a small court in each match card, and the match page beside its court */
+html.tape .tennis .tnMatch.tnSky{grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}
+html.tape .tnIn{display:grid;gap:7px;min-width:0}
+html.tape .tnSkyGrid{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
+html.tape .tnSkyGrid>div{display:grid;gap:16px;min-width:0}
+html.tape .tnSkyGrid .smCard{margin:0}
+html.tape .tnCourt .smFoot{margin:10px 0 0}
+html.tape .tnSurf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+html.tape .tnSurf>div{display:grid;gap:6px;padding:12px 14px;border-radius:12px;color:#fff}
+html.tape .tnSurf small{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#fff}
+html.tape .tnSurf>div>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;font-size:13px;color:#fff}
+html.tape .tnSurf>div>span>span{flex:1 0 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+html.tape .tnSurf b{font:800 22px/1 var(--disp);font-variant-numeric:tabular-nums;color:#fff}
+html.tape .tnSurf em{font-style:normal;color:#fff}
+html.tape .tnTwo{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;font-size:13px;color:var(--muted)}
+html.tape .tnTwo h2{margin:0}
+html.tape .tennis .tnA{color:var(--accent);font-weight:650}
+html.tape .tennis .tnB{color:var(--warn);font-weight:650;margin-left:8px}
+@media(max-width:900px){
+ html.tape .tnSkyGrid{grid-template-columns:minmax(0,1fr)}
+ html.tape .tnSurf{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:900px){
+ /* On a phone the score comes before the court. */
+ html.tape .tnSkyGrid>div:last-child{order:-1}
+}
