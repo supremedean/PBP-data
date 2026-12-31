@@ -2,7 +2,7 @@
 // with legs of one game counted together, then size the stake.
 (() => {
   const { $, state } = BDApp, S = () => state.slip;
-  let root, pick, draft = { side: 0, line: null }, basis = "market", parlayTyped = null;
+  let root, pick, draft = { side: 0, line: null }, basis = "market", parlayTyped = null, fromBook = null; // fromBook: the slip FanDuel's fetched price belongs to
   const stepOf = m => m.code === "SPREAD" || m.code === "TOTAL" ? .5 : 1;
   const legName = (m, l) => `${m.kind === "player" ? BD.esc(m.who) + " " : ""}${BD.esc(BD.lineText(m, l.line, l.side))}${m.kind === "player" && !m.noLine && m.code !== "TD" ? " " + BD.esc(m.short) : m.kind === "game" && m.code === "ML" ? " to win" : ""}`;
   const price = (m, l) => { // the price this leg is taken at, and where it came from
@@ -110,6 +110,7 @@
   function drawBody() {
     const body = $("#slipBody", root); if (!body) return;
     if (!S().length) { parlayTyped = null; body.innerHTML = `<div class="card"><p class="empty">Nothing to check yet. Paste a slip above, tap <b>Try an example</b>, add legs one at a time, or tap <b>Add</b> on any row in Alt lines or the Scanner.</p></div>`; return; }
+    if (fromBook && fromBook !== BDSgp.key(S())) { parlayTyped = null; fromBook = null; }   // another slip: its price no longer applies
     const f = figures(), n = f.legs.length, multi = n > 1;
     const legHtml = (x, i) => { const { l, m, q } = x, g = BD.game(m.gid), of = offers(m, l), val = x.price != null && q.market != null ? BD.ev(q.market, x.price) : null, valM = x.price != null && q.model != null ? BD.ev(q.model, x.price) : null;
       const links = ["fanduel", "draftkings"].map(b => [b, slipLink(m, l, b)]).filter(x => x[1]);
@@ -146,6 +147,7 @@
             <div class="tile"><span>Model fair</span><b>${BD.show(BD.fairPrice(chanceS))}</b><small>${chanceS == null ? "" : "wins " + BD.pct(chanceS)}</small></div>
           </div>
           ${multi ? `<label class="field"><span>Parlay price your book shows</span><input id="parlayTyped" inputmode="text" placeholder="${f.mult ? BD.show(BD.toAmerican(f.mult)) : "+600"}" value="${parlayTyped != null ? BD.show(parlayTyped) : ""}"><span class="hint">${sameGame ? "Books price same-game parlays themselves, usually below the legs multiplied. Type what the slip shows." : "Leave empty to use the legs multiplied."}</span></label>` : ""}
+          ${BDSgp.html(f.legs, S(), fromBook)}
           ${sameGame && f.market ? `<div class="together"><h3>Same-game legs, counted together</h3><p class="note">Multiplying the legs gives ${BD.show(BD.fairPrice(f.market.alone))} as the market's fair price. Counting how they move together gives <b>${BD.show(BD.fairPrice(f.market.p))}</b>${f.market.p > f.market.alone * 1.02 ? ", shorter, because these legs help each other" : f.market.p < f.market.alone * .98 ? ", longer, because these legs work against each other" : ", about the same"}.</p><ul class="links">${pairs.map(p => { const [t, c] = say(p.r); return `<li><span class="tag ${c}">${t}</span> ${legName(p.a.m, p.a.l)} and ${legName(p.b.m, p.b.l)}</li>`; }).join("")}</ul></div>` : ""}
           <table class="t plain"><tbody>
             <tr><td>Average result per $100, if the market is right</td><td class="num ${evOf(chanceM) > 0 ? "up" : ""}">${evOf(chanceM) == null ? "–" : BD.money(evOf(chanceM) * 100)}</td></tr>
@@ -181,6 +183,8 @@
     else if (d.line != null) { draft.line = +d.line; drawDraft(); }
     else if ("add" in d && m) BDApp.addLeg(m.id, draft.side, draft.line);
     else if (d.swap != null) { state.slip[+d.swap] = { mid: d.mid, side: +d.sside, line: d.sline === "" ? null : +d.sline, book: d.sbook || null, typed: null }; parlayTyped = null; BDApp.emit("slip"); BDApp.toast("Swapped. Check the new parlay price at your book."); }
+    else if ("fanduel" in d) BDSgp.press(figures().legs, S, root, drawBody, (p, k) => { parlayTyped = p; fromBook = k; drawBody(); });
+    else if ("fanduelChange" in d) BDSgp.change(drawBody);
     else if ("example" in d) { $("#slipPaste", root).value = example(); paste(); }
     else if ("paste" in d) paste();
     else if (d.drop != null) { parlayTyped = null; BDApp.dropLeg(+d.drop); }
@@ -209,7 +213,7 @@
     if (t.id === "draftLine") { const v = parseFloat(t.value); if (Number.isFinite(v)) { draft.line = v; drawDraft(); } }
     else if (d.book != null) { const l = S()[+d.book]; if (t.value === "~") { const m = BD.market(l.mid); l.typed = price(m, l).price; } else { l.book = t.value; l.typed = null; } BDApp.emit("slip"); }
     else if (d.typed != null) { const l = S()[+d.typed], a = BD.readPrice(t.value); if (t.value.trim() && a == null) { t.classList.add("bad"); BDApp.toast("Type a price like -110 or +250."); return; } l.typed = a; BDApp.emit("slip"); }
-    else if (t.id === "parlayTyped") { const a = BD.readPrice(t.value); if (t.value.trim() && a == null) { t.classList.add("bad"); BDApp.toast("Type a price like +650."); return; } parlayTyped = a; drawBody(); }
+    else if (t.id === "parlayTyped") { const a = BD.readPrice(t.value); if (t.value.trim() && a == null) { t.classList.add("bad"); BDApp.toast("Type a price like +650."); return; } parlayTyped = a; fromBook = null; drawBody(); }
     else if (t.id === "bank") { const v = parseFloat(t.value); if (v > 0) { state.bank = v; BDApp.emit("bank"); drawBody(); } }
     else if (t.id === "cap") { state.cap = +t.value; BDApp.save(); drawBody(); }
   }
