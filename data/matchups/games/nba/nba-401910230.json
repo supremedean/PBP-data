@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910230","kickoff":"2026-12-31T21:00:00Z","as_of":"2026-12-31T05:16:27Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910230","kickoff":"2026-12-31T21:00:00Z","as_of":"2026-12-31T08:00:27Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3112335","Nikola Jokic","away","C","BLK",87,0.1896,0.87,1.03,"High",1],
 ["3936299","Jamal Murray","away","G","BLK",87,0.1896,0.79,0.94,"High",1],
 ["4277848","Marvin Bagley III","away","F","BLK",87,0.1896,0.89,1.06,"High",0.996],
