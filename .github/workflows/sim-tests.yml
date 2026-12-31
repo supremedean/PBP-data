@@ -2,7 +2,7 @@ name: Simulator tests
 
 on:
   pull_request:
-    paths: ['sim/**', 'feeds/**', 'sim-page.*', 'sim-engine.js', 'whatif-nfl.js', 'live-page.js', 'live-sim.js', 'alerts.js', 'props-*', 'fetch_and_build.py', 'news/**', 'picks/**', 'matchups/track.py', 'odds.js', 'hold.js', 'edges-page.js', 'picks-card.js', 'soccer-page.js', '.github/workflows/sim-tests.yml']
+    paths: ['sim/**', 'feeds/**', 'sim-page.*', 'sim-engine.js', 'whatif-nfl.js', 'live-page.js', 'live-sim.js', 'alerts.js', 'props-*', 'fetch_and_build.py', 'news/**', 'picks/**', 'matchups/track.py', 'odds.js', 'hold.js', 'edges-page.js', 'picks-card.js', 'soccer-page.js', 'bets.*', 'phone/own.js', 'phone/slip.js', 'pricerun/combine.py', '.github/workflows/sim-tests.yml']
   workflow_dispatch:
 
 permissions:
@@ -36,4 +36,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m sim.export.sample && node --test sim/tests/page.test.mjs sim/tests/live.test.mjs sim/tests/live-sim.test.mjs sim/tests/whatif-nfl.test.mjs sim/tests/alerts.test.mjs sim/tests/props.test.mjs sim/tests/edges.test.mjs sim/tests/moved.test.mjs sim/tests/picks-card.test.mjs sim/tests/soccer.test.mjs sim/tests/cbb.test.mjs sim/tests/page-fixes.test.mjs sim/tests/best-props.test.mjs
+      - run: python -m sim.export.sample && node --test sim/tests/page.test.mjs sim/tests/live.test.mjs sim/tests/live-sim.test.mjs sim/tests/whatif-nfl.test.mjs sim/tests/alerts.test.mjs sim/tests/props.test.mjs sim/tests/edges.test.mjs sim/tests/moved.test.mjs sim/tests/picks-card.test.mjs sim/tests/soccer.test.mjs sim/tests/cbb.test.mjs sim/tests/page-fixes.test.mjs sim/tests/best-props.test.mjs sim/tests/bets.test.mjs

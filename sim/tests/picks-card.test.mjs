@@ -45,3 +45,12 @@ test("the official result replaces the report's, and the last row counts", () =>
   const d = P.build({ columns, home: "DEN", away: "WSH", rows: picks.rows }, report, graded);
   assert.deepEqual([d.top[0].got, d.top[0].result, d.top[1].result, d.lines[0].result], [10, "won", "won", "won"]);
 });
+
+test("a prop's percent is the model's chance after the lean on the book, as on the Board", () => {
+  const d = P.build(picks, null);
+  assert.deepEqual(d.top.map(x => x.chance), [.55, .6, .55]);
+  assert.match(P.html(d, false), /same as on the Board/);
+  // Games from before the lists were saved only have the simulator's own.
+  const old = P.build({ columns, home: "DEN", away: "WSH", rows: [] }, { ...report, leans: [{ name: "A", team: "home", home: 1, stat: "PTS", side: "over", line: 9.5, price: null, chance: .7, actual: 8, result: "lost" }], home: { abbr: "DEN" } });
+  assert.equal(old.top[0].chance, .7); assert.match(P.html(old, true), /before it leans on the book/);
+});
