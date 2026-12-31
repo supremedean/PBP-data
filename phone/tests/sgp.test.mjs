@@ -36,6 +36,14 @@ test("a pick the book doesn't list, a parlay it won't price and a bad ask say so
   await assert.rejects(price(service(), { ...ask, home: "Miami Heat" }), { status: 404 });
 });
 
+test("the Clippers match however they're written, and no key means not set up", async () => {
+  const s = service(), odds2 = structuredClone(odds);
+  odds2.bookmakers[0].markets[1].outcomes[0].name = "Los Angeles Clippers";
+  const fetch = async (url, init) => url.includes("/odds?") ? { ok: true, json: async () => odds2 } : s.fetch(url, init);
+  await price({ fetch, key: "k" }, { ...ask, legs: [ask.legs[0], { ...ask.legs[1], side: "LA Clippers" }] });
+  await assert.rejects(price({ ...service(), key: undefined }, ask), { status: 503 });
+});
+
 test("only the code gets in, ten wrong ones lock it, and a day has a limit", async () => {
   const kept = new Map(), store = { get: async k => kept.get(k), put: async (k, v) => kept.set(k, v) }, now = Date.parse("2027-01-01T12:00:00Z");
   await assert.rejects(guard(store, "", "", now), { status: 503 });

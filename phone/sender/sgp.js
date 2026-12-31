@@ -15,7 +15,7 @@ const PLAYER = {
 const fail = (status, message) => Object.assign(Error(message), { status });
 const plain = s => String(s ?? "").normalize("NFD").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z0-9]/g, "");
 const other = m => m === "h2h" ? m : m.startsWith("player_") ? `${m}_alternate` : `alternate_${m}`;    // where a book's other lines sit
-const team = s => plain(s).replace(/^losangelesclippers$/, "laclippers");
+const team = s => plain(s).replace(/^losangelesclippers$/, "laclippers");    // the site and PropLine write this one differently, so both go through here
 
 function read(body) {
   const { league, home, away, legs } = body, kickoff = Date.parse(body.kickoff);
@@ -25,7 +25,7 @@ function read(body) {
     const game = Object.hasOwn(GAME, l?.stat), market = game ? GAME[l.stat] : Object.hasOwn(PLAYER[league], l?.stat) ? PLAYER[league][l.stat] : null;
     const side = String(l?.side ?? ""), line = l?.stat === "ML" ? null : l?.line;
     if (!market || !side || (line !== null && !Number.isFinite(line)) || (!game && !plain(l.player))) throw fail(400, "One of those picks can't be priced.");
-    return { market, side: plain(side), line, player: game ? "" : plain(l.player), label: `${game ? "" : l.player + " "}${side} ${line ?? ""} ${l.stat}`.trim() };
+    return { market, side: team(side), line, player: game ? "" : plain(l.player), label: `${game ? "" : l.player + " "}${side} ${line ?? ""} ${l.stat}`.trim() };
   }) };
 }
 
@@ -36,7 +36,7 @@ function named(event, leg) {
     for (const m of book.markets ?? []) {
       if (m.period || (m.key !== leg.market && m.key !== other(leg.market))) continue;
       for (const o of m.outcomes ?? []) {
-        if (plain(o.name) === leg.side && (o.point ?? null) === leg.line && (!leg.player || plain(o.description) === leg.player))
+        if (team(o.name) === leg.side && (o.point ?? null) === leg.line && (!leg.player || plain(o.description) === leg.player))
           return { market: m.key, name: o.name, description: o.description ?? "", ...(o.point == null ? {} : { point: o.point }) };
       }
     }
@@ -45,6 +45,7 @@ function named(event, leg) {
 }
 
 export async function price({ fetch, key }, body) {
+  if (!key) throw fail(503, "Parlay prices aren't set up.");
   const want = read(body);
   const ask = async (path, init) => {
     const res = await fetch(`${API}${path}`, { ...init, headers: { "X-API-Key": key, "content-type": "application/json" }, signal: AbortSignal.timeout(15000) });
