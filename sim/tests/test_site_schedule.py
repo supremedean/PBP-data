@@ -32,3 +32,27 @@ def test_regular_season_games_are_unchanged_and_sorted():
     events = [event("b", ("3", "CHI"), ("9", "GB"), time_valid=False, date="2027-01-10T21:00Z"), event("a", ("21", "PHI"), ("25", "SF"), date="2027-01-10T18:00Z")]
     games = fb.parse_nfl_week(events, 18, {})
     assert [g["id"] for g in games] == ["a", "b"] and not any("timeTbd" in g for g in games)
+
+
+def test_a_bowl_gets_its_score_and_keeps_its_name(monkeypatch):
+    team = lambda i, a: {"id": i, "abbr": a, "name": a, "color": "#000", "score": 0, "ls": [], "rec": "", "rank": None, "conf": "SEC"}
+    old = {"id": "7", "startUtc": "2026-12-24T19:30Z", "statusName": "STATUS_SCHEDULED", "note": "Some Bowl", "away": team("1", "AAA"), "home": team("2", "BBB")}
+    data = {"cfbWeeks": {"Bowls": [old]}}
+    side = lambda i, a, where, score: {"homeAway": where, "score": score, "team": {"id": i, "abbreviation": a}}
+    feed = {"events": [{"id": "7", "date": "2026-12-24T19:30Z", "status": {"type": {"name": "STATUS_FINAL", "shortDetail": "Final"}},
+                        "competitions": [{"competitors": [side("1", "AAA", "away", "34"), side("2", "BBB", "home", "26")]}]}]}
+    monkeypatch.setattr(fb, "fetch_json", lambda url, retries=3: feed)
+    fb.refresh_bowls(data, {})
+    game = data["cfbWeeks"]["Bowls"][0]
+    assert (game["statusName"], game["away"]["score"], game["note"], game["confs"]) == ("STATUS_FINAL", 34, "Some Bowl", ["SEC"])
+
+
+def test_a_game_espn_did_not_answer_for_is_told_apart_from_one_without_odds(monkeypatch):
+    def fetch(url, retries=3):
+        if "/1/" in url:
+            raise TimeoutError
+        return {"items": []}
+    monkeypatch.setattr(fb, "fetch_json", fetch)
+    failed = set()
+    assert fb.backfill_missing_odds([("football", "nfl", {"id": "1"}), ("football", "nfl", {"id": "2"})], failed) == 0
+    assert failed == {"1"}

@@ -33,16 +33,16 @@ for (const lg of Object.keys(LEAGUES)) {
     injuries[lg] = (d.injuries || []).flatMap(t => (t.injuries || []).map(i => ({ team: i.athlete?.team?.abbreviation || "", name: i.athlete?.displayName || "", pos: i.athlete?.position?.abbreviation || "", status: i.status || "", injury: [i.details?.side, i.details?.type].filter(x => x && x !== "Not Specified").join(" "), back: i.details?.returnDate || "", date: i.date || "" }))).filter(i => i.team && i.name && i.status && i.status !== "Active");
   } catch (err) { failed++; console.log(`${lg} injuries skipped: ${err.message}`); const old = load("data/injuries.json", {}); if (old[lg]) { injuries[lg] = old[lg]; (injuries.read ||= {})[lg] = old.read?.[lg] || old.updated; } }
   const teams = [...new Map(all.flatMap(g => [g.away, g.home]).filter(t => t.id).map(t => [t.id, t.abbr]))];
-  await pool(teams.slice(0, 34), 6, async ([id, abbr]) => { try { for (const p of ((await get(`${SITE}${sport}/${league}/teams/${id}/roster`)).athletes || []).flatMap(a => a.items || [a])) if (p.id && p.displayName) names.set(String(p.id), [p.displayName, abbr]); } catch { failed++; } });
+  const noRoster = new Set();   // teams whose players can't be named this time
+  await pool(teams.slice(0, 34), 6, async ([id, abbr]) => { try { for (const p of ((await get(`${SITE}${sport}/${league}/teams/${id}/roster`)).athletes || []).flatMap(a => a.items || [a])) if (p.id && p.displayName) names.set(String(p.id), [p.displayName, abbr]); } catch { failed++; noRoster.add(abbr); } });
   const upcoming = all.filter(g => { const t = Date.parse(g.startUtc); return g.statusName === "STATUS_SCHEDULED" && t > NOW && t < NOW + days * 864e5; });
   await pool(upcoming, 4, async g => {
+    // The old lines stay, with the time they were really read. A game saved before read times has none.
+    const keep = () => { if (before.games[g.id]) { next.games[g.id] = before.games[g.id]; if (before.read?.[g.id]) next.read[g.id] = before.read[g.id]; } };
     let found;
-    try { found = await lines(lg, g.id); } catch (err) {
-      failed++;
-      // The old lines stay, with the time they were really read. A game saved before read times has none.
-      if (before.games[g.id]) { next.games[g.id] = before.games[g.id]; if (before.read?.[g.id]) next.read[g.id] = before.read[g.id]; }
-      return;
-    }
+    try { found = await lines(lg, g.id); } catch (err) { failed++; return keep(); }
+    // Without a roster its players' lines would be dropped, which would erase good lines.
+    if (before.games[g.id] && [g.away.abbr, g.home.abbr].some(t => noRoster.has(t))) return keep();
     const was = new Map((before.games[g.id]?.lines || []).map(l => [l.id + "|" + l.stat, l])), list = [];
     for (const [key, p] of Object.entries(found)) {
       const who = names.get(p.id);

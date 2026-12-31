@@ -17,6 +17,7 @@ import subprocess
 import urllib.request
 from datetime import datetime, timedelta
 
+import fetch_and_build
 from nba import live as nba
 from picks import grade as picks
 from picks import save as saved_picks
@@ -32,6 +33,7 @@ FAILED_FOR = timedelta(hours=24)   # and a failed run
 NEWS_QUIET = timedelta(hours=1)   # the news job is due every quarter hour, so this long after one ended GitHub has dropped its starts
 SPACING, HURRY = timedelta(minutes=45), timedelta(minutes=10)   # least time between two starts of the same workflow; the short one close to a game
 UNGRADED = {"nfl": timedelta(hours=44), "nba": timedelta(hours=30)}   # how long after the start every saved pick should have a result
+UNSCORED = timedelta(hours=12)   # how long after its start a game may still be saved as not started
 STILL_WAITING = timedelta(days=14)   # a game that old is left to whoever looks into it, not listed for ever
 SITE = "https://supremedean.github.io/PBP-data/"
 LABEL = "run-alert"
@@ -129,6 +131,18 @@ def ungraded(league, at, home=picks.HOME):
         if missing and at - STILL_WAITING < kickoff <= at - UNGRADED[league]:
             out[f"ungraded {game}"] = f"{league.upper()} grading, {saved['away']} at {saved['home']} on {when(kickoff)}: {len(missing)} of {len(want)} saved picks have no result."
     return out
+
+
+def unscored(at, read=lambda: fetch_and_build.read_data(fetch_and_build.SCHEDULE_FILE)):
+    """Games on the site still shown as not started long after their start. The update run can succeed and still not ask about them."""
+    data = read()
+    late = [g for key in fetch_and_build.SCHEDULE_KEYS for games in data.get(key, {}).values() for g in games
+            if g.get("statusName") == "STATUS_SCHEDULED" and not g.get("timeTbd") and at - STILL_WAITING < utc(g["startUtc"]) <= at - UNSCORED]
+    if not late:
+        return {}
+    first = min(late, key=lambda g: g["startUtc"])
+    return {"unscored": f"The site still shows {len(late)} game{'s' if len(late) > 1 else ''} as not started more than {UNSCORED.seconds // 3600} hours after the start, "
+                        f"the oldest {title(first)} on {when(utc(first['startUtc']))}."}
 
 
 def read_page(url):
@@ -303,6 +317,21 @@ def report(problems, at, call=api, owner=None):
 
 # ---- the check
 
+def dispatch(file, problems, *extra, run=subprocess.run):
+    """Starts a workflow. A start that fails is listed, and must not stop the other starts and checks."""
+    print("starting", file)
+    try:
+        r = run(["gh", "workflow", "run", file, "--ref", "main", *extra], timeout=60, capture_output=True, text=True)
+        said = r.stderr.strip() if r.returncode else None
+    except (OSError, subprocess.SubprocessError) as e:
+        said = type(e).__name__
+    if said is None:
+        return
+    print(f"{file} did not start: {said}")
+    if "disabled" not in said:   # switching a job off under Actions is on purpose
+        problems[f"start {file}"] = f"{WORKFLOWS[file][0]}: a run that is due could not be started."
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--act", action="store_true", help="start what is due and keep the alert issue")
@@ -320,28 +349,27 @@ def main():
     if a.act:
         live.start_site_job(at)
         for file in starts(games, nba_games, nba_index, runs, at):
-            print("starting", file)
-            subprocess.run(["gh", "workflow", "run", file, "--ref", "main", "-f", "publish=true"], check=True, timeout=60)
+            dispatch(file, problems, "-f", "publish=true")
         if news_quiet(runs["news.yml"], at):
-            print("starting news.yml")
-            subprocess.run(["gh", "workflow", "run", "news.yml", "--ref", "main", "-f", "publish=true"], check=True, timeout=60)
+            dispatch("news.yml", problems, "-f", "publish=true")
         for file in LONG:
             if stopped(runs[file], at):
-                print("starting", file)   # a failure here, such as a job switched off under Actions, must not stop the checks
-                subprocess.run(["gh", "workflow", "run", file, "--ref", "main"], timeout=60)
+                dispatch(file, problems)
         for file, every in EVERY.items():
             if overdue(runs[file], at, every):
-                print("starting", file)
-                subprocess.run(["gh", "workflow", "run", file, "--ref", "main"], timeout=60)
+                dispatch(file, problems)
         # A look at a game that is still being played finds nothing and ends, so this may start one every time.
         if any(reports.due(league, at) for league in reports.SITES) and not any(r["status"] != "completed" for r in runs["game-reports.yml"]):
-            print("starting game-reports.yml")
-            subprocess.run(["gh", "workflow", "run", "game-reports.yml", "--ref", "main", "-f", "publish=true"], check=True, timeout=60)
+            dispatch("game-reports.yml", problems, "-f", "publish=true")
     if plan.LIVE:
         problems |= nfl_late(games, index, at) | nfl_lost(index, at)
     if nba.LIVE:
         problems |= nba_late(nba_games, nba_index, at)
     problems |= workflow_problems(runs, at) | site_problems()
+    try:
+        problems |= unscored(at)
+    except Exception as e:   # an unreadable schedule is itself something to hear about
+        problems["unscored"] = f"The site's schedule file could not be read: {type(e).__name__}."
     try:
         problems |= lineups.problems(at)
     except Exception as e:   # the other checks matter more than this one

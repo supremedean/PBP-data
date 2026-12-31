@@ -27,17 +27,21 @@ jobs:
       - name: Refresh ESPN schedules
         run: python3 fetch_and_build.py
       - name: Save new box scores
+        id: history
         continue-on-error: true
         run: node update_history.mjs
       - name: Save player lines and injuries
+        id: props
         continue-on-error: true
         timeout-minutes: 6
         run: node update_props.mjs
       - name: Keep a dated copy of lines and injury reports for the simulator
+        id: snapshot
         continue-on-error: true
         timeout-minutes: 4
         run: python3 -m sim.snapshot
       - name: Grade the projections
+        id: grade
         continue-on-error: true
         run: node test-props.mjs
       - name: Rebuild index.html
@@ -57,3 +61,7 @@ jobs:
             git pull --rebase || { git rebase --abort; exit 1; }
           done
           git push
+      # The steps above let the schedule publish even if one of them breaks. The run still has to turn red, or nobody hears of it.
+      - name: Fail if a step above did
+        if: contains(steps.*.outcome, 'failure')
+        run: exit 1

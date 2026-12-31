@@ -1,0 +1,36 @@
+name: Code checks
+
+# Quick checks on every change, with no path filter: a list of paths can miss a file that something else imports or loads.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # The pages load these files as they are, so one syntax error breaks a tab.
+      - name: Every script parses
+        run: |
+          bad=0
+          for f in $(git ls-files '*.js' '*.mjs' | grep -v '^data/\|^phone/ocr/'); do node --check "$f" || bad=1; done
+          exit $bad
+      # Scheduled jobs start these without installing any package, so an import that needs one would stop them.
+      - name: The scheduled jobs' first steps import with no packages installed
+        run: |
+          python3 -m venv "$RUNNER_TEMP/bare"
+          "$RUNNER_TEMP/bare/bin/python" -c "import sim.live, nba.live, sim.watch, reports.build, news.changes"

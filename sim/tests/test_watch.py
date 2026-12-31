@@ -1,5 +1,6 @@
 """Missed and failed runs: what counts as one, when a run is started again, and when an email goes out."""
 import json
+import subprocess
 from datetime import timedelta
 
 import pytest
@@ -219,3 +220,22 @@ def test_a_short_job_is_started_when_its_timetable_has_been_missed():
     assert not watch.overdue([run(SUNDAY - hours(5), None, status="in_progress")], SUNDAY, every)
     assert not watch.overdue([run(SUNDAY - hours(5), "skipped")], SUNDAY, every)
     assert not watch.overdue([], SUNDAY, every)
+
+
+def test_a_start_that_fails_is_listed_and_one_for_a_switched_off_job_is_not():
+    said = []
+    def run(cmd, **kw):
+        return subprocess.CompletedProcess(cmd, 1, "", said.pop(0))
+    problems = {}
+    said[:] = ["HTTP 502", "Cannot trigger a 'workflow_dispatch' on a disabled workflow"]
+    watch.dispatch("sim-run.yml", problems, run=run)
+    watch.dispatch("tennis.yml", problems, run=run)
+    assert list(problems) == ["start sim-run.yml"]
+
+
+def test_a_game_never_given_a_score_is_named():
+    game = lambda start, status: {"startUtc": start, "statusName": status, "away": {"abbr": "AAA"}, "home": {"abbr": "BBB"}}
+    data = {"cfbWeeks": {"Bowls": [game("2026-12-24T19:30Z", "STATUS_SCHEDULED"), game("2026-12-25T19:30Z", "STATUS_FINAL"),
+                                   game("2026-12-30T23:00Z", "STATUS_SCHEDULED")]}}
+    said = watch.unscored(utc("2026-12-31T02:00Z"), read=lambda: data)
+    assert said["unscored"].startswith("The site still shows 1 game as not started")
