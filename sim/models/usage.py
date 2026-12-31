@@ -10,7 +10,7 @@ import numpy as np
 import polars as pl
 
 from ..timeutil import final_injury_report
-from . import split
+from . import midweek, split
 from .tables import points, rates, table
 
 GROUPS = {"QB": "QB", "RB": "RB", "FB": "RB", "HB": "RB", "WR": "WR", "TE": "TE"}
@@ -267,6 +267,7 @@ class Usage:
         role = code % 4
         self.active[4 * UNKNOWN:] = [active[done & (role == r)].mean() for r in range(4)]
         chance = self.before_report(df, view.at, self.active[code])
+        chance = midweek.chances(view, df, last_game(df, view.at), chance)
         # The clock alone doesn't make the list known. ESPN can be minutes late with it, and until a team has its inactives its report counts.
         # On 2026-12-27 a run 90 minutes before kickoff had LeQuint Allen at 77% two days after he was ruled out.
         # Any position counts: some teams leave out only linemen and defenders.
@@ -341,8 +342,16 @@ class Usage:
         early = np.array([at < final_injury_report(k) if not p else False for k, p in coming.select("kickoff", "played_game").iter_rows()])
         # Midweek a limited or missed practice without a game status is not the club's last word. Full practice, or no place on the report, says he is back.
         open_ = (coming["code"] == UNKNOWN).to_numpy() | (early & ((coming["report"] == "none") & coming["practice"].is_in(["limited", "dnp"])).to_numpy())
-        use = open_ & coming["last_code"].is_not_null().to_numpy()
-        return np.where(use, self.back[coming["last_code"].fill_null(0).to_numpy()], chance)
+        known = coming["last_code"].is_not_null().to_numpy()
+        last = coming["last_code"].fill_null(0).to_numpy()
+        chance = np.where(open_ & known, self.back[last], chance)
+        # The report is out and he is not on it. Whether he played last week still counts: a healthy scratch is often one again.
+        off = df.with_columns(pl.Series("code", report_code(df) // 4)).filter(pl.col("code") == 0).select("game_id", "team", "gsis_id", (pl.col("status") == "ACT").alias("on"))
+        past = rows.filter("later").join(off, on=["game_id", "team", "gsis_id"])
+        if not len(past):
+            return chance
+        self.quiet = rates(past["last_code"], past["on"], n, k=20, within=[np.arange(n) // 4, np.arange(n) // (4 * len(LAST))])
+        return np.where((coming["code"] == 0).to_numpy() & known, self.quiet[last], chance)
 
     def team(self, game_id, team):
         """Players for one side: quarterbacks first, in the order they would play."""

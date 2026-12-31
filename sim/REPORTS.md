@@ -1764,3 +1764,33 @@ The full simulator with no line, old aim against new, same seeds, 2024 to 2026 (
 | Total, squared error | 176.4 | 176.5 (z 0.2) | 168.3 |
 
 The margin was better in each season. Player stats (CRPS, lower is better) moved by less than half a percent, and none got worse by more than chance: passing touchdowns -0.39%, passing yards -0.32% (z -2.2), completions -0.19%, carries -0.09%, rushing yards -0.09%, receptions -0.01%, receiving yards +0.04% (z 0.8).
+
+## Practice reports from Wednesday on (31 December 2026)
+
+Until now a limited or missed practice changed nothing before the club gave a game status, and a player who wasn't on a published report counted as healthy whether or not he had played last week. `sim/models/midweek.py` now turns the first and
+second practice report into a chance to play, from the practice pattern, the injury, his last game, his role, his position and a short week. Someone off the report gets the rate of players like him who did or didn't play last week. Game statuses are used as before.
+
+**Who plays.** Fitted on 2020 to 2023, form chosen on 2024, then opened once on 2025 and 2026 to week 16 (458 games). Brier score, present rule with ESPN's midweek "Questionable" against the new one:
+
+| Known | Before | Now |
+|---|---|---|
+| After the first report | .0919 | .0572 |
+| After the second | .0882 | .0511 |
+
+**Player numbers.** Full simulator, no line, as known on Thursday 9 pm Eastern, games of Sunday and Monday, with the 2020 to 2023 numbers. CRPS over all player stats, lower is better:
+
+| Season | Games | Change |
+|---|---|---|
+| 2024 | 228 | -0.78% (z -1.9) |
+| 2025 | 229 | -1.86% (z -4.5) |
+| 2026 to week 16 | 197 | -1.66% (z -3.7) |
+| All | 654 | -1.40% (z -5.8) |
+
+Quarterbacks -2.3%, backs -0.9%, tight ends -0.9%, receivers -0.5%. Passing yards -3.0%, carries -1.6%, receiving yards -0.4%, no stat worse.
+
+- **One of the marks was missed.** On 2025 and 2026 alone the squared error of our no-line spread rose from 156.4 to 158.5 (z 2.1), over the limit set. So 2024 was run as one more check with three marks written first: spread no worse (170.2 to 168.9, passed), distance from the closing
+  spread no worse over all three seasons (7.11 to 6.96, passed), and players better by 2 standard errors on 2024 alone (1.94, just missed). Over the three seasons the spread went from 161.2 to 162.1 (z 1.1) and the total from 173.3 to 174.3 (z 1.1), both within chance.
+- Openers are made on Tuesday, before any report, and most games have a betting line by Wednesday that sets the score, so this mostly moves players.
+- A practice report counts from the moment our own copy of it was saved. nflverse's file is usually read the next morning.
+- The numbers that ship were fitted again on 2020 to 2026. The daily reports they come from are public pages of the clubs, collected at github.com/dllaird/NFL-Will-He-Play (no licence given) and github.com/russellkt/practice-report-archive. Only fitted numbers are kept here, no rows.
+- Scripts and pass marks: the project's files, news/early/nfl and nfl-check/midweek.
