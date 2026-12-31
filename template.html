@@ -1964,6 +1964,7 @@ async function showClub(lg,team,restore=false){
  <div class="clubColumns"><section class="panel" data-pane="games"><div class="clubRange"><h2>Results</h2></div><div id="clubGames"></div><button id="clubMore" class="moreRows" hidden aria-expanded="false">View more</button></section>
  <section class="panel" data-pane="roster"><div class="profileBar"><h2>Roster averages</h2><input id="rosterSearch" type="search" aria-label="Filter roster by name" placeholder="Find on roster"></div><nav aria-label="Roster period" id="clubPeriods"></nav><p id="clubCoverage" role="status">Loading recent box scores…</p><div id="clubLeaders"></div></section></div>`;
  setPane(teamRoot,"data-ttab","over");drawTeamPanels(x);
+ withPages(()=>loadTeamLines(x).catch(()=>{}));
  const upcoming=nextGameFor(lg,team)[0];
  if(upcoming)gameReport(lg,upcoming).then(r=>{if(r&&x===activeTeam){x.report=r;drawTeamPanels(x);}});
  paintProfile(teamRoot.querySelector(".clubTitle"),lg,club.color);
@@ -3321,31 +3322,50 @@ function logKind(lg,log){
  return mean("ATT")>4?"pass":mean("RUSHY")>mean("RECY")?"run":"catch";
 }
 function meanText(list,k){const v=list.filter(e=>e.line[k]!=null);return v.length?(v.reduce((n,e)=>n+Number(e.line[k]),0)/list.length).toFixed(1):list.length?"0.0":"—";}
-// Every book's price for one player in their next game, from the file the simulator's player page reads. Nothing shows when there is none.
+// A coming game's simulator file with every book's prices, for the player and team pages. Null when either is missing or the prices are old.
 const priceNames={...Odds.NAMES,FIRST_TD:"First TD Scorer",FIRST_BASKET:"First Basket",DOUBLE_DOUBLE:"Double-Double"};
+async function gameLines(lg,g){
+ if(WORK||!g||!["nfl","nba"].includes(lg)||!(Date.parse(g.startUtc)>Date.now()))return null;
+ const costs=SimPage.goodPrices(await simPrices(lg,g.id)),file=costs&&await simGame(g.id,lg);
+ return file?{costs,file,held:await simHold(lg,file.meta).catch(()=>null)}:null;
+}
 async function loadPlayerPrices(x,next){
- if(WORK)return;
- if(!["nfl","nba"].includes(x.lg)||!(Date.parse(next.startUtc)>Date.now()))return;
- const costs=SimPage.goodPrices(await simPrices(x.lg,next.id));
- if(!costs||x!==pfActive)return;
- const index=await simFile("index.json",x.lg),row=!index.sample&&index.games.find(g=>g.espn===String(next.id));
- if(!row)return;
- const found=(await simFile(row.file,x.lg)).players.filter(p=>pfNormalize(p.name)===pfNormalize(x.name));
- if(x!==pfActive||found.length!==1||!costs.players[found[0].id])return;
- x.prices={costs,id:found[0].id,game:row.game};
+ const got=await gameLines(x.lg,next);
+ if(!got||x!==pfActive)return;
+ const found=got.file.players.filter(p=>pfNormalize(p.name)===pfNormalize(x.name));
+ if(found.length!==1||!got.costs.players[found[0].id])return;
+ x.prices={...got,id:found[0].id};
  drawPlayerOverview(x);
 }
-function pricesPanel({costs,id,game}){
- const e=escapeHtml,keys=Object.keys(priceNames),stats=Object.keys(costs.players[id]).filter(k=>priceNames[k]).sort((a,b)=>keys.indexOf(a)-keys.indexOf(b));
- if(!stats.length)return "";
- const rows=stats.map(stat=>{
-  const books=SimPage.booksFor(costs,id,stat),lines=books.map(b=>b.line),often=l=>lines.filter(v=>v===l).length;
-  const line=lines.reduce((a,l)=>often(l)>often(a)?l:a,lines[0]),yes=line==null||stat==="TD"&&lines.every(l=>l===.5);
-  const cell=side=>{const best=SimPage.bestAt(books,line,side);return `<td>${best?`<b>${Odds.show(best[side])}</b><small>${e(best.book)}</small>`:"—"}</td>`;};
-  const name=e(priceNames[stat]),open=stat in Odds.NAMES?`<a href="#sim/${encodeURIComponent(game)}/player/${encodeURIComponent(id)}/${stat}">${name}</a>`:name;
-  return `<tr><th scope="row">${open}${yes?"":`<small>${line}</small>`}</th>${cell("over")}${cell("under")}</tr>`;
- }).join("");
- return `<section class="panel bookPrices"><h2>Best prices</h2><div class="scrollX"><table><thead><tr><th scope="col">Bet</th><th scope="col">Over / Yes</th><th scope="col">Under / No</th></tr></thead><tbody>${rows}</tbody></table></div><p class="quiet">The best price among the books at the line shown. Tap a stat to see every book. Read ${e((t=>t.short+" "+t.tz)(formatWallClock(costs.at,"auto")))}, so check the book before you bet.</p></section>`;
+const readAt=costs=>(t=>t.short+" "+t.tz)(formatWallClock(costs.at,"auto"));
+// The edge as the Board writes it: the model's chance less the price's.
+const edgeText=r=>r.edge>=.005?`<em>+${Math.round(r.edge*100)}% edge</em>`:"No edge";
+// The player's lines in the next game. Each opens to every book. It takes the place of Current lines for the same markets, so its game counts come along.
+const LINES_SHOWN=5;
+function bestPropsPanel(x,log){
+ const {costs,file,id,held}=x.prices,e=escapeHtml,kept=Object.keys(pfMarkets[x.lg]),rows=SimPage.playerLines(file,costs,id,held).filter(r=>priceNames[r.stat]),shown=x.allProps||rows.length<=LINES_SHOWN+1?rows.length:LINES_SHOWN;
+ if(!rows.length)return "";
+ const price=(best,side)=>best?`<b>${Odds.show(best[side])}</b><small>${e(best.book)}</small>`:"";
+ const html=rows.map((r,i)=>{
+  const yes=SimPage.yesOnly(r.stat,r.books),name=priceNames[r.stat],open=x.openProp===r.stat,side=r.side||"over",word=side==="over"?"Over":"Under",over=SimPage.bestAt(r.books,r.line,"over"),under=SimPage.bestAt(r.books,r.line,"under");
+  const values=yes||!kept.includes(r.stat)?[]:log.map(g=>statOf(g.line,r.stat)),hit=n=>{const l=values.slice(0,n);return `${l.filter(v=>side==="over"?v>r.line:v<r.line).length} of ${l.length}`;};
+  const title=yes?name:`${r.side?word+" ":""}${r.line} ${name}`,facts=[r.side?edgeText(r):"",values.length?`${word.toLowerCase()} in ${hit(10).replace("of ","of last ")}`:""].filter(Boolean);
+  const books=[...r.books].sort((a,b)=>(a.line!==r.line)-(b.line!==r.line)||a.line-b.line||SimPage.pays(b[side]??-1e9)-SimPage.pays(a[side]??-1e9));
+  return `<li${i>=shown&&!open?" hidden":""}><button type="button" class="lbRow" data-prop-open="${e(r.stat)}" aria-expanded="${open}" aria-controls="lb-${i}"><span class="lbWhat"><b>${e(title)}</b>${facts.length?`<small>${facts.join(" · ")}</small>`:""}</span>${r.side||yes?`<span class="lbPrice">${r.side?price({[side]:r.price,book:r.book},side):price(over,"over")}</span>`:`<span class="lbPrice"><small>${over?`O <b>${Odds.show(over.over)}</b>`:""} ${under?`U <b>${Odds.show(under.under)}</b>`:""}</small></span>`}<i aria-hidden="true"></i></button>
+  <div id="lb-${i}" class="lbMore"${open?"":" hidden"}>${r.side?`<p>Model chance <b>${(r.chance*100).toFixed(1)}%</b>, this price needs <b>${(SimPage.implied(r.price)*100).toFixed(1)}%</b>.${r.was==null?"":` DraftKings moved the line from ${r.was} after the model last ran, which often means news it hasn't seen.`}</p>`:""}${values.length?`<p>${word} ${r.line}: ${[["last 5",5],["last 10",10],["season",999]].map(([n,k])=>`${n} <b>${hit(k)}</b>`).join(", ")}</p>`:""}${SimPage.booksTable(books,r.line,yes,yes&&!/TD$/.test(r.stat)?["Yes","No"]:undefined)}<div class="lbLinks">${values.length?`<button type="button" data-line-stat="${e(r.stat)}" data-line="${r.line}">Chart this line</button>`:""}${r.stat in Odds.NAMES?`<a href="#sim/${encodeURIComponent(file.meta.game)}/player/${encodeURIComponent(id)}/${r.stat}">Full projection</a>`:""}</div></div></li>`;
+ }).join(""),extra=rows.length-shown,compared=rows.some(r=>r.side);
+ return `<section class="panel lineCard bestProps"><h2>Best props</h2>${held?`<p class="quiet">Since the model ran, ${held.why==="down"?"DraftKings took its lines down":e(GameHold.text(file.meta,held))}, so these are prices only until it runs again.</p>`:""}<ul>${html}</ul>${extra?`<button type="button" class="moreRows" data-all-props>Show ${extra} more</button>`:""}<p class="quiet">Tap a line for every book.${compared?" Edge is the model's chance less the chance the price needs. It hasn't been shown to win.":""} Prices read ${e(readAt(costs))}, so check the book before you bet.</p></section>`;
+}
+// The team's strongest lines against the model, one per player, for the team page.
+async function loadTeamLines(x){
+ const g=nextGameFor(x.lg,x.team).find(g=>Date.parse(g.startUtc)>Date.now()),got=await gameLines(x.lg,g);
+ if(got&&x===activeTeam){x.lines={...got,game:g};drawTeamPanels(x);}
+}
+function teamPropsPanel(x,first,color){
+ if(!x.lines)return "";
+ const {costs,file,held,game}=x.lines,e=escapeHtml,home=game.home.abbr===x.team,other=home?game.away:game.home,rows=SimPage.teamLines(file,costs,home?"home":"away",held);
+ if(!rows.length)return "";
+ return `<section class="panel wide teamProps"><h2>Props from the next game</h2>${first===game?"":`<p class="quiet">${home?"vs":"@"} ${e(other.name||other.abbr)}</p>`}<div>${rows.map(r=>`<button type="button" class="leaderRow" data-leader-name="${e(r.p.name)}">${nameBadge(r.p.name,color)}<span class="who">${e(r.p.name)}<small>${r.side==="over"?"Over":"Under"} ${r.line} ${e(priceNames[r.stat])} · ${edgeText(r)}</small></span><span class="lbPrice"><b>${Odds.show(r.price)}</b><small>${e(r.book)}</small></span></button>`).join("")}</div><p class="quiet">Where the model's chance is furthest above the chance the price needs, one line per player. These edges haven't been shown to win. Prices read ${e(readAt(costs))}. Tap a player for every book.</p></section>`;
 }
 function drawPlayerOverview(x){
  if(x!==pfActive)return;
@@ -3356,12 +3376,11 @@ function drawPlayerOverview(x){
  let html="";
  if(next){
   const home=next.home.abbr===club,opp=home?next.away:next.home,hurt=x.report?.find(n=>pfNormalize(n.name)===pfNormalize(x.name)),live=startedGame(next);
-  const lines=(x.bookLines||[]).map(l=>{const v=log.map(i=>statOf(i.line,l.stat)),rate=n=>{const w=v.slice(0,n);return [w.filter(a=>a>l.line).length,w.length];};return {...l,five:rate(5),ten:rate(10),all:rate(999),fair:x.fair?.[l.stat]};});
+  const props=x.prices?bestPropsPanel(x,log):"",lines=(x.bookLines||[]).filter(l=>!props.includes(`data-prop-open="${e(l.stat)}"`)).map(l=>{const v=log.map(i=>statOf(i.line,l.stat)),rate=n=>{const w=v.slice(0,n);return [w.filter(a=>a>l.line).length,w.length];};return {...l,five:rate(5),ten:rate(10),all:rate(999),fair:x.fair?.[l.stat]};});
   html+=`<section class="panel nextUp"><h2>${live?"Playing now":"Next game"}</h2><strong>${home?"vs":"@"} ${e(opp.name||opp.abbr)}</strong><p class="when">${e(whenText(next))}</p>${hurt?`<p class="flag"><b>${e(hurt.status||"Listed")}</b> ${e(hurt.injury||"")}</p>`:""}<button type="button" class="primary" data-next>${live?"Open live game":"Game preview"}</button></section>`;
-  if(x.prices)html+=pricesPanel(x.prices);
   html+=newsSlot;
-  const best=l=>{if(!x.prices)return "";const books=SimPage.booksFor(x.prices.costs,x.prices.id,l.stat),found=[["over","Over"],["under","Under"]].map(([side,word])=>{const top=SimPage.bestAt(books,l.line,side);return top?`${word} <b>${Odds.show(top[side])}</b> ${e(top.book)}`:"";}).filter(Boolean);return found.length?`<span class="lcBest">Best: ${found.join(" · ")}</span>`:"";};
-  if(lines.length)html=`<section class="panel lineCard"><h2>Current lines</h2><div class="lineChips">${lines.map(l=>`<button type="button" data-line-stat="${e(l.stat)}" data-line="${l.line}"><span class="lcName"><b>${l.line} ${e(l.label)}</b>${l.fair?.check?`<span class="flag">${e(l.fair.check)}</span>`:""}</span><span class="lcPrice">${l.fair?Odds.edge(l.fair.chance,l.fair.book,l.fair.side):""}</span>${best(l)}<span class="lcRates">${[["Last 5",l.five],["Last 10",l.ten],["Season",l.all]].map(([n,[h,of]])=>`<span>${n} <b>${h} of ${of}</b></span>`).join("")}</span></button>`).join("")}</div><p class="quiet">Counts are games over the line. DraftKings lines from ESPN, so check the current number.${x.fair?" The fair price is our own estimate and hasn't beaten the book.":""} Tap a line to see it charted.</p></section>`+html;
+  if(lines.length)html=`<section class="panel lineCard"><h2>Current lines</h2><div class="lineChips">${lines.map(l=>`<button type="button" data-line-stat="${e(l.stat)}" data-line="${l.line}"><span class="lcName"><b>${l.line} ${e(l.label)}</b>${l.fair?.check?`<span class="flag">${e(l.fair.check)}</span>`:""}</span><span class="lcPrice">${l.fair?Odds.edge(l.fair.chance,l.fair.book,l.fair.side):""}</span><span class="lcRates">${[["Last 5",l.five],["Last 10",l.ten],["Season",l.all]].map(([n,[h,of]])=>`<span>${n} <b>${h} of ${of}</b></span>`).join("")}</span></button>`).join("")}</div><p class="quiet">Counts are games over the line. DraftKings lines from ESPN, so check the current number.${x.fair?" The fair price is our own estimate and hasn't beaten the book.":""} Tap a line to see it charted.</p></section>`+html;
+  html=props+html;
  }
  if(!next)html+=newsSlot;
  if(log.length){
@@ -3398,9 +3417,11 @@ async function loadPlayerExtras(x){
  }).catch(()=>{});
 }
 pfEl("Overview").addEventListener("click",e=>{
- const x=pfActive,b=e.target.closest("button"),stat=e.target.closest(".bookPrices a");
+ const x=pfActive,b=e.target.closest("button"),stat=e.target.closest(".bestProps a");
  if(stat&&!(e.metaKey||e.ctrlKey||e.shiftKey)){e.preventDefault();openSim(false,stat.getAttribute("href"));return;}
  if(!x||!b)return;
+ if(b.dataset.propOpen){x.openProp=b.getAttribute("aria-expanded")==="true"?null:b.dataset.propOpen;for(const o of pfEl("Overview").querySelectorAll("[data-prop-open]")){const on=o.dataset.propOpen===x.openProp;o.setAttribute("aria-expanded",on);o.nextElementSibling.hidden=!on;}return;}
+ if("allProps" in b.dataset){x.allProps=true;const hidden=pfEl("Overview").querySelectorAll(".bestProps li[hidden]");for(const li of hidden)li.hidden=false;b.remove();hidden[0]?.querySelector("button").focus();return;}
  if("next" in b.dataset){const g=nextGameFor(x.lg,x.clubs[0])[0];if(g)teamOpenGame(x.lg,g);return;}
  const select=pfEl("Market");
  if(![...select.options].some(o=>o.value===b.dataset.lineStat))return;
@@ -3459,7 +3480,7 @@ function drawTeamPanels(x){
  const ten=list.slice(0,10).reverse(),max=Math.max(1,...ten.map(r=>Math.abs(r.us-r.them))),periods=lg==="cbb"?2:lg==="nhl"?3:4;
  const by=Array.from({length:periods},(_,i)=>{const v=list.map(r=>[r.home?r.g.home:r.g.away,r.home?r.g.away:r.g.home].map(t=>Number(t.ls?.[i]))).filter(v=>v.every(Number.isFinite));return v.length?[0,1].map(k=>v.reduce((n,p)=>n+p[k],0)/v.length):null;});
  const hurt=(x.report||[]).filter(n=>n.team===team);
- mid.innerHTML=`${ten.length?`<section class="panel"><h2>Last ${ten.length} margins</h2><div class="marginChart">${ten.map(r=>{const d=r.us-r.them,h=Math.max(1.5,Math.abs(d)/max*38);return `<button type="button" data-old="${e(String(r.g.id))}" class="${d<0?"minus":""}" aria-label="${e((r.home?"vs ":"at ")+r.opp.abbr+", "+r.us+" to "+r.them)}"><i style="height:${h}%;${d<0?"top:50%":"bottom:50%"}"></i><b style="${d<0?`top:${51+h}%`:`bottom:${51+h}%`}">${d>0?"+":""}${d}</b><small>${e(r.opp.abbr)}</small></button>`}).join("")}</div></section>`:""}
+ mid.innerHTML=`${teamPropsPanel(x,first,club.color)}${ten.length?`<section class="panel"><h2>Last ${ten.length} margins</h2><div class="marginChart">${ten.map(r=>{const d=r.us-r.them,h=Math.max(1.5,Math.abs(d)/max*38);return `<button type="button" data-old="${e(String(r.g.id))}" class="${d<0?"minus":""}" aria-label="${e((r.home?"vs ":"at ")+r.opp.abbr+", "+r.us+" to "+r.them)}"><i style="height:${h}%;${d<0?"top:50%":"bottom:50%"}"></i><b style="${d<0?`top:${51+h}%`:`bottom:${51+h}%`}">${d>0?"+":""}${d}</b><small>${e(r.opp.abbr)}</small></button>`}).join("")}</div></section>`:""}
  ${by.some(Boolean)?`<section class="panel"><h2>By ${lg==="cbb"?"half":lg==="nhl"?"period":"quarter"}</h2><table><thead><tr><th></th>${by.map((_,i)=>`<th>${lg==="cbb"?"H"+(i+1):lg==="nhl"?(i+1)+"P":"Q"+(i+1)}</th>`).join("")}</tr></thead><tbody>${["Scored","Allowed"].map((n,k)=>`<tr><th>${n}</th>${by.map(v=>`<td>${v?v[k].toFixed(1):"—"}</td>`).join("")}</tr>`).join("")}<tr><th>Margin</th>${by.map(v=>`<td>${v?(v[0]-v[1]>0?"+":"")+(v[0]-v[1]).toFixed(1):"—"}</td>`).join("")}</tr></tbody></table></section>`:""}
  <section class="panel wide np" data-news>${first&&x.report?`<h2>Injuries</h2>${hurt.length?`<ul class="hurtList">${hurt.map(n=>`<li><strong>${e(n.name)}${n.pos?" · "+e(n.pos):""}</strong><span>${e([n.status,n.injury].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>`:'<p class="quiet">ESPN lists no injuries for the next game.</p>'}`:""}</section>`;
  newsInto(mid.querySelector("[data-news]"),"team:"+lg+":"+team,{view:"team",lg,teams:[{abbr:team,id:club.id}],report:x.report||undefined,game:first&&{id:String(first.id),startUtc:first.startUtc}},"panel wide");
