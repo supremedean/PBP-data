@@ -114,7 +114,7 @@
 ["5107157","Ryan Conwell","PTS",6.5,0.4607,6.948,5,4,0.03,[]],
 ["5107157","Ryan Conwell","3PM",1.5,0.4315,1.497,5,5,0.0311,[]]
 ]},
-"last":{"sim_at":"2026-12-31T23:30:21Z","at":"2026-12-31T23:41:29Z","saved":"2026-12-31T23:42:25Z","shapes":"2026-12-26","yes":[["4066261","Bam Adebayo",0.1784,3,0.1775,"FIRST_BASKET"],["4066261","Bam Adebayo",0.4105,8,0.391,"DOUBLE_DOUBLE"],["4278053","Davion Mitchell",0.0898,3,0.0864,"FIRST_BASKET"],["4278053","Davion Mitchell",0.2363,8,0.2188,"DOUBLE_DOUBLE"],["3032977","Giannis Antetokounmpo",0.1732,3,0.1788,"FIRST_BASKET"],["3032977","Giannis Antetokounmpo",0.7851,7,0.7341,"DOUBLE_DOUBLE"],["6475","Klay Thompson",0.1232,3,0.1256,"FIRST_BASKET"],["4601025","Pelle Larsson",0.0909,3,0.0864,"FIRST_BASKET"],["4601025","Pelle Larsson",0.0161,1,null,"DOUBLE_DOUBLE"],["2991350","Alex Caruso",0.0769,3,0.0736,"FIRST_BASKET"],["2991350","Alex Caruso",0.0313,6,0.0316,"DOUBLE_DOUBLE"],["4683778","Jared McCain",0.1049,3,0.1045,"FIRST_BASKET"],["4683778","Jared McCain",0.0264,3,0.0192,"DOUBLE_DOUBLE"],["3133626","Kenrich Williams",0.0883,3,0.0864,"FIRST_BASKET"],["3133626","Kenrich Williams",0.0458,7,0.0414,"DOUBLE_DOUBLE"],["4278073","Shai Gilgeous-Alexander",0.1621,3,0.157,"FIRST_BASKET"],["4278073","Shai Gilgeous-Alexander",0.1401,7,0.1436,"DOUBLE_DOUBLE"],["5174983","Aday Mara",0.3351,8,0.3162,"DOUBLE_DOUBLE"],["4222252","Isaiah Hartenstein",0.1113,3,0.1045,"FIRST_BASKET"],["4222252","Isaiah Hartenstein",0.4343,8,0.4046,"DOUBLE_DOUBLE"]],"rows":[
+"last":{"sim_at":"2026-12-31T23:30:21Z","at":"2026-12-31T23:47:19Z","saved":"2026-12-31T23:47:30Z","shapes":"2026-12-26","yes":[["4066261","Bam Adebayo",0.173,3,0.1646,"FIRST_BASKET"],["4066261","Bam Adebayo",0.4105,8,0.391,"DOUBLE_DOUBLE"],["4278053","Davion Mitchell",0.0898,3,0.0864,"FIRST_BASKET"],["4278053","Davion Mitchell",0.2363,8,0.2188,"DOUBLE_DOUBLE"],["3032977","Giannis Antetokounmpo",0.1732,3,0.1788,"FIRST_BASKET"],["3032977","Giannis Antetokounmpo",0.7851,7,0.7341,"DOUBLE_DOUBLE"],["6475","Klay Thompson",0.1205,3,0.1181,"FIRST_BASKET"],["4601025","Pelle Larsson",0.0909,3,0.0864,"FIRST_BASKET"],["4601025","Pelle Larsson",0.0161,1,null,"DOUBLE_DOUBLE"],["2991350","Alex Caruso",0.0769,3,0.0736,"FIRST_BASKET"],["2991350","Alex Caruso",0.0313,6,0.0316,"DOUBLE_DOUBLE"],["4683778","Jared McCain",0.1049,3,0.1045,"FIRST_BASKET"],["4683778","Jared McCain",0.0264,3,0.0192,"DOUBLE_DOUBLE"],["3133626","Kenrich Williams",0.0883,3,0.0864,"FIRST_BASKET"],["3133626","Kenrich Williams",0.0458,7,0.0414,"DOUBLE_DOUBLE"],["4278073","Shai Gilgeous-Alexander",0.1621,3,0.157,"FIRST_BASKET"],["4278073","Shai Gilgeous-Alexander",0.1401,7,0.1436,"DOUBLE_DOUBLE"],["5174983","Aday Mara",0.3351,8,0.3162,"DOUBLE_DOUBLE"],["4222252","Isaiah Hartenstein",0.1113,3,0.1045,"FIRST_BASKET"],["4222252","Isaiah Hartenstein",0.4343,8,0.4046,"DOUBLE_DOUBLE"]],"rows":[
 ["4066261","Bam Adebayo","3PM",1.5,0.4098,1.429,9,9,0.0497,[]],
 ["4066261","Bam Adebayo","PTS",18.5,0.4936,19.28,9,9,0.0289,[]],
 ["4066261","Bam Adebayo","REB",8.5,0.4862,8.668,9,9,0.0571,[]],
@@ -134,7 +134,7 @@
 ["4278053","Davion Mitchell","R+A",10.5,0.4982,10.797,7,7,0.055,[]],
 ["4278053","Davion Mitchell","STL",1.5,0.3363,1.205,3,3,0.0458,[]],
 ["3032977","Giannis Antetokounmpo","3PM",0.5,0.4975,0.72,6,6,0.0253,[]],
-["3032977","Giannis Antetokounmpo","PTS",25.5,0.5137,26.719,9,8,0.0446,[]],
+["3032977","Giannis Antetokounmpo","PTS",25.5,0.514,26.726,9,8,0.044,[]],
 ["3032977","Giannis Antetokounmpo","REB",12.5,0.4562,12.342,9,6,0.0564,[]],
 ["3032977","Giannis Antetokounmpo","AST",4.5,0.5791,5.231,9,6,0.054,[]],
 ["3032977","Giannis Antetokounmpo","P+A",31.5,0.4767,31.714,7,4,0.0378,[]],
@@ -195,7 +195,7 @@
 ["3133626","Kenrich Williams","R+A",6.5,0.5054,6.857,5,5,0.0362,[]],
 ["3133626","Kenrich Williams","STL",0.5,0.5575,0.841,1,1,null,[]],
 ["4278073","Shai Gilgeous-Alexander","3PM",1.5,0.5695,1.974,9,9,0.0657,[]],
-["4278073","Shai Gilgeous-Alexander","PTS",31.5,0.5078,32.604,9,7,0.08,[]],
+["4278073","Shai Gilgeous-Alexander","PTS",31.5,0.5075,32.597,9,7,0.0804,[]],
 ["4278073","Shai Gilgeous-Alexander","REB",3.5,0.5704,4.17,9,7,0.0612,[]],
 ["4278073","Shai Gilgeous-Alexander","AST",5.5,0.5549,6.11,9,9,0.0538,[]],
 ["4278073","Shai Gilgeous-Alexander","P+A",37.5,0.5208,38.793,7,4,0.0534,[]],
