@@ -484,6 +484,9 @@ DraftKings opens a prop a median 16 hours before the tip, and its saved opening 
 
 At 18 hours, new against before: points CRPS −0.70% (z −5.2), PRA −0.52% (z −3.3), no stat worse.
 
+At 36 hours, knowing no report at all, narrower minutes alone had scored worse at DraftKings' opening price (z +2.5). All changes together are better there: Brier −0.0015 (z −4.2), points CRPS −1.11% (z −7.1),
+PRA −0.95% (z −5.1), blocks +0.41% (z +1.0). The men expected are listed a little differently than in the first test.
+
 **One bet a player.** Only his largest corrected edge, 2 points or more: +2.7% at the closing price (z 6.1) over 1,088 bets, above zero in both halves and all three months, +2.9% with a second seed. It was one of five checks written down before looking.
 Then 39 games it had never seen (26 to 30 December): −0.0% on 67 bets, where all props together lost 4.1%. That missed the mark (above zero) and is too few to say more. So **a profit isn't shown**. The rule is followed on games from 1 January, unchanged,
 and judged at 300 bets.

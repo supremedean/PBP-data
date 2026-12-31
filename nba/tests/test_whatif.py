@@ -104,7 +104,7 @@ def test_a_changed_game_comes_out_like_the_openers_would(world):
         assert got[1] == pytest.approx(on.mean(), abs=.04)
         if on.mean() < .1:
             continue
-        assert got[0] == pytest.approx(box[on, B["SEC"]].mean() / 60, abs=1.2)
+        assert got[0] == pytest.approx(box[on, B["SEC"]].mean() / 60, abs=.8)
         for i, stat in enumerate((("PTS",), ("REB",), ("AST",), ("3PM",), ("PTS", "REB", "AST"))):
             v = box[on][:, [B[s] for s in stat]].sum(1)
             z.append((got[2 + i] - v.mean()) / (v.std() * (2 / on.sum()) ** .5 + .01 * v.mean()))
@@ -118,7 +118,7 @@ def test_minutes_and_lines_come_out_as_asked(world):
     before, after = ({p[0]: p[1:] for p in v["players"]} for v in (usual, r))
     assert (r["margin"], r["total"]) == (9.5, 240) and r["score"][0] - r["score"][1] == pytest.approx(9.5, abs=1) and sum(r["score"]) == pytest.approx(240, abs=1.5)
     # The man ruled out before plays when he is given minutes, and nobody else's minutes go missing.
-    assert after["100"][0] == pytest.approx(24, abs=1.3) and after["105"][0] == pytest.approx(30, abs=1.3) and "104" not in after
+    assert after["100"][0] == pytest.approx(24, abs=1) and after["105"][0] == pytest.approx(30, abs=1) and "104" not in after
     assert before["100"][0] > 28 and after["100"][2] < before["100"][2] - 3
     assert sum(p[0] * p[1] for k, p in after.items() if k[0] == "1") == pytest.approx(sum(p[0] * p[1] for k, p in before.items() if k[0] == "1"), abs=2)
 
