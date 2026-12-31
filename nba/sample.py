@@ -58,7 +58,7 @@ def games():
         for _ in range(12):
             starts.add([[t * 100 + k for k in range(5)] for t in (h, a)], {"firsts": {h * 100, a * 100 + 1}, "shots": {t * 100 + k: 3 - k // 2 for t in (h, a) for k in range(5)}, "tip": (h * 100 + 4, a * 100 + 4)})
         prices = {"first": {t * 100 + k: 450 + 90 * k for t in (h, a) for k in range(5)}, "double": {t * 100 + k: -120 + 400 * (k + 1) for t in (h, a) for k in range(2)}} if i else None
-        out.append(((g, sides, [(t, state.team(state.made, t), state.team(state.allowed, t)) for t, _, _ in sides]), facts, outs, lines, {"starts": starts, "prices": prices}))
+        out.append(((g, sides, [(t, state.team(state.made, t), state.team(state.allowed, t)) for t, _, _ in sides]), facts, outs, lines, {"starts": starts, "prices": prices, "told": {"home": not i, "away": True}}))
     return out
 
 

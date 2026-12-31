@@ -490,3 +490,19 @@ PRA −0.95% (z −5.1), blocks +0.41% (z +1.0). The men expected are listed a l
 **One bet a player.** Only his largest corrected edge, 2 points or more: +2.7% at the closing price (z 6.1) over 1,088 bets, above zero in both halves and all three months, +2.9% with a second seed. It was one of five checks written down before looking.
 Then 39 games it had never seen (26 to 30 December): −0.0% on 67 bets, where all props together lost 4.1%. That missed the mark (above zero) and is too few to say more. So **a profit isn't shown**. The rule is followed on games from 1 January, unchanged,
 and judged at 300 bets.
+
+## Settled, or waiting on news (31 December 2026)
+
+Each projection now says whether news is still due (`nba/export.py` `waiting`, fields in `sim/export/FORMAT.md`). The idea comes from the study of where DraftKings' closing price beats us. That study sorted props by who really sat, which nobody knows beforehand,
+so the split was made again from what an 18-hour replay knew itself: 442 games of 2026-27, points, rebounds, assists and threes, squared miss over our average, DraftKings' closing line against ours.
+
+| | Share of props | Share of the book's lead | Book's lead (z) | Odd days, even days |
+|---|---|---|---|---|
+| Waiting: team hasn't reported, he is in doubt, or a teammate of 15+ minutes is | 55% | 83% | 0.072 (4.8) | 0.090, 0.051 |
+| Settled | 45% | 17% | 0.018 (1.9) | 0.025, 0.009 |
+| Only: his team hasn't reported | 16% | 55% | 0.169 (3.9) | 0.230, 0.114 |
+
+A second seed gives the same. So the book's lead is about four times as large while news is due, and small but not gone when nothing is. A settled projection isn't a bet: nothing here shows a profit.
+
+**Narrower points and starters' rebounds.** Our spread is about 5% wider in variance than results for points and 6 to 11% for starters' rebounds. Pulling the finished distributions in by one factor each, fitted on 2025-26, changed the CRPS of 2026-27 by +0.002% for points (z 0.2) and −0.03% for starters' rebounds (z −2.0).
+The mark asked for z −2 in both. Even in the season it was fitted on the gain is under 0.1%. **Not built.**
