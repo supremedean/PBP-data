@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910229","kickoff":"2026-12-31T20:00:00Z","as_of":"2026-12-31T19:35:54Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910229","kickoff":"2026-12-31T20:00:00Z","as_of":"2026-12-31T19:44:48Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4017837","Ivica Zubac","home","C","REB",20,-0.033,10.64,10.29,"High",1],
 ["4017837","Ivica Zubac","home","C","PRA",24,-0.0314,25.26,24.47,"High",1],
 ["3133603","Kelly Oubre Jr.","home","G","REB",24,-0.0273,4.32,4.2,"High",1],

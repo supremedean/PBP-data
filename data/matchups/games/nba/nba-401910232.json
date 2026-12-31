@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910232","kickoff":"2027-01-01T01:00:00Z","as_of":"2026-12-31T19:35:54Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910232","kickoff":"2027-01-01T01:00:00Z","as_of":"2026-12-31T19:44:48Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3907498","Matisse Thybulle","away","G","BLK",91,0.2277,0.81,0.99,"High",1],
 ["3945274","Luka Doncic","away","G","BLK",91,0.2277,0.5,0.61,"High",1],
 ["4278580","Sandro Mamukelashvili","away","F","BLK",91,0.2277,0.53,0.65,"High",0.998],
