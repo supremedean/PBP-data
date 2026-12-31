@@ -1,5 +1,5 @@
-{"schema":1,"lg":"cbb","updated":"2026-12-31T13:55:07.215Z",
-"sources":{"news":{"ok":true,"at":"2026-12-31T13:55:07.215Z","tried":"2026-12-31T13:55:07.215Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
+{"schema":1,"lg":"cbb","updated":"2026-12-31T14:30:05.744Z",
+"sources":{"news":{"ok":true,"at":"2026-12-31T14:30:05.744Z","tried":"2026-12-31T14:30:05.744Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
 "items":[
 {"tags":[],"teams":["UPST","UNCA"],"players":[],"game":"401924034","change":null,"id":"e50928112","kind":"news","title":"UNC Asheville plays South Carolina Upstate following Dunn's 20-point game","at":"2026-12-31T09:44:48.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/ncb/preview?gameId=401924034"},"seen":"2026-12-31T09:55:04.209Z","breaking":false},
 {"tags":[],"teams":["BEL","UIC"],"players":[],"game":"401922527","change":null,"id":"e50928111","kind":"news","title":"Smiley, Belmont Bruins square off against the UIC Flames","at":"2026-12-31T09:44:45.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/ncb/preview?gameId=401922527"},"seen":"2026-12-31T09:55:04.209Z","breaking":false},
