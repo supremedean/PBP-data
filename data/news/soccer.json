@@ -1,5 +1,5 @@
-{"schema":1,"lg":"soccer","updated":"2027-01-01T07:25:06.971Z",
-"sources":{"news":{"ok":true,"at":"2027-01-01T07:25:06.971Z","tried":"2027-01-01T07:25:06.971Z","error":null,"count":650,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
+{"schema":1,"lg":"soccer","updated":"2027-01-01T08:00:03.616Z",
+"sources":{"news":{"ok":true,"at":"2027-01-01T08:00:03.616Z","tried":"2027-01-01T08:00:03.616Z","error":null,"count":650,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
 "items":[
 {"tags":[],"teams":["MAN"],"players":[{"id":"328466","name":"Kobbie Mainoo"}],"game":null,"change":null,"id":"e50929132","kind":"news","title":"Man United 'don't deserve' lowly league position - Brighton boss","at":"2027-01-01T07:14:54.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/soccer/story/_/id/50929132/hurzeler-man-united-brighton"},"seen":"2027-01-01T07:10:25.647Z","breaking":false},
 {"tags":[],"teams":[],"players":[],"game":null,"change":null,"id":"e50909074","kind":"news","title":"Disney+ to show every LaLiga match in UK and Ireland","at":"2027-01-01T07:03:11.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/soccer/story/_/id/50909074/disney-laliga-espn"},"seen":"2026-12-30T10:15:19.097Z","breaking":false},
