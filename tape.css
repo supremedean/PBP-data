@@ -286,6 +286,62 @@ html.tape.tapeLight .clubRun .won{color:#fff}html.tape.tapeLight .profileHead .c
 html.tape.tapeLight body>header{background:#070c1a}
 html.tape.tapeLight :is(#gamesToday[aria-pressed=true],#leagueTabsBar button[aria-pressed=true],#leagueTabsBar .held){color:var(--clock-ink)}
 
+/* The Board as a quote screen (Dean's pick of 2026-12-31): the table that sim-page.js marks lrTerm. Tight rows, a number for each row,
+   square quote cells with the best price filled yellow, the day's move beside each row and a ticker of the day's moves on top.
+   --tick-up and --tick-down pass 4.5:1 on the card in both modes; the arrow says the direction, the color only repeats it. */
+html.tape{--tick-up:#3ddc97;--tick-down:#ff8a96}html.tape.tapeLight{--tick-up:#0b7a4d;--tick-down:#b3243a}
+html.tape .lrTick{display:flex;align-items:stretch;margin:0 0 10px;border-radius:8px;overflow:hidden;background:#05080f;color:#f1f4ff;--tick-up:#3ddc97;--tick-down:#ff8a96}
+html.tape .lrTick[hidden]{display:none}
+html.tape .lrTickName{flex:none;display:flex;align-items:center;padding:0 12px;background:#ffd23f;color:#191300;font:800 15px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase}
+html.tape .lrTickRun{position:relative;display:flex;flex:1 1 0;min-width:0;gap:4px;overflow-x:auto;scrollbar-width:none;padding:0 6px}html.tape .lrTickRun::-webkit-scrollbar{display:none}
+html.tape .sim .lrTickRun button{flex:none;min-height:44px;padding:0 9px;font:800 15px/1 var(--disp);letter-spacing:.05em;text-transform:uppercase;color:#f1f4ff;white-space:nowrap}
+html.tape .lrTickRun button>i{font-style:normal;font-weight:700;color:#93a0c2}
+html.tape :is(.lrTick,.lrTerm) .lrUp{font-style:normal;color:var(--tick-up)}html.tape :is(.lrTick,.lrTerm) .lrDown{font-style:normal;color:var(--tick-down)}
+html.tape .sim .lrTerm{font-size:13px;font-variant-numeric:tabular-nums}
+html.tape .sim .lrTerm :is(th,td){padding:2px 6px;height:46px;border-bottom:1px solid var(--line)}
+html.tape .sim .lrTerm thead th{height:36px;background:var(--surface-2);font-size:13px}
+html.tape .sim .lrTerm thead button{min-height:36px;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit}
+html.tape .sim .lrTerm tbody tr.lrRow:nth-of-type(even)>*{background:color-mix(in srgb,var(--surface-2) 55%,var(--surface))}
+html.tape .sim .lrTerm .lrNo{width:30px;padding:0 0 0 10px;text-align:right;color:var(--muted);font-size:12px}
+html.tape .sim .lrTerm .lrName{color:var(--ink);font-weight:700;font-size:14px}
+html.tape .sim .lrTerm .lr-bet b{font-size:14px}
+html.tape .sim .lrTerm .lr-gain b{font-size:14px;font-weight:800}
+html.tape .sim .lrTerm .lr-gain.up b{color:var(--tick-up)}html.tape .sim .lrTerm .lr-gain.up b:before{content:"▲ ";font-size:11px}
+html.tape .sim .lrTerm .lr-hit b{font-size:13px;padding:1px 6px;border-radius:5px}
+html.tape .sim .lrTerm td.lrBk{padding:2px 3px;border-left:1px solid var(--line);min-width:54px;line-height:1.15}
+html.tape .sim .lrTerm th.lrBk{border-left:1px solid var(--line)}
+html.tape .sim .lrTerm .lrBk small{min-height:13px;font-size:11px}
+html.tape .sim .lrTerm .lrPill{min-width:44px;padding:1px 3px;border:0;border-radius:4px;font-size:13px;line-height:18px;background:none}
+html.tape .sim .lrTerm .lrPill.best{background:var(--clock);color:#191300}
+html.tape .sim .lrTerm .lrPill.other{outline:1.5px dashed var(--rule);outline-offset:-1px;color:var(--muted)}
+html.tape .sim .lrTerm .lr-today{text-align:right}
+html.tape .lrMove{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px}html.tape .sim .lrTerm .lrMove b{display:inline;font-size:13px}
+html.tape .lrFlat{color:var(--muted)}
+html.tape .lrSpark{flex:none}html.tape .lrSpark path{fill:none;stroke:var(--muted);stroke-width:1.8}html.tape .lrSpark circle{fill:var(--ink)}
+html.tape .lrSpark.lrUp path{stroke:var(--tick-up)}html.tape .lrSpark.lrDown path{stroke:var(--tick-down)}
+html.tape .sim .lrTerm tr.lrOpen>*{background:var(--surface-2);border-bottom-color:transparent}
+html.tape .sim .lrTerm tr.lrOpen>.lrNo{box-shadow:inset 3px 0 0 var(--clock)}
+html.tape .sim .lrTerm .lrMore>td{height:auto;border-bottom:1px solid var(--line)}
+html.tape .lrTerm .smShop li>.smLogo{margin-bottom:2px}
+html.tape .lrTerm .smShop li.best{border-color:var(--clock)}
+html.tape .lrTerm .smShop li strong a{color:inherit}
+@media(min-width:900px){
+ html.tape .sim .lrTerm .lrWho{min-width:0;padding-right:14px}html.tape .sim .lrTerm .lrWho>small:not(.lrBetP){display:inline-block}
+ html.tape .sim .lrTerm .lrWho>.smAgree{display:inline;margin:0 0 0 6px;padding:0 5px;border-radius:4px;background:var(--surface-2);font-weight:650;line-height:18px;white-space:nowrap}
+ html.tape .sim .lrTerm .lrName{display:block}html.tape .sim .lrTerm .lrWho>.lrTag{position:absolute;right:8px;top:6px}
+ html.tape .sim .lrTerm .lrWho>.smAgree.agree{display:none}
+ html.tape .sim .lrTerm :is(.lr-gain,.lr-hit) :is(b,small){display:inline-block}html.tape .sim .lrTerm :is(.lr-gain,.lr-hit) small{margin-left:5px}
+ html.tape .sim .lrTerm :is(.lr-gain,.lr-hit,.lr-model,.lr-extra){text-align:right}
+ html.tape .lrTerm .smShop:has(.smDay svg){display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0 28px;align-items:start}
+ html.tape .lrTerm .smShop:has(.smDay svg)>*{grid-column:1}
+ html.tape .lrTerm .smShop:has(.smDay svg)>.smDay{grid-column:2;grid-row:1/span 9;margin:0}
+}
+@media(max-width:899px){
+ html.tape .sim .lrTerm :is(th,td){height:52px}html.tape .sim .lrTerm thead th{height:36px}
+ html.tape .sim .lrTerm :is(.lrNo,.lr-today){display:none}
+ html.tape .sim .lrTerm .lrWho>.smAgree.agree{display:none}
+ html.tape .sim .lrTerm .lrBetP{font-size:12.5px}
+ html.tape .sim .lrTickRun button{padding:0 7px}
 /* Jumbotron feed (jumbo.js): big plays look big. Tier 2 rows get a headline; tier 3 rows are a team-color slab. */
 html.tape .jbHead{font:900 30px/1 var(--disp);letter-spacing:.01em;text-transform:uppercase;color:var(--clock-ink);margin-bottom:5px}
 html.tape .jbSub{font:800 19px/1.1 var(--disp);letter-spacing:.02em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}

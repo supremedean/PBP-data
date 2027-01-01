@@ -1408,6 +1408,10 @@ const SimPage = (() => {
   // ?v=old, and always the work page: the three pages as they were before 2026-12-31. To go back for everyone, make DEFAULT_LAYOUT "".
   const DEFAULT_LAYOUT = "a", layoutFor = (work, search) => { if (work) return ""; const v = new URLSearchParams(search).get("v"); return v === "old" ? "" : v === "a" || v === "b" ? v : DEFAULT_LAYOUT; };
   const LAYOUT = (() => { if (typeof document === "undefined" || typeof location === "undefined" || !document.getElementById?.("simView")) return ""; return layoutFor(!!document.body?.hasAttribute?.("data-work"), location.search); })();
+  // The Board as a quote screen (Dean's pick, 2026-12-31): the dense table with a row number, a Today column and a ticker of the day's moves.
+  // Only with The Tape look, which the work page never has. Anything else keeps the table as it was.
+  const TERM = () => LAYOUT === "a" && typeof document !== "undefined" && !!document.documentElement?.classList?.contains("tape");
+  const clockOnly = iso => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(new Date(iso));
   const shortWhen = iso => new Intl.DateTimeFormat("en-US", { weekday: "short", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(new Date(iso));
   // The filter line. views and leagues: [data name, picked, choices, label]. lists as in filterBar. picks: [data name, label, picked, first choice, choices], one each.
   // books: [key, name, picked]. sorts: [picked, choices]. Phones, and layout b everywhere, keep the lists behind one Filters button.
@@ -1432,23 +1436,23 @@ const SimPage = (() => {
   }
   // The table. heads: the words over the shared places (gain, began, price, hit, model, extra, why), and a place without a word isn't drawn.
   // A row: { key, open, name, link (attributes when the name goes somewhere), tags, stale (a tag already written), game, when, bet, stat, note, gain, began, price, hit, model, extra: [big, small], bar: [filled, mark], facts, books: [html per column], why, more }.
-  function lineTable({ label: name_, heads, rows, columns = [], sort = null, sorts = {}, wide = false }) {
+  function lineTable({ label: name_, heads, rows, columns = [], sort = null, sorts = {}, wide = false, term = false }) {
     const b = LAYOUT === "b", th = (k, cls = "") => heads[k] ? `<th scope="col" role="columnheader" class="${cls}"${sorts[k] ? ` aria-sort="${sort === sorts[k] ? "descending" : "none"}"` : ""}>${sorts[k] ? `<button type="button" data-sort="${sorts[k]}">${heads[k]}${sort === sorts[k] ? " ▾" : ""}</button>` : heads[k]}</th>` : "";
     const two = (k, v, cls = "") => heads[k] ? `<td role="cell" class="lr-${k} ${cls}">${v ? `<b>${v[0]}</b>${v[1] ? `<small>${v[1]}</small>` : ""}` : ""}</td>` : "";
-    const span = 2 + Object.keys(heads).filter(k => heads[k]).length + (b ? columns.length > 0 : columns.length);
+    const span = 2 + (term ? 1 : 0) + Object.keys(heads).filter(k => heads[k]).length + (b ? columns.length > 0 : columns.length);
     const bar = r => r.bar ? `<span class="lrMeter" aria-hidden="true" style="--f:${Math.round(r.bar[0] * 100)}%;--m:${Math.round(r.bar[1] * 100)}%"></span>` : "";
-    const line = r => {
-      const who = `<th scope="row" role="rowheader" class="lrWho">${r.link ? `<button type="button" class="lrName" ${r.link}>${esc(r.name)}</button>` : `<button type="button" class="lrName" data-row="${esc(r.key)}" aria-expanded="${!!r.open}">${esc(r.name)} <i aria-hidden="true">${r.open ? "▴" : "▾"}</i></button>`}${(r.tags || []).map(([t, full, cls = ""]) => `<span class="lrTag ${cls}" title="${esc(full)}"><span aria-hidden="true">${cls === "warn" ? `!<i> ${esc(t)}</i>` : esc(t)}</span><span class="smSr">${esc(full)}</span></span>`).join("")}<small class="lrBetP">${esc(r.bet)}${r.bet && r.stat ? " " : ""}${esc(r.stat)}</small><small>${esc(r.game)}<span class="lrAt" title="${esc(when(r.when))}">${r.game ? " · " : ""}${esc(shortWhen(r.when))}</span>${(r.tags || []).filter(t => t[2] !== "warn").map(t => `<span class="lrP ${t[2] || ""}" aria-hidden="true">${t[2] === "own" ? "" : " · "}${esc(t[0])}</span>`).join("")}${r.late ? `${r.game ? " · " : `<span class="lrAt"> · </span>`}<span title="Updated after news">updated</span>` : ""}</small>${agreeTag(r.agree)}${r.stale || ""}</th>`;
+    const line = (r, i) => {
+      const who = `${term ? `<td role="cell" class="lrNo">${i + 1}</td>` : ""}<th scope="row" role="rowheader" class="lrWho">${r.link ? `<button type="button" class="lrName" ${r.link}>${esc(r.name)}</button>` : `<button type="button" class="lrName" data-row="${esc(r.key)}" aria-expanded="${!!r.open}">${esc(r.name)} <i aria-hidden="true">${r.open ? "▴" : "▾"}</i></button>`}${(r.tags || []).map(([t, full, cls = ""]) => `<span class="lrTag ${cls}" title="${esc(full)}"><span aria-hidden="true">${cls === "warn" ? `!<i> ${esc(t)}</i>` : esc(t)}</span><span class="smSr">${esc(full)}</span></span>`).join("")}<small class="lrBetP">${esc(r.bet)}${r.bet && r.stat ? " " : ""}${esc(r.stat)}</small><small>${esc(r.game)}<span class="lrAt" title="${esc(when(r.when))}">${r.game ? " · " : ""}${esc(term ? clockOnly(r.when) : shortWhen(r.when))}</span>${(r.tags || []).filter(t => t[2] !== "warn").map(t => `<span class="lrP ${t[2] || ""}" aria-hidden="true">${t[2] === "own" ? "" : " · "}${esc(t[0])}</span>`).join("")}${r.late ? `${r.game ? " · " : `<span class="lrAt"> · </span>`}<span title="Updated after news">updated</span>` : ""}</small>${agreeTag(r.agree)}${r.stale || ""}</th>`;
       const bet = `<td role="cell" class="lr-bet"><b>${esc(r.bet || r.stat)}</b>${r.bet ? `<small>${esc(r.stat)}</small>` : ""}${r.note ? `<small>${r.note}</small>` : ""}${b ? `<small class="lrFacts">${(r.facts || []).filter(Boolean).join(" · ")}</small>` : ""}</td>`;
       const why = heads.why ? `<td role="cell" class="lr-why">${r.why || ""}</td>` : "";
       const cells = b ? `${who}${bet}${two("price", r.price)}${heads.gain ? `<td role="cell" class="lr-gain"><b class="${r.up ? "up" : ""}">${r.gain[0]}</b>${r.hit?.[2] && r.gain[1] ? `<small class="lrSide">${r.gain[1]}</small>` : ""}${bar(r)}${r.hit?.[2] ? `<small>${r.hit[2]}</small>` : r.gain[1] ? `<small>${r.gain[1]}</small>` : ""}</td>` : ""}${two("hit", r.hit)}${two("model", r.model)}${two("extra", r.extra)}${why}${columns.length ? `<td role="cell" class="lr-books"><div class="lrStrip">${r.books.map((h, i) => `<span class="lrBk${columns[i] === r.top ? " lrTop" : ""}">${h ? `${badgeFor(columns[i])}<span>${h}</span>` : ""}</span>`).join("")}</div></td>` : ""}`
-        : `${who}${bet}${two("gain", r.gain, r.up ? "up" : "")}${two("began", r.began, "n")}${two("price", r.price, "n")}${two("hit", r.hit, r.up ? "up" : "")}${two("model", r.model)}${two("extra", r.extra)}${why}${r.books.map(h => `<td role="cell" class="lrBk">${h}</td>`).join("")}`;
-      return `<tr class="lrRow" role="row"${r.more ? ` data-open="${esc(r.key)}"` : ""}>${cells}</tr>${r.open ? `<tr class="lrMore" role="row"><td role="cell" colspan="${span}"><div>${r.more()}</div></td></tr>` : ""}`;
+        : `${who}${bet}${two("gain", r.gain, r.up ? "up" : "")}${two("began", r.began, "n")}${two("price", r.price, "n")}${two("hit", r.hit, r.up ? "up" : "")}${two("model", r.model)}${two("extra", r.extra)}${heads.today ? `<td role="cell" class="lr-today"${r.today ? ` data-today="${esc(JSON.stringify(r.today))}"` : ""}></td>` : ""}${why}${r.books.map(h => `<td role="cell" class="lrBk">${h}</td>`).join("")}`;
+      return `<tr class="lrRow${r.open ? " lrOpen" : ""}" role="row"${r.more ? ` data-open="${esc(r.key)}"` : ""}>${cells}</tr>${r.open ? `<tr class="lrMore" role="row"><td role="cell" colspan="${span}"><div>${r.more()}</div></td></tr>` : ""}`;
     };
-    const lead = `<th scope="col" role="columnheader" class="lrWho">Player</th><th scope="col" role="columnheader" class="lr-bet">${heads.why ? "Market" : "Bet"}</th>`;
+    const lead = `${term ? `<th scope="col" role="columnheader" class="lrNo"><span class="smSr">Row</span><span aria-hidden="true">#</span></th>` : ""}<th scope="col" role="columnheader" class="lrWho">Player</th><th scope="col" role="columnheader" class="lr-bet">${heads.why ? "Market" : "Bet"}</th>`;
     const head = b ? `${lead}${th("price")}${th("gain")}${th("hit")}${th("model")}${th("extra")}${th("why", "lr-why")}${columns.length ? `<th scope="col" role="columnheader" class="lr-books"><div class="lrStrip">${columns.map(c => `<span class="lrBk">${orderButton(c)}</span>`).join("")}</div></th>` : ""}`
-      : `${lead}${th("gain")}${th("began", "n")}${th("price", "n")}${th("hit")}${th("model")}${th("extra")}${th("why", "lr-why")}${columns.map(c => `<th scope="col" role="columnheader" class="lrBk">${orderButton(c)}</th>`).join("")}`;
-    return `<div class="${b ? "lrBox" : "smWideBox"}"><table class="lr lr${LAYOUT.toUpperCase()}${heads.why ? " lrText" : ""}${wide ? " lrWide" : ""}" role="table" data-say="${esc(name_)}"><caption class="smSr">${esc(name_)}</caption><thead role="rowgroup"><tr role="row">${head}</tr></thead><tbody role="rowgroup">${rows.map(line).join("")}</tbody></table></div>`;
+      : `${lead}${th("gain")}${th("began", "n")}${th("price", "n")}${th("hit")}${th("model")}${th("extra")}${th("today")}${th("why", "lr-why")}${columns.map(c => `<th scope="col" role="columnheader" class="lrBk">${orderButton(c)}</th>`).join("")}`;
+    return `<div class="${b ? "lrBox" : "smWideBox"}"><table class="lr lr${LAYOUT.toUpperCase()}${heads.why ? " lrText" : ""}${wide ? " lrWide" : ""}${term ? " lrTerm" : ""}" role="table" data-say="${esc(name_)}"><caption class="smSr">${esc(name_)}</caption><thead role="rowgroup"><tr role="row">${head}</tr></thead><tbody role="rowgroup">${rows.map(line).join("")}</tbody></table></div>`;
   }
   // The book cell: the line over its price. Outlined is the best one, dashed another line than the row's.
   const bookCell = (line, price, { best = false, other = false, under = "" } = {}) => `<small>${line ?? ""}</small>${price ? `<b class="lrPill${best ? " best" : other ? " other" : ""}">${price}</b>` : ""}${under}`;
@@ -1571,7 +1575,7 @@ const SimPage = (() => {
       return { key, open: st.row === key, name: r.p.name, tags: [...r.p.p_play < .97 ? [[pct(r.p.p_play) + " to play", pct(r.p.p_play) + " to play"]] : [], ...news?.waiting ? [["waiting on news", news.words, "own"]] : [], ...sort === "edge" && r.late ? [["line moved", "The line moved after the model ran, so this one sits lower in the list.", "own"]] : []], game: `${m[r.p.team].abbr} ${home ? "vs" : "at"} ${m[home ? "away" : "home"].abbr}`, when: m.kickoff, bet: `${side} ${r.line}`, stat: small(r.stat), note: r.x.line?.was ? `was ${r.x.line.was.value}` : "",
         up: r.edge >= .005, gain: [percent(r.edge), LAYOUT === "a" ? `<span class="w">at ${odds(r.price)}</span>` : ""], bar: [chance, implied(r.price)], hit: [`${Math.round(chance * 100)}%`, fair, `${Math.round(chance * 100)}% model, ${Math.round(implied(r.price) * 100)}% needed`],
         price: [LAYOUT === "a" ? odds(r.price) : linked(betLink(m.game, r.p.id, r.stat, r.book, r.side), pill, r.book, r.price), esc(r.book)], model: [mid, LAYOUT === "b" ? `fair ${fair}` : r.x.line?.was ? `<span class="n">was ${r.x.line.was.value}</span>` : ""], extra: [last, LAYOUT === "b" && priced_.length ? `${same} of ${priced_.length} at ${r.line}` : ""],
-        agree: agreed(m.game, r.p.id, r.stat), stale: staleTag(waiting(m.game, r.p.id, r.stat)), facts: [`Model ${mid}`, `fair ${fair}`, last === "—" ? "" : `last 10 <span data-last>${last}</span>`, priced_.length ? `${same}/${priced_.length} books` : ""], top: r.book, books: cells, more: () => `<p class="lrWhen">${esc(m.away.abbr)} at ${esc(m.home.abbr)} · ${esc(when(m.kickoff))}</p>${shop(r, side, player)}` };
+        agree: agreed(m.game, r.p.id, r.stat), stale: staleTag(waiting(m.game, r.p.id, r.stat)), facts: [`Model ${mid}`, `fair ${fair}`, last === "—" ? "" : `last 10 <span data-last>${last}</span>`, priced_.length ? `${same}/${priced_.length} books` : ""], today: m.espn ? { league: leagueOf(m), espn: String(m.espn), id: r.p.id, stat: r.stat, side: r.side, key, who: r.p.name, what: small(r.stat), line: r.line } : null, top: r.book, books: cells, more: () => `<p class="lrWhen">${esc(m.away.abbr)} at ${esc(m.home.abbr)} · ${esc(when(m.kickoff))}</p>${shop(r, side, player)}` };
     };
     // The drop-down under a player: every ticked book's line and price for the side picked. The row's line comes first, best price first.
     const shop = (r, side, player) => {
@@ -1579,9 +1583,9 @@ const SimPage = (() => {
       const books = (listed.length ? listed : [{ book: r.book, line: r.line, [r.side]: r.price }]).sort((a, b) => (a.line !== r.line) - (b.line !== r.line) || (r.side === "over" ? a.line - b.line : b.line - a.line) || pays(b[r.side]) - pays(a[r.side]));
       const chance = line => { const c = split(r.x, line); return c.over + c.under > 0 ? c[r.side] / (c.over + c.under) : null; };
       const ours = chance(r.line), best = bestAt(books, r.line, r.side);
-      const tile = b => { const p = chance(b.line), edge = p == null ? null : p - implied(b[r.side]); return `<li class="${b.line !== r.line ? "other" : best && b[r.side] === best[r.side] ? "best" : ""}"><span>${esc(b.book)}</span><b>${b.line}</b><strong>${linked(betLink(r.d.meta.game, r.p.id, r.stat, b.book, r.side), odds(b[r.side]), b.book, b[r.side])}</strong><small>${edge == null ? "" : percent(edge)}${b.line === r.line && best && b[r.side] === best[r.side] ? '<span class="smSr">, best price at this line</span>' : ""}</small></li>`; };
+      const tile = b => { const p = chance(b.line), edge = p == null ? null : p - implied(b[r.side]); return `<li class="${b.line !== r.line ? "other" : best && b[r.side] === best[r.side] ? "best" : ""}">${TERM() ? badgeFor(b.book).replace(/<span class="smSr">.*?<\/span>$/, "") : ""}<span>${esc(b.book)}</span><b>${b.line}</b><strong>${linked(betLink(r.d.meta.game, r.p.id, r.stat, b.book, r.side), odds(b[r.side]), b.book, b[r.side])}</strong><small>${edge == null ? "" : percent(edge)}${b.line === r.line && best && b[r.side] === best[r.side] ? '<span class="smSr">, best price at this line</span>' : ""}</small></li>`; };
       const beside = moreFor(r.d.meta.game, r.p.id, r.stat).filter(b => !picks.size || picks.has(b.key));
-      const plain = b => `<li><span>${esc(b.book)}</span><b>${b.line ?? ""}</b><strong>${isPrice(b[r.side]) ? odds(b[r.side]) : "line only"}</strong><small></small></li>`;
+      const plain = b => `<li>${TERM() ? badgeFor(b.book).replace(/<span class="smSr">.*?<\/span>$/, "") : ""}<span>${esc(b.book)}</span><b>${b.line ?? ""}</b><strong>${isPrice(b[r.side]) ? odds(b[r.side]) : "line only"}</strong><small></small></li>`;
       return `<div class="smShop"><p><b>${side} ${r.line}</b>${ours == null ? "" : ` · model chance ${pct(ours)}`}</p>${r.x.line.was ? `<p class="smShopNote">DraftKings moved the line from ${r.x.line.was.value} after the model last ran. A move often means news the model hasn't seen.${r.late ? " This side looks good only because of the move, so it ranks last." : ""}</p>` : ""}${(t => t ? `<p class="smShopNote">${t}</p>` : "")(agreeNote(agreed(r.d.meta.game, r.p.id, r.stat)))}${(t => t ? `<p class="smShopNote smWaitNote">${t}</p>` : "")(staleNote(waiting(r.d.meta.game, r.p.id, r.stat)))}<ul>${books.map(tile).join("")}</ul>${daySlot(leagueOf(r.d.meta), r.d.meta.espn, r.d.meta.game, r.d.meta.kickoff, r.p.id, r.stat, r.d.meta.home.abbr, false)}${beside.length ? `<p class="smShopNote">Also, for comparison only: exchanges, pick apps and other books. They don't set the best price or the edge.</p><ul>${beside.map(plain).join("")}</ul>` : ""}<p class="smShopNote">Outlined: best price at ${r.line}. Dashed: a book with a different line. The small number is the model's edge there.</p><button type="button" class="smBack" ${player}>Player page →</button></div>`;
     };
     const chip = (attr, value, now, text) => `<button type="button" data-${attr}="${value}" aria-pressed="${value === now}">${text}</button>`;
@@ -1602,7 +1606,7 @@ const SimPage = (() => {
       const found = !want_.length ? list : list.filter(r => { const m = r.d.meta, text = `${r.p.name} ${m.away.abbr} ${m.home.abbr} ${m.away.name} ${m.home.name} ${label(r.stat)} ${small(r.stat)} ${r.side}`.toLowerCase(); return want_.every(w => text.includes(w)); });
       if (!found.length) return want_.length && list.length ? `<p class="smNote">Nothing matches that search.</p>` : `<p class="smNote">${!all.length ? failed ? "Couldn't load the board. Check your connection and reload." : "No coming games are simulated right now." : !markets.length || !played.length ? "Pick at least one market and one game." : preset === "edges" ? "No price is better than the model's numbers right now." : shown.every(d => holds.has(d.meta.game)) ? "Nothing to show until then." : "No priced props for this choice right now."}</p>`;
       const more_ = found.length > count ? `<button type="button" class="smBack" data-board="${count + 40}">Show more (${found.length - count} left)</button>` : "";
-      if (LAYOUT) return lineTable({ label: `Board sorted by ${{ gap: "middle against the line", hit: "Last 10", edge: "edge" }[sort]}, ${plural(found.length, "row")}`, heads: { gain: "Edge", price: "Best price", hit: LAYOUT === "a" ? "Odds to hit" : "", model: "Model", extra: LAYOUT === "a" ? "Last 10" : "Last 10 · books" }, rows: found.slice(0, count).map(line_), columns: columns.map(c => c.name), sort, sorts: preset === "hot" ? {} : { gain: "edge", model: "gap", extra: "hit" } }) + more_;
+      if (LAYOUT) return lineTable({ label: `Board sorted by ${{ gap: "middle against the line", hit: "Last 10", edge: "edge" }[sort]}, ${plural(found.length, "row")}`, heads: { gain: "Edge", price: "Best price", hit: LAYOUT === "a" ? "Odds to hit" : "", model: "Model", extra: LAYOUT === "a" ? "Last 10" : "Last 10 · books", today: TERM() && dayLine ? "Today" : "" }, term: TERM(), rows: found.slice(0, count).map(line_), columns: columns.map(c => c.name), sort, sorts: preset === "hot" ? {} : { gain: "edge", model: "gap", extra: "hit" } }) + more_;
       return `<div class="smWideBox"><table class="smPlays smVs smBoard smProps smGridBoard" data-say="${esc(`Board sorted by ${{ gap: "middle against the line", hit: "Last 10", edge: "edge" }[sort]}, ${found.length} ${found.length === 1 ? "row" : "rows"}`)}"><caption class="smSr">Player props</caption><thead><tr><th scope="col">Player</th><th scope="col" class="w">Stat</th><th scope="col" class="w">O/U</th>${head("gap", "Model")}${head("hit", "Last 10")}${head("edge", `<span class="n">Price / edge</span><span class="w">Edge</span>`)}<th scope="col">Odds to hit</th>${columns.map(c => `<th scope="col">${orderButton(c.name)}</th>`).join("")}</tr></thead><tbody>${found.slice(0, count).map(row).join("")}</tbody></table></div>${found.length > count ? `<button type="button" class="smBack" data-board="${count + 40}">Show more (${found.length - count} left)</button>` : ""}`;
     };
     // Only books with a line for a row on the list get a column, in the reader's order. A row with only DraftKings' saved price counts for DraftKings.
@@ -1622,7 +1626,7 @@ const SimPage = (() => {
       const dirty = !!(picks.size || st.q || want !== "all" || [st.bm, st.bg, st.bt, st.bo].some(Boolean)), day = days.sort((a, b) => b[0].localeCompare(a[0])).map(([lg, day]) => `${lg.toUpperCase()} ${esc(dayName(day))}`).join(" · ");
       const top = lineBar({ views: ["preset", preset, [["edges", "Best edges"], ["all", "All props"], ["hot", "Hot streaks"]], "Board"], leagues: ["bl", want, [["all", "All"], ["nfl", "NFL"], ["nba", "NBA"]], "League"], lists, books: inOrder(every_, x => x[1]).map(([k, name]) => [k, name, picks.has(k)]), sorts: preset === "hot" ? null : [st.sort, [["edge", "Edge"], ["gap", "Model against the line"], ["hit", "Last 10"]]], dirty });
       const ages = runs.length ? `<p class="smAge${now - Date.parse(runs[0]) > 432e5 ? " old" : ""}">${plural(list.length, "prop")}${day ? ` · ${day}` : ""} · oldest sim run ${esc(when(runs[0]))}${reads.length ? ` · prices read ${esc(when(reads[0], false))}` : ""}</p>` : "";
-      return { sample, late, html: `<h1 class="smSr">Prop board</h1>${top}${ages}${failed && all.length ? `<p class="smAlert">Some games couldn't be loaded, so their players are missing.</p>` : ""}${unlined}${heldNote(shown, holds)}<section class="lrCard">${table}</section>${lineNotes(`Tap a row for every book<span class="lrSwipe">, or swipe the table sideways</span>. <b>Edge</b> is the model's chance for that side minus the price's, and hasn't been shown to win.`, `<p><b>${LAYOUT === "a" ? "Odds to hit" : "Model chance"}</b> is the model's chance after it leans on the book, ${LAYOUT === "a" ? "with the same chance written as a price" : "and <b>fair</b> is the same chance written as a price. The bar is that chance, and the mark on it is the chance the best price needs"}. <b>Model</b> is the simulator's middle result before it leans on the book: half the sims land above it and half below. <b>Last 10</b> is how often the player landed on that side, shown from five games up. Neither <b>Last 10</b> nor <b>Hot streaks</b> has been tested as a way to win. Outlined: the best price at the row's line. Dashed: a book with a different line. Times are Eastern.</p>`)}${lineSwitch()}` };
+      return { sample, late, html: `<h1 class="smSr">Prop board</h1>${top}${ages}${failed && all.length ? `<p class="smAlert">Some games couldn't be loaded, so their players are missing.</p>` : ""}${unlined}${heldNote(shown, holds)}${TERM() && dayLine ? `<div class="lrTick" data-ticker hidden></div>` : ""}<section class="lrCard">${table}</section>${lineNotes(`Tap a row for every book<span class="lrSwipe">, or swipe the table sideways</span>. <b>Edge</b> is the model's chance for that side minus the price's, and hasn't been shown to win.`, `<p><b>${LAYOUT === "a" ? "Odds to hit" : "Model chance"}</b> is the model's chance after it leans on the book, ${LAYOUT === "a" ? "with the same chance written as a price" : "and <b>fair</b> is the same chance written as a price. The bar is that chance, and the mark on it is the chance the best price needs"}. <b>Model</b> is the simulator's middle result before it leans on the book: half the sims land above it and half below. <b>Last 10</b> is how often the player landed on that side, shown from five games up. Neither <b>Last 10</b> nor <b>Hot streaks</b> has been tested as a way to win. ${TERM() && dayLine ? "<b>Today</b> is how the middle of the books moved since the prop opened: the line if it moved, else the chance of the row's side. <b>Moves today</b> lists those moves for the rows shown. " : ""}${TERM() ? "Filled" : "Outlined"}: the best price at the row's line. Dashed: a book with a different line. Times are Eastern.</p>`)}${lineSwitch()}` };
     }
     const html = `<h1 class="smSr">Prop board</h1>${presets}${filters}${mineRow}${age}${failed && all.length ? `<p class="smAlert">Some games couldn't be loaded, so their players are missing.</p>` : ""}${unlined}<section class="smCard wide">${heldNote(shown, holds)}${table}<p class="smNote">Tap a player for every book. <b>Edge</b> is the model's chance for that side minus the price's, and hasn't been shown to win. <b>Last 10</b> is how often the player landed on that side, shown from five games up. <b>Odds to hit</b> is the model's chance after it leans on the book, with the same chance written as a price. <b>Model</b> is the simulator's middle result before it leans on the book: half the sims land above it and half below. Neither <b>Last 10</b> nor <b>Hot streaks</b> has been tested as a way to win.</p>${foot}</section><p class="smMoreLinks"><button type="button" class="smBack" data-top="matchups">Matchups</button>${LEADERS_TAB ? `<button type="button" class="smBack" data-top="lists">Projected leaders and past results</button>` : ""}</p>`;
     return { html, sample, late };
@@ -1879,6 +1883,48 @@ const SimPage = (() => {
         if (!g && el.innerHTML) openerFile(q.league, `games/${q.game}.json`).then(x => { if (x) { g = el.said = x; fill(); } }, () => null);
       });
     }
+  }
+
+  // The Today cells of the Board and the ticker over it, from the same day/ files as the chart in a row's drop-down. A cell reads
+  // "11.5 ▼ 10.5" when the line moved, else the chance of the row's side when that moved, with a small step line of the chance.
+  // Nothing is asked for twice: dayFile() keeps each game's file for five minutes.
+  const moveOf = (q, file) => {
+    const pts = dayPoints(file, q.id, q.stat).filter(p => p.line != null), own = v => v == null ? null : q.side === "under" ? 100 - v : v;
+    if (!pts.length) return null;
+    const a = pts[0], b = pts.at(-1), ca = own(a.over), cb = own(b.over);
+    return { pts, own, kind: a.line !== b.line ? "line" : ca != null && cb != null && ca !== cb ? "chance" : pts.length > 1 ? "back" : "none", from: a.line !== b.line ? a.line : ca, to: a.line !== b.line ? b.line : cb, line: b.line };
+  };
+  const arrow = (from, to) => `<i class="${to > from ? "lrUp" : "lrDown"}" aria-hidden="true">${to > from ? "▲" : "▼"}</i><span class="smSr"> ${to > from ? "up to" : "down to"} </span>`;
+  function moveSpark(m, end, w = 52, h = 20) {
+    const pts = m.pts.filter(p => p.over != null);
+    if (pts.length < 2) return "";
+    const vs = pts.map(p => m.own(p.over)), lo = Math.min(...vs), hi = Math.max(...vs), from = pts[0].t, span = Math.max(end - from, 6e4);
+    const x = t => (Math.min(t, end) - from) / span * (w - 4), y = v => hi === lo ? h / 2 : 3 + (hi - v) / (hi - lo) * (h - 6);
+    const d = pts.map((p, i) => `${i ? `V${y(vs[i]).toFixed(1)}` : `M0 ${y(vs[i]).toFixed(1)}`}H${x(pts[i + 1]?.t ?? end).toFixed(1)}`).join("");
+    return `<svg class="lrSpark ${vs.at(-1) > vs[0] ? "lrUp" : vs.at(-1) < vs[0] ? "lrDown" : ""}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}"/><circle cx="${w - 4}" cy="${y(vs.at(-1)).toFixed(1)}" r="2.5"/></svg>`;
+  }
+  function drawMoves() {
+    const cells = [...root.querySelectorAll("td[data-today]")], bar = root.querySelector("[data-ticker]");
+    if (!cells.length) { if (bar) bar.hidden = true; return; }
+    const asked = cells.map(el => { const q = JSON.parse(el.dataset.today); return { el, q, file: dayFile(q.league, q.espn) }; }), now = Date.now();
+    const fill = () => {
+      const moves = [];
+      for (const { el, q, file } of asked) {
+        if (!el.isConnected) continue;
+        const m = moveOf(q, file.value);
+        if (!m) { el.innerHTML = file.value ? `<span class="lrFlat">—</span>` : ""; continue; }
+        const pc = m.kind === "chance" ? "%" : "";
+        el.innerHTML = `<span class="lrMove">${m.kind === "none" ? `<span class="lrFlat">no move</span>` : m.kind === "back" ? `<span class="lrFlat">back to ${esc(m.line)}</span>` : `<b>${m.from}${pc} ${arrow(m.from, m.to)}${m.to}${pc}</b>`}${moveSpark(m, now)}</span>`;
+        if (m.kind === "line" || m.kind === "chance" && Math.abs(m.to - m.from) >= 4) moves.push({ q, m });
+      }
+      if (!bar?.isConnected) return;
+      // Lines before chances, the biggest moves first.
+      moves.sort((a, b) => (a.m.kind !== "line") - (b.m.kind !== "line") || Math.abs(b.m.to - b.m.from) / (b.m.kind === "line" ? b.m.from || 1 : 100) - Math.abs(a.m.to - a.m.from) / (a.m.kind === "line" ? a.m.from || 1 : 100));
+      bar.hidden = !moves.length;
+      bar.innerHTML = moves.length ? `<span class="lrTickName">Moves today</span><div class="lrTickRun" role="group" aria-label="Moves today, for the rows shown">${moves.slice(0, 24).map(({ q, m }) => `<button type="button" data-row="${esc(q.key)}">${esc(q.who.split(" ").slice(1).join(" ") || q.who)} <i>${m.kind === "line" ? esc(q.what) : `${q.side === "over" ? "Over" : "Under"} ${q.line} ${esc(q.what)}`}</i> ${m.from}${m.kind === "chance" ? "%" : ""} ${arrow(m.from, m.to)}${m.to}${m.kind === "chance" ? "%" : ""}</button>`).join("")}</div>` : "";
+    };
+    fill();
+    Promise.all([...new Set(asked.map(a => a.file.ready))]).then(fill);
   }
 
   // ---------- openers ----------
@@ -2293,7 +2339,7 @@ const SimPage = (() => {
     if (slot) news?.(slot, shown);
     if (st.game && st.top === "games" && !st.player && !shared) globalThis.jumpBar?.(root);
     if (inHub) onHub?.();
-    drawDays();
+    drawDays(); drawMoves();
     try { paint(); drawReplay(); } catch (e) { if (!renew?.()) throw e; return; }
     for (const b of root.querySelectorAll(":is(.smChips:not(.smBooks),.smSlots) [aria-pressed=true], .smTabs.main [aria-current=page], .gameTabs.one [aria-current=page]")) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 40;
     const bookRow = root.querySelector(".smBooks");
@@ -2369,7 +2415,7 @@ const SimPage = (() => {
   }
   function onInput(e) {
     const t = e.target, d = t.dataset;
-    if ("search" in d) { st.q = t.value; const box = root.querySelector("[data-rows]"); if (box && boardRows) { box.innerHTML = boardRows(st.q); drawDays(); } }
+    if ("search" in d) { st.q = t.value; const box = root.querySelector("[data-rows]"); if (box && boardRows) { box.innerHTML = boardRows(st.q); drawDays(); drawMoves(); } }
     else if ("seek" in d) goTo(+t.value, false);
     else if ("edge" in d) { st.edge = +t.value; root.querySelector("[data-edge-out]").innerHTML = edgeResults(graded, st.edge, st.basis); }
     else if (e.type !== "change") return;
