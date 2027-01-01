@@ -725,6 +725,19 @@
 {"name":"Jacob Parrish","pos":"CB","injury":"","practice":"Did Not Participate In Practice","status":null},
 {"name":"Christian Rozeboom","pos":"LB","injury":"","practice":"Full Participation in Practice","status":null},
 {"name":"David Walker","pos":"LB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Josh Williams","pos":"RB","injury":"","practice":"Full Participation in Practice","status":null}]},
+{"at":"2027-01-01T19:55:07.333Z","rows":[
+{"name":"Graham Barton","pos":"C","injury":"Concussion","practice":"Did Not Participate In Practice","status":"Out"},
+{"name":"Yaya Diaby","pos":"LB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Chris Godwin Jr.","pos":"WR","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Bucky Irving","pos":"RB","injury":"Ankle, Not injury related - personal matter","practice":"Did Not Participate In Practice","status":"Out"},
+{"name":"Cody Mauch","pos":"G","injury":"Ankle","practice":"Did Not Participate In Practice","status":"Questionable"},
+{"name":"Al-Quadin Muhammad","pos":"LB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Jacob Parrish","pos":"CB","injury":"Concussion","practice":"Did Not Participate In Practice","status":"Out"},
+{"name":"A'Shawn Robinson","pos":"DT","injury":"Knee","practice":"Limited Participation in Practice","status":"Questionable"},
+{"name":"Christian Rozeboom","pos":"LB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Elijah Simmons","pos":"DT","injury":"Toe","practice":"Full Participation in Practice","status":"Questionable"},
+{"name":"David Walker","pos":"LB","injury":"","practice":"Full Participation in Practice","status":null},
 {"name":"Josh Williams","pos":"RB","injury":"","practice":"Full Participation in Practice","status":null}]}],
 "TEN":[
 {"at":"2026-12-31T06:00:32.663Z","rows":[
