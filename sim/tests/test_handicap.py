@@ -88,6 +88,11 @@ def test_better_teams_get_more_points_and_a_neutral_field_takes_home_away():
     assert h.inputs("A", None, None, 13)["bye"] == 0 and h.inputs("A", None, None, 14)["bye"] == 1
 
 
+def test_a_playoff_game_counts_as_played_when_looking_for_a_bye():
+    view, h = model(season(lambda t, w, q: 0, weeks=19), weeks=19)
+    assert h.inputs("A", None, None, 20)["bye"] == 0 and h.inputs("A", None, None, 21)["bye"] == 1
+
+
 def test_later_games_change_nothing():
     a, b = (season(lambda t, w, q: .2 if t == "A" and w <= 8 else x if w > 8 else 0) for x in (.4, -.4))
     (va, ha), (vb, hb) = model(a, weeks=8), model(b, weeks=8)
