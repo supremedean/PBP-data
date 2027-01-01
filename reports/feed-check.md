@@ -4,6 +4,7 @@ Each finished game, compared once after the fact. Every difference is in feed-ch
 
 | Date | Game | Plays | Missing from quick | Extra in quick | Time | Clock | Quarter | Score | Text |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-31 | BAL @ CIN | 200 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 2026-12-28 | NYG @ DET | 177 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 2026-12-27 | JAX @ DAL | 192 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 2026-12-27 | SF @ KC | 169 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
