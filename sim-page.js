@@ -231,8 +231,8 @@ const SimPage = (() => {
     out += `<line class="ref" x1="${l}" x2="${w - r}" y1="${Y(.25)}" y2="${Y(.25)}"/>`;
     for (const k of ["old", "sim"]) { const pts = weeks.map((x, i) => [x.brier[k], i]).filter(p => p[0] != null); out += `<polyline class="line ${k}" points="${pts.map(([v, i]) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}"/>`; }
     const each = (w - l - r) / Math.max(1, weeks.length - 1), every = Math.ceil(30 / each);
-    weeks.forEach((x, i) => { out += `<g class="hit"${tip(`Week ${x.week}`, `Simulator ${x.brier.sim?.toFixed(3) ?? "—"}`, `Current model ${x.brier.old?.toFixed(3) ?? "—"}`, `${x.n} props, ${x.live ? "published before kickoff" : "backtest"}`)}><line class="cross" x1="${X(i)}" x2="${X(i)}" y1="${top}" y2="${base}"/><rect class="pad" x="${(X(i) - each / 2).toFixed(1)}" y="${top}" width="${each.toFixed(1)}" height="${base - top}"/></g>`; if (i % every === 0) out += text(X(i), base + 17, x.week, { end: "middle" }); });
-    return { svg: svg(w, 186, "Brier score by week, lower is better", out + text((l + w) / 2, 183, "Week", { end: "middle" })), table: weeks.map(x => [`${x.season} week ${x.week}`, x.brier.sim?.toFixed(3) ?? "—", x.brier.old?.toFixed(3) ?? "—", x.live ? "Live" : "Backtest"]), head: ["Week", "Simulator", "Current model", "Kind"] };
+    weeks.forEach((x, i) => { out += `<g class="hit"${tip(ROUNDS[x.week] || `Week ${x.week}`, `Simulator ${x.brier.sim?.toFixed(3) ?? "—"}`, `Current model ${x.brier.old?.toFixed(3) ?? "—"}`, `${x.n} props, ${x.live ? "published before kickoff" : "backtest"}`)}><line class="cross" x1="${X(i)}" x2="${X(i)}" y1="${top}" y2="${base}"/><rect class="pad" x="${(X(i) - each / 2).toFixed(1)}" y="${top}" width="${each.toFixed(1)}" height="${base - top}"/></g>`; if (i % every === 0) out += text(X(i), base + 17, x.week, { end: "middle" }); });
+    return { svg: svg(w, 186, "Brier score by week, lower is better", out + text((l + w) / 2, 183, "Week", { end: "middle" })), table: weeks.map(x => [`${x.season} ${ROUNDS[x.week] || `week ${x.week}`}`, x.brier.sim?.toFixed(3) ?? "—", x.brier.old?.toFixed(3) ?? "—", x.live ? "Live" : "Backtest"]), head: ["Week", "Simulator", "Current model", "Kind"] };
   }
   // Seconds since kickoff, for the win probability axis.
   const footballElapsed = (q, clock) => q <= 2 ? 1800 - clock : q <= 4 ? 3600 - clock : 3600 + (q - 5) * 900 + (900 - clock);
@@ -586,6 +586,8 @@ const SimPage = (() => {
     return { now, keys: [...new Set([...saved, now, coming.has(from) ? from : null, now ? next : null].filter(Boolean))].sort() };
   }
   const ROUNDS = { 19: "Wild Card", 20: "Divisional", 21: "Conference", 22: "Super Bowl" };
+  // How a sentence names a week: the playoffs go by their rounds, not by 19 to 22.
+  const weekSaid = n => ({ 19: "the Wild Card round", 20: "the Divisional round", 21: "the Conference round", 22: "the Super Bowl" })[n] || `week ${n}`;
   function slotName(k) {
     const week = k.match(/wk(\d+)$/);
     if (week) return ROUNDS[+week[1]] || `Week ${+week[1]}`;
@@ -686,7 +688,7 @@ const SimPage = (() => {
   function absentCard(d, foot, most = Infinity) {
     const m = d.meta, few = 3, count = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`, wins = r => r[0] + "–" + r[1] + (r[2] ? "–" + r[2] : "");
     const cause = x => x.status + (x.injury ? ` (${/^personal/i.test(x.injury) ? "personal reasons" : x.injury.toLowerCase()})` : "");
-    const gone = x => !x.missed ? `Played in week ${x.last_week}, the team's last game` : `Missed the last ${x.missed === 1 ? "game" : `${x.missed} games`}, last played in week ${x.last_week}`;
+    const gone = x => !x.missed ? `Played in ${weekSaid(x.last_week)}, the team's last game` : `Missed the last ${x.missed === 1 ? "game" : `${x.missed} games`}, last played in ${weekSaid(x.last_week)}`;
     const row = (label, x, f) => `<tr><th scope="row">${label}</th><td>${f(x.with)}</td><td>${f(x.without)}</td></tr>`;
     // Teammates whose work changed. The first number is with him, the second without.
     const teammates = x => { const w = x.work, l = w?.moved || []; return !l.length ? "" : `<table class="smMates"><thead><tr><th scope="col">${w.stat === "carries" ? "Carries" : "Targets"} a game</th><th scope="col">With him</th><th scope="col">Without</th></tr></thead><tbody>${l.map(t => `<tr><th scope="row">${esc(t.name)}</th><td>${num(t.with)}<small>${count(t.with_games, "game")}</small></td><td>${num(t.without)}<small>${count(t.without_games, "game")}</small></td></tr>`).join("")}</tbody></table>`; };
@@ -1151,7 +1153,7 @@ const SimPage = (() => {
   function weeksNote(weeks) {
     const live = weeks.filter(w => w.live).length, back = weeks.length - live, count = n => `${n} ${n === 1 ? "week" : "weeks"}`;
     if (!weeks.length) return "";
-    if (!live) return `These weeks are a backtest, replayed after the games. Live grades start with week ${weeks.at(-1).week + 1}.`;
+    if (!live) return `These weeks are a backtest, replayed after the games. Live grades start with ${weekSaid(weeks.at(-1).week + 1)}.`;
     return `${count(live)} graded live, from projections published before kickoff.${back ? ` ${count(back)} ${back === 1 ? "is" : "are"} a backtest, replayed after the games.` : ""}`;
   }
   // Beating a coin flip can come from overs losing more often than not, so show what that alone would score.
