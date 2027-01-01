@@ -261,7 +261,7 @@ const SimPage = (() => {
   };
   const skyChip = (V, at, word, loss, wide) => { const q = V.P(...at); return `<g class="gain${loss ? " loss" : ""}" transform="translate(${clamp(q[0], wide / 2 + 3, V.W - wide / 2 - 3).toFixed(1)} ${Math.max(13, q[1]).toFixed(1)})"><rect x="${-wide / 2}" y="-10" width="${wide}" height="20" rx="4"/><text text-anchor="middle" dominant-baseline="central">${word}</text></g>`; };
   function skyField(w, plays, drive, i, teams, move) {
-    const V = Sky.view("fb", w), { pts, disc, band } = Sky, H = 53.33, p = plays[i], next = plays[i + 1], size = clamp(w / 900, .7, 1.2);
+    const V = Sky.view("fb", w), { pts, disc, band } = Sky, H = 53.33, p = plays[i], next = plays[i + 1], size = clamp(w / 900, .85, 1.2);
     const seen = drive.plays.filter(q => q.i <= i && !isKick(q) && q.kind !== PENALTY), rowY = skyRows(seen.length);
     const finish = q => { const n = plays[q.i + 1]; if (q.scored === TOUCHDOWN) return 0; if (q.kind <= SPIKE) return q.result === INTERCEPTED ? q.y : clamp(q.y - q.gain, 0, 100); if (q.kind === FIELD_GOAL) return 0; return n && !isKick(n) ? 100 - n.y : q.y; };
     const live = next && !isKick(next) && next.down && !p.scored, x = live ? skyX(next.side, next.y) : null;
@@ -279,7 +279,7 @@ const SimPage = (() => {
         if (now) { over += air ? `<path class="skShade" d="${pts(V, flat)}"/>` : ""; top += `<path class="skCasing" d="${pts(V, line)}"/><path class="skPlay now${move ? " draw" : ""}" pathLength="1" d="${pts(V, line)}"${move ? ` style="--t:${move}ms"` : ""}/>`; }
         else over += `<path class="skPlay${air ? " air" : ""}" stroke-width="${(1.8 * s).toFixed(1)}" d="${pts(V, flat)}"/>`;
       }
-      over += `<path class="skStop" d="${disc(V, a, y, now ? .6 : .45)}"/>`;
+      over += `<path class="skStop" d="${disc(V, a, y, (now ? .6 : .45) * (w < 560 ? 1.5 : 1))}"/>`;
       if (bad) over += `<path class="skLost" d="${pts(V, [[b - 1, y1 - 1], [b + 1, y1 + 1]])}${pts(V, [[b + 1, y1 - 1], [b - 1, y1 + 1]])}"/>`;
       if (now) {
         rest = at(1); if (far >= .7) { route = pts(V, line); ground = pts(V, flat); }
@@ -302,12 +302,12 @@ const SimPage = (() => {
     return `<svg width="${w}" height="${V.H}" viewBox="0 0 ${w} ${V.H}" style="--club:${club}"><path class="pick" d="${Sky.disc(V, at, 26.67, 3.2)}"/></svg><div class="smBanner smTurn" style="--club:${club};--ink:${inkOn(club)}"><b>${what === "int" ? "Interception" : what === "fumble" ? "Fumble" : "Turnover on downs"}</b><span>${esc(team.abbr)} ball</span></div>`;
   }
   function skyCourt(w, plays, i, teams, move, college) {
-    const V = Sky.view("bb", w), { pts, disc } = Sky, p = plays[i], X = (side, x) => side ? 94 - x : x, size = clamp(w / 900, .7, 1.2), cross = (x, y, r) => pts(V, [[x - r, y - r], [x + r, y + r]]) + pts(V, [[x + r, y - r], [x - r, y + r]]);
+    const V = Sky.view("bb", w), { pts, disc } = Sky, p = plays[i], X = (side, x) => side ? 94 - x : x, size = clamp(w / 900, .85, 1.2), cross = (x, y, r) => pts(V, [[x - r, y - r], [x + r, y + r]]) + pts(V, [[x + r, y - r], [x - r, y + r]]);
     const shots = plays.slice(0, i + 1).filter(q => q.quarter === p.quarter && (q.kind === "MAKE" || q.kind === "MISS"));
-    let over = "", top = "";
+    let over = "", top = ""; const big = w < 560 ? 1.5 : 1;
     for (const q of shots) {
       const [a, b] = shotSpot(q), x = X(q.side, a), now = q === p, club = clubColor(teams[q.side]), s = V.P(x, b)[2];
-      over += q.kind === "MAKE" ? `<path class="skMade${now ? " now" : ""}" fill="${club}" d="${disc(V, x, b, now ? 1.4 : 1.05)}"/>` : `<path class="skMiss" stroke="#fff" stroke-width="${(4.6 * s).toFixed(1)}" d="${cross(x, b, 1)}"/><path class="skMiss" stroke="${club}" stroke-width="${(2.4 * s).toFixed(1)}" d="${cross(x, b, 1)}"/>`;
+      over += q.kind === "MAKE" ? `<path class="skMade${now ? " now" : ""}" fill="${club}" d="${disc(V, x, b, (now ? 1.4 : 1.05) * big)}"/>` : `<path class="skMiss" stroke="#fff" stroke-width="${(4.6 * s).toFixed(1)}" d="${cross(x, b, big)}"/><path class="skMiss" stroke="${club}" stroke-width="${(2.4 * s).toFixed(1)}" d="${cross(x, b, big)}"/>`;
     }
     const ball = s => `<g transform="scale(${(s * 1.05).toFixed(2)})"><circle class="hoopBall" r="6.5"/><path class="hoopSeam" d="M-6.5 0h13M0-6.5v13M-4.6-4.6q4 4.6 0 9.2M4.6-4.6q-4 4.6 0 9.2"/></g>`;
     if (p.kind !== "TOV") {
