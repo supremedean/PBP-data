@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910235","kickoff":"2027-01-01T22:00:00Z","as_of":"2027-01-01T21:10:42Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910235","kickoff":"2027-01-01T22:00:00Z","as_of":"2027-01-01T21:30:35Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["5104155","Bilal Coulibaly","home","G","BLK",5,-0.2164,0.73,0.57,"High",1],
 ["5106708","John Ukomadu","home","F","BLK",5,-0.2164,0.68,0.53,"High",1],
 ["5160992","Alex Sarr","home","C","BLK",5,-0.2164,1.45,1.14,"High",1],

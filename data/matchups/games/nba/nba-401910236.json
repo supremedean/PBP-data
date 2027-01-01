@@ -1,5 +1,5 @@
-{"schema":1,"league":"nba","game":"nba-401910236","kickoff":"2027-01-02T00:30:00Z","as_of":"2027-01-01T21:10:42Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
-["3133635","Jevon Carter","away","G","3PM",10,-0.083,1.0,0.92,"High",0.88],
+{"schema":1,"league":"nba","game":"nba-401910236","kickoff":"2027-01-02T00:30:00Z","as_of":"2027-01-01T21:30:35Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["3133635","Jevon Carter","away","G","3PM",10,-0.083,1.0,0.92,"High",0.883],
 ["4066320","Desmond Bane","away","G","3PM",10,-0.083,3.3,3.03,"High",1],
 ["4277847","Wendell Carter Jr.","away","C","3PM",10,-0.083,1.01,0.93,"High",1],
 ["4432165","Jalen Suggs","away","G","3PM",10,-0.083,1.92,1.76,"High",1],
@@ -11,7 +11,7 @@
 ["4432165","Jalen Suggs","away","G","AST",15,-0.0821,4.88,4.48,"High",1],
 ["4712849","Anthony Black","away","G","AST",15,-0.0821,4.0,3.67,"High",1],
 ["6478","Nikola Vucevic","away","C","AST",15,-0.0821,2.58,2.37,"High",1],
-["4397882","Tolu Smith","home","F","REB",17,-0.0364,4.23,4.08,"High",0.831],
+["4397882","Tolu Smith","home","F","REB",17,-0.0364,4.23,4.08,"High",0.833],
 ["4278562","Paul Reed","home","F","REB",18,-0.0359,6.13,5.91,"High",1],
 ["4433621","Jalen Duren","home","C","REB",19,-0.0336,7.05,6.81,"High",0.932],
 ["4683771","Ronald Holland II","home","F","REB",20,-0.0325,4.29,4.15,"High",0.998],
