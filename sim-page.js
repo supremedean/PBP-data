@@ -516,7 +516,7 @@ const SimPage = (() => {
 
   // ---------- page ----------
   let onHub = null;
-  let root, load, changed, schedule = () => [], scores = null, nowSlot = null, resize, renew = null, firstTd = null, news = null, prices = null, openers = null, dayLine = null, hub = null, gameLog = null, holding = null, timer = null, hold = 0, clean = null;
+  let root, load, changed, schedule = () => [], scores = null, nowSlot = null, resize, renew = null, firstTd = null, news = null, prices = null, openers = null, hurt = null, dayLine = null, hub = null, gameLog = null, holding = null, timer = null, hold = 0, clean = null;
   const files = new Map(), loaded = new Map(), charts = new Map();
   const fresh = () => ({ league: "nfl", game: null, tab: "game", player: null, stat: null, mode: null, side: "home", target: "margin", sim: 0, at: 0, speed: 1, line: null, record: "all", open: new Set(), top: "games", wa: null, wh: null, wn: false, prop: "all", day: null, slot: null, list: "day", slant: "up", where: "all", team: "all", sure: "all", sort: "edge", only: "all", row: null, basis: "raw" });
   let st = fresh();
@@ -1944,6 +1944,20 @@ const SimPage = (() => {
     const alone = r => r.agree?.state === "one";
     return out.sort((a, b) => alone(a) - alone(b) || Math.abs(b.best.diff) - Math.abs(a.best.diff));   // one book alone off the rest says little about the line
   }
+  // A coming game without the props nobody can bet: players ruled out of it in the injury news (data/news/), and lines no book has had up for
+  // three hours while the game's other props were still being read. `gone` says who was left out. The saved file and the record keep them all.
+  const plainName = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]/g, "").replace(/ (jr|sr|ii|iii|iv|v)$/, "").trim();
+  function stillUp(g, players) {
+    const day = new Date(Date.parse(g.kickoff)).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    // "Out" can be about an earlier game, so a player due back by this game's day stays.
+    const out = new Set(Object.values(players || {}).filter(p => ["out", "reserve"].includes(p.level) && !(p.back && p.back <= day)).map(p => `${p.team}|${plainName(p.name)}`));
+    const read = p => Math.max(0, ...Object.values(p.books || {}).map(b => Date.parse((b.close || b.open)?.[0]) || 0)), last = Math.max(0, ...(g.props || []).map(read));
+    const ruled = p => out.has(`${p.team}|${plainName(p.name)}`), down = p => read(p) > 0 && last - read(p) >= 3 * 36e5, names = l => [...new Set(l.map(p => p.name))];
+    const props = (g.props || []).filter(p => !ruled(p)), up = props.filter(p => !down(p)), left = new Set(up.filter(p => read(p)).map(p => p.name));
+    return { ...g, props: up, ...(g.first ? { first: g.first.filter(p => !ruled(p)) } : {}), gone: { out: names((g.props || []).filter(p => ruled(p) && read(p))), down: names(props.filter(down)).filter(n => !left.has(n)) } };
+  }
+  const goneNote = games => { const all = k => [...new Set(games.flatMap(g => g.gone?.[k] || []))].sort(), out = all("out"), down = all("down");
+    return out.length || down.length ? `<p class="smNote">Left out: ${[out.length ? `${esc(out.join(", "))} (ruled out)` : "", down.length ? `${esc(down.join(", "))} (no book has a line up now)` : ""].filter(Boolean).join("; ")}.</p>` : ""; };
   // How far the books moved from their first number to their last, and whether it was toward ours. Null until there are both.
   function opMove(r) {
     const a = r.open, b = r.close;
@@ -2166,7 +2180,8 @@ const SimPage = (() => {
       const wanted = (ix?.games || []).filter(g => view === "diff" ? Date.parse(g.kickoff) > now : Date.parse(g.kickoff) > now - 3 * 864e5).slice(0, 24);
       // The price files say whether the books agree right now. Only a coming game has one, and the page does without it.
       const files = (await Promise.all(wanted.map(async g => { const [d, c] = await Promise.all([read(g.file), prices && Date.parse(g.kickoff) > now ? prices(lg, g.espn).then(goodPrices, () => null) : null]); return d && c?.agree ? { ...d, agree: c.agree } : d; }))).filter(g => g?.home && g.away);
-      asked += wanted.length; lost += wanted.length - files.length; games.push(...files.map(g => ({ ...g, lg })));
+      const players = view === "diff" && hurt ? await hurt(lg) : null;
+      asked += wanted.length; lost += wanted.length - files.length; games.push(...files.map(g => ({ ...(view === "diff" ? stillUp(g, players) : g), lg })));
     }));
     const head = `${titleHtml(want === "all" ? "Openers" : `${want.toUpperCase()} Openers`, "The model's opening lines next to the books'")}${chips}`;
     games.sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff) || a.game.localeCompare(b.game));
@@ -2193,7 +2208,7 @@ const SimPage = (() => {
     const filters = filterBar([["all", "All"], ["nfl", "NFL"], ["nba", "NBA"]].map(([k, t]) => chip(k, t)).join(""), lists);
     const late = used.filter(g => g.ours?.early || g.ours?.props_early).length;
     const behind = late ? `<p class="smAlert">The books had lines up before the model on ${late === games.length ? "these games" : `${late} of these ${games.length} games`}. Those don't count in the record.</p>` : "";
-    boardRows = q => openerList(used, view, "all", st.opn || (LAYOUT === "b" && !WIDE?.matches ? 15 : 25), st.open, now, narrowed(q) ? keep(q) : null) + (view === "diff" ? firstCard(used.filter(g => played.includes(g.game)), st.open, now) : "");
+    boardRows = q => openerList(used, view, "all", st.opn || (LAYOUT === "b" && !WIDE?.matches ? 15 : 25), st.open, now, narrowed(q) ? keep(q) : null) + (view === "diff" ? goneNote(used.filter(g => played.includes(g.game))) + firstCard(used.filter(g => played.includes(g.game)), st.open, now) : "");
     const body = games.length ? `<div data-rows>${boardRows(st.q || "")}</div>` : `<section class="smCard wide"><p class="smNote">No openers saved yet. The model's lines show up here once the first ones are saved.</p></section>`;
     if (LAYOUT) {
       const bar = lineBar({ views: ["opv", view, [["diff", "Differences"], ["moves", "Open to close"]], "Openers view"], leagues: ["bl", want, [["all", "All"], ["nfl", "NFL"], ["nba", "NBA"]], "League"], lists, books: names.map(k => [k, bookTitle(k), mine.has(k)]), extra: `<button type="button" class="lrDrop" data-openrecord="">Record →</button>`, dirty: !!(narrowed(st.q || "") || want !== "all") });
@@ -2448,7 +2463,7 @@ const SimPage = (() => {
   // schedule(league) (optional) returns the site's games of a league, and scores(league, games) brings their results up to date.
   function mount(element, options) {
     schedule = options.schedule || (() => []); scores = options.scores || null;
-    root = element; load = options.load; hub = options.hub || null; onHub = options.onHub || null; gameLog = options.log || null; holding = options.hold || null; changed = options.onChange; renew = options.renew || null; firstTd = options.firstTd || null; news = options.news || null; openers = options.openers || null; dayLine = options.day || null; prices = options.prices || null; root.classList.add("sim");
+    root = element; load = options.load; hub = options.hub || null; onHub = options.onHub || null; gameLog = options.log || null; holding = options.hold || null; changed = options.onChange; renew = options.renew || null; firstTd = options.firstTd || null; news = options.news || null; openers = options.openers || null; hurt = options.hurt || null; dayLine = options.day || null; prices = options.prices || null; root.classList.add("sim");
     let dragged = null;
     const orderAt = e => e.target.closest?.("[data-bkorder]");
     root.addEventListener("dragstart", e => { const x = orderAt(e); if (!x) return; dragged = x.dataset.bkorder; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragged); });
@@ -2474,7 +2489,7 @@ const SimPage = (() => {
   }
   const show = h => { st = { ...st, line: null, slot: null, rv: null, ...readHash(h) }; return draw({ top: true }); };
   const KINDS = { RUN, PASS, SACK, PUNT, FIELD_GOAL, KICKOFF, PENALTY, COMPLETE, INCOMPLETE, INTERCEPTED, FUMBLE_LOST, GOOD, TOUCHDOWN, DEFENSIVE_TOUCHDOWN, THREE, SAFETY };
-  return { top: () => st?.top, inGame: () => inHub, enter: () => { inHub = true; }, outHtml, playHtml, topOut, list: () => st?.top === "games" && !st.game, KINDS, behind, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopJoin, hoopText, hoopBox, stretches, court, turnover, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupRecord, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, openerList, dayPoints, daySaid, dayHtml, openerRecord, firstCard, edgeResults, tallyBets, current, booksFor, bestAt, newsOf, gameNews, agreeOf, agreeTag, agreeNote, staleOf, staleTag, staleNote, layoutFor, goodPrices, yesOnly, booksTable, playerLines, teamLines, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
+  return { top: () => st?.top, inGame: () => inHub, enter: () => { inHub = true; }, outHtml, playHtml, topOut, list: () => st?.top === "games" && !st.game, KINDS, behind, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopJoin, hoopText, hoopBox, stretches, court, turnover, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupRecord, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, stillUp, goneNote, openerList, dayPoints, daySaid, dayHtml, openerRecord, firstCard, edgeResults, tallyBets, current, booksFor, bestAt, newsOf, gameNews, agreeOf, agreeTag, agreeNote, staleOf, staleTag, staleNote, layoutFor, goodPrices, yesOnly, booksTable, playerLines, teamLines, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 
@@ -2489,6 +2504,17 @@ function simRenew() {
 }
 // Our saved openers and what the books did with them, on a branch of their own (openers/). Null when a file isn't there.
 const simOpeners = (league, path) => fetch(`https://raw.githubusercontent.com/supremedean/PBP-data/openers/${league}/${path}`, { cache: "no-cache", signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.json() : null).catch(() => null);
+// Every listed player's injury status (news/CONTRACT.md), kept a minute. Null when it can't be read, and then nobody is left out for it.
+const simHurt = (() => {
+  const kept = new Map();
+  return lg => {
+    const old = kept.get(lg);
+    if (old && Date.now() - old.at < 6e4) return old.file;
+    const file = fetch(`data/news/${lg}.json`, { cache: "no-cache", signal: AbortSignal.timeout(6000) }).then(r => r.ok ? r.json() : null).then(j => j?.players || null).catch(() => { kept.delete(lg); return null; });
+    kept.set(lg, { at: Date.now(), file });
+    return file;
+  };
+})();
 // Each book's current player prices, on a branch of their own (oddsdb/publish.py). Asked for again after a minute; a slow answer is not waited for.
 // The minute in the address gets past GitHub's five-minute cache.
 const simPrices = (() => {
@@ -2532,7 +2558,7 @@ function drawSimHost() {
 function openSim(restore = false, hash = "#sim") {
   state.view = "sim";
   if (simRoot.classList.contains("sim")) SimPage.show(hash || "#sim");
-  else SimPage.mount(simRoot, { load: simFile, renew: simRenew, hash: hash || "#sim", onChange: (hash, replace) => { if (replace) replaceAppHistory(); else pushAppHistory(); if (typeof drawShell === "function") drawShell(); }, hub: simHub, onHub: () => { if (state.view === "sim") drawShell(); }, log: simLog, schedule: pfSchedule, scores: (league, games) => syncScores(league, games), firstTd: { find: g => firstTdFor(g.espn, g.away.abbr, g.home.abbr), section: firstTdSection, player: firstTdPlayer }, news: simNews, prices: simPrices, day: simDay, openers: simOpeners, hold: simHold });
+  else SimPage.mount(simRoot, { load: simFile, renew: simRenew, hash: hash || "#sim", onChange: (hash, replace) => { if (replace) replaceAppHistory(); else pushAppHistory(); if (typeof drawShell === "function") drawShell(); }, hub: simHub, onHub: () => { if (state.view === "sim") drawShell(); }, log: simLog, schedule: pfSchedule, scores: (league, games) => syncScores(league, games), firstTd: { find: g => firstTdFor(g.espn, g.away.abbr, g.home.abbr), section: firstTdSection, player: firstTdPlayer }, news: simNews, prices: simPrices, day: simDay, openers: simOpeners, hurt: simHurt, hold: simHold });
   if (restore) replaceAppHistory(); else pushAppHistory();
   render(); window.scrollTo(0, 0);
 }
