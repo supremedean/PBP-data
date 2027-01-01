@@ -97,7 +97,7 @@
 ["4065778","Max Strus","PTS",8.5,0.4938,9.317,6,6,0.0559,[]],
 ["4065778","Max Strus","3PM",1.5,0.5559,1.922,6,6,0.0355,[]]
 ]},
-"last":{"sim_at":"2027-01-01T21:30:16Z","at":"2027-01-01T22:00:29Z","saved":"2027-01-01T22:00:37Z","shapes":"2026-12-26","yes":[["3064290","Aaron Gordon",0.1078,3,0.1105,"FIRST_BASKET"],["3064290","Aaron Gordon",0.1436,7,0.1403,"DOUBLE_DOUBLE"],["3913176","Brandon Ingram",0.1432,3,0.1348,"FIRST_BASKET"],["3913176","Brandon Ingram",0.0724,7,0.0566,"DOUBLE_DOUBLE"],["3448","Brook Lopez",0.1168,3,0.1111,"FIRST_BASKET"],["3448","Brook Lopez",0.0681,6,0.0783,"DOUBLE_DOUBLE"],["5093267","Collin Murray-Boyles",0.1464,3,0.1447,"FIRST_BASKET"],["5093267","Collin Murray-Boyles",0.2585,7,0.2392,"DOUBLE_DOUBLE"],["4395724","Immanuel Quickley",0.1135,3,0.1172,"FIRST_BASKET"],["4395724","Immanuel Quickley",0.2387,8,0.2188,"DOUBLE_DOUBLE"],["4684272","Ja'Kobe Walter",0.0999,3,0.0995,"FIRST_BASKET"],["4684272","Ja'Kobe Walter",0.0312,4,null,"DOUBLE_DOUBLE"],["3134908","Jakob Poeltl",0.1225,3,0.1181,"FIRST_BASKET"],["3134908","Jakob Poeltl",0.3073,7,0.2804,"DOUBLE_DOUBLE"],["5254165","Keaton Wagler",0.1126,3,0.1105,"FIRST_BASKET"],["5254165","Keaton Wagler",0.0486,7,0.0414,"DOUBLE_DOUBLE"],["4702352","Kobe Sanders",0.0942,3,0.0864,"FIRST_BASKET"],["4702352","Kobe Sanders",0.0149,1,null,"DOUBLE_DOUBLE"],["4395625","RJ Barrett",0.1375,3,0.1401,"FIRST_BASKET"],["4395625","RJ Barrett",0.1556,8,0.1546,"DOUBLE_DOUBLE"],["4065778","Max Strus",0.0459,5,0.0414,"DOUBLE_DOUBLE"]],"rows":[
+"last":{"sim_at":"2027-01-01T21:30:16Z","at":"2027-01-01T22:05:18Z","saved":"2027-01-01T22:05:44Z","shapes":"2026-12-26","yes":[["3064290","Aaron Gordon",0.1078,3,0.1105,"FIRST_BASKET"],["3064290","Aaron Gordon",0.1436,7,0.1403,"DOUBLE_DOUBLE"],["3913176","Brandon Ingram",0.1432,3,0.1348,"FIRST_BASKET"],["3913176","Brandon Ingram",0.0724,7,0.0566,"DOUBLE_DOUBLE"],["3448","Brook Lopez",0.1168,3,0.1111,"FIRST_BASKET"],["3448","Brook Lopez",0.0681,6,0.0783,"DOUBLE_DOUBLE"],["5093267","Collin Murray-Boyles",0.1464,3,0.1447,"FIRST_BASKET"],["5093267","Collin Murray-Boyles",0.2585,7,0.2392,"DOUBLE_DOUBLE"],["4395724","Immanuel Quickley",0.1135,3,0.1172,"FIRST_BASKET"],["4395724","Immanuel Quickley",0.2387,8,0.2188,"DOUBLE_DOUBLE"],["4684272","Ja'Kobe Walter",0.0999,3,0.0995,"FIRST_BASKET"],["4684272","Ja'Kobe Walter",0.0312,4,null,"DOUBLE_DOUBLE"],["3134908","Jakob Poeltl",0.1225,3,0.1181,"FIRST_BASKET"],["3134908","Jakob Poeltl",0.3073,7,0.2804,"DOUBLE_DOUBLE"],["5254165","Keaton Wagler",0.1126,3,0.1105,"FIRST_BASKET"],["5254165","Keaton Wagler",0.0486,7,0.0414,"DOUBLE_DOUBLE"],["4702352","Kobe Sanders",0.0942,3,0.0864,"FIRST_BASKET"],["4702352","Kobe Sanders",0.0149,1,null,"DOUBLE_DOUBLE"],["4395625","RJ Barrett",0.1375,3,0.1401,"FIRST_BASKET"],["4395625","RJ Barrett",0.1556,8,0.1546,"DOUBLE_DOUBLE"],["4065778","Max Strus",0.0459,5,0.0414,"DOUBLE_DOUBLE"]],"rows":[
 ["3064290","Aaron Gordon","3PM",0.5,0.66,1.137,8,5,0.086,[]],
 ["3064290","Aaron Gordon","AST",2.5,0.5773,3.109,7,6,0.052,[]],
 ["3064290","Aaron Gordon","PTS",13.5,0.528,14.871,9,7,0.045,[]],
@@ -123,7 +123,7 @@
 ["3448","Brook Lopez","R+A",5.5,0.5366,6.079,3,3,0.0174,[]],
 ["3448","Brook Lopez","BLK",0.5,0.6585,1.075,1,1,null,[]],
 ["3448","Brook Lopez","AST",1.5,0.4367,1.536,1,1,null,[]],
-["5093267","Collin Murray-Boyles","PTS",15.5,0.4802,16.053,9,7,0.0724,[]],
+["5093267","Collin Murray-Boyles","PTS",15.5,0.4816,16.078,9,7,0.0719,[]],
 ["5093267","Collin Murray-Boyles","AST",3.5,0.418,3.326,8,6,0.106,[]],
 ["5093267","Collin Murray-Boyles","REB",7.5,0.4433,7.334,9,6,0.0534,[]],
 ["5093267","Collin Murray-Boyles","P+A",18.5,0.4959,19.183,7,7,0.0398,[]],
@@ -160,7 +160,7 @@
 ["3134908","Jakob Poeltl","STL",0.5,0.6666,1.139,3,2,0.015,[]],
 ["3134908","Jakob Poeltl","AST",1.5,0.5888,2.084,1,1,null,[]],
 ["3134908","Jakob Poeltl","BLK",0.5,0.5912,0.895,1,1,null,[]],
-["5254165","Keaton Wagler","AST",2.5,0.576,3.102,8,7,0.0536,[]],
+["5254165","Keaton Wagler","AST",2.5,0.5726,3.085,7,7,0.0341,[]],
 ["5254165","Keaton Wagler","PTS",15.5,0.4913,16.249,9,6,0.0719,[]],
 ["5254165","Keaton Wagler","P+A",18.5,0.4972,19.204,7,6,0.0729,[]],
 ["5254165","Keaton Wagler","P+R",19.5,0.4978,20.296,7,6,0.057,[]],
