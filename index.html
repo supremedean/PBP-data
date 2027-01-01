@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-NA0OJZ7Lis0l2z7O6LBy/F8wwWX4l2+m/DCJeVdu2AM='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-Nms3AnqM06JPAyv11E5tEKDfNywKyChEzd3jFIkaN9c='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
   <link rel="icon" href="phone/icon.svg" type="image/svg+xml">
@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="alerts.css?v=a415eb84">
   <link rel="stylesheet" href="news-page.css?v=cccafd33">
   <link rel="stylesheet" href="profile-page.css?v=07f49f1a">
-  <link rel="stylesheet" href="tape.css?v=e72a5ba2">
+  <link rel="stylesheet" href="tape.css?v=5a213522">
 <link rel="preload" href="news/model.js" as="script" fetchpriority="low">
 <link rel="preload" href="news/providers/espn.js" as="script" fetchpriority="low">
 <link rel="preload" href="news-page.js" as="script" fetchpriority="low">
@@ -274,6 +274,7 @@
 <script src="data/schedule.js"></script>
 <script src="props-model.js"></script>
 <script src="odds.js?v=2"></script>
+<script src="jumbo.js"></script>
 <script>
 const EMBEDDED_DATA = Object.assign({},...(window.PBP_DATA||[]));
 // work.html is the same page with this flag: scores, play-by-play, teams and players. No simulator, lines or picks.
@@ -5096,6 +5097,11 @@ function buildRowHtml(p, game, plays) {
   const names = n => playsWithLinks(n, game, state.league, p.hc), combo = (list, who) => { const v = list?.[state.comboStat]; return v === undefined ? "" : `<b class="stat" title="${e(who)}">${v} ${e(state.comboStat)}</b>`; };
   const total = statBadgeHtml(p.pStatLabel, p.pStatTotal, p.pStatDelta), second = statBadgeHtml(p.sStatLabel, p.sStatTotal, 1);
   const note = stampNote(p, plays), odd = p.reversedClock, open = openPlays.has(p.id);
+  // The Jumbotron feed (jumbo.js): key plays get a headline and scores take over the feed. Main site in the Tape look only.
+  const big = TAPE && window.Jumbo ? Jumbo.of(p, plays[p.idx - 1], game, state.league) : null, hex = c => /^#[0-9a-f]{6}$/i.test(c) ? c : "#3a4a72";
+  const bigCls = big ? ` jb jb${big.tier}${big.tone ? " jb-" + big.tone : ""}${big.cam ? " jbField" : ""}` : "";
+  const bigStyle = big?.tier === 3 ? ` style="--jb:${big.paint.bg};--jbInk:${big.paint.ink};--jbHome:${hex(game.home.color)};--jbAway:${hex(game.away.color)}"` : "";
+  const bigHead = big ? `<div class="jbHead">${e(big.head)}</div>${big.sub ? `<div class="jbSub">${e(big.sub)}</div>` : ""}` : "";
   const down = isFootball() ? [p.dd && e(p.dd), p.yl && e(p.yl)].filter(Boolean).join(", ") + (p.rz ? ` <b class="tag">Red zone</b>` : "") : "";
   const more = [
     ["Player", p.player && names(p.player)], ["Player total", total], isBasketball() && [`${e(state.comboStat)} total`, combo(p.pCombos, p.player)],
@@ -5106,12 +5112,12 @@ function buildRowHtml(p, game, plays) {
   // On the work page a wide screen shows both players' numbers on the row itself, without opening it.
   const who = (name, role, stats) => `<div>${name ? `<span>${names(name)}${role ? ` <small>${e(role)}</small>` : ""}</span>` : ""}${stats}</div>`;
   const wide = WORK ? `<div class="pStats">${who(p.player, "", total + (isBasketball() && state.comboStat !== p.pStatLabel ? " " + combo(p.pCombos, p.player) : ""))}${who(p.secondary, p.secRole, p.secondary ? second + (isBasketball() ? " " + combo(p.sCombos, p.secondary) : "") : "")}${isHockey() && p.third ? who(p.third, "A", p.thirdTotal ? statBadgeHtml("A", p.thirdTotal, 1) : "") : ""}</div>` : "";
-  return `<li id="play-row-${e(p.id)}" class="logPlay${p.sc ? " scored" : ""}${stop ? " longGap" : ""}${odd ? " odd" : ""}${open ? " play-open" : ""}">
+  return `<li id="play-row-${e(p.id)}" class="logPlay${p.sc ? " scored" : ""}${stop ? " longGap" : ""}${odd ? " odd" : ""}${open ? " play-open" : ""}${bigCls}"${bigStyle}>
     <div class="pTime">${e(p.fc.display)}${p.fc.tz ? ` <small>${e(p.fc.tz)}</small>` : ""}${state.showDelta && p.deltaSec !== null ? ` <span class="pGap">${formatDelta(p.deltaSec)}</span>` : ""}</div>
     <div class="pClock"><b>${quarterLabel(p.q)}</b> ${e(p.clk)}</div>
-    <div class="pBody"><p>${p.tm ? `<b class="club" style="background:${clubColor(team?.color)}">${e(p.tm)}</b> ` : ""}${catBadgeHtml(p.cat, p.sc)} ${names(p.tx)}</p>${note ? `<p class="flag">${e(note)}</p>` : ""}</div>
+    <div class="pBody">${bigHead}<p>${p.tm ? `<b class="club" style="background:${clubColor(team?.color)}">${e(p.tm)}</b> ` : ""}${catBadgeHtml(p.cat, p.sc)} ${names(p.tx)}</p>${note ? `<p class="flag">${e(note)}</p>` : ""}</div>
     <div class="pScore${p.scoreChanged ? " changed" : ""}">${e(game.away.abbr)} ${p.as} – ${p.hs} ${e(game.home.abbr)}</div>
-    <div class="pFoot">${down ? `<span>${down}</span>` : ""}${total}${isBasketball() && state.comboStat !== p.pStatLabel ? combo(p.pCombos, p.player) : ""}<span class="pTools">${playActions(p)}<button class="playCopy textBtn" type="button" data-copy="${e(p.id)}" aria-label="Copy time and play">Copy</button><button class="playExpand textBtn" type="button" aria-expanded="${open}">${open ? "Less" : "Details"}</button></span></div>${wide}
+    <div class="pFoot">${down ? `<span>${down}</span>` : ""}${total}${isBasketball() && state.comboStat !== p.pStatLabel ? combo(p.pCombos, p.player) : ""}<span class="pTools">${playActions(p)}<button class="playCopy textBtn" type="button" data-copy="${e(p.id)}" aria-label="Copy time and play">Copy</button><button class="playExpand textBtn" type="button" aria-expanded="${open}">${open ? "Less" : "Details"}</button></span></div>${wide}${big?.tier === 2 && big.num ? `<b class="jbNum">${e(big.num)}</b>` : ""}${big?.cam ? `<div class="jbCam">${big.cam}</div>` : ""}
     ${more.length ? `<dl class="pMore">${more.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
   </li>`;
 }
