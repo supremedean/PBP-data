@@ -342,6 +342,7 @@ html.tape .lrTerm .smShop li strong a{color:inherit}
  html.tape .sim .lrTerm .lrWho>.smAgree.agree{display:none}
  html.tape .sim .lrTerm .lrBetP{font-size:12.5px}
  html.tape .sim .lrTickRun button{padding:0 7px}
+}
 /* Jumbotron feed (jumbo.js): big plays look big. Tier 2 rows get a headline; tier 3 rows are a team-color slab. */
 html.tape .jbHead{font:900 30px/1 var(--disp);letter-spacing:.01em;text-transform:uppercase;color:var(--clock-ink);margin-bottom:5px}
 html.tape .jbSub{font:800 19px/1.1 var(--disp);letter-spacing:.02em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
