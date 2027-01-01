@@ -45,7 +45,7 @@ def test_quarterbacks():
     assert farcheck.cases("nfl", game(starter), page(prices["players"], at="2027-01-03T06:00:00Z"), AT) == {}      # old prices say nothing
 
 
-def test_report_comments_once_per_case():
+def test_report_lists_each_case_once_and_comments_only_on_quarterbacks():
     issues, calls = [], []
 
     def call(path, method="GET", **body):
@@ -61,9 +61,12 @@ def test_report_comments_once_per_case():
     assert farcheck.report({"a": "A --> odd."}, AT, call) == "opened"
     assert farcheck.report({}, AT, call) == "no change" and farcheck.report({"a": "A --> odd."}, AT, call) == "no change"
     assert farcheck.report({"b": "B."}, AT + timedelta(days=8), call) == "added"
+    assert not any(path.endswith("comments") for _, path in calls)
+    assert farcheck.report({"nfl 1 2 qb": "Q."}, AT + timedelta(days=8), call) == "added"
+    assert [path for _, path in calls if path.endswith("comments")] == ["issues/7/comments"]
     seen = farcheck.read_seen(issues[0]["body"])
-    assert set(seen) == {"a", "b"} and seen["a"][1] == "A --> odd."
-    assert "Week of 2026-12-28: 1" in issues[0]["body"] and "Week of 2027-01-11: 1" in issues[0]["body"]
+    assert set(seen) == {"a", "b", "nfl 1 2 qb"} and seen["a"][1] == "A --> odd."
+    assert "Week of 2026-12-28: 1" in issues[0]["body"] and "Week of 2027-01-11: 2" in issues[0]["body"]
     assert farcheck.report({"c": "C."}, AT + timedelta(weeks=20), call) == "added"
     assert set(farcheck.read_seen(issues[0]["body"])) == {"c"}      # old weeks drop off
 
