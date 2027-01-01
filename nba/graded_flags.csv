@@ -179,3 +179,21 @@ season,week,game,player,name,stat,book,side,line,chance,gain,moved,actual,won
 2027,11,nba-401910225,4711272,Reed Sheppard,AST,betrivers,under,3.5,0.5396,0.09,0,5.0,0
 2027,11,nba-401910225,4711272,Reed Sheppard,AST,fanduel,over,3.5,0.4744,0.0722,0,5.0,1
 2027,11,nba-401910225,4711272,Reed Sheppard,AST,betmgm,under,3.5,0.5396,0.0302,0,5.0,0
+2027,11,nba-401910227,5149077,Kingston Flemings,PRA,betmgm,under,21.5,0.4797,0.0313,0,24.0,0
+2027,11,nba-401910227,5105623,Kel'el Ware,3PM,bovada,over,1.5,0.4102,0.0666,0,5.0,1
+2027,11,nba-401910227,5105623,Kel'el Ware,AST,betmgm,under,1.5,0.4694,0.0561,0,4.0,0
+2027,11,nba-401910227,5164559,Nate Ament,PTS,fanduel,over,8.5,0.5892,0.1784,1,17.0,1
+2027,11,nba-401910227,5164559,Nate Ament,PTS,thescore,over,8.5,0.5892,0.0606,1,17.0,1
+2027,11,nba-401910227,5164559,Nate Ament,REB,fanduel,over,3.5,0.5922,0.1963,1,3.0,0
+2027,11,nba-401910227,4997526,Ousmane Dieng,3PM,fanduel,over,1.5,0.353,0.0589,0,1.0,0
+2027,11,nba-401910228,5254165,Keaton Wagler,AST,bovada,under,2.5,0.5875,0.1471,0,6.0,0
+2027,11,nba-401910228,5254165,Keaton Wagler,AST,fanduel,over,2.5,0.441,0.1112,0,6.0,1
+2027,11,nba-401910228,5254165,Keaton Wagler,PTS,draftkings,over,11.5,0.5447,0.0786,1,15.0,1
+2027,11,nba-401910228,5254165,Keaton Wagler,R+A,bovada,under,6.5,0.6489,0.1295,1,7.0,0
+2027,11,nba-401910228,5254165,Keaton Wagler,R+A,draftkings,under,5.5,0.5203,0.0666,0,7.0,0
+2027,11,nba-401910228,5254165,Keaton Wagler,3PM,fanduel,over,1.5,0.4473,0.0378,0,1.0,0
+2027,11,nba-401910228,5254165,Keaton Wagler,3PM,bovada,under,1.5,0.5641,0.0341,0,1.0,1
+2027,11,nba-401910229,4395712,Andrew Nembhard,REB,fanduel,over,2.5,0.5437,0.0335,0,4.0,1
+2027,11,nba-401910230,4895758,Cody Williams,3PM,betrivers,under,0.5,0.4995,0.0389,0,3.0,0
+2027,11,nba-401910230,3136196,Trey Lyles,3PM,betmgm,over,1.5,0.5027,0.0304,0,1.0,0
+2027,11,nba-401910230,4277848,Marvin Bagley III,P+R,betmgm,under,11.5,0.5642,0.0771,1,12.0,0
