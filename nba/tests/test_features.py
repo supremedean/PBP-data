@@ -138,3 +138,23 @@ def test_minutes_a_game_stay_while_a_player_is_hurt():
         state.add(game(i, TIP + timedelta(days=i)), [(1, here), (2, [man(k) for k in range(11, 21)])])
     assert state.regulars(1).get(9, 0) == 0 and state.per_game(9, 2026) == pytest.approx(36, rel=.1)
     assert state.per_game(9, 2027) is None and state.per_game(99, 2026) is None
+
+
+def test_nights_before_the_playoffs_without_the_regulars_are_looked_past():
+    """A team that rests its regulars at the end of the season isn't a new team, but only the playoffs look past it."""
+    tip = datetime(2027, 3, 1, tzinfo=timezone.utc)
+    night = lambda i, kind=2: {"game_id": i, "season": 2027, "season_type": kind, "tip": tip + timedelta(days=2 * i), "home_id": 1, "away_id": 2}
+    usual = lambda t: [man(t * 100 + k, 34. if k < 5 else 70 / 5) for k in range(10)]
+    bench = [man(100 + k, 48. if k < 9 else 24.) for k in range(5, 10)] + [man(199, 24.)]  # one of them had never played
+    done = [(night(i), [(1, bench if i == 11 else usual(1)), (2, usual(2))]) for i in range(12)]
+    late = F.closing([g for g, _ in done])
+    assert {t for _, t in late} == {1, 2} and {i for i, _ in late} == set(range(12 - F.REST, 12))
+    plain, rested = F.State(), F.State(late)
+    for x in done:
+        plain.add(*x); rested.add(*x)
+    at = lambda s, rows: {f["player"]: f for f in s.before(night(12, 3), 1, rows)}
+    was, now = at(plain, usual(1)), at(rested, usual(1))
+    assert was[105]["fast"] > now[105]["fast"] + 5 and now[105]["fast"] == pytest.approx(14) and was[100]["last_game"] == 0 and now[100]["last_game"] == 34
+    assert 199 in rested.players and rested.last == plain.last and (rested.team(rested.made, 1) == plain.team(plain.made, 1)).all()
+    assert [f["fast"] for f in rested.before(night(12, 3), 2, usual(2))] == [f["fast"] for f in plain.before(night(12, 3), 2, usual(2))]
+    assert F.postseason([night(12, 3), night(13, 5)]) and not F.postseason([night(12)]) and not F.postseason([]) and not F.postseason([night(12), night(13, 5)])

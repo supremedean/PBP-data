@@ -91,8 +91,8 @@ def today(at):
     ingest.download(seasons, names=("players", "schedule"))
     games, box = features.load(seasons)
     extra = feed.finished(at, set(games.filter(games["season"] == ingest.CURRENT)["game_id"].to_list()))
-    state, _ = features.latest(seasons, extra)
     ratings, hurt, coming = rating.past(games, box, extra), feed.injuries(), feed.upcoming(at, 2)
+    state, _ = features.latest(seasons, extra, features.postseason(coming))
     clubs = []
     for club in feed.clubs():
         g = next((g for g in sorted(coming, key=lambda g: g["tip"]) if club["id"] in (g["home_id"], g["away_id"])), None)

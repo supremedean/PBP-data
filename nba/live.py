@@ -138,10 +138,10 @@ def saw(rows, facts):
 
 
 def expected(state, team, facts, told, second, games, season_type):
-    """The facts to simulate with. Before a team has reported, some of its men on no list will sit out too (nba/early.py). Not in the playoffs, and not once the starters are marked.
+    """The facts to simulate with. Before a team has reported, some of its men on no list will sit out too (nba/early.py). Not in the play-in or the playoffs, where hardly anyone is rested, and not once the starters are marked.
     `facts` itself, with the chances by status, is what the site shows and the record keeps."""
     from . import early, features
-    if told or season_type == features.PLAYOFFS or any(f.get("first") is not None for f in facts.values()):
+    if told or (season_type or 2) != 2 or any(f.get("first") is not None for f in facts.values()):
         return facts
     return early.chances(state, team, facts, second, games)
 
@@ -153,7 +153,7 @@ def prepare(games, at):
     ingest.download(seasons, names=("players", "schedule"))
     known = features.load([ingest.CURRENT])[0]
     extra = feed.finished(at, set(known["game_id"].to_list()))
-    state, _ = features.latest(seasons, extra)
+    state, _ = features.latest(seasons, extra, features.postseason(games))
     hurt, (props_at, board) = feed.injuries(), feed.board()
     reads = feed.read_times()
     try:
