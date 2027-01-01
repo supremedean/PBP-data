@@ -119,7 +119,7 @@
 ["4277919","Mo Bamba","3PM",0.5,0.3436,0.439,2,2,0.0622,[]],
 ["4277919","Mo Bamba","P+R",13.5,0.4653,13.785,1,1,null,[]]
 ]},
-"last":{"sim_at":"2027-01-01T23:30:08Z","at":"2027-01-01T23:37:46Z","saved":"2027-01-01T23:37:59Z","shapes":"2026-12-26","yes":[["5105839","Brice Sensabaugh",0.0388,6,0.0414,"DOUBLE_DOUBLE"],["5105839","Brice Sensabaugh",0.1137,2,0.1105,"FIRST_BASKET"],["4432174","Cam Thomas",0.0181,2,null,"DOUBLE_DOUBLE"],["3078576","Derrick White",0.1422,8,0.1377,"DOUBLE_DOUBLE"],["3078576","Derrick White",0.1,3,0.105,"FIRST_BASKET"],["4277961","Jaren Jackson Jr.",0.0615,7,0.0574,"DOUBLE_DOUBLE"],["4277961","Jaren Jackson Jr.",0.1545,3,0.1447,"FIRST_BASKET"],["4065663","Josh Okogie",0.0283,2,null,"DOUBLE_DOUBLE"],["4065663","Josh Okogie",0.0769,1,null,"FIRST_BASKET"],["4433627","Keyonte George",0.2848,8,0.27,"DOUBLE_DOUBLE"],["4433627","Keyonte George",0.1285,3,0.1256,"FIRST_BASKET"],["4066336","Lauri Markkanen",0.2034,8,0.1892,"DOUBLE_DOUBLE"],["4066336","Lauri Markkanen",0.1569,3,0.157,"FIRST_BASKET"],["4397424","Neemias Queta",0.3633,8,0.3282,"DOUBLE_DOUBLE"],["4397424","Neemias Queta",0.1317,3,0.1256,"FIRST_BASKET"],["4251","Paul George",0.1322,8,0.1284,"DOUBLE_DOUBLE"],["4251","Paul George",0.1594,3,0.1636,"FIRST_BASKET"],["4066354","Payton Pritchard",0.1172,8,0.12,"DOUBLE_DOUBLE"],["3133602","Svi Mykhailiuk",0.0149,1,null,"DOUBLE_DOUBLE"],["3133602","Svi Mykhailiuk",0.0878,3,0.0864,"FIRST_BASKET"],["4683689","Jordan Walsh",0.0205,2,null,"DOUBLE_DOUBLE"],["4683689","Jordan Walsh",0.0719,3,0.0687,"FIRST_BASKET"],["4065804","Sam Hauser",0.1046,3,0.0947,"FIRST_BASKET"],["4065804","Sam Hauser",0.0242,3,null,"DOUBLE_DOUBLE"],["4593841","Baylor Scheierman",0.1086,4,null,"DOUBLE_DOUBLE"]],"rows":[
+"last":{"sim_at":"2027-01-01T23:30:08Z","at":"2027-01-01T23:42:41Z","saved":"2027-01-01T23:43:05Z","shapes":"2026-12-26","yes":[["5105839","Brice Sensabaugh",0.0388,6,0.0414,"DOUBLE_DOUBLE"],["5105839","Brice Sensabaugh",0.1137,2,0.1105,"FIRST_BASKET"],["4432174","Cam Thomas",0.0181,2,null,"DOUBLE_DOUBLE"],["3078576","Derrick White",0.1422,8,0.1377,"DOUBLE_DOUBLE"],["3078576","Derrick White",0.1,3,0.105,"FIRST_BASKET"],["4277961","Jaren Jackson Jr.",0.0615,7,0.0574,"DOUBLE_DOUBLE"],["4277961","Jaren Jackson Jr.",0.1545,3,0.1447,"FIRST_BASKET"],["4065663","Josh Okogie",0.0283,2,null,"DOUBLE_DOUBLE"],["4065663","Josh Okogie",0.0769,1,null,"FIRST_BASKET"],["4433627","Keyonte George",0.2848,8,0.27,"DOUBLE_DOUBLE"],["4433627","Keyonte George",0.1285,3,0.1256,"FIRST_BASKET"],["4066336","Lauri Markkanen",0.2034,8,0.1892,"DOUBLE_DOUBLE"],["4066336","Lauri Markkanen",0.1569,3,0.157,"FIRST_BASKET"],["4397424","Neemias Queta",0.3633,8,0.3282,"DOUBLE_DOUBLE"],["4397424","Neemias Queta",0.1317,3,0.1256,"FIRST_BASKET"],["4251","Paul George",0.1322,8,0.1284,"DOUBLE_DOUBLE"],["4251","Paul George",0.1594,3,0.1636,"FIRST_BASKET"],["4066354","Payton Pritchard",0.1172,8,0.12,"DOUBLE_DOUBLE"],["3133602","Svi Mykhailiuk",0.0149,1,null,"DOUBLE_DOUBLE"],["3133602","Svi Mykhailiuk",0.0878,3,0.0864,"FIRST_BASKET"],["4683689","Jordan Walsh",0.0205,2,null,"DOUBLE_DOUBLE"],["4683689","Jordan Walsh",0.0719,3,0.0687,"FIRST_BASKET"],["4065804","Sam Hauser",0.1046,3,0.0947,"FIRST_BASKET"],["4065804","Sam Hauser",0.0242,3,null,"DOUBLE_DOUBLE"],["4593841","Baylor Scheierman",0.1086,4,null,"DOUBLE_DOUBLE"]],"rows":[
 ["5105839","Brice Sensabaugh","AST",2.5,0.377,2.222,5,3,0.0476,[]],
 ["5105839","Brice Sensabaugh","PTS",11.5,0.5342,12.929,8,4,0.063,[]],
 ["5105839","Brice Sensabaugh","P+A",14.5,0.5,15.254,5,5,0.0325,[]],
@@ -187,7 +187,7 @@
 ["4397424","Neemias Queta","PTS",12.5,0.4923,13.279,9,9,0.037,[]],
 ["4397424","Neemias Queta","P+A",14.5,0.5347,15.812,6,3,0.0557,[]],
 ["4397424","Neemias Queta","P+R",21.5,0.4978,22.295,7,7,0.0369,[]],
-["4397424","Neemias Queta","PRA",24.5,0.4785,24.834,8,6,0.0303,[]],
+["4397424","Neemias Queta","PRA",24.5,0.4797,24.86,8,7,0.0291,[]],
 ["4397424","Neemias Queta","REB",8.5,0.5179,8.94,9,9,0.0357,[]],
 ["4397424","Neemias Queta","R+A",11.5,0.4763,11.572,5,5,0.0237,[]],
 ["4397424","Neemias Queta","3PM",0.5,0.3077,0.383,1,1,null,[]],
@@ -195,7 +195,7 @@
 ["4251","Paul George","AST",4.5,0.4869,4.666,9,9,0.075,[]],
 ["4251","Paul George","PTS",22.5,0.4787,22.952,9,6,0.0264,[]],
 ["4251","Paul George","P+A",26.5,0.5138,27.555,7,6,0.0378,[]],
-["4251","Paul George","P+R",27.5,0.5075,28.514,7,7,0.016,[]],
+["4251","Paul George","P+R",27.5,0.5055,28.467,7,7,0.0174,[]],
 ["4251","Paul George","PRA",32.5,0.4928,33.11,9,9,0.0356,[]],
 ["4251","Paul George","REB",5.5,0.4715,5.584,9,9,0.0285,[]],
 ["4251","Paul George","R+A",9.5,0.5496,10.284,6,4,0.036,[]],
@@ -219,7 +219,7 @@
 ["3133602","Svi Mykhailiuk","R+A",5.5,0.4356,5.366,5,5,0.017,[]],
 ["3133602","Svi Mykhailiuk","3PM",2.5,0.375,2.207,9,7,0.083,[]],
 ["4683689","Jordan Walsh","PTS",5.5,0.5382,6.806,7,5,0.1022,[]],
-["4683689","Jordan Walsh","P+R",9.5,0.5275,10.71,5,3,0.0551,[]],
+["4683689","Jordan Walsh","P+R",9.5,0.531,10.757,5,3,0.0514,[]],
 ["4683689","Jordan Walsh","REB",3.5,0.5189,3.875,6,6,0.0631,[]],
 ["4683689","Jordan Walsh","3PM",0.5,0.6863,1.224,2,1,0.1321,[]],
 ["4683689","Jordan Walsh","AST",1.5,0.3528,1.271,1,1,null,[]],

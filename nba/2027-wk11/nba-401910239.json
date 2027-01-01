@@ -131,7 +131,7 @@
 ["2990992","Marcus Smart","3PM",1.5,0.3763,1.327,4,4,0.0343,[]],
 ["2990992","Marcus Smart","REB",2.5,0.4234,2.429,3,3,0.0119,[]]
 ]},
-"last":{"sim_at":"2027-01-01T22:30:08Z","at":"2027-01-01T23:37:46Z","saved":"2027-01-01T23:37:59Z","shapes":"2026-12-26","yes":[["4873153","Morez Johnson Jr.",0.2702,8,0.2527,"DOUBLE_DOUBLE"],["4873153","Morez Johnson Jr.",0.1021,3,0.1045,"FIRST_BASKET"],["4278594","Naji Marshall",0.0469,6,0.0462,"DOUBLE_DOUBLE"],["4278594","Naji Marshall",0.0972,3,0.0947,"FIRST_BASKET"],["4593125","Santi Aldama",0.1374,8,0.1381,"DOUBLE_DOUBLE"],["4593125","Santi Aldama",0.1015,3,0.0995,"FIRST_BASKET"],["5211175","Zaccharie Risacher",0.0699,8,0.0668,"DOUBLE_DOUBLE"],["5211175","Zaccharie Risacher",0.1126,3,0.1105,"FIRST_BASKET"],["4871144","Alperen Sengun",0.1975,3,0.1875,"FIRST_BASKET"],["4871144","Alperen Sengun",0.5156,8,0.4796,"DOUBLE_DOUBLE"],["4684740","Amen Thompson",0.13,3,0.1256,"FIRST_BASKET"],["4684740","Amen Thompson",0.2195,8,0.2041,"DOUBLE_DOUBLE"],["2991230","Fred VanVleet",0.085,3,0.0868,"FIRST_BASKET"],["2991230","Fred VanVleet",0.0551,7,0.0462,"DOUBLE_DOUBLE"],["4432639","Jabari Smith Jr.",0.1133,3,0.1115,"FIRST_BASKET"],["4432639","Jabari Smith Jr.",0.1273,8,0.1248,"DOUBLE_DOUBLE"],["3202","Kevin Durant",0.1556,3,0.157,"FIRST_BASKET"],["3202","Kevin Durant",0.0634,8,0.0668,"DOUBLE_DOUBLE"],["4432582","Max Christie",0.095,3,0.0947,"FIRST_BASKET"],["4432582","Max Christie",0.0246,3,null,"DOUBLE_DOUBLE"],["4433192","Tari Eason",0.0989,7,0.1013,"DOUBLE_DOUBLE"],["5279129","Sergio de Larrea",0.0247,4,0.0316,"DOUBLE_DOUBLE"],["4711272","Reed Sheppard",0.012,1,null,"DOUBLE_DOUBLE"],["2990992","Marcus Smart",0.0127,1,null,"DOUBLE_DOUBLE"]],"rows":[
+"last":{"sim_at":"2027-01-01T22:30:08Z","at":"2027-01-01T23:42:41Z","saved":"2027-01-01T23:43:05Z","shapes":"2026-12-26","yes":[["4873153","Morez Johnson Jr.",0.2702,8,0.2527,"DOUBLE_DOUBLE"],["4873153","Morez Johnson Jr.",0.1021,3,0.1045,"FIRST_BASKET"],["4278594","Naji Marshall",0.0469,6,0.0462,"DOUBLE_DOUBLE"],["4278594","Naji Marshall",0.0972,3,0.0947,"FIRST_BASKET"],["4593125","Santi Aldama",0.1374,8,0.1381,"DOUBLE_DOUBLE"],["4593125","Santi Aldama",0.1015,3,0.0995,"FIRST_BASKET"],["5211175","Zaccharie Risacher",0.0699,8,0.0668,"DOUBLE_DOUBLE"],["5211175","Zaccharie Risacher",0.1126,3,0.1105,"FIRST_BASKET"],["4871144","Alperen Sengun",0.1975,3,0.1875,"FIRST_BASKET"],["4871144","Alperen Sengun",0.5156,8,0.4796,"DOUBLE_DOUBLE"],["4684740","Amen Thompson",0.13,3,0.1256,"FIRST_BASKET"],["4684740","Amen Thompson",0.2195,8,0.2041,"DOUBLE_DOUBLE"],["2991230","Fred VanVleet",0.085,3,0.0868,"FIRST_BASKET"],["2991230","Fred VanVleet",0.0551,7,0.0462,"DOUBLE_DOUBLE"],["4432639","Jabari Smith Jr.",0.1133,3,0.1115,"FIRST_BASKET"],["4432639","Jabari Smith Jr.",0.1273,8,0.1248,"DOUBLE_DOUBLE"],["3202","Kevin Durant",0.1556,3,0.157,"FIRST_BASKET"],["3202","Kevin Durant",0.0634,8,0.0668,"DOUBLE_DOUBLE"],["4432582","Max Christie",0.095,3,0.0947,"FIRST_BASKET"],["4432582","Max Christie",0.0246,3,null,"DOUBLE_DOUBLE"],["4433192","Tari Eason",0.0989,7,0.1013,"DOUBLE_DOUBLE"],["5279129","Sergio de Larrea",0.0247,4,0.0316,"DOUBLE_DOUBLE"],["4711272","Reed Sheppard",0.012,1,null,"DOUBLE_DOUBLE"],["2990992","Marcus Smart",0.0127,1,null,"DOUBLE_DOUBLE"]],"rows":[
 ["4873153","Morez Johnson Jr.","AST",2.5,0.4879,2.692,6,6,0.0409,[]],
 ["4873153","Morez Johnson Jr.","PTS",11.5,0.5365,12.966,9,5,0.0648,[]],
 ["4873153","Morez Johnson Jr.","P+A",14.5,0.5152,15.498,6,6,0.034,[]],
@@ -215,7 +215,7 @@
 ["3202","Kevin Durant","AST",3.5,0.4832,3.657,9,9,0.0506,[]],
 ["3202","Kevin Durant","PTS",20.5,0.5,21.405,9,9,0.0342,[]],
 ["3202","Kevin Durant","REB",4.5,0.442,4.423,9,9,0.0508,[]],
-["3202","Kevin Durant","3PM",1.5,0.5019,1.728,9,9,0.0379,[]],
+["3202","Kevin Durant","3PM",1.5,0.5033,1.733,9,9,0.0387,[]],
 ["3202","Kevin Durant","P+A",24.5,0.4838,24.922,7,7,0.0299,[]],
 ["3202","Kevin Durant","P+R",24.5,0.519,25.753,7,5,0.026,[]],
 ["3202","Kevin Durant","PRA",28.5,0.5016,29.32,9,9,0.0306,[]],
@@ -242,7 +242,7 @@
 ["4433192","Tari Eason","PRA",16.5,0.4828,16.987,7,6,0.0409,[]],
 ["4433192","Tari Eason","R+A",6.5,0.5067,6.867,5,5,0.0354,[]],
 ["4433192","Tari Eason","BLK",0.5,0.5098,0.713,2,2,0.0013,[]],
-["5279129","Sergio de Larrea","AST",2.5,0.5335,2.899,5,5,0.0745,[]],
+["5279129","Sergio de Larrea","AST",2.5,0.5355,2.908,5,5,0.0785,[]],
 ["5279129","Sergio de Larrea","PTS",7.5,0.4802,8.154,5,5,0.0459,[]],
 ["5279129","Sergio de Larrea","P+A",10.5,0.4807,10.992,4,3,0.0609,[]],
 ["5279129","Sergio de Larrea","P+R",10.5,0.4982,11.311,4,4,0.0199,[]],
