@@ -23,6 +23,18 @@
 {"name":"Josh Sweat","pos":"LB","injury":"","practice":"Did Not Participate In Practice","status":null},
 {"name":"Wydett Williams Jr.","pos":"S","injury":"","practice":"Limited Participation in Practice","status":null},
 {"name":"Jedrick Wills","pos":"T","injury":"","practice":"Limited Participation in Practice","status":null},
+{"name":"Andrew Wingard","pos":"S","injury":"","practice":"Limited Participation in Practice","status":null}]},
+{"at":"2027-01-01T21:05:08.920Z","rows":[
+{"name":"Budda Baker","pos":"S","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Denzel Burke","pos":"CB","injury":"","practice":"Did Not Participate In Practice","status":null},
+{"name":"Trey McBride","pos":"TE","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Isaac Seumalo","pos":"G","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Karson Sharar","pos":"LB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Cody Simon","pos":"LB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Kedon Slovis","pos":"QB","injury":"","practice":"Did Not Participate In Practice","status":null},
+{"name":"Josh Sweat","pos":"LB","injury":"","practice":"Limited Participation in Practice","status":null},
+{"name":"Wydett Williams Jr.","pos":"S","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Jedrick Wills","pos":"T","injury":"","practice":"Did Not Participate In Practice","status":null},
 {"name":"Andrew Wingard","pos":"S","injury":"","practice":"Limited Participation in Practice","status":null}]}],
 "ATL":[
 {"at":"2026-12-31T06:00:32.663Z","rows":[
@@ -771,7 +783,18 @@
 {"name":"Solomon Thomas","pos":"DT","injury":"","practice":"Did Not Participate In Practice","status":null},
 {"name":"Tommy Townsend","pos":"P","injury":"","practice":"Limited Participation in Practice","status":null},
 {"name":"James Williams","pos":"LB","injury":"","practice":"Full Participation in Practice","status":null},
-{"name":"Kevin Winston Jr.","pos":"S","injury":"","practice":"Did Not Participate In Practice","status":null}]}],
+{"name":"Kevin Winston Jr.","pos":"S","injury":"","practice":"Did Not Participate In Practice","status":null}]},
+{"at":"2027-01-01T21:10:14.459Z","rows":[
+{"name":"Cordale Flott","pos":"CB","injury":"","practice":"Did Not Participate In Practice","status":null},
+{"name":"John Franklin-Myers","pos":"DE","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Truman Jones","pos":"DE","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Tony Pollard","pos":"RB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Calvin Ridley","pos":"WR","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Carnell Tate","pos":"WR","injury":"","practice":"Did Not Participate In Practice","status":null},
+{"name":"Solomon Thomas","pos":"DT","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Tommy Townsend","pos":"P","injury":"","practice":"Limited Participation in Practice","status":null},
+{"name":"James Williams","pos":"LB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Kevin Winston Jr.","pos":"S","injury":"","practice":"Full Participation in Practice","status":null}]}],
 "WSH":[
 {"at":"2026-12-31T06:00:32.663Z","rows":[
 {"name":"Treylon Burks","pos":"WR","injury":"","practice":"Did Not Participate In Practice","status":null},
