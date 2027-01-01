@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-ECk+5guoH+mZ89EpnW696VNg1tiTCKdQKx35VmLxSJ8='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vwaIaJyUjQvyDGFv9bU/qkyhTxruoPkbiBPOuTJHeKU='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Scores</title>
   <meta name="theme-color" content="#1b3036">
@@ -297,6 +297,8 @@ const nflRounds={19:["WC","Wild Card"],20:["DIV","Divisional Round"],21:["CONF",
 function nflWeekShort(n){return nflRounds[n]?.[0]||"Wk "+n;}
 function nflWeekName(n){return nflRounds[n]?.[1]||"Week "+n;}
 function nflWeekQuery(n){return n>18?"seasontype=3&week="+(n-18):"seasontype=2&week="+n;}
+/* ESPN sometimes gives the Pro Bowl a playoff week of its own, so the Super Bowl is looked for in both. */
+function nflWeekQueries(n){return n===22?[nflWeekQuery(n),nflWeekQuery(n+1)]:[nflWeekQuery(n)];}
 function nflWeekNumbers(){return Array.from({length:22},(_,i)=>i+1).filter(n=>n<=18||EMBEDDED_DATA.nflWeeks?.[n]?.length);}
 // The ball is in the red zone only on the opponent's side of the field. ESPN
 // measures punts from the other end, so its distance alone can't be trusted.
@@ -6022,9 +6024,8 @@ async function refreshCurrentScoreboardFromEspn() {
       });
       renderScoreboard();
     } else if (state.league === "nfl" && state.nflWeek) {
-      const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?${nflWeekQuery(state.nflWeek)}`, { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
+      const pages = await Promise.all(nflWeekQueries(state.nflWeek).map(q => fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?${q}`, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null)));
+      const data = { events: pages.flatMap(p => (p && p.events) || []) };
       const wkBucket = (EMBEDDED_DATA.nflWeeks || {})[String(state.nflWeek)];
       if (!wkBucket || !Array.isArray(data.events)) return;
       const byId = {};
