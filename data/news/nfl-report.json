@@ -635,7 +635,21 @@
 {"name":"Patrick O'Connell","pos":"LB","injury":"","practice":"Full Participation in Practice","status":null},
 {"name":"Jaxon Smith-Njigba","pos":"WR","injury":"","practice":"Did Not Participate In Practice","status":null},
 {"name":"Chris Stoll","pos":"LS","injury":"","practice":"Full Participation in Practice","status":null},
-{"name":"Emanuel Wilson","pos":"RB","injury":"","practice":"Limited Participation in Practice","status":null}]}],
+{"name":"Emanuel Wilson","pos":"RB","injury":"","practice":"Limited Participation in Practice","status":null}]},
+{"at":"2027-01-01T16:45:06.354Z","rows":[
+{"name":"Zach Charbonnet","pos":"RB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Irvin Charles","pos":"WR","injury":"","practice":"Limited Participation in Practice","status":null},
+{"name":"Derick Hall","pos":"LB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"George Holani","pos":"RB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Josh Jobe","pos":"CB","injury":"","practice":"Did Not Participate In Practice","status":null},
+{"name":"DeMarcus Lawrence","pos":"LB","injury":"","practice":"Did Not Participate In Practice","status":null},
+{"name":"Abraham Lucas","pos":"T","injury":"","practice":"Limited Participation in Practice","status":null},
+{"name":"Julian Neal","pos":"CB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Quenton Nelson","pos":"G","injury":"","practice":"Did Not Participate In Practice","status":null},
+{"name":"Patrick O'Connell","pos":"LB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Jaxon Smith-Njigba","pos":"WR","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Chris Stoll","pos":"LS","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Emanuel Wilson","pos":"RB","injury":"","practice":"Full Participation in Practice","status":null}]}],
 "SF":[
 {"at":"2026-12-31T06:00:32.663Z","rows":[
 {"name":"Keenan Allen","pos":"WR","injury":"","practice":"Did Not Participate In Practice","status":null},
