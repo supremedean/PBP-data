@@ -45,3 +45,12 @@ test("penalties count as shots, but a penalty foul or a goal kick does not", () 
   for (const t of ["Penalty - Scored", "Penalty - Saved", "Penalty - Missed", "Goal", "Shot Off Target"]) assert.ok(l(t), t);
   for (const t of ["Penalty Conceded", "Goal Kick", "Own Goal", "Foul"]) assert.ok(!l(t), t);
 });
+
+test("flags of goals close together do not cover each other", () => {
+  const T = { home: { c: "#1b3fd8" }, away: { c: "#e02424" } }, g = (x, y, label) => ({ side: "away", x, y, on: true, goal: true, label });
+  for (const shots of [[g(91.3, 33.2, "Brooks 72'"), g(88.5, 50, "Kluivert 90'+2'")], [g(88.5, 50, "A 10'"), g(88.5, 50, "B 20'"), g(88.5, 50, "C 30'")]]) {
+    const r = [...V.pitch(740, 440, true, T, "t", shots).matchAll(/<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="26"/g)].map(m => m.slice(1).map(Number));
+    assert.equal(r.length, shots.length);
+    for (let i = 0; i < r.length; i++) for (let j = 0; j < i; j++) assert.ok(r[i][0] >= r[j][0] + r[j][2] || r[j][0] >= r[i][0] + r[i][2] || Math.abs(r[i][1] - r[j][1]) >= 26, "flags overlap");
+  }
+});

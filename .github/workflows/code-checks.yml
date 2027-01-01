@@ -29,6 +29,9 @@ jobs:
           bad=0
           for f in $(git ls-files '*.js' '*.mjs' | grep -v '^data/\|^phone/ocr/'); do node --check "$f" || bad=1; done
           exit $bad
+      # The Jumbotron feed's rules for which plays are big (jumbo.js).
+      - name: Big-play rules
+        run: node --test sim/tests/jumbo.test.mjs
       # Scheduled jobs start these without installing any package, so an import that needs one would stop them.
       - name: The scheduled jobs' first steps import with no packages installed
         run: |

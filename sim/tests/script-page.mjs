@@ -18,7 +18,7 @@ for (const [width, dark] of [[1440, false], [390, false], [390, true], [320, fal
   const tag = `${league} at ${width}${dark ? " dark" : ""}`, text = sel => page.$eval(sel, n => n.innerText);
   // The Bet desk section shows it as the open half, and the page opened on a game without picks.
   assert.equal(await text("#deskBar [aria-pressed=true]"), "Game script", tag);
-  assert.match(await text(".gsTogether"), /Nothing picked yet/, tag);
+  assert.match(await text(".gsScript"), /Nothing picked yet/, tag);
   const rows = await page.$$eval(".gsTable tbody tr", l => l.length); assert.ok(rows > 5, tag + ": player lines");
   // Pick a game result, then a player line. The address keeps both, and the numbers move.
   assert.ok(await page.$$eval(".gsStories button", l => l.length) >= 3, tag + ": stories to start from");
@@ -26,12 +26,14 @@ for (const [width, dark] of [[1440, false], [390, false], [390, true], [320, fal
   assert.equal(await page.$eval(".gsStories button", b => b.getAttribute("aria-pressed")), "true", tag);
   assert.match(await page.evaluate(() => location.hash), /script\/[^/]+\/[a-z]\.[a-z]+$/, tag);
   assert.match(await text(".gsTogether"), /fair price/, tag);
-  // The biggest movers lead, and the full list is folded away until asked for.
-  assert.ok(await page.$$eval(".gsMovers li", l => l.length) > 0, tag + ": something moves");
+  // The stories sit side by side as columns, moves are shaded, and the full list is folded away until asked for.
+  assert.ok(await page.$$eval(".gsGrid td.moved", l => l.length) > 0, tag + ": something moves");
+  assert.equal(await page.$$eval(".gsGrid thead th.me", l => l.length), 1, tag + ": the picked story's column is marked");
   assert.equal(await page.$eval("[data-gs-all]", d => d.open), false, tag + ": the long list is folded");
-  await page.click(".gsMovers .gsPlus"); await page.waitForFunction(() => document.querySelectorAll(".gsLegs li:not(.clear)").length === 2);
+  await page.click(".gsGrid tr:has(td.me.moved) .gsAdd button"); await page.waitForFunction(() => document.querySelectorAll(".gsLegs li:not(.clear)").length === 2);
   await page.click("[data-gs-all] > summary"); await page.waitForSelector(".gsMoves .gsTable tr.moved");
   assert.match(await text(".gsTogether"), /If you multiply the picks/, tag);
+  assert.match(await text(".gsGrid thead th.me"), /Your script/i, tag + ": two picks get a column of their own");
   assert.ok(await page.$(".gsMoves .gsTable tr.mine"), tag + ": the picked line is marked");
   // The other side of the same line replaces it rather than joining it.
   await page.click(".gsMoves .gsTable tr.mine .gsAdd button[aria-pressed=false]"); await page.waitForFunction(() => document.querySelectorAll(".gsLegs li:not(.clear)").length === 2);
@@ -54,7 +56,7 @@ for (const [width, dark] of [[1440, false], [390, false], [390, true], [320, fal
   const small = await page.$$eval("[data-script] button", l => l.filter(b => b.offsetParent && (b.offsetHeight < 36 || b.offsetWidth < 36)).map(b => b.textContent.trim().slice(0, 20)));
   assert.deepEqual(small, [], tag + ": every button is big enough to tap");
   // Clearing goes back to the plain list, and another game starts clean.
-  await page.click("[data-gs-clear]"); assert.match(await text(".gsTogether"), /Nothing picked yet/, tag);
+  await page.click("[data-gs-clear]"); assert.match(await text(".gsScript"), /Nothing picked yet/, tag);
   if (await page.$$eval("[data-gs-game]", l => l.length) > 1) { await page.click("[data-gs-game][aria-pressed=false]"); await page.waitForFunction(() => !document.querySelector("[data-gs-run] p") && document.querySelector(".gsMoves"), null, { timeout: 90000 }); assert.equal(await page.$(".gsLegs"), null, tag); }
   assert.deepEqual(errors, [], tag);
   console.log(`${tag}: ok, ${rows} lines`); did++;
