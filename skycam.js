@@ -16,6 +16,8 @@ const Skycam = (() => {
   // A club's color made bright enough to show in dark stands.
   const lit = hex => lum(hex) < .12 ? mix(hex, "#ffffff", .45) : lum(hex) < .25 ? mix(hex, "#ffffff", .22) : hex;
   const colorOf = t => /^#[0-9a-f]{6}$/i.test(t?.color || "") ? t.color.toLowerCase() : "#53667e";
+  // For paint on a dark floor (ribbon board, benches, center mark): a club in black would read as a hole, so it turns charcoal.
+  const paintOf = t => { const c = colorOf(t); return lum(c) < .012 ? mix(c, "#8fa0c0", .3) : c; };
   // Each NFL club's second color, for the end zone lettering and a share of the crowd. Other leagues fall back to white.
   const SECOND = { ARI: "#ffb612", ATL: "#a5acaf", BAL: "#9e7c0c", BUF: "#c60c30", CAR: "#101820", CHI: "#c83803", CIN: "#101820", CLE: "#ff3c00", DAL: "#869397", DEN: "#002244", DET: "#b0b7bc", GB: "#ffb612", HOU: "#a71930", IND: "#a2aaad", JAX: "#d7a22a", KC: "#ffb81c", LA: "#ffd100", LAC: "#ffc20e", LV: "#a5acaf", MIA: "#fc4c02", MIN: "#ffc62f", NE: "#c60c30", NO: "#101820", NYG: "#a71930", NYJ: "#ffffff", PHI: "#a5acaf", PIT: "#101820", SEA: "#69be28", SF: "#b3995d", TB: "#34302b", TEN: "#4b92db", WSH: "#ffb612" };
   const secondOf = (t, sport) => /^#[0-9a-f]{6}$/i.test(t?.alt || "") ? t.alt.toLowerCase() : sport === "fb" && SECOND[t?.abbr] || "#ffffff";
@@ -34,7 +36,9 @@ const Skycam = (() => {
     const near = c / (c - r / 2 * sin), pw = W / near, ph = pw * r, d = c * pw, k = pw / tw;
     const proj = (u, v, hh) => { const Y = v * cos - hh * sin, Z = v * sin + hh * cos, s = d / (d - Z); return [u * s, Y * s, s]; };
     const head = W * (sport === "fb" ? .17 : .14), oy = head - proj(0, -ph / 2, 0)[1], H = Math.round(oy + proj(0, ph / 2, 0)[1]);
-    const V = { sport, W, H, k, persp: `perspective:${f(d)}px;perspective-origin:50% ${f(oy)}px`, plane: `left:${f((W - pw) / 2)}px;top:${f(oy - ph / 2)}px;width:${f(pw)}px;height:${f(ph)}px;transform:rotateX(${tilt}deg)`,
+    // The camera's distance is part of the surface's own transform. Safari on a phone ignored it when it was set on the box
+    // around the surface, which left the ice flat under shots drawn in 3D. The surface's center sits on the camera's axis, so the sum is the same.
+    const V = { sport, W, H, k, plane: `left:${f((W - pw) / 2)}px;top:${f(oy - ph / 2)}px;width:${f(pw)}px;height:${f(ph)}px;-webkit-transform:perspective(${f(d)}px) rotateX(${tilt}deg);transform:perspective(${f(d)}px) rotateX(${tilt}deg)`,
       P: (x, y, z = 0) => { const [X, Y, s] = proj((x - cx) * k, (y - cy) * k, z * k); return [W / 2 + X, oy + Y, s]; } };
     if (views.size > 12) views.clear();
     views.set(key, V); return V;
@@ -125,15 +129,15 @@ const Skycam = (() => {
 
   // ---------- hockey rink ----------
   function artRink(T, dark, id) {
-    const [home, away] = T, m = 8, x0 = -100, y0 = -42.5, W = 200, H = 85, R = 28, rnd = rng(5), hc = colorOf(home), ac = colorOf(away), red = "#c8313f", blue = "#1c4fb5";
+    const [home, away] = T, m = 8, x0 = -100, y0 = -42.5, W = 200, H = 85, R = 28, rnd = rng(5), hc = paintOf(home), ac = paintOf(away), red = "#c8313f", blue = "#1c4fb5";
     const board = (grow = 0) => `<rect x="${x0 - grow}" y="${y0 - grow}" width="${W + 2 * grow}" height="${H + 2 * grow}" rx="${R + grow}"`;
     let o = `<defs>${softDef(id + "s", 3)}<clipPath id="${id}c">${board()}/></clipPath><radialGradient id="${id}i" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="${dark ? "#f7fcff" : "#ffffff"}"/><stop offset="1" stop-color="${dark ? "#c9dde8" : "#dbe9f1"}"/></radialGradient></defs>`;
     let circles = ""; const spots = [];
     for (const x of [-69, 69]) for (const y of [-22, 22]) { circles += `<circle cx="${x}" cy="${y}" r="15"/><path d="M${x - 2} ${y - 15}v-2M${x + 2} ${y - 15}v-2M${x - 2} ${y + 15}v2M${x + 2} ${y + 15}v2M${x - 6} ${y - 1.5}h4v-3M${x + 6} ${y - 1.5}h-4v-3M${x - 6} ${y + 1.5}h4v3M${x + 6} ${y + 1.5}h-4v3"/>`; spots.push([x, y]); }
     for (const x of [-20, 20]) for (const y of [-22, 22]) spots.push([x, y]);
-    o += `<rect x="${x0 - m}" y="${y0 - m}" width="${W + 2 * m}" height="${H + 2 * m}" fill="${dark ? "#0d1424" : "#3a465c"}"/>`;
+    o += `<rect x="${x0 - m}" y="${y0 - m}" width="${W + 2 * m}" height="${H + 2 * m}" fill="${dark ? "#182236" : "#3a465c"}"/>`;
     // Benches on the far side, penalty boxes on the near side.
-    o += `<rect x="-74" y="${y0 - 5.6}" width="46" height="3.6" rx=".8" fill="${hc}"/><rect x="28" y="${y0 - 5.6}" width="46" height="3.6" rx=".8" fill="${ac}"/><rect x="-22" y="${-y0 + 2}" width="18" height="3.6" rx=".8" fill="${hc}" opacity=".8"/><rect x="4" y="${-y0 + 2}" width="18" height="3.6" rx=".8" fill="${ac}" opacity=".8"/>`;
+    o += `<g stroke="#fff" stroke-opacity=".3" stroke-width=".3"><rect x="-74" y="${y0 - 5.6}" width="46" height="3.6" rx=".8" fill="${hc}"/><rect x="28" y="${y0 - 5.6}" width="46" height="3.6" rx=".8" fill="${ac}"/></g><rect x="-22" y="${-y0 + 2}" width="18" height="3.6" rx=".8" fill="${hc}" opacity=".8"/><rect x="4" y="${-y0 + 2}" width="18" height="3.6" rx=".8" fill="${ac}" opacity=".8"/>`;
     o += `${board(1.6)} fill="${hc}"/>${board()} fill="url(#${id}i)"/><g clip-path="url(#${id}c)">`;
     for (let x = -96; x < 100; x += 24) o += `<rect x="${x}" y="${y0}" width="12" height="${H}" fill="#bcd6e3" opacity=".2"/>`;
     // Paint sits under the ice, so it is a touch soft.
@@ -155,8 +159,8 @@ const Skycam = (() => {
   const edges = wd => ({ xa: wd.x0 - wd.m, xb: wd.x0 + wd.w + wd.m, ya: wd.y0 - wd.m, yb: wd.y0 + wd.h + wd.m, D: wd.w * .5, Z: wd.w * .3 });
   // The ribbon board along the front row in the home club's color, and the light towers at night.
   function ribbon(V, T, dark, id) {
-    const { xa, xb, ya } = edges(WORLD[V.sport]), home = T[0], hc = colorOf(home), rz = WORLD[V.sport].w * .022, rib = pts(V, [[xa, ya, 0], [xb, ya, 0], [xb, ya, rz], [xa, ya, rz]], true), a = V.P(xa, ya, rz * .5), b = V.P(xb, ya, rz * .5), size = (V.P(0, ya, 0)[1] - V.P(0, ya, rz)[1]) * .72, word = names(home).full.toUpperCase();
-    let o = `<defs><radialGradient id="${id}l"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".15" stop-color="#dfe9ff" stop-opacity=".5"/><stop offset="1" stop-color="#9dbdff" stop-opacity="0"/></radialGradient></defs><path d="${rib}" fill="${hc}"/><path d="${rib}" fill="#fff" opacity=".08"/>`;
+    const { xa, xb, ya } = edges(WORLD[V.sport]), home = T[0], hc = paintOf(home), rz = WORLD[V.sport].w * .03, rib = pts(V, [[xa, ya, 0], [xb, ya, 0], [xb, ya, rz], [xa, ya, rz]], true), a = V.P(xa, ya, rz * .5), b = V.P(xb, ya, rz * .5), size = (V.P(0, ya, 0)[1] - V.P(0, ya, rz)[1]) * .72, word = names(home).full.toUpperCase();
+    let o = `<defs><radialGradient id="${id}l"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".15" stop-color="#dfe9ff" stop-opacity=".5"/><stop offset="1" stop-color="#9dbdff" stop-opacity="0"/></radialGradient></defs><path d="${rib}" fill="${hc}"/><path d="${rib}" fill="#fff" opacity=".08"/><path d="${pts(V, [[xa, ya, rz], [xb, ya, rz]])}" stroke="#fff" stroke-opacity=".55" stroke-width="1" fill="none"/>`;
     for (const t of [.17, .5, .83]) o += text(`x="${f(a[0] + (b[0] - a[0]) * t)}" y="${f(a[1])}" text-anchor="middle" dominant-baseline="central"`, size, inkOn(hc), word, `letter-spacing:${f(size * .12)}px`);
     if (dark) for (const t of [.1, .37, .63, .9]) o += `<circle cx="${f(V.W * t)}" cy="${f(V.H * .012)}" r="${f(V.W * .06)}" fill="url(#${id}l)"/>`;
     return o;
@@ -267,7 +271,7 @@ const Skycam = (() => {
     try { sheet.append(`.${id}{background-image:url(${crowd(V, T, dark)})}`); } catch { /* no canvas: the stands stay plain */ }
     const art = V.sport === "fb" ? artFootball(T, dark, id) : V.sport === "bb" ? artCourt(T, dark, id, opts.look, opts.college) : artRink(T, dark, id);
     const out = {
-      open: `<div class="sky ${id}${dark ? "" : " skyDay"}" style="height:${V.H}px;${V.persp}"><svg class="skBack" viewBox="0 0 ${V.W} ${V.H}" aria-hidden="true">${ribbon(V, T, dark, id)}${V.sport === "hk" ? boards(V, false) : ""}</svg><div class="skPlane" style="${V.plane}"><svg viewBox="${wd.x0 - wd.m} ${wd.y0 - wd.m} ${wd.w + 2 * wd.m} ${wd.h + 2 * wd.m}" preserveAspectRatio="none" aria-hidden="true">${art}</svg></div>`,
+      open: `<div class="sky ${id}${dark ? "" : " skyDay"}" style="height:${V.H}px"><svg class="skBack" viewBox="0 0 ${V.W} ${V.H}" aria-hidden="true">${ribbon(V, T, dark, id)}${V.sport === "hk" ? boards(V, false) : ""}</svg><div class="skPlane" style="${V.plane}"><svg viewBox="${wd.x0 - wd.m} ${wd.y0 - wd.m} ${wd.w + 2 * wd.m} ${wd.h + 2 * wd.m}" preserveAspectRatio="none" aria-hidden="true">${art}</svg></div>`,
       stand: standing(V), front: V.sport === "hk" ? boards(V, true) : "",
     };
     made.set(key, out); return out;

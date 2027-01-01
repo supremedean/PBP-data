@@ -87,9 +87,10 @@ var LiveCard = (() => {
   // The same shots on the Skycam rink (skycam.js), main site only. ESPN's y runs up the page, the rink's runs down.
   const Sky = typeof Skycam !== "undefined" ? Skycam : null;
   function skyRink(w, dots, teams, move) {
-    const V = Sky.view("hk", w), { pts, disc } = Sky, size = Math.min(1.2, Math.max(.7, w / 900));
+    // On a phone the dots are drawn half again as big, so they can be read.
+    const V = Sky.view("hk", w), { pts, disc } = Sky, size = Math.min(1.2, Math.max(.8, w / 900)), big = w < 560 ? 1.5 : 1;
     let over = "", top = "";
-    for (const d of dots) over += `<path class="skPuck${d.goal ? " goalIn" : ""}${d.now ? " now" : ""}" fill="${d.c || color(teams[d.side])}" d="${disc(V, d.x, -d.y, d.now ? 2.6 : d.goal ? 2.3 : 1.8)}"/>`;
+    for (const d of dots) over += `<path class="skPuck${d.goal ? " goalIn" : ""}${d.now ? " now" : ""}" fill="${d.c || color(teams[d.side])}" d="${disc(V, d.x, -d.y, (d.now ? 2.6 : d.goal ? 2.3 : 1.8) * big)}"/>`;
     const last = dots.find(d => d.now && d.shot);
     if (last) {
       const x = last.x, y = -last.y, nx = x < 0 ? -89 : 89, end = last.goal ? [nx + (nx > 0 ? 1.5 : -1.5), 0] : [x + (nx - x) * .86, y * .14], route = pts(V, [[x, y], end]), q = V.P(end[0], end[1]), s = q[2] * size;
