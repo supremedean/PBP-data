@@ -249,7 +249,80 @@ const SimPage = (() => {
   const football = `<ellipse class="fbSkin" rx="8.500" ry="5.500"/><path class="fbLace" d="M-3.500 0h7M-2-1.700v3.400M0-1.700v3.400M2-1.700v3.400"/>`.replace(/(\d)00\b/g, "$1");
   const fieldH = w => Math.round(clamp(w * .4, 184, 400));
   const laneY = (w, n) => { const h = fieldH(w), room = h * .5, lane = Math.min(w < 560 ? 13 : 20, room / Math.max(1, n)), top = h * .26 + Math.max(0, (room - lane * n) / 2); return j => top + (j + .5) * lane; };
+  // ---------- Skycam (skycam.js): the same drawings from the broadcast camera, main site only ----------
+  const Sky = typeof Skycam !== "undefined" ? Skycam : null, sky = () => !!Sky && Sky.on();
+  // Yards run 0 to 120 from the left end line. The away side drives right, as on the flat field.
+  const skyX = (side, y) => 10 + (side === 1 ? 100 - y : y);
+  const skyRows = n => { const lane = Math.min(4.2, 30 / Math.max(1, n)), top = 11.6 + Math.max(0, (30 - lane * n) / 2); return j => top + (j + .5) * lane; };
+  // The ball and its shadow, moving along their paths when the play is new.
+  const skyBall = (V, art, route, ground, rest, move, flat = 3) => {
+    const g = V.P(rest[0], rest[1], 0), q = V.P(...rest), shade = `<ellipse class="skShadow" rx="${(8 * g[2]).toFixed(1)}" ry="${(flat * g[2]).toFixed(1)}"/>`, go = route && move ? `style="--t:${move}ms;offset-path:path('` : "";
+    return go ? `<g class="skBall go" ${go}${ground}')">${shade}</g><g class="skBall go" ${go}${route}')">${art}</g>` : `<g transform="translate(${g[0].toFixed(1)} ${g[1].toFixed(1)})">${shade}</g><g transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})">${art}</g>`;
+  };
+  const skyChip = (V, at, word, loss, wide) => { const q = V.P(...at); return `<g class="gain${loss ? " loss" : ""}" transform="translate(${clamp(q[0], wide / 2 + 3, V.W - wide / 2 - 3).toFixed(1)} ${Math.max(13, q[1]).toFixed(1)})"><rect x="${-wide / 2}" y="-10" width="${wide}" height="20" rx="4"/><text text-anchor="middle" dominant-baseline="central">${word}</text></g>`; };
+  function skyField(w, plays, drive, i, teams, move) {
+    const V = Sky.view("fb", w), { pts, disc, band } = Sky, H = 53.33, p = plays[i], next = plays[i + 1], size = clamp(w / 900, .7, 1.2);
+    const seen = drive.plays.filter(q => q.i <= i && !isKick(q) && q.kind !== PENALTY), rowY = skyRows(seen.length);
+    const finish = q => { const n = plays[q.i + 1]; if (q.scored === TOUCHDOWN) return 0; if (q.kind <= SPIKE) return q.result === INTERCEPTED ? q.y : clamp(q.y - q.gain, 0, 100); if (q.kind === FIELD_GOAL) return 0; return n && !isKick(n) ? 100 - n.y : q.y; };
+    const live = next && !isKick(next) && next.down && !p.scored, x = live ? skyX(next.side, next.y) : null;
+    let over = "", top = "", rest = live ? [x, H / 2, 0] : null, route = "", ground = "", chip = "";
+    if (live) {
+      const goal = next.togo >= next.y ? null : skyX(next.side, next.y - next.togo), aim = goal ?? skyX(next.side, 0);
+      over += `<path class="skTogo" d="${pts(V, [[x, 0], [aim, 0], [aim, H], [x, H]], true)}"/><path class="skScrim" d="${band(V, x, .5, 0, H)}"/>` + (goal == null ? "" : `<path class="skFirst" d="${band(V, goal, .5, 0, H)}"/>`);
+    }
+    seen.forEach((q, j) => {
+      const kick = q.kind === FIELD_GOAL, good = kick && q.result === GOOD, a = skyX(q.side, q.y), b = kick ? (q.side ? 120.4 : -.4) : skyX(q.side, finish(q)) + (q.scored === TOUCHDOWN ? (q.side ? 5 : -5) : 0), y = rowY(j), now = q.i === i, air = q.kind === PASS || q.kind === PUNT || kick, bad = q.kind <= SPIKE && (q.result === INTERCEPTED || q.result === FUMBLE_LOST) || kick && !good;
+      // A pass or kick rises off the turf. A field goal ends between the uprights, or wide of them.
+      const far = Math.abs(a - b), up = !air ? 0 : kick ? 7 : Math.min(11, 2.5 + far * .3), y1 = kick ? H / 2 + (good ? 0 : 5.5) : y, z1 = kick ? 6 : 0, at = u => [a + (b - a) * u, y + (y1 - y) * u, z1 * u + up * 4 * u * (1 - u)];
+      const steps = air ? 20 : 1, line = Array.from({ length: steps + 1 }, (_, k) => at(k / steps)), flat = [[a, y], [b, y1]], s = V.P(a, y)[2];
+      if (far >= .7) {
+        if (now) { over += air ? `<path class="skShade" d="${pts(V, flat)}"/>` : ""; top += `<path class="skCasing" d="${pts(V, line)}"/><path class="skPlay now${move ? " draw" : ""}" pathLength="1" d="${pts(V, line)}"${move ? ` style="--t:${move}ms"` : ""}/>`; }
+        else over += `<path class="skPlay${air ? " air" : ""}" stroke-width="${(1.8 * s).toFixed(1)}" d="${pts(V, flat)}"/>`;
+      }
+      over += `<path class="skStop" d="${disc(V, a, y, now ? .6 : .45)}"/>`;
+      if (bad) over += `<path class="skLost" d="${pts(V, [[b - 1, y1 - 1], [b + 1, y1 + 1]])}${pts(V, [[b + 1, y1 - 1], [b - 1, y1 + 1]])}"/>`;
+      if (now) {
+        rest = at(1); if (far >= .7) { route = pts(V, line); ground = pts(V, flat); }
+        if (q.kind <= SCRAMBLE && !q.scored && !bad && q.gain) { const word = (q.gain > 0 ? "+" : "−") + Math.abs(q.gain); chip = skyChip(V, [b + (b >= a ? 3.4 : -3.4), y, 0], word, q.gain < 0, 14 + word.length * 8); }
+      }
+    });
+    if (rest) { const s = V.P(...rest)[2] * size; top += skyBall(V, `<g transform="scale(${s.toFixed(2)})">${football}</g>`, route, ground, rest, move) + chip; }
+    const where = live ? ` Ball on ${next.y === 50 ? "midfield" : `the ${teams[next.y > 50 ? next.side : 1 - next.side].abbr} ${next.y > 50 ? 100 - next.y : next.y}`}, ${["", "1st", "2nd", "3rd", "4th"][next.down]} and ${next.togo >= next.y ? "goal" : next.togo}.` : "";
+    return Sky.stage(V, teams, `Field. ${teams[drive.side].abbr} drive, ${seen.length} plays so far.${where}`, over, top);
+  }
+  // Points on the board: the end zone lights up, cameras flash in the seats, and a banner says who scored.
+  function skyCheer(w, plays, i, teams, name) {
+    const V = Sky.view("fb", w), p = plays[i], team = teams[p.to], club = clubColor(team), three = p.scored === THREE, safety = p.scored === SAFETY, back = p.scored === DEFENSIVE_TOUCHDOWN || isKick(p), right = p.to === 1, x0 = right ? 110 : 0, c = V.P(x0 + 5, 26.67, 0);
+    const title = three ? "Field goal" : safety ? "Safety" : "Touchdown", who = three ? `${p.y + 18} yards` : safety ? "" : back ? "on a return" : p.who >= 0 ? name(p.who) : "";
+    const bits = three || safety ? "" : Array.from({ length: 28 }, (_, k) => { const a = k * 2.4, far = 45 + k * 37 % 90; return `<rect class="bit b${k % 3}" x="${(c[0] - 3).toFixed(1)}" y="${(c[1] - 3).toFixed(1)}" width="6" height="${5 + k % 4 * 2}" rx="1" style="--x:${(Math.cos(a) * far * (right ? 1 : -1) - (right ? far * .8 : -far * .8)).toFixed(0)}px;--y:${(Math.sin(a) * V.H * .36).toFixed(0)}px;--r:${k * 97 % 540}deg"/>`; }).join("");
+    return `<svg width="${w}" height="${V.H}" viewBox="0 0 ${w} ${V.H}" style="--club:${club}"><path class="glow" d="${Sky.pts(V, [[x0, 0], [x0 + 10, 0], [x0 + 10, 53.33], [x0, 53.33]], true)}"/>${Sky.flashes(V)}${bits}</svg><div class="smBanner" style="--club:${club};--ink:${inkOn(club)}"><b>${title}</b><span>${esc([team.abbr + " +" + p.points, who].filter(Boolean).join(" · "))}</span></div>`;
+  }
+  function skyTurnover(w, plays, i, teams, what) {
+    const V = Sky.view("fb", w), p = plays[i], next = plays[i + 1], team = teams[1 - p.side], club = clubColor(team), at = next ? skyX(next.side, next.y) : skyX(p.side, p.y);
+    return `<svg width="${w}" height="${V.H}" viewBox="0 0 ${w} ${V.H}" style="--club:${club}"><path class="pick" d="${Sky.disc(V, at, 26.67, 3.2)}"/></svg><div class="smBanner smTurn" style="--club:${club};--ink:${inkOn(club)}"><b>${what === "int" ? "Interception" : what === "fumble" ? "Fumble" : "Turnover on downs"}</b><span>${esc(team.abbr)} ball</span></div>`;
+  }
+  function skyCourt(w, plays, i, teams, move, college) {
+    const V = Sky.view("bb", w), { pts, disc } = Sky, p = plays[i], X = (side, x) => side ? 94 - x : x, size = clamp(w / 900, .7, 1.2), cross = (x, y, r) => pts(V, [[x - r, y - r], [x + r, y + r]]) + pts(V, [[x + r, y - r], [x - r, y + r]]);
+    const shots = plays.slice(0, i + 1).filter(q => q.quarter === p.quarter && (q.kind === "MAKE" || q.kind === "MISS"));
+    let over = "", top = "";
+    for (const q of shots) {
+      const [a, b] = shotSpot(q), x = X(q.side, a), now = q === p, club = clubColor(teams[q.side]), s = V.P(x, b)[2];
+      over += q.kind === "MAKE" ? `<path class="skMade${now ? " now" : ""}" fill="${club}" d="${disc(V, x, b, now ? 1.4 : 1.05)}"/>` : `<path class="skMiss" stroke="#fff" stroke-width="${(4.6 * s).toFixed(1)}" d="${cross(x, b, 1)}"/><path class="skMiss" stroke="${club}" stroke-width="${(2.4 * s).toFixed(1)}" d="${cross(x, b, 1)}"/>`;
+    }
+    const ball = s => `<g transform="scale(${(s * 1.05).toFixed(2)})"><circle class="hoopBall" r="6.5"/><path class="hoopSeam" d="M-6.5 0h13M0-6.5v13M-4.6-4.6q4 4.6 0 9.2M4.6-4.6q-4 4.6 0 9.2"/></g>`;
+    if (p.kind !== "TOV") {
+      // The ball leaves the shooter's hands, tops out and drops to the rim. A miss bounces off toward the floor.
+      const [a, b] = shotSpot(p), x = X(p.side, a), good = p.points > 0, hx = X(p.side, 5.25), hy = 25, away = p.side ? -1 : 1, up = 3 + Math.hypot(hx - x, hy - b) * .2;
+      const line = Array.from({ length: 21 }, (_, k) => { const u = k / 20; return [x + (hx - x) * u, b + (hy - b) * u, 7.5 + 2.5 * u + up * 4 * u * (1 - u)]; });
+      if (good) line.push([hx, hy, 7.6]); else line.push([hx + away * 2, hy + 1.2, 11.3], [hx + away * 4, hy + 2.6, 10.4], [hx + away * 6, hy + 4, 7.5]);
+      const rest = line.at(-1), flat = line.map(q => [q[0], q[1], 0]);
+      top += `<path class="skFlight" d="${pts(V, line)}"/>` + skyBall(V, ball(V.P(...rest)[2] * size), pts(V, line), pts(V, flat), rest, move, 2.6);
+      if (good) { const word = "+" + p.points; top += skyChip(V, [hx + away * 6.5, hy, 12.5], word, false, 34); }
+    } else top += skyBall(V, ball(V.P(X(p.side, 40), 25, 0)[2] * size), "", "", [X(p.side, 40), 25, 1], 0, 2.6);
+    return Sky.stage(V, teams, `Court. ${teams[1].abbr} ${p.score[1]}, ${teams[0].abbr} ${p.score[0]}. ${shots.length} shots so far this period.`, over, top, { look: courtLook(teams[0], college), college });
+  }
   function field(w, plays, drive, i, teams, move = 0) {
+    if (sky()) return skyField(w, plays, drive, i, teams, move);
     const h = fieldH(w), zone = w / 12, px = v => zone + v / 100 * (w - 2 * zone), spot = (side, y) => side === 1 ? 100 - y : y, p = plays[i], next = plays[i + 1], yd = (w - 2 * zone) / 100, small = w < 560, f = v => v.toFixed(1), color = t => /^#[0-9a-f]{6}$/i.test(t.color || "") ? t.color : "#53667e";
     let out = `<rect class="turf" width="${w}" height="${f(h)}"/>`;
     for (let v = 0; v < 100; v += 10) out += `<rect class="mow" x="${f(px(v))}" width="${f(yd * 5)}" height="${f(h)}"/>`;
@@ -370,6 +443,7 @@ const SimPage = (() => {
   }
   // The away team shoots at the right basket all game, so its shots stay on one side.
   function court(w, plays, i, teams, move = 0, college = false) {
+    if (sky()) return skyCourt(w, plays, i, teams, move, college);
     const h = courtH(w), sx = w / 94, sy = h / 50, f = v => v.toFixed(1), p = plays[i], X = (side, x) => side ? w - x * sx : x * sx, Y = y => y * sy;
     const look = courtLook(teams[0], college), [wood, grain] = WOODS[look.wood], pad = clamp(w * .042, 12, 30);
     let out = `<rect class="wood" fill="${wood}" width="${w}" height="${h}"/>`;
@@ -416,6 +490,7 @@ const SimPage = (() => {
   function cheer(w, plays, drive, i, teams, name) {
     const p = plays[i];
     if (!p.points) return "";
+    if (sky()) return skyCheer(w, plays, i, teams, name);
     const h = fieldH(w), zone = w / 12, team = teams[p.to], club = clubColor(team), field = p.scored === THREE, safety = p.scored === SAFETY, back = p.scored === DEFENSIVE_TOUCHDOWN || isKick(p), rows = drive.plays.filter(q => q.i <= i && !isKick(q) && q.kind !== PENALTY).length;
     // The away side drives right. A safety happens in that same end zone, because the other team is backed up there.
     const right = p.to === 1, x = right ? w - zone / 2 : zone / 2, spot = p.side === 1 ? 100 - p.y : p.y, from = zone + spot / 100 * (w - 2 * zone), y0 = back || safety ? h / 2 : laneY(w, rows)(Math.max(0, rows - 1)), y1 = field ? h / 2 - 22 : h / 2, lift = field ? h * .3 : p.kind === PASS && !back ? h * .16 : 0;
@@ -428,6 +503,7 @@ const SimPage = (() => {
 
   // Drawn over the field when the ball changes hands without a score. what: "int", "fumble" or "downs". Each moves differently and is named.
   function turnover(w, plays, i, teams, what) {
+    if (sky()) return skyTurnover(w, plays, i, teams, what);
     const p = plays[i], next = plays[i + 1], team = teams[1 - p.side], club = clubColor(team), h = fieldH(w), zone = w / 12;
     const at = (side, y) => zone + (side === 1 ? 100 - y : y) / 100 * (w - 2 * zone), x0 = at(p.side, p.y), x = next ? at(next.side, next.y) : x0, y = h / 2 + h * .26;
     const ball = `<ellipse class="ball" rx="9" ry="5.5"/><path class="lace" d="M-4 0h8M-2 -2v4M0 -2v4M2 -2v4"/>`, f = v => v.toFixed(1);
