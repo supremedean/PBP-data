@@ -191,7 +191,7 @@ def build(games, coming, now):
     ingest.download(seasons, names=("players", "schedule"))
     known, box = features.load(seasons)
     extra = feed.finished(now, set(known.filter(known["season"] == ingest.CURRENT)["game_id"].to_list()))
-    state, _ = features.latest(seasons, extra)
+    state, _ = features.latest(seasons, extra, features.postseason(games))
     ratings = rating.past(known, box, extra)
     try:
         ingest.download([ingest.CURRENT], names=("pbp",))
@@ -212,8 +212,8 @@ def build(games, coming, now):
                 usual = before.slow / before.sw if before and before.sw else 0.
                 if usual >= PART:
                     who[str(o["player"])] = [round(usual, 1), facts[o["player"]]["chance"] if o["player"] in facts else 0.]
-            # The report's word settles who plays. Before it, some of the men on no list will sit out too, but hardly any in the playoffs.
-            if g["season_type"] != features.PLAYOFFS and not feed.reported(g["home" if t == g["home_id"] else "away"]["abbr"], g["tip"], now):
+            # The report's word settles who plays. Before it, some of the men on no list will sit out too, but hardly any in the play-in and the playoffs.
+            if g["season_type"] == 2 and not feed.reported(g["home" if t == g["home_id"] else "away"]["abbr"], g["tip"], now):
                 facts = early.chances(state, t, facts, rest[-1] < 1.6, played[t])
             # A game may still be on, or to come, before this one.
             sides.append((t, ready, [f | {"back_to_back": rest[-1] < 1.6} for f in state.expected(g, t, ready, facts)]))

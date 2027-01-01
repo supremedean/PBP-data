@@ -519,3 +519,20 @@ now counts as well when it is still to come. Replay 18 hours ahead, aimed at the
 
 Their opponents didn't change. Where DraftKings has a line the site moves our numbers most of the way to it, so there the gain is smaller. It stops when the team reports or its starters are named, and isn't used in the playoffs. The weights come from earlier seasons.
 The site keeps showing the chance to play that a man's status gives. `inputs.who` in the record keeps that one too.
+
+## Rested regulars before the playoffs (1 January 2027)
+
+About half the playoff and play-in teams of 2021-22 to 2025-26 (51 of 100) rested at least half their regulars in one of their last five games. Our short memory of minutes counts the last two games most, so the bench looked like starters. For play-in and playoff games such a
+night is now left out of the minutes and habits of that team's players (`REST`, `State.rested`, `postseason` in `nba/features.py`); it still counts for the teams. The regular season doesn't change. The rule and its mark (squared minutes miss better at z −2, same
+sign in both halves of the seasons) were written before looking. Who was available was known, and games were aimed at the closing line.
+
+| The 51 teams | Player games | Squared minutes miss | Points CRPS | Rebounds | Assists | Threes |
+|---|---|---|---|---|---|---|
+| First 3 games (each of the five seasons better in minutes and points) | 1,456 | −20.5% (z −9.2) | −3.1% (−5.1) | −3.2% (−6.3) | −2.1% (−3.8) | −1.9% (−3.6) |
+| Games 4 to 7 | 1,538 | −5.6% (−3.1) | −0.8% (−1.5) | −0.5% (−1.2) | −0.5% (−1.1) | 0.0% |
+| Later | 2,034 | −1.8% (−2.4) | 0.0% | 0.0% | +0.2% (0.6) | −0.2% (−1.1) |
+
+The books know this too, so it closes a fault; it doesn't show an edge.
+
+**The play-in** keeps the regular season's minutes formula: the playoff one was worse on its 30 games (squared miss 52.5 against 49.8, z 2.0). But hardly anyone is rested in it: 2.5% of men who played last time weren't available, against 7% in the regular season and 1.7% in the
+playoffs. So the chance to play before the report (`nba/early.py`) is now left out there, as in the playoffs.

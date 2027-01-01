@@ -7,6 +7,7 @@
 """
 import heapq
 from collections import defaultdict, deque
+from copy import deepcopy
 from datetime import timedelta
 
 import numpy as np
@@ -28,6 +29,7 @@ WINDOWS = (5, 10, 20, 60)  # his last games, for what he has been doing a minute
 LEAGUE = .5 ** (1 / 100)  # what the league's last games say about steals
 ASSISTED = .5 ** (1 / 200)  # the league's share of assisted baskets, in games of the whole league
 LATELY = ("stl", "tov")
+REST = 5  # a team's last games of the regular season, in which it may rest its regulars
 PLAYOFFS = 3  # ESPN's season type; the play-in is 5
 
 
@@ -82,7 +84,9 @@ NOBODY = Player(1)
 class State:
     """Everything known so far. `add` takes a finished game; `before` describes an upcoming one."""
 
-    def __init__(self):
+    def __init__(self, late=()):
+        """`late` holds (game id, team) for each team's last games of a regular season. One in which it rested its regulars is then left out of its players' history."""
+        self.late = late
         self.players, self.missing = {}, defaultdict(list)
         self.absent = defaultdict(list)  # team -> what those missing from its last games usually do
         self.recent = defaultdict(list)  # team -> minutes by player in its last games
@@ -122,7 +126,26 @@ class State:
                 out += x.sums / x.minutes * x.slow / x.sw
         return out
 
+    def rested(self, team, season, rows):
+        """Whether half or more of the eight men who usually play most sat out or played less than half their usual minutes."""
+        known = set().union(*self.recent[team][-10:])
+        usual = {p: x.slow / x.sw for p in known if (x := self.players[p]).sw and x.team == team and x.season == season}
+        minutes = {r["player"]: r["minutes"] for r in rows}
+        return sum(minutes.get(p, 0.) < usual[p] / 2 for p in sorted(usual, key=usual.get)[-8:]) >= 4
+
     def add(self, game, sides):
+        """Adds a finished game. Before the playoffs a rested one (see `late`) still counts for the teams, but says nothing about who plays how much."""
+        off = [(t, rows) for t, rows in sides if (game["game_id"], t) in self.late and self.rested(t, game["season"], rows)]
+        before = {r["player"]: deepcopy(self.players.get(r["player"])) for _, rows in off for r in rows if r["minutes"] > 0}
+        self.count(game, sides)
+        for p, x in before.items():
+            if x:  # someone who had never played stays
+                self.players[p], x.last = x, game["tip"]
+        for t, _ in off:
+            for table in (self.recent, self.missing, self.absent):
+                table[t].pop()
+
+    def count(self, game, sides):
         length = max(1, sum(r["minutes"] for r in sides[0][1]) / 240)  # overtime counts as longer, not as busier
         totals = []
         for team, rows in sides:
@@ -274,15 +297,32 @@ def walk(seasons, first=None, state=None, early=timedelta(0)):
         heapq.heappush(queue, (game["tip"] + OVER, i, game, sides))
 
 
-def latest(seasons, extra=()):
-    """The state after every finished game. `extra` holds (game, sides) for games the release files do not have yet."""
+def closing(games):
+    """(game id, team) for each team's last REST games of each regular season in `games`, which must be over."""
+    by = defaultdict(list)
+    for g in sorted(games, key=lambda g: g["tip"]):
+        if g.get("season_type", 2) == 2:
+            for t in (g["home_id"], g["away_id"]):
+                by[g["season"], t].append((g["game_id"], t))
+    return {x for played in by.values() for x in played[-REST:]}
+
+
+def postseason(games):
+    """Whether these coming games are all play-in or playoff games, so that `latest` should look past the nights teams rested their regulars."""
+    return bool(games) and all(g.get("season_type", 2) != 2 for g in games)
+
+
+def latest(seasons, extra=(), rest=False):
+    """The state after every finished game. `extra` holds (game, sides) for games the release files do not have yet. `rest`: see `postseason`."""
     g, b = load(seasons)
     by = defaultdict(list)
     for r in b.iter_rows(named=True):
         by[r["game_id"], r["team_id"]].append(r)
     done = [(x, [(t, by[x["game_id"], t]) for t in (x["home_id"], x["away_id"])]) for x in g.iter_rows(named=True)]
-    known, state, season = set(g["game_id"]), State(), None
-    for game, sides in sorted(done + [x for x in extra if x[0]["game_id"] not in known], key=lambda x: (x[0]["tip"], x[0]["game_id"])):
+    known, season = set(g["game_id"]), None
+    done += [x for x in extra if x[0]["game_id"] not in known]
+    state = State(closing([x for x, _ in done]) if rest else ())
+    for game, sides in sorted(done, key=lambda x: (x[0]["tip"], x[0]["game_id"])):
         if season and season != game["season"]:
             state.new_season()
         season = game["season"]

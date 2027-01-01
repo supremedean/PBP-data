@@ -63,6 +63,7 @@ def test_live_runs_use_it_only_before_the_report(monkeypatch):
     facts = {1: {"chance": 1.}}
     assert live.expected(None, 9, facts, False, False, 30, 2) == "early"
     assert live.expected(None, 9, facts, True, False, 30, 2) is facts and live.expected(None, 9, facts, False, False, 30, features.PLAYOFFS) is facts
+    assert live.expected(None, 9, facts, False, False, 30, 5) is facts  # the play-in
     named = {1: {"chance": 1., "first": 1.}}
     assert live.expected(None, 9, named, False, False, 30, 2) is named
 
