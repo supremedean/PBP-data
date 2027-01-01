@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910239","kickoff":"2027-01-02T01:30:00Z","as_of":"2027-01-01T18:10:49Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910239","kickoff":"2027-01-02T01:30:00Z","as_of":"2027-01-01T19:00:25Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3202","Kevin Durant","home","F","REB",8,-0.0539,4.54,4.3,"High",1],
 ["4432639","Jabari Smith Jr.","home","F","REB",14,-0.041,5.98,5.73,"High",1],
 ["4433192","Tari Eason","home","F","REB",16,-0.0392,5.5,5.28,"High",0.851],
