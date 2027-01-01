@@ -18,6 +18,13 @@ def test_week_query_switches_to_the_postseason_after_week_18():
     assert fb.nfl_week_query(22) == "seasontype=3&week=4"
 
 
+def test_the_super_bowl_is_looked_for_past_a_pro_bowl_week():
+    assert fb.nfl_week_queries(21) == ["seasontype=3&week=3"]
+    assert fb.nfl_week_queries(22) == ["seasontype=3&week=4", "seasontype=3&week=5"]
+    pro_bowl, super_bowl = event("1", ("31", "AFC"), ("32", "NFC")), event("2", ("17", "NE"), ("26", "SEA"))
+    assert [g["id"] for g in fb.parse_nfl_week([pro_bowl, super_bowl], 22, {})] == ["2"]
+
+
 def test_games_without_named_teams_are_left_out():
     events = [event("1", ("-1", "TBD"), ("-2", "TBD")), event("2", ("3", "CHI"), ("-2", "TBD")), event("3", ("3", "CHI"), ("9", "GB"))]
     assert [g["id"] for g in fb.parse_nfl_week(events, 19, {})] == ["3"]

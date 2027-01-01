@@ -1,12 +1,13 @@
 // Player Lab: state, routing and clicks.
 
-const TABS = [["answer", "Answer"], ["slate", "Slate"], ["player", "Player"], ["teammates", "With / without"], ["defense", "Defenses"], ["compare", "Compare"], ["movers", "Movers"]];
-const VIEW = { answer: viewAnswer, slate: viewSlate, player: viewPlayer, teammates: viewMates, defense: viewDefense, compare: viewCompare, movers: viewMovers };
-const KEY = "playerlab-v1";
+const TABS = [["sheet", "Sheet"], ["answer", "Answer"], ["player", "Player"], ["teammates", "With / without"], ["defense", "Defenses"], ["compare", "Compare"], ["movers", "Movers"]];
+const VIEW = { sheet: viewSheet, answer: viewAnswer, player: viewPlayer, teammates: viewMates, defense: viewDefense, compare: viewCompare, movers: viewMovers };
+const KEY = "playerlab-v2";   // v2: the Sheet is the first page
 const S = {
-  lg: "nba", tab: "answer", side: "over", player: {}, stat: null, line: null, win: 10, filt: [], minMin: 0, logAll: false,
+  lg: "nba", tab: "sheet", side: "over", player: {}, stat: null, line: null, win: 10, filt: [], minMin: 0, logAll: false,
   wwMode: "with", mateSel: {}, defPos: null, defStat: null, defNext: false, defTeam: {},
   cmp: {}, mov: "minUp", movStat: null, movNext: true,
+  shGame: {}, shStat: {}, shOnly: [], shSort: "game", shSel: {}, shAll: false, shTable: false,
   slGame: {}, slStat: {}, slSort: "game", slDir: 1, slQ: "", slMin: false, slAll: false, dark: null
 };
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
@@ -25,6 +26,7 @@ function render(keepScroll) {
   document.getElementById("tabs").innerHTML = TABS.map(([k, n]) => `<a href="#${k}" ${k === S.tab ? 'aria-current="page"' : ""}>${n}</a>`).join("");
   const W = Math.min(el.clientWidth, 1180) - 2 * parseFloat(getComputedStyle(el).paddingLeft) - (innerWidth <= 600 ? 26 : 34);   // the room inside a card
   el.innerHTML = VIEW[S.tab](W);
+  if (S.tab === "sheet") sheetAfter();
   const now = [...el.querySelectorAll(".scroll,.scrollX")];
   now.forEach((x, i) => {
     if (old && old[i] != null && old.length === now.length) x.scrollLeft = old[i];
@@ -43,7 +45,7 @@ function go(tab) {
 function resetPlayerView() { S.line = null; S.filt = []; S.logAll = false; }
 
 const ACT = {
-  lg(v) { S.lg = v; S.stat = null; resetPlayerView(); S.slAll = false; },
+  lg(v) { S.lg = v; S.stat = null; resetPlayerView(); S.slAll = false; S.shAll = false; },
   dark() { S.dark = !document.documentElement.classList.contains("afterDark"); },
   pick(v, el) {
     const lg = el.dataset.lg;
@@ -60,7 +62,7 @@ const ACT = {
     if (el.dataset.stat) S.stat = el.dataset.stat;
     if (el.dataset.line) S.line = +el.dataset.line;
     if (el.dataset.side) S.side = el.dataset.side;
-    if (S.tab !== "player" && S.tab !== "teammates" && S.tab !== "answer") return go(S.tab === "slate" ? "answer" : "player"), false;
+    if (S.tab !== "player" && S.tab !== "teammates" && S.tab !== "answer") return go(S.tab === "sheet" ? "answer" : "player"), false;
     scrollTo(0, 0);
   },
   stat(v) { S.stat = v; S.line = null; },
@@ -80,6 +82,12 @@ const ACT = {
   mov(v) { S.mov = v; }, movStat(v) { S.movStat = v; }, movNext(v) { S.movNext = v === "next"; },
   slGame(v) { S.slGame[S.lg] = v; S.slAll = false; }, slStat(v) { S.slStat[S.lg] = v; S.slAll = false; },
   slSort(v) { if (v === "game") { S.slSort = "game"; S.slDir = 1; } else if (S.slSort === v) S.slDir = -S.slDir; else { S.slSort = v; S.slDir = 1; } },
+  shGame(v) { S.shGame[S.lg] = v; S.shAll = false; delete S.shSel[S.lg]; }, shStat(v) { S.shStat[S.lg] = v; S.shAll = false; delete S.shSel[S.lg]; },
+  shOnly(v) { S.shOnly = S.shOnly.includes(v) ? S.shOnly.filter(x => x !== v) : [...S.shOnly, v]; S.shAll = false; delete S.shSel[S.lg]; },
+  shSel(v) { const cur = S.shSel[S.lg], stat = sheetStat(S.lg); S.shSel[S.lg] = { n: cur && cur.n === v && cur.stat === stat && innerWidth <= 760 ? "" : v, stat }; },
+  shOpen() { return go("answer"), false; },
+  shCmp(v) { const l = S.cmp[S.lg] ||= []; if (!l.includes(v) && l.length < 4) l.push(v); },
+  shAll() { S.shAll = true; }, shTable() { S.shTable = !S.shTable; scrollTo(0, 0); },
   slMin() { S.slMin = !S.slMin; }, slAll() { S.slAll = true; },
   bar(v, el) {
     const p = curPlayer(), info = document.getElementById("barInfo");
@@ -112,15 +120,16 @@ document.addEventListener("change", ev => {
   const t = ev.target;
   if (t.id === "lineIn") { const v = parseFloat(t.value); if (!isNaN(v) && v >= 0) { S.line = v; render(true); } }
   if (t.id === "minMin") { S.minMin = +t.value; render(true); }
+  if (t.id === "shSort") { S.shSort = t.value; S.shAll = false; render(true); }
 });
-addEventListener("hashchange", () => { const h = location.hash.slice(1); if (VIEW[h] && h !== S.tab) go(h); });
+addEventListener("hashchange", () => { let h = location.hash.slice(1); if (h === "slate") h = "sheet"; if (VIEW[h] && h !== S.tab) go(h); });
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => render(true), 150); });
 
 async function start(saved) {
   try { await loadAll(); } catch (e) { view().innerHTML = `<p class="empty">The saved games did not load. Reload the page to try again.</p>`; return; }
   restore(saved);
-  const h = location.hash.slice(1);
-  if (VIEW[h]) S.tab = h; else if (!VIEW[S.tab]) S.tab = "answer";
+  const h = location.hash.slice(1) === "slate" ? "sheet" : location.hash.slice(1);
+  if (VIEW[h]) S.tab = h; else if (!VIEW[S.tab]) S.tab = "sheet";
   render();
   window.claude?.hot?.snapshot?.(() => S);
 }
