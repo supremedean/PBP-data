@@ -187,16 +187,17 @@ ${plays ? `<span class="mqPlays">${plays}</span>` : ""}</button>`;
     if (!rows.length) { box.innerHTML = ""; box.hidden = true; return; }
     const now = Date.now() / 1000;
     for (const r of rows) r.s = r.mq?.ev.length ? read(r.lg, r.mq, now) : null;
-    const list = rows.slice().sort((x, y) => (y.s?.heat ?? -1) - (x.s?.heat ?? -1));
+    // NFL and College Football Playoff games (r.first) always lead. Heat only orders games within that group and within the rest.
+    const list = rows.slice().sort((x, y) => !!y.first - !!x.first || (y.s?.heat ?? -1) - (x.s?.heat ?? -1));
     // The stage changes hands only when another game is clearly hotter and this one has had a few minutes.
-    const key = r => r.lg + r.g.id, top = list[0], cur = list.find(r => key(r) === heroKey && r.s);
+    const key = r => r.lg + r.g.id, top = list.find(r => r.s), cur = list.find(r => key(r) === heroKey && r.s);
     // While games are still arriving there is nothing to hold on to, so the hottest one so far takes it.
     const have = list.filter(r => r.s).length, more = have > known; known = have;
     let star = cur;
-    if (top.s && (!cur || key(top) !== heroKey && (more || top.s.heat >= cur.s.heat + 8 && now - heroAt > 240))) { star = top; heroKey = key(top); heroAt = now; }
+    if (top && (!cur || key(top) !== heroKey && (more || !!top.first > !!cur.first || !!top.first === !!cur.first && top.s.heat >= cur.s.heat + 8 && now - heroAt > 240))) { star = top; heroKey = key(top); heroAt = now; }
     const rest = list.filter(r => r !== star), cards = showAll ? rest : rest.slice(0, CAP);
     box.hidden = false;
-    box.innerHTML = (star ? hero(star, list.indexOf(star), time) : "") + (rest.length ? `<h2>${star ? "Also live" : "Live now"} <small>${rest.length > 1 && rest.some(r => r.s) ? "hottest first" : ""}</small></h2><div class="mqGrid">${cards.map(r => card(r, list.indexOf(r))).join("")}</div>${rest.length > CAP ? `<button type="button" class="nightMore" data-mq-all>${showAll ? "Show fewer live games" : `Show all ${rows.length} live games`}</button>` : ""}` : "");
+    box.innerHTML = (star ? hero(star, list.indexOf(star), time) : "") + (rest.length ? `<h2>${star ? "Also live" : "Live now"} <small>${rest.length < 2 ? "" : rest.some(r => r.first) ? "NFL and playoff games first" : rest.some(r => r.s) ? "hottest first" : ""}</small></h2><div class="mqGrid">${cards.map(r => card(r, list.indexOf(r))).join("")}</div>${rest.length > CAP ? `<button type="button" class="nightMore" data-mq-all>${showAll ? "Show fewer live games" : `Show all ${rows.length} live games`}</button>` : ""}` : "");
     box.onclick = e => { if (e.target.closest("[data-mq-all]")) { showAll = !showAll; draw(box, rows, open, time); return; } const r = list[e.target.closest("[data-mq]")?.dataset.mq]; if (r) open(r); };
   }
   window.Marquee = { digest, draw };
