@@ -97,7 +97,7 @@
 ["4065778","Max Strus","PTS",8.5,0.4938,9.317,6,6,0.0559,[]],
 ["4065778","Max Strus","3PM",1.5,0.5559,1.922,6,6,0.0355,[]]
 ]},
-"last":{"sim_at":"2027-01-01T21:30:16Z","at":"2027-01-01T22:05:18Z","saved":"2027-01-01T22:05:44Z","shapes":"2026-12-26","yes":[["3064290","Aaron Gordon",0.1078,3,0.1105,"FIRST_BASKET"],["3064290","Aaron Gordon",0.1436,7,0.1403,"DOUBLE_DOUBLE"],["3913176","Brandon Ingram",0.1432,3,0.1348,"FIRST_BASKET"],["3913176","Brandon Ingram",0.0724,7,0.0566,"DOUBLE_DOUBLE"],["3448","Brook Lopez",0.1168,3,0.1111,"FIRST_BASKET"],["3448","Brook Lopez",0.0681,6,0.0783,"DOUBLE_DOUBLE"],["5093267","Collin Murray-Boyles",0.1464,3,0.1447,"FIRST_BASKET"],["5093267","Collin Murray-Boyles",0.2585,7,0.2392,"DOUBLE_DOUBLE"],["4395724","Immanuel Quickley",0.1135,3,0.1172,"FIRST_BASKET"],["4395724","Immanuel Quickley",0.2387,8,0.2188,"DOUBLE_DOUBLE"],["4684272","Ja'Kobe Walter",0.0999,3,0.0995,"FIRST_BASKET"],["4684272","Ja'Kobe Walter",0.0312,4,null,"DOUBLE_DOUBLE"],["3134908","Jakob Poeltl",0.1225,3,0.1181,"FIRST_BASKET"],["3134908","Jakob Poeltl",0.3073,7,0.2804,"DOUBLE_DOUBLE"],["5254165","Keaton Wagler",0.1126,3,0.1105,"FIRST_BASKET"],["5254165","Keaton Wagler",0.0486,7,0.0414,"DOUBLE_DOUBLE"],["4702352","Kobe Sanders",0.0942,3,0.0864,"FIRST_BASKET"],["4702352","Kobe Sanders",0.0149,1,null,"DOUBLE_DOUBLE"],["4395625","RJ Barrett",0.1375,3,0.1401,"FIRST_BASKET"],["4395625","RJ Barrett",0.1556,8,0.1546,"DOUBLE_DOUBLE"],["4065778","Max Strus",0.0459,5,0.0414,"DOUBLE_DOUBLE"]],"rows":[
+"last":{"sim_at":"2027-01-01T21:30:16Z","at":"2027-01-01T22:09:56Z","saved":"2027-01-01T22:10:49Z","shapes":"2026-12-26","yes":[["3064290","Aaron Gordon",0.1078,3,0.1105,"FIRST_BASKET"],["3064290","Aaron Gordon",0.1436,7,0.1403,"DOUBLE_DOUBLE"],["3913176","Brandon Ingram",0.1432,3,0.1348,"FIRST_BASKET"],["3913176","Brandon Ingram",0.0724,7,0.0566,"DOUBLE_DOUBLE"],["3448","Brook Lopez",0.1168,3,0.1111,"FIRST_BASKET"],["3448","Brook Lopez",0.0681,6,0.0783,"DOUBLE_DOUBLE"],["5093267","Collin Murray-Boyles",0.1464,3,0.1447,"FIRST_BASKET"],["5093267","Collin Murray-Boyles",0.2585,7,0.2392,"DOUBLE_DOUBLE"],["4395724","Immanuel Quickley",0.1135,3,0.1172,"FIRST_BASKET"],["4395724","Immanuel Quickley",0.2387,8,0.2188,"DOUBLE_DOUBLE"],["4684272","Ja'Kobe Walter",0.0999,3,0.0995,"FIRST_BASKET"],["4684272","Ja'Kobe Walter",0.0312,4,null,"DOUBLE_DOUBLE"],["3134908","Jakob Poeltl",0.1225,3,0.1181,"FIRST_BASKET"],["3134908","Jakob Poeltl",0.3073,7,0.2804,"DOUBLE_DOUBLE"],["5254165","Keaton Wagler",0.1126,3,0.1105,"FIRST_BASKET"],["5254165","Keaton Wagler",0.0486,7,0.0414,"DOUBLE_DOUBLE"],["4702352","Kobe Sanders",0.0942,3,0.0864,"FIRST_BASKET"],["4702352","Kobe Sanders",0.0149,1,null,"DOUBLE_DOUBLE"],["4395625","RJ Barrett",0.1375,3,0.1401,"FIRST_BASKET"],["4395625","RJ Barrett",0.1556,8,0.1546,"DOUBLE_DOUBLE"],["4065778","Max Strus",0.0459,5,0.0414,"DOUBLE_DOUBLE"]],"rows":[
 ["3064290","Aaron Gordon","3PM",0.5,0.66,1.137,8,5,0.086,[]],
 ["3064290","Aaron Gordon","AST",2.5,0.5773,3.109,7,6,0.052,[]],
 ["3064290","Aaron Gordon","PTS",13.5,0.528,14.871,9,7,0.045,[]],
@@ -143,7 +143,7 @@
 ["4395724","Immanuel Quickley","R+A",10.5,0.5258,11.069,7,7,0.021,[]],
 ["4395724","Immanuel Quickley","STL",0.5,0.6322,1.035,1,1,null,[]],
 ["4684272","Ja'Kobe Walter","3PM",2.5,0.4699,2.598,9,9,0.042,[]],
-["4684272","Ja'Kobe Walter","PTS",12.5,0.4906,13.252,9,9,0.0294,[]],
+["4684272","Ja'Kobe Walter","PTS",12.5,0.4921,13.275,9,9,0.0317,[]],
 ["4684272","Ja'Kobe Walter","REB",3.5,0.548,4.039,8,8,0.0481,[]],
 ["4684272","Ja'Kobe Walter","P+A",14.5,0.5071,15.368,4,4,0.0651,[]],
 ["4684272","Ja'Kobe Walter","P+R",16.5,0.497,17.285,7,7,0.0444,[]],
@@ -183,7 +183,7 @@
 ["4395625","RJ Barrett","REB",5.5,0.5034,5.8,9,9,0.0347,[]],
 ["4395625","RJ Barrett","P+A",27.5,0.5208,28.716,7,6,0.0209,[]],
 ["4395625","RJ Barrett","P+R",28.5,0.52,29.809,7,5,0.008,[]],
-["4395625","RJ Barrett","PRA",33.5,0.5077,34.474,9,7,0.0791,[]],
+["4395625","RJ Barrett","PRA",33.5,0.5077,34.474,9,7,0.0768,[]],
 ["4395625","RJ Barrett","R+A",10.5,0.4715,10.537,7,6,0.0454,[]],
 ["4395625","RJ Barrett","STL",0.5,0.5287,0.775,1,1,null,[]],
 ["4065778","Max Strus","AST",2.5,0.4926,2.713,5,5,0.0568,[]],
