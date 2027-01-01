@@ -1,0 +1,107 @@
+/* Tale of the tape: the main site's page for a game that hasn't started (drawTale in template.html). The away team is on the
+   left and the home team on the right all the way down. --awayc and --homec are the clubs' own colors; --tla and --tlh are
+   those colors made readable on the page, lighter on the dark look and deeper on the light one. */
+.tlHero,.tlGrid{--tla:color-mix(in srgb,var(--awayc) 55%,#c7d6ff);--tlh:color-mix(in srgb,var(--homec) 55%,#c7d6ff)}
+html.tapeLight .tlGrid{--tla:color-mix(in srgb,var(--awayc) 86%,#0b1224);--tlh:color-mix(in srgb,var(--homec) 86%,#0b1224)}
+.tlHero.tlClash{--tlh:#f1f4ff}.tlGrid.tlClash,html.tapeLight .tlGrid.tlClash{--tlh:var(--ink)}
+
+/* The top: teams, model score, fair prices, leans on the game lines */
+html.tape .pvHero.tlHero{background:#0b1224;padding-bottom:20px}
+html.tape .pvHero.tlHero::before{background:linear-gradient(100deg,color-mix(in srgb,var(--awayc) 78%,#4a67b8),transparent 46%),linear-gradient(260deg,color-mix(in srgb,var(--homec) 78%,#4a67b8),transparent 46%);opacity:.6}
+.tlFace{display:grid;grid-template-columns:1fr auto 1fr;gap:8px 24px;align-items:end}
+.tlT{min-width:0;text-align:left;font:900 clamp(28px,5.4vw,68px)/.9 var(--disp);letter-spacing:.01em;text-transform:uppercase;color:#fff}
+.tlT.h{text-align:right}
+.tlT span{display:block;margin-bottom:4px;font-size:.45em;font-weight:800;letter-spacing:.06em;opacity:.85}
+.tlT small{display:block;margin-top:6px;font:500 13px/1.3 var(--font);letter-spacing:0;text-transform:none;color:#c9d3f0}
+.tlMid{padding-bottom:4px;text-align:center;font-size:13px;line-height:1.45;color:#c9d3f0}
+.tlMid b{display:block;font:800 20px/1.1 var(--disp);letter-spacing:.06em;color:var(--clock)}
+.tlScore{display:grid;grid-template-columns:1fr auto 1fr;gap:0 24px;align-items:center;margin-top:14px}
+.tlScore>b{font:900 clamp(58px,11vw,128px)/.84 var(--disp);font-variant-numeric:tabular-nums;color:#fff}
+.tlScore>b.h{text-align:right}
+.tlC{max-width:150px;text-align:center;font-size:12px;color:#c9d3f0}
+.tlC b{display:block;font:800 16px/1.1 var(--disp);letter-spacing:.08em;text-transform:uppercase;color:#fff}
+.tlFair{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:14px;color:#c9d3f0}
+.tlFair .price b{font-size:19px;color:#fff}
+.tlWin{display:flex;gap:2px;height:10px;margin-top:8px;border-radius:5px;overflow:hidden}
+.tlWin i:first-child{background:var(--tla)}.tlWin i:last-child{background:var(--tlh)}
+.tlTix{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:16px}
+.tlTix>div{padding:10px 12px;border:1px solid #ffffff26;border-left:4px solid var(--clock);border-radius:12px;background:#ffffff10}
+.tlTix small{display:block;color:#c9d3f0}
+.tlTix b{display:block;font:800 22px/1.15 var(--disp);letter-spacing:.02em;color:#fff}
+.tlTix b i{font-style:normal;opacity:.7}
+.tlTix span{font-size:12.5px;color:#c9d3f0}
+html.tape .pvHero .tlFine,html.tape .pvHero .tlLine{margin-top:8px;font-size:12.5px;color:#c9d3f0}
+html.tape .pvHero .tlLine{font-size:14px}.tlLine b{color:#fff}
+
+/* The spine */
+.tl>h2{display:flex;align-items:center;gap:14px;text-align:center}
+.tl>h2::before,.tl>h2::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,var(--tla),transparent)}
+.tl>h2::after{background:linear-gradient(270deg,var(--tlh),transparent)}
+.tlTop,.tlRow{display:grid;grid-template-columns:1fr minmax(96px,170px) 1fr;gap:0 12px;align-items:center}
+.tlTop{margin-top:10px;font:800 18px/1 var(--disp);letter-spacing:.04em}
+.tlTop span:first-child{text-align:right;color:var(--tla)}.tlTop span:last-child{color:var(--tlh)}
+.tlGroup{padding:16px 0 4px;text-align:center;font:800 15px/1.2 var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tlGroup small{display:block;font:500 12px var(--font);letter-spacing:0;text-transform:none}
+.tlRow{padding:7px 0;border-bottom:1px solid var(--line)}
+.tlRow>span{text-align:center;font-size:12.5px;line-height:1.2;color:var(--muted)}
+.tlS{display:flex;align-items:center;gap:8px;min-width:0}
+.tlS.a{flex-direction:row-reverse}
+.tlV{font:800 22px/1 var(--disp);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tlV small{margin-left:3px;font:600 11px var(--font);color:var(--muted)}
+.tlM{flex:1;display:flex;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.tlS.a .tlM{justify-content:flex-end}
+.tlM i{border-radius:4px;background:var(--rule)}
+.tlS.a.best .tlV,.tlS.a.best .tlV small{color:var(--tla)}.tlS.h.best .tlV,.tlS.h.best .tlV small{color:var(--tlh)}
+.tlS.a.best .tlM i{background:var(--tla)}.tlS.h.best .tlM i{background:var(--tlh)}
+
+/* Players, face to face */
+.tlLead{text-align:center;margin:8px auto 0}
+.tlOnly{min-height:40px;padding:0 16px;border:1px solid var(--rule);border-radius:999px;background:var(--soft);font-size:13px;font-weight:650}
+.tlOnly[aria-pressed=true]{background:var(--clock);border-color:var(--clock);color:#070c1a}
+.tlTwo{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+.tlCol{display:grid;gap:10px;align-content:start;min-width:0}
+.tlCol.a{--club:var(--tla)}.tlCol.h{--club:var(--tlh)}
+.tlCol>h3{font:800 17px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase;color:var(--club)}
+.tlCol.h>h3{text-align:right}
+.tlCard{padding:10px 12px;border:1px solid var(--line);border-top:3px solid var(--club);border-radius:12px;background:var(--surface)}
+.tlCard header{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin-bottom:6px}
+.tlName{color:var(--ink);font-size:15px;font-weight:700;text-align:left;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px}
+.tlCard header small{color:var(--muted);font-size:12px}
+.tlMaybe{padding:2px 8px;border-radius:999px;background:var(--warn-bg);color:var(--warn);font-size:12px;font-weight:600}
+.tlStat{display:grid;grid-template-columns:minmax(64px,auto) 46px 1fr auto;gap:2px 8px;align-items:center;padding:3px 0;font-size:13px}
+.tlStat>b{font:800 19px/1 var(--disp);font-variant-numeric:tabular-nums;text-align:right}
+.tlStat>small{font-size:12px;color:var(--muted);white-space:nowrap;text-align:right}
+.tlStat>small b{color:var(--ink)}
+.tlRange{position:relative;height:18px;min-width:70px}
+.tlRange::before{content:"";position:absolute;left:0;right:0;top:8px;height:2px;background:var(--line)}
+.tlRange i{position:absolute;top:5px;height:8px;border-radius:4px;background:var(--club);opacity:.45}
+.tlRange b{position:absolute;top:4px;width:10px;height:10px;margin-left:-5px;border:2px solid var(--surface);border-radius:50%;background:var(--club)}
+.tlRange u{position:absolute;top:0;width:3px;height:18px;margin-left:-1px;border-radius:1px;background:var(--clock-ink)}
+.tlLean{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0;padding-bottom:3px;font-size:12.5px;font-weight:650}
+.tlLean.over{color:var(--hit)}.tlLean.under{color:var(--accent)}
+.tlLean i{padding:2px 8px;border-radius:999px;background:var(--clock);color:#070c1a;font-style:normal;font-size:12px}
+.tlCard footer{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted)}
+.tlHits{display:inline-flex;gap:3px;margin-right:8px;vertical-align:middle}
+.tlHits i{width:9px;height:9px;border-radius:2px;background:var(--rule)}
+.tlHits i.y{background:var(--hit)}
+
+/* The simulator's own two-team cards (who's out, stakes, how they play) take the same sides and colors */
+.tlGrid .smTwo>div:first-child .smClub{color:var(--tla)}.tlGrid .smTwo>div:last-child .smClub{color:var(--tlh)}
+.tlLinks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tlLinks button{min-height:var(--tap);padding:14px 10px;border:1px solid var(--rule);border-radius:12px;background:var(--surface);font-weight:650}
+.tlLinks small{display:block;font-weight:400;color:var(--muted)}
+
+@media(max-width:759px){
+ .tlFace{gap:6px 8px}.tlT{font-size:30px}.tlMid{font-size:11px}
+ .tlScore{gap:0 8px}.tlC{max-width:86px;font-size:11px}.tlC b{font-size:13px}
+ .tlFair .price{display:block}
+ .tlTix{grid-template-columns:1fr}
+ .tlTop,.tlRow{grid-template-columns:1fr 92px 1fr;gap:0 6px}
+ .tlTop span:first-child,.tlTop span:last-child{text-align:center}
+ .tlS,.tlS.a{justify-content:center}.tlM{display:none}.tlV{font-size:19px}
+ .tlS.best .tlV{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
+ .tlTwo{grid-template-columns:1fr}.tlCol.h>h3{text-align:left}
+ .tlLinks{grid-template-columns:1fr}
+}
+.tlRest{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.tlRest>h3{margin:0 0 6px;font:800 15px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}

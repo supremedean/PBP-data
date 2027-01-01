@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="news-page.css">
   <link rel="stylesheet" href="profile-page.css">
   <link rel="stylesheet" href="tape.css">
+  <link rel="stylesheet" href="tale.css">
 <link rel="preload" href="news/model.js" as="script" fetchpriority="low">
 <link rel="preload" href="news/providers/espn.js" as="script" fetchpriority="low">
 <link rel="preload" href="news-page.js" as="script" fetchpriority="low">
@@ -3855,7 +3856,7 @@ function jumpBar(root){
  for(const el of root.querySelectorAll("section")){
   if(el.closest("[hidden]"))continue;
   const h=el.querySelector("h2")?.textContent||"";
-  const name=/^(Game odds|Fair price to win)/.test(h)?(h[0]==="G"?"Odds":"Win"):/injuries$/.test(h)?"Injuries":/^Who's out/.test(h)?"Who's out":/^News/.test(h)?"News":/^Touchdown scorers/.test(h)?"Touchdowns":/^First basket/.test(h)?"First basket":/^Recent form/.test(h)?"Form":/^How they play/.test(h)?"Matchup":/^Winning margin/.test(h)?"Charts":/^Player averages/.test(h)?"Players":/^Sim against the line/.test(h)?"Vs line":/^Team comparison/.test(h)?"Teams":"";
+  const name=/^Tale of the tape/.test(h)?"The tape":/^What's at stake/.test(h)?"At stake":/^Players, face/.test(h)?"Players":/^Best price/.test(h)?"Odds":/^Model leans/.test(h)?"Leans":/^Recent games/.test(h)?"Results":/^(Game odds|Fair price to win)/.test(h)?(h[0]==="G"?"Odds":"Win"):/injuries$/.test(h)?"Injuries":/^Who's out/.test(h)?"Who's out":/^News/.test(h)?"News":/^Touchdown scorers/.test(h)?"Touchdowns":/^First basket/.test(h)?"First basket":/^Recent form/.test(h)?"Form":/^How they play/.test(h)?"Matchup":/^Winning margin/.test(h)?"Charts":/^Player averages/.test(h)?"Players":/^Sim against the line/.test(h)?"Vs line":/^Team comparison/.test(h)?"Teams":"";
   if(name&&!found.has(name))found.set(name,el);
  }
  if(found.size<3)return;
@@ -3886,6 +3887,115 @@ function gameTop(x){
  return `<section class="pvWide pvTop"><div>${simOdds(x)}${line?`<p class="pvLineNow"><span>Betting line${book?`<small>${e(book)}</small>`:""}</span><b>${e(line)}</b></p>`:""}</div>
  <div><h2>Biggest absences</h2><div class="pvOut">${["away","home"].map(w=>`<div><h3>${e(g[w].abbr)}</h3>${out[w].list.map(p=>`<p><b>${e(p.name)}</b><small>${e([p.pos,p.use].filter(Boolean).join(", "))}</small></p>`).join("")||`<p><small>No regulars listed out</small></p>`}</div>`).join("")}</div>${out.count?`<button type="button" class="pvMore" data-gt="out">${out.count===1?"More on this absence":`All ${out.count} absences`} ›</button>`:""}</div></section>`;
 }
+// ---------- Tale of the tape: the main site's page for a game that hasn't started ----------
+// One page with no tabs. The away team is always on the left and the home team on the right, all the way down.
+const TALE=TAPE&&!WORK;
+const TALE_NICKS=/ (Trail Blazers|Red Sox|White Sox|Blue Jays|Maple Leafs|Red Wings|Golden Knights|Blue Jackets)$/;
+const TALE_KEYS={QB:["PASSY","PASSTD","RUSHY"],RB:["RUSHY","RUSH","RECY"],WR:["RECY","REC"],TE:["RECY","REC"],nba:["PTS","REB","AST","3PM"]};
+// The two clubs' colors for the page. When they would read alike once lightened, the text color stands in for the home team (class tlClash).
+function taleColors(g){
+ const hex=c=>/^#[0-9a-f]{6}$/i.test(c||"")?c:"#53667e",lit=c=>[1,3,5].map((i,n)=>parseInt(c.slice(i,i+2),16)*.55+[199,214,255][n]*.45),a=hex(g.away.color),h=hex(g.home.color),x=lit(a),y=lit(h);
+ return {style:`--awayc:${a};--homec:${h}`,clash:Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])<110?" tlClash":""};
+}
+function taleName(lg,t){const n=t.name||t.abbr;if(isSchool(lg)||!n.includes(" "))return ["",n];const m=n.match(TALE_NICKS),cut=m?m.index:n.lastIndexOf(" ");return [n.slice(0,cut),n.slice(cut+1)];}
+// One side of a row on the spine: the number, its league place, and a bar that is longer the better the place.
+const taleSide=(v,c)=>v?`<div class="tlS ${c}${v.best?" best":""}"><span class="tlV">${v.shown}${v.small?`<small>${v.small}</small>`:""}</span>${v.w!=null?`<span class="tlM"><i style="width:${v.w}%"></i></span>`:""}</div>`:`<div class="tlS ${c}"><span class="tlV">—</span></div>`;
+const taleRow=(label,a,h)=>`<div class="tlRow">${taleSide(a,"a")}<span>${label}</span>${taleSide(h,"h")}</div>`;
+// The top of the page: both teams, the model's score and fair prices, and its lean on each game line.
+function taleHero(x,chance,started){
+ const g=x.g,e=escapeHtml,fc=formatWallClock(g.startUtc),sim=started?null:x.sim,w=sim?.meta.weather,win=sim?sim.win:chance;
+ const seed=k=>{const s=sim?.stakes?.[k]?.now;return s&&s.playoffs>=1&&s.seed?` · No. ${s.seed} seed today`:"";};
+ const team=(t,i)=>{const [city,nick]=taleName(x.lg,t);return `<button type="button" class="tlT ${i?"h":"a"}" data-side="${i}">${city?`<span>${e(city)}</span>`:""}${t.rank?"#"+t.rank+" ":""}${e(nick)}<small>${e(t.rec||"")}${seed(i?"home":"away")}</small></button>`;};
+ const weather=w&&sim.meta.roof!=="dome"&&Number.isFinite(w.temp_c)?`${Math.round(w.temp_c*9/5+32)}°F, wind ${Math.round(w.wind_kmh/1.609)} mph`:"";
+ const picks=!started&&!x.held&&x.picks?.lines||[],o=g.odds,book=String(o?.prov||"").replace("Draft Kings","DraftKings");
+ const say={spread:()=>{const m=sim?.margin.mean;return Number.isFinite(m)?`Model: ${e(m>=0?g.home.abbr:g.away.abbr)} by ${Math.abs(m).toFixed(1)}`:"";},total:()=>sim?`Model total: ${sim.total.mean.toFixed(1)}`:"",winner:()=>""};
+ const name=p=>p.kind==="spread"?`${e(p.team)} ${p.line>0?"+":""}${p.line===0?"PK":p.line}`:p.kind==="total"?`${p.side==="over"?"OVER":"UNDER"} ${p.line}`:e(p.team);
+ const tickets=picks.length?`<div class="tlTix">${picks.map(p=>{const pc=Math.round(p.chance*100);return `<div><small>${{spread:"Spread",total:"Total",winner:"Moneyline"}[p.kind]}${book?" · "+e(book):""} · model leans</small><b>${name(p)}${p.price==null?"":` <i>${Odds.show(p.price)}</i>`}</b><span>${pc}%${pc<53?", toss-up":""}${say[p.kind]()?" · "+say[p.kind]():""}</span></div>`}).join("")}</div><p class="tlFine">These leans haven't been shown to make money.</p>`
+  :o&&!WORK?`<p class="tlLine">Betting line${book?" · "+e(book):""} <b>${e([o.details,o.ou>0&&"total "+o.ou].filter(Boolean).join(", "))}</b>${x.held&&!started?" · The model's leans are hidden until it runs this game again.":""}</p>`:"";
+ return `<div class="pvHero tlHero${taleColors(g).clash}" style="${taleColors(g).style}">
+ <div class="tlFace">${team(g.away,0)}<div class="tlMid"><b>AT</b>${e(fc.dateStr)}<br>${g.timeTbd?"Time TBD":e(fc.short+" "+fc.tz)}${g.venue?"<br>"+e(g.venue):""}${weather?"<br>"+weather:""}${g.note?"<br>"+e(g.note):""}</div>${team(g.home,1)}</div>
+ ${sim?`<div class="tlScore"><b class="a">${sim.score.away.mean.toFixed(1)}</b><div class="tlC"><b>Model score</b>${sim.meta.sims.toLocaleString()} simulations</div><b class="h">${sim.score.home.mean.toFixed(1)}</b></div>`:""}
+ ${win?`<div class="tlFair"><span>Fair to win ${Odds.html(win.away)}</span><span>Fair to win ${Odds.html(win.home)}</span></div><div class="tlWin" aria-hidden="true"><i style="flex:${win.away}"></i><i style="flex:${win.home}"></i></div>${sim?"":`<p class="tlFine">Fair prices before the game, ${e(chance.from)}</p>`}`:""}
+ ${tickets}${started?`<button type="button" class="pvLive">Open live play-by-play</button>`:""}</div>`;
+}
+// Records, each offense against the other defense, and the model's own numbers, on one spine.
+function taleTape(x,recs,lines,started){
+ const {lg,g}=x,e=escapeHtml,teams=[g.away,g.home],all=teamAverages(lg),mine=teams.map(t=>all.get(t.abbr)),pro=["nba","nfl","nhl"].includes(lg),unit=lg==="nhl"?"Goals":"Points",n=all.size||1;
+ const place=(k,v,low)=>1+[...all.values()].filter(t=>low?t.avg[k]<v-1e-9:t.avg[k]>v+1e-9).length;
+ const side=(i,k,low,show=v=>v.toFixed(1))=>{const v=mine[i]?.avg[k];if(!Number.isFinite(v))return null;const p=pro?place(k,v,low):0;return {shown:show(v),place:p,small:p?ordinal(p):"",w:p?Math.round((n+1-p)/n*100):null};};
+ const prof=lg==="nfl"&&x.sim?.profile,sacks=(i,key,low)=>{const v=prof?.[i?"home":"away"]?.[key]?.sacks??prof?.[i?"home":"away"]?.[key]?.sacked;if(!v)return null;const p=low?prof.teams+1-v[1]:v[1];return {shown:Math.round(v[0]*100)+"%",place:p,small:ordinal(p),w:Math.round((prof.teams+1-p)/prof.teams*100)};};
+ const [offense,defense]=comparedRows[lg]||[[],[]];
+ // Team i has the ball against team j. The better league place is lit.
+ const ball=(i,j)=>{
+  const rows=[[unit,side(i,"f"),side(j,"a",true)],...offense.map(([name,k,low=false],m)=>[name,side(i,k,low),side(j,defense[m][1],defense[m][2])]),["Sacked, share of pass plays",sacks(i,"offense",true),sacks(j,"defense",false)]].filter(r=>r[1]&&r[2]);
+  return rows.length?`<h3 class="tlGroup">When ${e(teams[i].abbr)} has the ball<small>${e(teams[i].abbr)} offense, ${e(teams[j].abbr)} defense</small></h3>${rows.map(([name,o,d])=>{if(o.place&&d.place){o.best=o.place<d.place;d.best=d.place<o.place;}return i?taleRow(name,d,o):taleRow(name,o,d);}).join("")}`:"";
+ };
+ const text=(name,v)=>taleRow(name,{shown:v[0]},{shown:v[1]}),margin=mine.map(t=>Number.isFinite(t?.avg.d)?(t.avg.d>0?"+":"")+t.avg.d.toFixed(1):"—");
+ const rest=recs.map(l=>l.length?Math.round((Date.parse(getEtIsoDate(g.startUtc))-Date.parse(getEtIsoDate(l[0].g.startUtc)))/864e5):NaN),days=v=>Number.isFinite(v)&&v>=0?v+(v===1?" day":" days"):"—";
+ const split=i=>{const l=recs[i].filter(r=>r.home===Boolean(i));return l.length?winLoss(l):"—";};
+ const missing=teams.map((t,i)=>offense.length&&mine[i]&&mine[i].boxes<recs[i].length?`${e(t.abbr)} ${mine[i].boxes} of ${recs[i].length}`:"").filter(Boolean);
+ const sim=started?null:x.sim,pair=(name,a,h,dp=1)=>Number.isFinite(a)&&Number.isFinite(h)?taleRow(name,{shown:a.toFixed(dp)},{shown:h.toFixed(dp)}):"";
+ const model=sim?`<h3 class="tlGroup">How the model sees this game<small>averages of ${sim.meta.sims.toLocaleString()} simulations</small></h3>${["Q1","Q2","Q3","Q4"].filter(q=>sim.periods?.[q]).map(q=>pair("Quarter "+q[1],sim.periods[q].away.mean,sim.periods[q].home.mean)).join("")}${(lg==="nfl"?[["PASSY","Pass yards",0],["RUSHY","Rush yards",0],["SACK","Sacks taken",1],["TO","Turnovers",1]]:[["REB","Rebounds",1],["AST","Assists",1],["3PM","Threes",1],["TOV","Turnovers",1]]).map(([k,name,dp])=>pair(name,sim.team?.away?.[k]?.mean,sim.team?.home?.[k]?.mean,dp)).join("")}`:"";
+ return `<section class="pvWide tl"><h2>Tale of the tape</h2><div class="tlTop"><span>${e(teams[0].abbr)}</span><span></span><span>${e(teams[1].abbr)}</span></div>
+ <h3 class="tlGroup">Season</h3>${text("Last 10",recs.map(l=>l.length?winLoss(l.slice(0,10)):"—"))}${text("Away / home",[0,1].map(split))}${text("Average margin",margin)}${lg==="nhl"?"":text("Against the spread",lines.map(l=>l.ats))}${text("Over–under",lines.map(l=>l.ou))}${text("Since last game",rest.map(days))}
+ ${ball(0,1)}${ball(1,0)}${model}
+ <p class="pvNote">${pro?"Small numbers are league places, 1st best for that side of the ball. The better place is lit. ":""}${lg==="nfl"?"Pass yards are before sacks are taken off. ":""}From games in our schedule: ${teams.map((t,i)=>e(t.abbr)+" "+recs[i].length).join(", ")}. Betting records use the ${lines.map(l=>l.n).join(" and ")} of those with a saved line.${missing.length?` Games with a saved box score: ${missing.join(", ")}.`:""}</p></section>`;
+}
+// A projection drawn against its line: the band is the middle 80% of simulations, the dot the average, the tick the book's line.
+function taleRange(s,line){
+ const q=s.q,max=Math.max(q[4],line||0,s.mean)*1.15||1,at=v=>Math.max(0,Math.min(100,v/max*100));
+ return `<span class="tlRange" title="Middle 80% of simulations: ${q[0]} to ${q[4]}"><i style="left:${at(q[0]).toFixed(1)}%;width:${(at(q[4])-at(q[0])).toFixed(1)}%"></i><b style="left:${at(s.mean).toFixed(1)}%"></b>${line!=null?`<u style="left:${at(line).toFixed(1)}%"></u>`:""}</span>`;
+}
+// Both teams' main players as cards, each stat with the model's number, its spread and the book's line. A top-ten lean sits on its stat.
+function talePlayers(x){
+ const {lg,g,sim}=x,e=escapeHtml,nfl=lg==="nfl",names=Odds.NAMES,top=x.held?[]:x.picks?.top||[],same=(a,b)=>pfNormalize(a)===pfNormalize(b);
+ const need={QB:["PASSY",50],RB:["RUSHY",8],WR:["RECY",12],TE:["RECY",12]},order={QB:0,RB:1,WR:2,TE:2};
+ const pick=w=>{const l=sim.players.filter(p=>p.team===w&&p.p_play>=.3);
+  return nfl?l.filter(p=>need[p.pos]&&(p.stats[need[p.pos][0]]?.mean||0)>=need[p.pos][1]).sort((a,b)=>order[a.pos]-order[b.pos]||b.stats[need[b.pos][0]].mean-a.stats[need[a.pos][0]].mean)
+   :l.filter(p=>p.minutes?.projected>=12).sort((a,b)=>b.minutes.projected-a.minutes.projected).slice(0,8);};
+ // Every top lean has to show somewhere, so a player holding one gets a card even when he is outside the usual list, and the card gets that stat's row.
+ const shown=new Set(),mine=p=>top.filter(t=>same(t.name,p.name)),all=w=>{const l=pick(w);return l.concat(sim.players.filter(p=>p.team===w&&!l.includes(p)&&mine(p).length));};
+ const card=(p,i,past)=>{
+  const base=((nfl?TALE_KEYS[p.pos]:TALE_KEYS.nba)||[]).filter(k=>p.stats[k]),keys=base.concat(mine(p).map(t=>t.stat).filter(k=>p.stats[k]&&!base.includes(k))).filter((k,n,a)=>a.indexOf(k)===n),k0=keys[0],leans=keys.map(k=>{const n=top.findIndex(t=>t.stat===k&&same(t.name,p.name));if(n<0)return null;shown.add(n);return {n:n+1,...top[n]};}),was=past.find(a=>same(a.name,p.name));
+  if(!keys.length||x.leansOnly&&!leans.some(Boolean))return "";
+  const season=Number.isFinite(p.season?.[k0])?`Season ${p.season[k0].toFixed(1)}${Number.isFinite(was?.recent[k0])?`, last five ${was.recent[k0].toFixed(1)}`:""} ${e((names[k0]||k0).toLowerCase())} a game.`:"";
+  return `<article class="tlCard"><header><button type="button" class="tlName" data-player="${e(p.id)}" data-stat="${k0}">${e(p.name)}</button><small>${e(p.pos||"")}</small>${p.p_play<.9?`<span class="tlMaybe">${Math.round(p.p_play*100)}% to play</span>`:""}</header>
+  ${keys.map((k,n)=>{const s=p.stats[k],line=s.line?.value,l=leans[n],pc=l&&Math.round(l.chance*100);return `<div class="tlStat"><span>${e(names[k]||k)}</span><b>${s.mean>=10?s.mean.toFixed(1):s.mean.toFixed(2)}</b>${taleRange(s,line)}<small>${line!=null?`line <b>${line}</b>`:""}</small>${l?`<p class="tlLean ${l.side}"><i>Lean ${l.n}</i>${l.side==="over"?"OVER":"UNDER"} ${l.line} ${e(names[k]||k)} · ${pc}%${pc<53?", toss-up":""}</p>`:""}</div>`}).join("")}
+  ${season?`<footer>${season}</footer>`:""}</article>`;
+ };
+ // A lean the cards couldn't carry (a player or a stat the simulation file doesn't list) is still shown, as a plain line.
+ const rest=()=>{const l=top.map((t,n)=>({n:n+1,...t})).filter(t=>!shown.has(t.n-1));return l.length?`<div class="tlRest"><h3>More leans</h3>${l.map(t=>{const pc=Math.round(t.chance*100);return `<p class="tlLean ${t.side}"><i>Lean ${t.n}</i>${e(t.name)} · ${t.side==="over"?"OVER":"UNDER"} ${t.line} ${e(names[t.stat]||t.stat)} · ${pc}%${pc<53?", toss-up":""}</p>`}).join("")}</div>`:"";};
+ const cols=["away","home"].map((w,i)=>{const past=x.rosters?previewPlayers(lg,g[w].abbr,x.rosters[i],true):[];return `<div class="tlCol ${w[0]}"><h3>${e(g[w].name||g[w].abbr)}</h3>${all(w).map(p=>card(p,i,past)).join("")||`<p class="pvNote">None of this team's players is in the top ten.</p>`}</div>`;});
+ return `<section class="pvWide tl"><h2>Players, face to face</h2><p class="pvNote tlLead">The dot is the model's average, the band is the middle 80% of simulations, and the yellow tick is the book's line. Tap a name for the full chart.</p>
+ ${top.length?`<p class="tlLead"><button type="button" class="tlOnly" data-tl="leans" aria-pressed="${!!x.leansOnly}">${x.leansOnly?"Show every player":`Show only the top ${top.length} leans`}</button></p>`:x.held?`<p class="pvNote tlLead">The model's leans are hidden until it runs this game again. That usually means news the model doesn't have yet.</p>`:""}
+ <div class="tlTwo">${cols.join("")}</div>${rest()}${top.length?`<p class="pvNote">The percent on a lean is the model's chance after it leans on the book, the same as on the Board. Leans are ranked by how far the simulation on its own is from the book. They haven't been shown to make money.</p>`:""}</section>`;
+}
+function drawTale(x,v){
+ const {lg,g}=x,{recs,lines,met,game,chance,trends,started,folds}=v,teams=[g.away,g.home],e=escapeHtml,o=g.odds,sim=started?null:x.sim;
+ // The hero already shows the simulated score, so only the NBA table of the model against the odds is taken from here.
+ const so=sim&&lg==="nba"?simOdds(x)||"":"",at=so.indexOf('<details class="smAgainst"'),against=at<0?"":so.slice(at);
+ const form=(t,over)=>`<span class="tlHits" aria-hidden="true">${t.values.map(n=>`<i class="${(over?n>t.line:n<t.line)?"y":""}"></i>`).join("")}</span>`;
+ previewRoot.innerHTML=`${taleHero(x,x.chance||moneylineChance(o),started)}
+ <div class="pvGrid tlGrid${taleColors(g).clash}" style="${taleColors(g).style}">
+ ${taleTape(x,recs,lines,started)}
+ ${sim?`<div class="pvWide sim pvSim">${SimPage.outHtml(sim)}</div>`:""}
+ ${against?`<section class="pvWide">${against}</section>`:""}
+ ${x.picks&&(started||!x.sim)?`<section class="pvWide pkCard"><h2>Model leans</h2>${x.held&&!started?`<p class="pvNote">Hidden until the model runs this game again. That usually means news the model doesn't have yet.</p>`:PicksCard.html(x.picks,started)}</section>`:""}
+ ${sim?talePlayers(x):`<section class="pvWide"><h2>Player averages</h2><div class="pvGrid" style="margin:0">${teams.map((t,i)=>{const list=x.rosters?previewPlayers(lg,t.abbr,x.rosters[i],true).filter(p=>!x.injuries.some(n=>n.team===t.abbr&&/^(out|injured reserve|suspen)/i.test(n.status||"")&&pfNormalize(n.name)===pfNormalize(p.name))):[];return `<div class="pvScroll"><h3>${e(t.name||t.abbr)}</h3>${list.length?averageTables(lg,list,i):`<p class="pvNote">${x.loading||!x.rosters?"Loading box scores…":"No box scores on file yet."}</p>`}</div>`}).join("")}</div><p class="pvNote">Top number is the season average. The smaller number is the last five games played. Tap a player for their game log.</p></section>`}
+ ${x.firstTd?`<section class="pvWide ftSection">${firstTdSection(x.firstTd,x.sim,started?null:x.costs)}</section>`:""}
+ ${sim&&lg==="nba"&&SimPage.firstsHtml(sim,x.costs)?`<section class="pvWide">${SimPage.firstsHtml(sim,x.costs)}</section>`:""}
+ ${sim&&x.costs&&!x.firstTd&&lg==="nfl"&&SimPage.scorersHtml(sim,x.costs)?`<section class="pvWide">${SimPage.scorersHtml(sim,x.costs)}</section>`:""}
+ ${sim&&SimPage.playHtml(sim,x.vs)?`<div class="pvWide sim pvSim">${SimPage.playHtml(sim,x.vs)}</div>`:""}
+ <section class="pvWide np" data-news><h2>News &amp; Updates</h2>${teams.map(t=>{const hurt=x.injuries.filter(n=>n.team===t.abbr);return `<h3>${e(t.abbr)} injuries</h3>${hurt.length?`<ul class="pvList">${hurt.slice(0,14).map(n=>`<li><strong>${e(n.name)} ${n.pos?"· "+e(n.pos):""}</strong><span>${e([n.status,n.injury].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>`:`<p class="pvNote">${x.loading?"Checking ESPN…":"Injury report unavailable right now."}</p>`}`}).join("")}</section>
+ ${trends.length?`<section class="pvWide"><h2>Recent form against today's lines</h2><div class="pvGrid" style="margin:0">${[true,false].map(over=>{const list=trends.filter(t=>t.over===over).filter((t,i,a)=>a.findIndex(q=>q.name===t.name&&q.team===t.team)===i).slice(0,8);return `<div class="pvScroll"><h3>${over?"OVER":"UNDER"}</h3>${list.length?`<table><thead><tr><th>Player</th><th>Line</th><th>Last 5</th></tr></thead><tbody>${list.map(t=>`<tr><td><button type="button" class="pvPlayer" data-team="${t.team===g.away.abbr?0:1}" data-name="${e(t.name)}">${e(t.name)}</button></td><td class="pvLine"><b>${t.line}</b> ${e(t.label)}${trendPrice(x,t,over)}</td><td class="pvHits">${form(t,over)}<b>${t.hits} of 5</b><small>${t.values.join(", ")}</small></td></tr>`).join("")}</tbody></table>`:`<p class="pvNote">None right now.</p>`}</div>`}).join("")}</div><p class="pvNote">DraftKings lines from ESPN, compared with each player's last five games, newest first. This is past results, not a prediction. Lines move, so check the current number.</p></section>`:""}
+ <section class="pvWide">${!started&&x.costs&&SimPage.bookLinesHtml(x.costs,g.away.abbr,g.home.abbr)||`<h2>Game odds</h2>${o?buildOdds6BoxHtml(g):`<p class="pvNote">${x.loading?"Checking for odds…":"No odds listed yet."}</p>`}`}</section>
+ <section class="pvWide"><h2>Recent games</h2><div class="pvPair">${teams.map((t,i)=>`<div><h3>${e(t.name||t.abbr)}</h3>${recs[i].slice(0,5).map(game).join("")||'<p class="pvNote">No finished games on file.</p>'}</div>`).join("")}</div></section>
+ ${met.length?`<section class="pvWide"><h2>Earlier meetings (${e(g.away.abbr)} result)</h2>${met.map(game).join("")}</section>`:""}
+ ${sim?`<div class="pvWide tlLinks">${[["charts","Charts","The spread of scores and margins"],["box","Box score","The model's full box score"],["play","Play it yourself","Run the game in your browser"]].map(([k,t,s])=>`<button type="button" data-gt="${k}">${t}<small>${s}</small></button>`).join("")}</div>`:""}</div>`;
+ for(const d of previewRoot.querySelectorAll("details[data-fold]"))if(folds.includes(d.dataset.fold))d.open=true;
+ newsGame(previewRoot.querySelector("[data-news]"),lg,g,{report:x.reportRead?x.injuries:undefined,saved:x.injuries,summary:x.summary,loading:x.loading&&!x.failed},"pvWide");
+ jumpBar(previewRoot);
+}
 function drawPreview(){
  const x=preview;
  if(!x||state.view!=="preview")return;
@@ -3897,6 +4007,7 @@ function drawPreview(){
  const started=Date.parse(g.startUtc)<=Date.now();
  const one=oneRow(x),unfolded=x.drawn&&previewRoot.querySelector(".smAgainst")?.open,folds=x.drawn?[...previewRoot.querySelectorAll("details[data-fold][open]")].map(d=>d.dataset.fold):[];
  x.drawn=true;
+ if(TALE){drawTale(x,{recs,lines,met,game,chance,trends,started,folds});return;}
  previewRoot.innerHTML=`${gameHero(g)}
  <div class="pvGrid">
  ${one?gameTop(x):""}
@@ -3936,7 +4047,8 @@ window.addEventListener("scroll",()=>{if(state.view==="preview"&&preview)preview
 previewRoot.addEventListener("click",ev=>{
  const x=preview,b=ev.target.closest("button");
  if(!x||!b)return;
- if(b.dataset.gt){
+ if(b.dataset.tl==="leans"){x.leansOnly=!x.leansOnly;drawPreview();previewRoot.querySelector("[data-tl]")?.focus({preventScroll:true});}
+ else if(b.dataset.gt){
   if(["charts","box","play"].includes(b.dataset.gt))openSim(true,"#sim/"+encodeURIComponent(x.sim.meta.game)+"/"+b.dataset.gt);
   else if(b.dataset.gt==="sim")openSim(true,"#sim/"+encodeURIComponent(x.sim.meta.game));
   else{x.tab=b.dataset.gt;drawPreview();previewRoot.querySelector(`[data-gt="${x.tab}"]`)?.focus({preventScroll:true});if(oneRow(x))window.scrollTo(0,0);}
