@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-8I8WOVjHh9PvlT8XLTS+XpQAWDBoRCcqd7Avh9zmcBU='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-q1yL12V7eieVHV/Vz9+ztPG4RJmk9Cr7WTaVnUMPDu8='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
   <link rel="icon" href="phone/icon.svg" type="image/svg+xml">
@@ -285,7 +285,7 @@ const WORK=document.body.hasAttribute("data-work");
 const TAPE=(()=>{if(WORK)return false;try{const q=new URLSearchParams(location.search).get("look");if(q==="off")localStorage.setItem("pbp-look","off");else if(q==="tape")localStorage.removeItem("pbp-look");return localStorage.getItem("pbp-look")!=="off";}catch{return true;}})();
 document.documentElement.classList.toggle("tape",TAPE);
 // Finished box scores and per-quarter splits, one file per month, loaded after the page.
-const historyMonths=["2026-09", "2026-10", "2026-11", "2026-12"];
+const historyMonths=["2026-09", "2026-10", "2026-11", "2026-12", "2027-01"];
 let historyReady=null,historyLoaded=false;
 function loadHistory(){
   return historyReady??=Promise.all(historyMonths.map(m=>fetch("data/history/"+m+".json").then(r=>{if(!r.ok)throw Error("History unavailable");return r.json();}))).then(parts=>{
