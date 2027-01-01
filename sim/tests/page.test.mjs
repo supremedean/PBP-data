@@ -462,6 +462,23 @@ test("openers: the biggest gap first, the side it favors, and which way the book
   assert.match(P.openerRecord({ all: { game: { graded: 0 } } }), /Nothing is graded yet/);
 });
 
+test("openers: a ruled-out player and a line every book took down are left out of the differences", () => {
+  const row = (name, at, team = "KC") => ({ player: name, name, team, stat: "REC", line: 2.5, over: .4, books: { draftkings: { open: ["2026-12-28T20:00:00Z", 1.5, .38, .65], close: [at, 1.5, .38, .65] } } });
+  const now = "2027-01-01T04:30:00Z", g = { game: "g", kickoff: "2027-01-03T01:00:00Z", home: { abbr: "LAC" }, away: { abbr: "KC" }, props: [row("Xavier Worthy", now), row("Kenneth Walker III", now), row("Pulled Line", "2026-12-31T22:00:00Z"), row("Late Read", "2027-01-01T03:00:00Z"), row("Back Today", now), row("Same Name", now, "LAC"), { ...row("No Book", now), books: {} }] };
+  const p = (name, level, back = "2027-01-10", team = "KC") => ({ name, team, level, back });
+  const news = { 1: p("Xavier Worthy", "out"), 2: p("Kenneth Walker", "reserve", null), 3: p("Back Today", "out", "2027-01-02"), 4: p("Same Name", "out"), 5: p("Late Read", "questionable") };
+  const x = P.stillUp(g, news);
+  assert.deepEqual(x.props.map(r => r.name), ["Late Read", "Back Today", "Same Name", "No Book"]);
+  assert.deepEqual(x.gone, { out: ["Xavier Worthy", "Kenneth Walker III"], down: ["Pulled Line"] });
+  assert.match(P.goneNote([x]), /Left out: Kenneth Walker III, Xavier Worthy \(ruled out\); Pulled Line \(no book has a line up now\)\./);
+  assert.equal(g.props.length, 7);   // the saved game isn't changed
+  assert.deepEqual(P.stillUp(g, null).gone, { out: [], down: ["Pulled Line"] });   // without the news, pulled lines still go
+  assert.equal(P.goneNote([P.stillUp({ ...g, props: [] }, news)]), "");
+  // The league's report for the game's own day beats ESPN's list, both ways; one for another day doesn't count.
+  const note = (to, day = "2027-01-02") => ({ note: { to, day } }), said = { 1: { ...p("Xavier Worthy", "questionable", "2027-01-02"), ...note("out") }, 2: { ...p("Kenneth Walker", "out"), ...note("active") }, 3: { ...p("Late Read", "questionable"), ...note("out", "2027-01-01") } };
+  assert.deepEqual(P.stillUp(g, said).gone.out, ["Xavier Worthy"]);
+});
+
 test("openers: the edge slider counts bets at or over the edge, with a range by game", () => {
   const bet = (game, edge, units, more = {}) => ({ game, player: "p", edge, units, result: 1, ...more });
   const bets = [bet("a", .02, -1), bet("a", .05, .909), bet("b", .08, .909), bet("b", .2, 1, { result: "void" })];
