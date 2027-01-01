@@ -84,7 +84,23 @@ var LiveCard = (() => {
   // Drawn like the court: the home club's colors on the border and at center ice, its name at both ends, and a puck
   // that travels to the net on the last shot. Spots are ESPN's feet from center ice, so the ends swap with the periods.
   const inkOn = hex => { const [r, g, b] = [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2); return .2126 * r + .7152 * g + .0722 * b > .22 ? "#17262b" : "#fff"; };
+  // The same shots on the Skycam rink (skycam.js), main site only. ESPN's y runs up the page, the rink's runs down.
+  const Sky = typeof Skycam !== "undefined" ? Skycam : null;
+  function skyRink(w, dots, teams, move) {
+    const V = Sky.view("hk", w), { pts, disc } = Sky, size = Math.min(1.2, Math.max(.7, w / 900));
+    let over = "", top = "";
+    for (const d of dots) over += `<path class="skPuck${d.goal ? " goalIn" : ""}${d.now ? " now" : ""}" fill="${d.c || color(teams[d.side])}" d="${disc(V, d.x, -d.y, d.now ? 2.6 : d.goal ? 2.3 : 1.8)}"/>`;
+    const last = dots.find(d => d.now && d.shot);
+    if (last) {
+      const x = last.x, y = -last.y, nx = x < 0 ? -89 : 89, end = last.goal ? [nx + (nx > 0 ? 1.5 : -1.5), 0] : [x + (nx - x) * .86, y * .14], route = pts(V, [[x, y], end]), q = V.P(end[0], end[1]), s = q[2] * size;
+      const puck = `<ellipse class="skShadow" cy="${(2 * s).toFixed(1)}" rx="${(7.5 * s).toFixed(1)}" ry="${(4 * s).toFixed(1)}"/><ellipse class="rubber" rx="${(7 * s).toFixed(1)}" ry="${(3.8 * s).toFixed(1)}"/>`;
+      top += `<path class="skFlight" d="${route}"/>` + (move ? `<g class="skBall go" style="--t:${move}ms;offset-path:path('${route}')">${puck}</g>` : `<g transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})">${puck}</g>`);
+      if (last.goal) { const g = V.P(nx + (nx > 0 ? -9 : 9), 0, 7); top += `<g class="gain" transform="translate(${Math.min(w - 32, Math.max(32, g[0])).toFixed(1)} ${g[1].toFixed(1)})"><rect x="-28" y="-11" width="56" height="22" rx="4"/><text text-anchor="middle" dominant-baseline="central">GOAL</text></g>`; }
+    }
+    return Sky.stage(V, teams, `Rink. ${teams[1].abbr} at ${teams[0].abbr}. ${dots.filter(d => d.shot).length} shots this period.`, over, top);
+  }
   function rink(w, dots, teams, move = 0) {
+    if (Sky && Sky.on()) return skyRink(w, dots, teams, move);
     const h = Math.round(w * 85 / 200), k = w / 200, X = x => (x + 100) * k, Y = y => (42.5 - y) * k, f = v => v.toFixed(1), r = 28 * k;
     const home = color(teams[0]), pad = Math.min(30, Math.max(12, w * .042));
     let out = `<rect class="ice" x="1" y="1" width="${w - 2}" height="${h - 2}" rx="${f(r)}"/>`;
@@ -101,7 +117,7 @@ var LiveCard = (() => {
     for (const x of [-20, 20]) for (const y of [-22, 22]) out += `<circle class="spot" cx="${f(X(x))}" cy="${f(Y(y))}" r="${f(1.2 * k + 1)}"/>`;
     out += `<circle fill="${home}" cx="${w / 2}" cy="${h / 2}" r="${f(15 * k)}"/><circle class="mark" cx="${w / 2}" cy="${h / 2}" r="${f(12.5 * k)}"/><text class="hub" text-anchor="middle" dominant-baseline="central" x="${w / 2}" y="${h / 2}" style="font-size:${f(9 * k)}px;fill:${inkOn(home)}">${esc(teams[0].abbr)}</text><rect class="dim" width="${w}" height="${h}" rx="${f(r)}"/>`;
     const dot = Math.max(3.6, w * .0085);
-    for (const d of dots) out += `<circle class="puck${d.goal ? " goalIn" : ""}${d.now ? " now" : ""}" fill="${color(teams[d.side])}" cx="${f(X(d.x))}" cy="${f(Y(d.y))}" r="${f(d.now ? dot * 1.5 : d.goal ? dot * 1.35 : dot)}"/>`;
+    for (const d of dots) out += `<circle class="puck${d.goal ? " goalIn" : ""}${d.now ? " now" : ""}" fill="${d.c || color(teams[d.side])}" cx="${f(X(d.x))}" cy="${f(Y(d.y))}" r="${f(d.now ? dot * 1.5 : d.goal ? dot * 1.35 : dot)}"/>`;
     const last = dots.find(d => d.now && d.shot);
     if (last) {
       const x = X(last.x), y = Y(last.y), nx = X(last.x < 0 ? -89 : 89), ny = Y(0), end = last.goal ? [nx, ny] : [x + (nx - x) * .86, y + (ny - y) * .86], route = `M${f(x)} ${f(y)}L${f(end[0])} ${f(end[1])}`;
@@ -127,12 +143,14 @@ var LiveCard = (() => {
     const items = game.plays.filter(p => p.k && !SKIP.test(p.k)), side = p => p.tm === teams[1].abbr ? 1 : 0, ok = p => p.at && Math.abs(p.at.x) <= 100 && Math.abs(p.at.y) <= 43, isShot = p => /^(shot|goal)$/i.test(p.k);
     if (!items.length) return null;
     const shots = i => items.slice(0, i + 1).filter(p => p.q === items[i].q && isShot(p));
-    const dot = (p, now) => ({ ...p.at, side: side(p), goal: p.sc, shot: isShot(p), now });
+    // Two clubs in nearly the same color (two reds, two blues) can't be told apart, so the away side's dots turn dark.
+    const far = (a, b) => Math.hypot(...[1, 3, 5].map(k => parseInt(a.slice(k, k + 2), 16) - parseInt(b.slice(k, k + 2), 16))), alike = far(color(teams[0]), color(teams[1])) < 110, shade = s => s && alike ? "#101a2c" : color(teams[s]);
+    const dot = (p, now) => ({ ...p.at, side: side(p), goal: p.sc, shot: isShot(p), now, c: shade(side(p)) });
     return {
       items, rink: true,
       draw: (i, w, move) => rink(w, [...shots(i).filter(p => p !== items[i] && ok(p)).map(p => dot(p)), ...(ok(items[i]) && items[i].tm ? [dot(items[i], true)] : [])], teams, move)
         + `<div class="smCheer" aria-hidden="true">${move && items[i].sc && items[i].tm && /goal/i.test(items[i].k) && !(typeof WORK !== "undefined" && WORK) ? goalCheer(items[i], teams, side(items[i])) : ""}</div>`,
-      head: i => ({ title: "<b>Shots on goal this period</b>", stats: [1, 0].map(s => [teams[s].abbr, String(shots(i).filter(p => side(p) === s).length)]), key: [1, 0].map(s => `<span><i class="lcDot" style="background:${color(teams[s])}"></i>${esc(teams[s].abbr)}</span>`).join("") + "<span>Ringed: goal</span><span>Big dot: last play</span>" }),
+      head: i => ({ title: "<b>Shots on goal this period</b>", stats: [1, 0].map(s => [teams[s].abbr, String(shots(i).filter(p => side(p) === s).length)]), key: [1, 0].map(s => `<span><i class="lcDot" style="background:${shade(s)}"></i>${esc(teams[s].abbr)}</span>`).join("") + "<span>Ringed: goal</span><span>Big dot: last play</span>" }),
       where: () => "",
     };
   }
