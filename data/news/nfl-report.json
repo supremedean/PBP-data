@@ -136,7 +136,21 @@
 {"name":"Sam Roush","pos":"TE","injury":"","practice":"Did Not Participate In Practice","status":null},
 {"name":"Zavier Scott","pos":"RB","injury":"","practice":"Full Participation in Practice","status":null},
 {"name":"Dillon Thieneman","pos":"S","injury":"","practice":"Limited Participation in Practice","status":null},
-{"name":"Darnell Wright","pos":"T","injury":"","practice":"Did Not Participate In Practice","status":null}]}],
+{"name":"Darnell Wright","pos":"T","injury":"","practice":"Did Not Participate In Practice","status":null}]},
+{"at":"2027-01-01T19:30:04.583Z","rows":[
+{"name":"Garrett Bradbury","pos":"C","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Coby Bryant","pos":"S","injury":"Knee","practice":"Full Participation in Practice","status":"Questionable"},
+{"name":"Kyler Gordon","pos":"CB","injury":"Hamstring","practice":"Did Not Participate In Practice","status":"Out"},
+{"name":"Jonah Jackson","pos":"G","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Buddy Johnson","pos":"LB","injury":"Hamstring","practice":"Did Not Participate In Practice","status":"Out"},
+{"name":"Jaylon Johnson","pos":"CB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Cam Lewis","pos":"S","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Kyle Monangai","pos":"RB","injury":"Knee","practice":"Did Not Participate In Practice","status":"Out"},
+{"name":"Clark Phillips III","pos":"CB","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Sam Roush","pos":"TE","injury":"kidney","practice":"Did Not Participate In Practice","status":"Out"},
+{"name":"Zavier Scott","pos":"RB","injury":"Thumb","practice":"Full Participation in Practice","status":"Questionable"},
+{"name":"Dillon Thieneman","pos":"S","injury":"","practice":"Full Participation in Practice","status":null},
+{"name":"Darnell Wright","pos":"T","injury":"Back","practice":"Did Not Participate In Practice","status":"Questionable"}]}],
 "CIN":[
 {"at":"2026-12-31T06:00:32.663Z","rows":[
 {"name":"Jonathan Allen","pos":"DT","injury":"","practice":"Limited Participation in Practice","status":null},
