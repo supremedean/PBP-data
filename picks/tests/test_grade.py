@@ -97,6 +97,14 @@ def test_the_record(home):
     assert set(d["groups"]["props"]["sides"]) == {"over", "under"} and d["first_td"]["won"] == 1 and d["games"] == 1
 
 
+def test_the_season_tape_lists_the_daily_picks_in_order(home):
+    grade.update("nfl", values("1"), LATER, home)
+    d = json.loads((home / "nfl/tape.json").read_text())
+    rows = [dict(zip(d["columns"], x)) for x in d["picks"]]
+    assert len(rows) == 2 and [x["rank"] for x in rows] == sorted(x["rank"] for x in rows) and {x["result"] for x in rows} == {"won"}
+    assert all(x["day"] == save.day_of(KICK.isoformat()) and x["returned"] is None and x["price"] is None for x in rows)   # no prices here, so no units
+
+
 def test_rebuilt_picks_never_count(home):
     f = home / "nfl/2026-wk16/A.json"
     f.write_text(f.read_text().replace('"how":"live"', '"how":"rebuilt"'))

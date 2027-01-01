@@ -108,8 +108,21 @@ export function keep(old, read, ids, url) {
     ((days[r.day] ||= {})[r.team] ||= {})[who.id] = { name: who.name || r.name, pos: who.pos || was?.pos || "", status: r.status, to: r.to, reason: r.reason, since: same ? was.since : news, ...(same && was.listed ? { listed: true } : {}) };
   }
   for (const w of read.waiting) (waiting[w.day] ||= []).push(w.team);
-  return { report: { schema: 1, at: read.at, url, days, waiting }, unknown };
+  // When each team first had its word on a day's game in: the first report that lists a man of theirs, or no longer waits for them.
+  const told = {};
+  for (const day of new Set([...Object.keys(days), ...Object.keys(waiting), ...Object.keys({ ...old?.told, ...old?.waiting }).filter(d => d >= today(Date.parse(read.at)))])) {
+    const known = old?.told?.[day] || {}, due = waiting[day] || [];
+    for (const team of new Set([...Object.keys(known), ...Object.keys(days[day] || {}), ...(old?.waiting?.[day] || [])])) {
+      if (due.includes(team)) continue;
+      // Reports saved before this was kept say since when its men are listed.
+      const listed = known[team] || !old?.days?.[day]?.[team] ? [] : Object.values(old.days[day][team]).map(p => p.since);
+      (told[day] ||= {})[team] = known[team] || listed.sort()[0] || read.at;
+    }
+  }
+  return { report: { schema: 1, at: read.at, url, days, waiting, told }, unknown };
 }
+// The teams whose word on a game came in between two reports we kept.
+export const fresh = (old, now) => !old?.told ? [] : Object.entries(now?.told || {}).flatMap(([day, teams]) => Object.keys(teams).filter(t => !old.told[day]?.[t]).map(team => ({ team, day })));
 
 const league = r => /^G League/i.test(r.reason);
 const LATE = 30 * MIN;              // writers still repeat the report before for a while after a player is ruled out

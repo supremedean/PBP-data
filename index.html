@@ -2,22 +2,27 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-AVSN4fAqZ462Yi+Jccy0vs8UUCo8+dZfvNSp4N918KI='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-HIHY+wua2rMYSc/ONmGtTsdr2ggvCVzIri8twAMD994='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Play by Play</title>
+  <link rel="icon" href="phone/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="phone/icon-192.png" sizes="192x192">
+  <link rel="apple-touch-icon" href="phone/icon-180.png">
   <meta name="theme-color" content="#1b3036">
   <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="tokens.css?v=a5287e47">
-  <link rel="stylesheet" href="site.css?v=21a9ec1e">
+  <link rel="stylesheet" href="site.css?v=55195c5b">
   <link rel="stylesheet" href="props-page.css?v=b2d6b15f">
   <link rel="stylesheet" href="firsttd-page.css?v=103877e8">
-  <link rel="stylesheet" href="sim-page.css?v=34e812dd">
-  <link rel="stylesheet" href="script-page.css?v=5c7df638">
+  <link rel="stylesheet" href="sim-page.css?v=9161af06">
+  <link rel="stylesheet" href="script-page.css?v=6495923b">
   <link rel="stylesheet" href="tennis-page.css?v=5c3ec1c3">
+  <link rel="stylesheet" href="skyview.css?v=72fe7ff2">
   <link rel="stylesheet" href="alerts.css?v=a415eb84">
   <link rel="stylesheet" href="news-page.css?v=cccafd33">
   <link rel="stylesheet" href="profile-page.css?v=07f49f1a">
-  <link rel="stylesheet" href="tape.css?v=ce4a6d57">
+  <link rel="stylesheet" href="tape.css?v=e5c5d1b3">
+  <link rel="stylesheet" href="tale.css?v=6c60bc3b">
 <link rel="preload" href="news/model.js" as="script" fetchpriority="low">
 <link rel="preload" href="news/providers/espn.js" as="script" fetchpriority="low">
 <link rel="preload" href="news-page.js" as="script" fetchpriority="low">
@@ -33,7 +38,7 @@
   <header>
     <div class="bar">
       <button id="btnBackScores" type="button" class="iconBtn hidden" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <button id="btnGoHome" type="button" aria-label="Play by Play, today's games"><svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 16V7.500M16 16l6 4" stroke="var(--now)" stroke-width="3.500" stroke-linecap="round"/></svg><span>Play by Play</span></button>
+      <button id="btnGoHome" type="button" aria-label="Play by Play, today's games"><svg class="oldMark" aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 16V7.500M16 16l6 4" stroke="var(--now)" stroke-width="3.500" stroke-linecap="round"/></svg><svg class="gcMark" aria-hidden="true" viewBox="66 118 398 298"><path d="M96 386V148h56a60 60 0 0 1 0 120H96" fill="none" stroke="currentColor" stroke-width="46"/><path d="M318 386V148h56a60 60 0 0 1 0 120H318" fill="none" stroke="currentColor" stroke-width="46"/><path d="M240 196h38v38h-38zM240 290h38v38h-38z" fill="var(--now)" stroke="none"/></svg><span class="wmOld">Play by Play</span><span class="wmNew" aria-hidden="true">Play<i></i>by<i></i>Play</span></button>
       <!-- The four sections. A bar along the bottom on phones, part of this header on wider screens. -->
       <nav id="phoneTabs" aria-label="Main">
         <button type="button" data-go="games"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM12 6v12M7.500 10v4M16.500 10v4"/></svg>Games</button>
@@ -135,6 +140,7 @@
       <div class="nightTop"><h1 id="nightTitle"></h1><p id="homeDateSubtitle"></p></div>
       <div id="nightLeagues" role="group" aria-label="Show league"></div>
       <select id="homeLeagueSelect" hidden aria-hidden="true"><option value="all">All</option><option value="nfl">NFL</option><option value="nba">NBA</option><option value="nhl">NHL</option><option value="cfb">CFB</option><option value="cbb">CBB</option><option value="soccer">Soccer</option></select>
+      <div id="nightLive" hidden></div>
       <div id="nightClock"></div>
     </section>
     <section id="homeChanged" aria-label="What changed" hidden></section>
@@ -270,6 +276,7 @@
 <script src="data/schedule.js"></script>
 <script src="props-model.js"></script>
 <script src="odds.js?v=2"></script>
+<script src="jumbo.js"></script>
 <script>
 const EMBEDDED_DATA = Object.assign({},...(window.PBP_DATA||[]));
 // work.html is the same page with this flag: scores, play-by-play, teams and players. No simulator, lines or picks.
@@ -3610,7 +3617,7 @@ function drawTeamPanels(x){
   const people=previewPlayers(lg,team,x.roster);
   for(const [k,label] of previewStats[lg].slice(0,3)){const p=[...people].sort((a,b)=>b.season[k]-a.season[k])[0];if(p&&p.season[k]>0)leaders.push({p,k,label});}
  }
- const nextHtml=first?(()=>{const h=first.home.abbr===team,o=h?first.away:first.home,live=startedGame(first),sp=first.odds&&!WORK?fmtSpreadPair(first):null;return `<strong>${h?"vs":"@"} ${e(o.name||o.abbr)}</strong><p class="when">${e(whenText(first))}${o.rec?" · "+e(o.rec):""}</p>${sp&&first.odds.ou!=null?`<p class="when">${e(team)} ${h?sp.home:sp.away} · Total ${Number(first.odds.ou)}</p>`:""}<button type="button" class="go" data-up="0">${live?"Open live game":"Game preview"}</button>${next.length>1?`<div style="margin-top:12px">${next.slice(1,4).map((g,i)=>{const hh=g.home.abbr===team;return `<button type="button" class="upRow" data-up="${i+1}"><b>${hh?"vs":"@"} ${e((hh?g.away:g.home).name)}</b><span>${e(whenText(g))}</span></button>`}).join("")}</div>`:""}`;})():'<p class="quiet">No upcoming game in the schedule yet.</p>';
+ const nextHtml=first?(()=>{const h=first.home.abbr===team,o=h?first.away:first.home,live=startedGame(first),sp=first.odds&&!WORK?fmtSpreadPair(first):null;return `<strong>${h?"vs":"@"} ${e(o.name||o.abbr)}</strong><p class="when">${e(whenText(first))}${o.rec?" · "+e(o.rec):""}</p>${sp&&first.odds.ou!=null&&!(x.lines?.game&&profileOn())?`<p class="when">${e(team)} ${h?sp.home:sp.away} · Total ${Number(first.odds.ou)}</p>`:""}<button type="button" class="go" data-up="0">${live?"Open live game":"Game preview"}</button>${next.length>1?`<div style="margin-top:12px">${next.slice(1,4).map((g,i)=>{const hh=g.home.abbr===team;return `<button type="button" class="upRow" data-up="${i+1}"><b>${hh?"vs":"@"} ${e((hh?g.away:g.home).name)}</b><span>${e(whenText(g))}</span></button>`}).join("")}</div>`:""}`;})():'<p class="quiet">No upcoming game in the schedule yet.</p>';
  const hurt=(x.report||[]).filter(n=>n.team===team),up=x.lines?.game,made=up&&profileOn()?(()=>{const h=up.home.abbr===team,o=h?up.away:up.home;return ProfilePage.team({...x.lines,heldText:heldWords(x.lines.file,x.lines.held),team,wait:reportWait(x),same:(a,b)=>pfNormalize(a)===pfNormalize(b),home:h,opp:(h?"vs ":"@ ")+(o.name||o.abbr),when:whenText(up),color:club.color,names:priceNames,readAt:readAt(x.lines.costs),ranAt:ranAt(x.lines.file),badge:n=>nameBadge(n,club.color)},x.report?hurt:null);})():null;
  top.classList.toggle("ppOn",!!made);
  top.innerHTML=`${made?made.call+made.box+made.out:""}<section class="panel nextUp"><h2>${first&&startedGame(first)?"Playing now":made?"Coming games":"Next game"}</h2>${nextHtml}</section>
@@ -3844,7 +3851,8 @@ function averageTables(lg,list,side){
  const e=escapeHtml,stats=previewStats[lg],football=lg==="nfl"||lg==="cfb";
  const groups=football?[["Passing",["PASSY"]],["Rushing",["RUSHY"]],["Receiving",["RECY","REC"]]]:[["",stats.map(k=>k[0])]];
  return groups.map(([title,keys])=>{
-  const has=p=>keys.some(k=>p.season[k]||p.recent[k]),rows=football?list.filter(has).sort((a,b)=>b.season[keys[0]]-a.season[keys[0]]):list;
+  /* A back who lost a yard on one trick pass is not a passer. */
+  const has=p=>keys.some(k=>title==="Passing"?p.season[k]>=10||p.recent[k]>=10:p.season[k]||p.recent[k]),rows=football?list.filter(has).sort((a,b)=>b.season[keys[0]]-a.season[keys[0]]):list;
   return rows.length?`${title?`<h4>${title}</h4>`:""}<table${football?' class="pvAvg"':""}><thead><tr><th>Player</th><th>GP</th>${keys.map(k=>`<th>${stats.find(s=>s[0]===k)[1]}</th>`).join("")}</tr></thead><tbody>${rows.map(p=>`<tr><td><button type="button" class="pvPlayer" data-team="${side}" data-name="${e(p.name)}">${e(p.name)}</button></td><td>${p.gp}</td>${keys.map(k=>`<td>${p.season[k]||p.recent[k]?p.season[k].toFixed(1)+`<small>${p.recent[k].toFixed(1)}</small>`:"—"}</td>`).join("")}</tr>`).join("")}</tbody></table>`:"";
  }).join("");
 }
@@ -3854,7 +3862,7 @@ function jumpBar(root){
  for(const el of root.querySelectorAll("section")){
   if(el.closest("[hidden]"))continue;
   const h=el.querySelector("h2")?.textContent||"";
-  const name=/^(Game odds|Fair price to win)/.test(h)?(h[0]==="G"?"Odds":"Win"):/injuries$/.test(h)?"Injuries":/^Who's out/.test(h)?"Who's out":/^News/.test(h)?"News":/^Touchdown scorers/.test(h)?"Touchdowns":/^First basket/.test(h)?"First basket":/^Recent form/.test(h)?"Form":/^How they play/.test(h)?"Matchup":/^Winning margin/.test(h)?"Charts":/^Player averages/.test(h)?"Players":/^Sim against the line/.test(h)?"Vs line":/^Team comparison/.test(h)?"Teams":"";
+  const name=/^Tale of the tape/.test(h)?"The tape":/^What's at stake/.test(h)?"At stake":/^Players, face/.test(h)?"Players":/^Best price/.test(h)?"Odds":/^Model leans/.test(h)?"Leans":/^Recent games/.test(h)?"Results":/^(Game odds|Fair price to win)/.test(h)?(h[0]==="G"?"Odds":"Win"):/injuries$/.test(h)?"Injuries":/^Who's out/.test(h)?"Who's out":/^News/.test(h)?"News":/^Touchdown scorers/.test(h)?"Touchdowns":/^First basket/.test(h)?"First basket":/^Recent form/.test(h)?"Form":/^How they play/.test(h)?"Matchup":/^Winning margin/.test(h)?"Charts":/^Player averages/.test(h)?"Players":/^Sim against the line/.test(h)?"Vs line":/^Team comparison/.test(h)?"Teams":"";
   if(name&&!found.has(name))found.set(name,el);
  }
  if(found.size<3)return;
@@ -3885,6 +3893,115 @@ function gameTop(x){
  return `<section class="pvWide pvTop"><div>${simOdds(x)}${line?`<p class="pvLineNow"><span>Betting line${book?`<small>${e(book)}</small>`:""}</span><b>${e(line)}</b></p>`:""}</div>
  <div><h2>Biggest absences</h2><div class="pvOut">${["away","home"].map(w=>`<div><h3>${e(g[w].abbr)}</h3>${out[w].list.map(p=>`<p><b>${e(p.name)}</b><small>${e([p.pos,p.use].filter(Boolean).join(", "))}</small></p>`).join("")||`<p><small>No regulars listed out</small></p>`}</div>`).join("")}</div>${out.count?`<button type="button" class="pvMore" data-gt="out">${out.count===1?"More on this absence":`All ${out.count} absences`} ›</button>`:""}</div></section>`;
 }
+// ---------- Tale of the tape: the main site's page for a game that hasn't started ----------
+// One page with no tabs. The away team is always on the left and the home team on the right, all the way down.
+const TALE=TAPE&&!WORK;
+const TALE_NICKS=/ (Trail Blazers|Red Sox|White Sox|Blue Jays|Maple Leafs|Red Wings|Golden Knights|Blue Jackets)$/;
+const TALE_KEYS={QB:["PASSY","PASSTD","RUSHY"],RB:["RUSHY","RUSH","RECY"],WR:["RECY","REC"],TE:["RECY","REC"],nba:["PTS","REB","AST","3PM"]};
+// The two clubs' colors for the page. When they would read alike once lightened, the text color stands in for the home team (class tlClash).
+function taleColors(g){
+ const hex=c=>/^#[0-9a-f]{6}$/i.test(c||"")?c:"#53667e",lit=c=>[1,3,5].map((i,n)=>parseInt(c.slice(i,i+2),16)*.55+[199,214,255][n]*.45),a=hex(g.away.color),h=hex(g.home.color),x=lit(a),y=lit(h);
+ return {style:`--awayc:${a};--homec:${h}`,clash:Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])<110?" tlClash":""};
+}
+function taleName(lg,t){const n=t.name||t.abbr;if(isSchool(lg)||!n.includes(" "))return ["",n];const m=n.match(TALE_NICKS),cut=m?m.index:n.lastIndexOf(" ");return [n.slice(0,cut),n.slice(cut+1)];}
+// One side of a row on the spine: the number, its league place, and a bar that is longer the better the place.
+const taleSide=(v,c)=>v?`<div class="tlS ${c}${v.best?" best":""}"><span class="tlV">${v.shown}${v.small?`<small>${v.small}</small>`:""}</span>${v.w!=null?`<span class="tlM"><i style="width:${v.w}%"></i></span>`:""}</div>`:`<div class="tlS ${c}"><span class="tlV">—</span></div>`;
+const taleRow=(label,a,h)=>`<div class="tlRow">${taleSide(a,"a")}<span>${label}</span>${taleSide(h,"h")}</div>`;
+// The top of the page: both teams, the model's score and fair prices, and its lean on each game line.
+function taleHero(x,chance,started){
+ const g=x.g,e=escapeHtml,fc=formatWallClock(g.startUtc),sim=started?null:x.sim,w=sim?.meta.weather,win=sim?sim.win:chance;
+ const seed=k=>{const s=sim?.stakes?.[k]?.now;return s&&s.playoffs>=1&&s.seed?` · No. ${s.seed} seed today`:"";};
+ const team=(t,i)=>{const [city,nick]=taleName(x.lg,t);return `<button type="button" class="tlT ${i?"h":"a"}" data-side="${i}">${city?`<span>${e(city)}</span>`:""}${t.rank?"#"+t.rank+" ":""}${e(nick)}<small>${e(t.rec||"")}${seed(i?"home":"away")}</small></button>`;};
+ const weather=w&&sim.meta.roof!=="dome"&&Number.isFinite(w.temp_c)?`${Math.round(w.temp_c*9/5+32)}°F, wind ${Math.round(w.wind_kmh/1.609)} mph`:"";
+ const picks=!started&&!x.held&&x.picks?.lines||[],o=g.odds,book=String(o?.prov||"").replace("Draft Kings","DraftKings");
+ const say={spread:()=>{const m=sim?.margin.mean;return Number.isFinite(m)?`Model: ${e(m>=0?g.home.abbr:g.away.abbr)} by ${Math.abs(m).toFixed(1)}`:"";},total:()=>sim?`Model total: ${sim.total.mean.toFixed(1)}`:"",winner:()=>""};
+ const name=p=>p.kind==="spread"?`${e(p.team)} ${p.line>0?"+":""}${p.line===0?"PK":p.line}`:p.kind==="total"?`${p.side==="over"?"OVER":"UNDER"} ${p.line}`:e(p.team);
+ const tickets=picks.length?`<div class="tlTix">${picks.map(p=>{const pc=Math.round(p.chance*100);return `<div><small>${{spread:"Spread",total:"Total",winner:"Moneyline"}[p.kind]}${book?" · "+e(book):""} · model leans</small><b>${name(p)}${p.price==null?"":` <i>${Odds.show(p.price)}</i>`}</b><span>${pc}%${pc<53?", toss-up":""}${say[p.kind]()?" · "+say[p.kind]():""}</span></div>`}).join("")}</div><p class="tlFine">These leans haven't been shown to make money.</p>`
+  :o&&!WORK?`<p class="tlLine">Betting line${book?" · "+e(book):""} <b>${e([o.details,o.ou>0&&"total "+o.ou].filter(Boolean).join(", "))}</b>${x.held&&!started?" · The model's leans are hidden until it runs this game again.":""}</p>`:"";
+ return `<div class="pvHero tlHero${taleColors(g).clash}" style="${taleColors(g).style}">
+ <div class="tlFace">${team(g.away,0)}<div class="tlMid"><b>AT</b>${e(fc.dateStr)}<br>${g.timeTbd?"Time TBD":e(fc.short+" "+fc.tz)}${g.venue?"<br>"+e(g.venue):""}${weather?"<br>"+weather:""}${g.note?"<br>"+e(g.note):""}</div>${team(g.home,1)}</div>
+ ${sim?`<div class="tlScore"><b class="a">${sim.score.away.mean.toFixed(1)}</b><div class="tlC"><b>Model score</b>${sim.meta.sims.toLocaleString()} simulations</div><b class="h">${sim.score.home.mean.toFixed(1)}</b></div>`:""}
+ ${win?`<div class="tlFair"><span>Fair to win ${Odds.html(win.away)}</span><span>Fair to win ${Odds.html(win.home)}</span></div><div class="tlWin" aria-hidden="true"><i style="flex:${win.away}"></i><i style="flex:${win.home}"></i></div>${sim?"":`<p class="tlFine">Fair prices before the game, ${e(chance.from)}</p>`}`:""}
+ ${tickets}${started?`<button type="button" class="pvLive">Open live play-by-play</button>`:""}</div>`;
+}
+// Records, each offense against the other defense, and the model's own numbers, on one spine.
+function taleTape(x,recs,lines,started){
+ const {lg,g}=x,e=escapeHtml,teams=[g.away,g.home],all=teamAverages(lg),mine=teams.map(t=>all.get(t.abbr)),pro=["nba","nfl","nhl"].includes(lg),unit=lg==="nhl"?"Goals":"Points",n=all.size||1;
+ const place=(k,v,low)=>1+[...all.values()].filter(t=>low?t.avg[k]<v-1e-9:t.avg[k]>v+1e-9).length;
+ const side=(i,k,low,show=v=>v.toFixed(1))=>{const v=mine[i]?.avg[k];if(!Number.isFinite(v))return null;const p=pro?place(k,v,low):0;return {shown:show(v),place:p,small:p?ordinal(p):"",w:p?Math.round((n+1-p)/n*100):null};};
+ const prof=lg==="nfl"&&x.sim?.profile,sacks=(i,key,low)=>{const v=prof?.[i?"home":"away"]?.[key]?.sacks??prof?.[i?"home":"away"]?.[key]?.sacked;if(!v)return null;const p=low?prof.teams+1-v[1]:v[1];return {shown:Math.round(v[0]*100)+"%",place:p,small:ordinal(p),w:Math.round((prof.teams+1-p)/prof.teams*100)};};
+ const [offense,defense]=comparedRows[lg]||[[],[]];
+ // Team i has the ball against team j. The better league place is lit.
+ const ball=(i,j)=>{
+  const rows=[[unit,side(i,"f"),side(j,"a",true)],...offense.map(([name,k,low=false],m)=>[name,side(i,k,low),side(j,defense[m][1],defense[m][2])]),["Sacked, share of pass plays",sacks(i,"offense",true),sacks(j,"defense",false)]].filter(r=>r[1]&&r[2]);
+  return rows.length?`<h3 class="tlGroup">When ${e(teams[i].abbr)} has the ball<small>${e(teams[i].abbr)} offense, ${e(teams[j].abbr)} defense</small></h3>${rows.map(([name,o,d])=>{if(o.place&&d.place){o.best=o.place<d.place;d.best=d.place<o.place;}return i?taleRow(name,d,o):taleRow(name,o,d);}).join("")}`:"";
+ };
+ const text=(name,v)=>taleRow(name,{shown:v[0]},{shown:v[1]}),margin=mine.map(t=>Number.isFinite(t?.avg.d)?(t.avg.d>0?"+":"")+t.avg.d.toFixed(1):"—");
+ const rest=recs.map(l=>l.length?Math.round((Date.parse(getEtIsoDate(g.startUtc))-Date.parse(getEtIsoDate(l[0].g.startUtc)))/864e5):NaN),days=v=>Number.isFinite(v)&&v>=0?v+(v===1?" day":" days"):"—";
+ const split=i=>{const l=recs[i].filter(r=>r.home===Boolean(i));return l.length?winLoss(l):"—";};
+ const missing=teams.map((t,i)=>offense.length&&mine[i]&&mine[i].boxes<recs[i].length?`${e(t.abbr)} ${mine[i].boxes} of ${recs[i].length}`:"").filter(Boolean);
+ const sim=started?null:x.sim,pair=(name,a,h,dp=1)=>Number.isFinite(a)&&Number.isFinite(h)?taleRow(name,{shown:a.toFixed(dp)},{shown:h.toFixed(dp)}):"";
+ const model=sim?`<h3 class="tlGroup">How the model sees this game<small>averages of ${sim.meta.sims.toLocaleString()} simulations</small></h3>${["Q1","Q2","Q3","Q4"].filter(q=>sim.periods?.[q]).map(q=>pair("Quarter "+q[1],sim.periods[q].away.mean,sim.periods[q].home.mean)).join("")}${(lg==="nfl"?[["PASSY","Pass yards",0],["RUSHY","Rush yards",0],["SACK","Sacks taken",1],["TO","Turnovers",1]]:[["REB","Rebounds",1],["AST","Assists",1],["3PM","Threes",1],["TOV","Turnovers",1]]).map(([k,name,dp])=>pair(name,sim.team?.away?.[k]?.mean,sim.team?.home?.[k]?.mean,dp)).join("")}`:"";
+ return `<section class="pvWide tl"><h2>Tale of the tape</h2><div class="tlTop"><span>${e(teams[0].abbr)}</span><span></span><span>${e(teams[1].abbr)}</span></div>
+ <h3 class="tlGroup">Season</h3>${text("Last 10",recs.map(l=>l.length?winLoss(l.slice(0,10)):"—"))}${text("Away / home",[0,1].map(split))}${text("Average margin",margin)}${lg==="nhl"?"":text("Against the spread",lines.map(l=>l.ats))}${text("Over–under",lines.map(l=>l.ou))}${text("Since last game",rest.map(days))}
+ ${ball(0,1)}${ball(1,0)}${model}
+ <p class="pvNote">${pro?"Small numbers are league places, 1st best for that side of the ball. The better place is lit. ":""}${lg==="nfl"?"Pass yards are before sacks are taken off. ":""}From games in our schedule: ${teams.map((t,i)=>e(t.abbr)+" "+recs[i].length).join(", ")}. Betting records use the ${lines.map(l=>l.n).join(" and ")} of those with a saved line.${missing.length?` Games with a saved box score: ${missing.join(", ")}.`:""}</p></section>`;
+}
+// A projection drawn against its line: the band is the middle 80% of simulations, the dot the average, the tick the book's line.
+function taleRange(s,line){
+ const q=s.q,max=Math.max(q[4],line||0,s.mean)*1.15||1,at=v=>Math.max(0,Math.min(100,v/max*100));
+ return `<span class="tlRange" title="Middle 80% of simulations: ${q[0]} to ${q[4]}"><i style="left:${at(q[0]).toFixed(1)}%;width:${(at(q[4])-at(q[0])).toFixed(1)}%"></i><b style="left:${at(s.mean).toFixed(1)}%"></b>${line!=null?`<u style="left:${at(line).toFixed(1)}%"></u>`:""}</span>`;
+}
+// Both teams' main players as cards, each stat with the model's number, its spread and the book's line. A top-ten lean sits on its stat.
+function talePlayers(x){
+ const {lg,g,sim}=x,e=escapeHtml,nfl=lg==="nfl",names=Odds.NAMES,top=x.held?[]:x.picks?.top||[],same=(a,b)=>pfNormalize(a)===pfNormalize(b);
+ const need={QB:["PASSY",50],RB:["RUSHY",8],WR:["RECY",12],TE:["RECY",12]},order={QB:0,RB:1,WR:2,TE:2};
+ const pick=w=>{const l=sim.players.filter(p=>p.team===w&&p.p_play>=.3);
+  return nfl?l.filter(p=>need[p.pos]&&(p.stats[need[p.pos][0]]?.mean||0)>=need[p.pos][1]).sort((a,b)=>order[a.pos]-order[b.pos]||b.stats[need[b.pos][0]].mean-a.stats[need[a.pos][0]].mean)
+   :l.filter(p=>p.minutes?.projected>=12).sort((a,b)=>b.minutes.projected-a.minutes.projected).slice(0,8);};
+ // Every top lean has to show somewhere, so a player holding one gets a card even when he is outside the usual list, and the card gets that stat's row.
+ const shown=new Set(),mine=p=>top.filter(t=>same(t.name,p.name)),all=w=>{const l=pick(w);return l.concat(sim.players.filter(p=>p.team===w&&!l.includes(p)&&mine(p).length));};
+ const card=(p,i,past)=>{
+  const base=((nfl?TALE_KEYS[p.pos]:TALE_KEYS.nba)||[]).filter(k=>p.stats[k]),keys=base.concat(mine(p).map(t=>t.stat).filter(k=>p.stats[k]&&!base.includes(k))).filter((k,n,a)=>a.indexOf(k)===n),k0=keys[0],leans=keys.map(k=>{const n=top.findIndex(t=>t.stat===k&&same(t.name,p.name));if(n<0)return null;shown.add(n);return {n:n+1,...top[n]};}),was=past.find(a=>same(a.name,p.name));
+  if(!keys.length||x.leansOnly&&!leans.some(Boolean))return "";
+  const season=Number.isFinite(p.season?.[k0])?`Season ${p.season[k0].toFixed(1)}${Number.isFinite(was?.recent[k0])?`, last five ${was.recent[k0].toFixed(1)}`:""} ${e((names[k0]||k0).toLowerCase())} a game.`:"";
+  return `<article class="tlCard"><header><button type="button" class="tlName" data-player="${e(p.id)}" data-stat="${k0}">${e(p.name)}</button><small>${e(p.pos||"")}</small>${p.p_play<.9?`<span class="tlMaybe">${Math.round(p.p_play*100)}% to play</span>`:""}</header>
+  ${keys.map((k,n)=>{const s=p.stats[k],line=s.line?.value,l=leans[n],pc=l&&Math.round(l.chance*100);return `<div class="tlStat"><span>${e(names[k]||k)}</span><b>${s.mean>=10?s.mean.toFixed(1):s.mean.toFixed(2)}</b>${taleRange(s,line)}<small>${line!=null?`line <b>${line}</b>`:""}</small>${l?`<p class="tlLean ${l.side}"><i>Lean ${l.n}</i>${l.side==="over"?"OVER":"UNDER"} ${l.line} ${e(names[k]||k)} · ${pc}%${pc<53?", toss-up":""}</p>`:""}</div>`}).join("")}
+  ${season?`<footer>${season}</footer>`:""}</article>`;
+ };
+ // A lean the cards couldn't carry (a player or a stat the simulation file doesn't list) is still shown, as a plain line.
+ const rest=()=>{const l=top.map((t,n)=>({n:n+1,...t})).filter(t=>!shown.has(t.n-1));return l.length?`<div class="tlRest"><h3>More leans</h3>${l.map(t=>{const pc=Math.round(t.chance*100);return `<p class="tlLean ${t.side}"><i>Lean ${t.n}</i>${e(t.name)} · ${t.side==="over"?"OVER":"UNDER"} ${t.line} ${e(names[t.stat]||t.stat)} · ${pc}%${pc<53?", toss-up":""}</p>`}).join("")}</div>`:"";};
+ const cols=["away","home"].map((w,i)=>{const past=x.rosters?previewPlayers(lg,g[w].abbr,x.rosters[i],true):[];return `<div class="tlCol ${w[0]}"><h3>${e(g[w].name||g[w].abbr)}</h3>${all(w).map(p=>card(p,i,past)).join("")||`<p class="pvNote">None of this team's players is in the top ten.</p>`}</div>`;});
+ return `<section class="pvWide tl"><h2>Players, face to face</h2><p class="pvNote tlLead">The dot is the model's average, the band is the middle 80% of simulations, and the yellow tick is the book's line. Tap a name for the full chart.</p>
+ ${top.length?`<p class="tlLead"><button type="button" class="tlOnly" data-tl="leans" aria-pressed="${!!x.leansOnly}">${x.leansOnly?"Show every player":`Show only the top ${top.length} leans`}</button></p>`:x.held?`<p class="pvNote tlLead">The model's leans are hidden until it runs this game again. That usually means news the model doesn't have yet.</p>`:""}
+ <div class="tlTwo">${cols.join("")}</div>${rest()}${top.length?`<p class="pvNote">The percent on a lean is the model's chance after it leans on the book, the same as on the Board. Leans are ranked by how far the simulation on its own is from the book. They haven't been shown to make money.</p>`:""}</section>`;
+}
+function drawTale(x,v){
+ const {lg,g}=x,{recs,lines,met,game,chance,trends,started,folds}=v,teams=[g.away,g.home],e=escapeHtml,o=g.odds,sim=started?null:x.sim;
+ // The hero already shows the simulated score, so only the NBA table of the model against the odds is taken from here.
+ const so=sim&&lg==="nba"?simOdds(x)||"":"",at=so.indexOf('<details class="smAgainst"'),against=at<0?"":so.slice(at);
+ const form=(t,over)=>`<span class="tlHits" aria-hidden="true">${t.values.map(n=>`<i class="${(over?n>t.line:n<t.line)?"y":""}"></i>`).join("")}</span>`;
+ previewRoot.innerHTML=`${taleHero(x,x.chance||moneylineChance(o),started)}
+ <div class="pvGrid tlGrid${taleColors(g).clash}" style="${taleColors(g).style}">
+ ${taleTape(x,recs,lines,started)}
+ ${sim?`<div class="pvWide sim pvSim">${SimPage.outHtml(sim)}</div>`:""}
+ ${against?`<section class="pvWide">${against}</section>`:""}
+ ${x.picks&&(started||!x.sim)?`<section class="pvWide pkCard"><h2>Model leans</h2>${x.held&&!started?`<p class="pvNote">Hidden until the model runs this game again. That usually means news the model doesn't have yet.</p>`:PicksCard.html(x.picks,started)}</section>`:""}
+ ${sim?talePlayers(x):`<section class="pvWide"><h2>Player averages</h2><div class="pvGrid" style="margin:0">${teams.map((t,i)=>{const list=x.rosters?previewPlayers(lg,t.abbr,x.rosters[i],true).filter(p=>!x.injuries.some(n=>n.team===t.abbr&&/^(out|injured reserve|suspen)/i.test(n.status||"")&&pfNormalize(n.name)===pfNormalize(p.name))):[];return `<div class="pvScroll"><h3>${e(t.name||t.abbr)}</h3>${list.length?averageTables(lg,list,i):`<p class="pvNote">${x.loading||!x.rosters?"Loading box scores…":"No box scores on file yet."}</p>`}</div>`}).join("")}</div><p class="pvNote">Top number is the season average. The smaller number is the last five games played. Tap a player for their game log.</p></section>`}
+ ${x.firstTd?`<section class="pvWide ftSection">${firstTdSection(x.firstTd,x.sim,started?null:x.costs)}</section>`:""}
+ ${sim&&lg==="nba"&&SimPage.firstsHtml(sim,x.costs)?`<section class="pvWide">${SimPage.firstsHtml(sim,x.costs)}</section>`:""}
+ ${sim&&x.costs&&!x.firstTd&&lg==="nfl"&&SimPage.scorersHtml(sim,x.costs)?`<section class="pvWide">${SimPage.scorersHtml(sim,x.costs)}</section>`:""}
+ ${sim&&SimPage.playHtml(sim,x.vs)?`<div class="pvWide sim pvSim">${SimPage.playHtml(sim,x.vs)}</div>`:""}
+ <section class="pvWide np" data-news><h2>News &amp; Updates</h2>${teams.map(t=>{const hurt=x.injuries.filter(n=>n.team===t.abbr);return `<h3>${e(t.abbr)} injuries</h3>${hurt.length?`<ul class="pvList">${hurt.slice(0,14).map(n=>`<li><strong>${e(n.name)} ${n.pos?"· "+e(n.pos):""}</strong><span>${e([n.status,n.injury].filter(Boolean).join(" · "))}</span></li>`).join("")}</ul>`:`<p class="pvNote">${x.loading?"Checking ESPN…":"Injury report unavailable right now."}</p>`}`}).join("")}</section>
+ ${trends.length?`<section class="pvWide"><h2>Recent form against today's lines</h2><div class="pvGrid" style="margin:0">${[true,false].map(over=>{const list=trends.filter(t=>t.over===over).filter((t,i,a)=>a.findIndex(q=>q.name===t.name&&q.team===t.team)===i).slice(0,8);return `<div class="pvScroll"><h3>${over?"OVER":"UNDER"}</h3>${list.length?`<table><thead><tr><th>Player</th><th>Line</th><th>Last 5</th></tr></thead><tbody>${list.map(t=>`<tr><td><button type="button" class="pvPlayer" data-team="${t.team===g.away.abbr?0:1}" data-name="${e(t.name)}">${e(t.name)}</button></td><td class="pvLine"><b>${t.line}</b> ${e(t.label)}${trendPrice(x,t,over)}</td><td class="pvHits">${form(t,over)}<b>${t.hits} of 5</b><small>${t.values.join(", ")}</small></td></tr>`).join("")}</tbody></table>`:`<p class="pvNote">None right now.</p>`}</div>`}).join("")}</div><p class="pvNote">DraftKings lines from ESPN, compared with each player's last five games, newest first. This is past results, not a prediction. Lines move, so check the current number.</p></section>`:""}
+ <section class="pvWide">${!started&&x.costs&&SimPage.bookLinesHtml(x.costs,g.away.abbr,g.home.abbr)||`<h2>Game odds</h2>${o?buildOdds6BoxHtml(g):`<p class="pvNote">${x.loading?"Checking for odds…":"No odds listed yet."}</p>`}`}</section>
+ <section class="pvWide"><h2>Recent games</h2><div class="pvPair">${teams.map((t,i)=>`<div><h3>${e(t.name||t.abbr)}</h3>${recs[i].slice(0,5).map(game).join("")||'<p class="pvNote">No finished games on file.</p>'}</div>`).join("")}</div></section>
+ ${met.length?`<section class="pvWide"><h2>Earlier meetings (${e(g.away.abbr)} result)</h2>${met.map(game).join("")}</section>`:""}
+ ${sim?`<div class="pvWide tlLinks">${[["charts","Charts","The spread of scores and margins"],["box","Box score","The model's full box score"],["play","Play it yourself","Run the game in your browser"]].map(([k,t,s])=>`<button type="button" data-gt="${k}">${t}<small>${s}</small></button>`).join("")}</div>`:""}</div>`;
+ for(const d of previewRoot.querySelectorAll("details[data-fold]"))if(folds.includes(d.dataset.fold))d.open=true;
+ newsGame(previewRoot.querySelector("[data-news]"),lg,g,{report:x.reportRead?x.injuries:undefined,saved:x.injuries,summary:x.summary,loading:x.loading&&!x.failed},"pvWide");
+ jumpBar(previewRoot);
+}
 function drawPreview(){
  const x=preview;
  if(!x||state.view!=="preview")return;
@@ -3896,6 +4013,7 @@ function drawPreview(){
  const started=Date.parse(g.startUtc)<=Date.now();
  const one=oneRow(x),unfolded=x.drawn&&previewRoot.querySelector(".smAgainst")?.open,folds=x.drawn?[...previewRoot.querySelectorAll("details[data-fold][open]")].map(d=>d.dataset.fold):[];
  x.drawn=true;
+ if(TALE){drawTale(x,{recs,lines,met,game,chance,trends,started,folds});return;}
  previewRoot.innerHTML=`${gameHero(g)}
  <div class="pvGrid">
  ${one?gameTop(x):""}
@@ -3935,7 +4053,8 @@ window.addEventListener("scroll",()=>{if(state.view==="preview"&&preview)preview
 previewRoot.addEventListener("click",ev=>{
  const x=preview,b=ev.target.closest("button");
  if(!x||!b)return;
- if(b.dataset.gt){
+ if(b.dataset.tl==="leans"){x.leansOnly=!x.leansOnly;drawPreview();previewRoot.querySelector("[data-tl]")?.focus({preventScroll:true});}
+ else if(b.dataset.gt){
   if(["charts","box","play"].includes(b.dataset.gt))openSim(true,"#sim/"+encodeURIComponent(x.sim.meta.game)+"/"+b.dataset.gt);
   else if(b.dataset.gt==="sim")openSim(true,"#sim/"+encodeURIComponent(x.sim.meta.game));
   else{x.tab=b.dataset.gt;drawPreview();previewRoot.querySelector(`[data-gt="${x.tab}"]`)?.focus({preventScroll:true});if(oneRow(x))window.scrollTo(0,0);}
@@ -5092,6 +5211,11 @@ function buildRowHtml(p, game, plays) {
   const names = n => playsWithLinks(n, game, state.league, p.hc), combo = (list, who) => { const v = list?.[state.comboStat]; return v === undefined ? "" : `<b class="stat" title="${e(who)}">${v} ${e(state.comboStat)}</b>`; };
   const total = statBadgeHtml(p.pStatLabel, p.pStatTotal, p.pStatDelta), second = statBadgeHtml(p.sStatLabel, p.sStatTotal, 1);
   const note = stampNote(p, plays), odd = p.reversedClock, open = openPlays.has(p.id);
+  // The Jumbotron feed (jumbo.js): key plays get a headline and scores take over the feed. Main site in the Tape look only.
+  const big = TAPE && window.Jumbo ? Jumbo.of(p, plays[p.idx - 1], game, state.league) : null, hex = c => /^#[0-9a-f]{6}$/i.test(c) ? c : "#3a4a72";
+  const bigCls = big ? ` jb jb${big.tier}${big.tone ? " jb-" + big.tone : ""}${big.cam ? " jbField" : ""}` : "";
+  const bigStyle = big?.tier === 3 ? ` style="--jb:${big.paint.bg};--jbInk:${big.paint.ink};--jbHome:${hex(game.home.color)};--jbAway:${hex(game.away.color)}"` : "";
+  const bigHead = big ? `<div class="jbHead">${e(big.head)}</div>${big.sub ? `<div class="jbSub">${e(big.sub)}</div>` : ""}` : "";
   const down = isFootball() ? [p.dd && e(p.dd), p.yl && e(p.yl)].filter(Boolean).join(", ") + (p.rz ? ` <b class="tag">Red zone</b>` : "") : "";
   const more = [
     ["Player", p.player && names(p.player)], ["Player total", total], isBasketball() && [`${e(state.comboStat)} total`, combo(p.pCombos, p.player)],
@@ -5102,12 +5226,12 @@ function buildRowHtml(p, game, plays) {
   // On the work page a wide screen shows both players' numbers on the row itself, without opening it.
   const who = (name, role, stats) => `<div>${name ? `<span>${names(name)}${role ? ` <small>${e(role)}</small>` : ""}</span>` : ""}${stats}</div>`;
   const wide = WORK ? `<div class="pStats">${who(p.player, "", total + (isBasketball() && state.comboStat !== p.pStatLabel ? " " + combo(p.pCombos, p.player) : ""))}${who(p.secondary, p.secRole, p.secondary ? second + (isBasketball() ? " " + combo(p.sCombos, p.secondary) : "") : "")}${isHockey() && p.third ? who(p.third, "A", p.thirdTotal ? statBadgeHtml("A", p.thirdTotal, 1) : "") : ""}</div>` : "";
-  return `<li id="play-row-${e(p.id)}" class="logPlay${p.sc ? " scored" : ""}${stop ? " longGap" : ""}${odd ? " odd" : ""}${open ? " play-open" : ""}">
+  return `<li id="play-row-${e(p.id)}" class="logPlay${p.sc ? " scored" : ""}${stop ? " longGap" : ""}${odd ? " odd" : ""}${open ? " play-open" : ""}${bigCls}"${bigStyle}>
     <div class="pTime">${e(p.fc.display)}${p.fc.tz ? ` <small>${e(p.fc.tz)}</small>` : ""}${state.showDelta && p.deltaSec !== null ? ` <span class="pGap">${formatDelta(p.deltaSec)}</span>` : ""}</div>
     <div class="pClock"><b>${quarterLabel(p.q)}</b> ${e(p.clk)}</div>
-    <div class="pBody"><p>${p.tm ? `<b class="club" style="background:${clubColor(team?.color)}">${e(p.tm)}</b> ` : ""}${catBadgeHtml(p.cat, p.sc)} ${names(p.tx)}</p>${note ? `<p class="flag">${e(note)}</p>` : ""}</div>
+    <div class="pBody">${bigHead}<p>${p.tm ? `<b class="club" style="background:${clubColor(team?.color)}">${e(p.tm)}</b> ` : ""}${catBadgeHtml(p.cat, p.sc)} ${names(p.tx)}</p>${note ? `<p class="flag">${e(note)}</p>` : ""}</div>
     <div class="pScore${p.scoreChanged ? " changed" : ""}">${e(game.away.abbr)} ${p.as} – ${p.hs} ${e(game.home.abbr)}</div>
-    <div class="pFoot">${down ? `<span>${down}</span>` : ""}${total}${isBasketball() && state.comboStat !== p.pStatLabel ? combo(p.pCombos, p.player) : ""}<span class="pTools">${playActions(p)}<button class="playCopy textBtn" type="button" data-copy="${e(p.id)}" aria-label="Copy time and play">Copy</button><button class="playExpand textBtn" type="button" aria-expanded="${open}">${open ? "Less" : "Details"}</button></span></div>${wide}
+    <div class="pFoot">${down ? `<span>${down}</span>` : ""}${total}${isBasketball() && state.comboStat !== p.pStatLabel ? combo(p.pCombos, p.player) : ""}<span class="pTools">${playActions(p)}<button class="playCopy textBtn" type="button" data-copy="${e(p.id)}" aria-label="Copy time and play">Copy</button><button class="playExpand textBtn" type="button" aria-expanded="${open}">${open ? "Less" : "Details"}</button></span></div>${wide}${big?.tier === 2 && big.num ? `<b class="jbNum">${e(big.num)}</b>` : ""}${big?.cam ? `<div class="jbCam">${big.cam}</div>` : ""}
     ${more.length ? `<dl class="pMore">${more.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
   </li>`;
 }
@@ -5344,7 +5468,7 @@ function drawShell(){
  document.getElementById("tzBtnFixed").setAttribute("aria-pressed",String(state.tzMode==="fixed_est"));
 }
 // The larger page scripts load after the first screen is up. Anything that needs one waits here.
-const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js",...WORK?[]:["skycam.js"],"sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","script-core.js","script-page.js","live-sim.js","picks-card.js","profile-page.js","soccer-page.js"],"tennis-page.js",...TAPE?["tape.js"]:[]];
+const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","tape-page.js",...WORK?[]:["skycam.js"],"sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","script-core.js","script-page.js","live-sim.js","picks-card.js","profile-page.js","skyview.js","soccer-page.js"],"tennis-page.js",...TAPE?["tape.js","marquee.js"]:[]];
 let pagesLoaded=false;
 const pagesReady=Promise.all(PAGE_SCRIPTS.map(src=>new Promise(done=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=s.onerror=done;setTimeout(()=>document.head.append(s),0);}))).then(()=>{pagesLoaded=true;if(state.view==="explorer"||state.view==="preview")render();});
 function withPages(f){if(pagesLoaded){f();return;}pagesReady.then(f);}
@@ -6244,10 +6368,16 @@ function openMatch(key,restore=false){
   if(!restore)pushAppHistory();
   render();window.scrollTo(0,0);
   const [code,id]=key.split("/");
-  withPages(()=>{if(state.view==="match"&&matchKey===key)window.SoccerPage?.mount(document.getElementById("matchView"),code,id,{time:formatWallClock,color:clubColor});});
+  withPages(()=>{if(state.view==="match"&&matchKey===key)window.SoccerPage?.mount(document.getElementById("matchView"),code,id,{time:formatWallClock,color:clubColor,tape:TAPE});});
   return true;
 }
 document.getElementById("soccerContent").addEventListener("click",e=>{const b=e.target.closest("[data-match]");if(b)openMatch(b.dataset.match);});
+// The match as a strip of pitch from kickoff to full time, a dot for each goal: home on top, away below. Main site in The Tape look.
+function soccerStrip(m,goals){
+  const dot=g=>{const min=parseInt(g.min)||0,home=g.teamAbbr===m.home.abbr,at=min<=45?min/45*49:51+Math.min(1,(min-45)/45)*49;
+    return `<i class="${home?"h":"a"}" style="left:${Math.min(97,Math.max(3,at)).toFixed(1)}%;background:${clubColor(home?m.home.color:m.away.color)}"></i>`;};
+  return `<div class="scStrip" role="img" aria-label="Goals by minute: ${escapeHtml(goals.map(g=>`${g.teamAbbr||""} ${g.min||""}`).join(", "))}">${goals.map(dot).join("")}</div>`;
+}
 function renderSoccer() {
   const all = Array.isArray(EMBEDDED_DATA.soccer) ? EMBEDDED_DATA.soccer : [], e = escapeHtml;
   const pillsEl = document.getElementById("soccerLeaguePills"), contentEl = document.getElementById("soccerContent"), stripEl = document.getElementById("soccerDateStrip");
@@ -6291,7 +6421,7 @@ function renderSoccer() {
     const team = k => `<span class="tileTeam${isFinal && m[k].score < m[k === "away" ? "home" : "away"].score ? " lost" : ""}"><i style="background:${clubColor(m[k].color)}"></i><span class="tileName">${e(m[k].name)}</span><strong>${isSched ? "" : e(String(m[k].score ?? ""))}</strong></span>`;
     return `<article id="soccer-match-${e(String(m.id))}" ${otMark(m,"soccer")} class="panel match">
       <div class="tileTop"><span><b>${e(m.league)}</b> ${live ? `<b class="live">${e(m.statusText || "Live")}</b>` : e(isFinal ? "FT" : m.statusText || "")}</span><span>Kickoff ${e(start.short)} ${e(start.tz)}</span></div>
-      ${team("away")}${team("home")}${buildSoccerOddsBarHtml(m)}
+      ${TAPE?team("home")+team("away"):team("away")+team("home")}${buildSoccerOddsBarHtml(m)}${TAPE&&!isSched&&goals.length?soccerStrip(m,goals):""}
       ${WORK||isSched||!m.leagueCode?"":`<button type="button" class="scOpen" data-match="${e(m.leagueCode)}/${e(String(m.id))}">Play by play →</button>`}
       ${isSched ? "" : !goals.length ? `<p class="quiet">No goals recorded.</p>` : `<table class="goals"><thead><tr><th>Eastern time</th><th>Minute</th><th>Team</th><th>Scorer and assist</th></tr></thead><tbody>${goals.map(g => { const fc = g.wc ? formatWallClock(g.wc) : null; return `<tr><td class="mono">${fc ? e(`${fc.short} ${fc.tz}`) : "—"}</td><td>${e(g.min || "—")}</td><td><b class="club" style="background:${clubColor(g.teamColor)}">${e(g.teamAbbr || "")}</b></td><td><b>${e(g.scorer || "Unknown")}</b>${soccerGoalBadge(g.type)}<small>${g.assist ? "Assist: " + e(g.assist) : "Unassisted"}</small></td></tr>`; }).join("")}</tbody></table>`}
     </article>`;
@@ -6431,7 +6561,8 @@ function extractInjuriesAndDnps(data) {
     (ti.injuries || []).forEach(it => {
       const ath = it.athlete || {};
       const det = it.details || {};
-      const parts = [det.side, det.type, det.detail].filter(p => p && p !== "Not Specified");
+      // ESPN sometimes gives the same word as type and detail ("Concussion Concussion").
+      const parts = [det.side, det.type, det.detail].filter((p, i, all) => p && p !== "Not Specified" && all.findIndex(q => String(q).toLowerCase() === String(p).toLowerCase()) === i);
       injuries.push({
         team: tabbr,
         teamColor: tcolor,
@@ -6782,9 +6913,19 @@ function drawNight(){
  document.getElementById("homeDateSubtitle").textContent=!nightItems.length?"No games today":[live&&live+" live",later&&later+" still to start",done&&done+" finished"].filter(Boolean).join(", ");
  document.getElementById("nightLeagues").hidden=!nightCounts.length;
  document.getElementById("nightLeagues").innerHTML=[["all","All"],...Object.keys(HOME_LEAGUE_PRIORITY).sort((a,b)=>HOME_LEAGUE_PRIORITY[a]-HOME_LEAGUE_PRIORITY[b]).filter(k=>counts[k]||state.homeLeague===k).map(k=>[k,HOME_LEAGUE_LABEL[k]])].map(([k,n])=>`<button type="button" data-night-league="${k}" aria-pressed="${state.homeLeague===k}">${n}${k==="all"?"":` <small>${counts[k]||0}</small>`}</button>`).join("");
- if(!nightItems.length){root.innerHTML="";return;}
+ const stage=document.getElementById("nightLive");
+ if(!nightItems.length){root.innerHTML="";stage.innerHTML="";stage.hidden=true;return;}
  const LIMIT=10,off=g=>/POSTPONED|CANCEL|ABANDONED/.test(g.statusName||""),at=g=>Date.parse(g.startUtc)||0;
- const all=nightItems.map(({lg,g})=>({lg,g,stage:off(g)?2:gameStage(g,lg)})).sort((a,b)=>a.stage-b.stage||at(a.g)-at(b.g)),rows=nightOpen?all:all.slice(0,LIMIT),mixed=new Set(all.map(r=>r.stage)).size>1,soon=all.find(r=>r.stage===1&&!r.g.timeTbd&&at(r.g)>now);
+ const every=nightItems.map(({lg,g})=>({lg,g,stage:off(g)?2:gameStage(g,lg)})).sort((a,b)=>a.stage-b.stage||at(a.g)-at(b.g));
+ const openNight=r=>{
+  if(r.lg==="soccer"){state.league="soccer";state.view="scoreboard";state.soccerDate=getEtIsoDate(r.g.startUtc);pushAppHistory();render();return;}
+  teamOpenGame(r.lg,r.g);
+ };
+ // In the Tape look the live games leave the list for the Marquee above it: the hottest one on a stage, the rest as cards.
+ const marquee=TAPE&&globalThis.Marquee,onAir=marquee?every.filter(r=>r.stage===0):[],all=marquee?every.filter(r=>r.stage!==0):every;
+ if(marquee)Marquee.draw(stage,onAir.map(r=>({...r,league:HOME_LEAGUE_LABEL[r.lg]||r.lg.toUpperCase(),status:dayStatus({...r.g,daySport:r.lg}).replace(/^Live\W*/,"")||"Live",mq:bigPlayGames.get(r.lg+r.g.id)?.mq})),openNight,ms=>formatWallClock(new Date(ms).toISOString(),"auto").display);
+ else{stage.innerHTML="";stage.hidden=true;}
+ const rows=nightOpen?all:all.slice(0,LIMIT),mixed=onAir.length>0||new Set(all.map(r=>r.stage)).size>1,soon=all.find(r=>r.stage===1&&!r.g.timeTbd&&at(r.g)>now);
  const until=ms=>{const m=Math.round((ms-now)/60000);return m<1?"Starting now":m<60?`In ${m}m`:m<720?`In ${Math.floor(m/60)}h${m%60?` ${m%60}m`:""}`:"";};
  // Who was ruled out or came back, and how far the line moved since. It fills in once its script and files are here.
  const why=({lg,g,stage})=>!WORK&&stage===1&&(lg==="nfl"||lg==="nba")&&globalThis.NewsPage?NewsPage.reason(lg,g.id,g.odds,redrawNight):"";
@@ -6796,9 +6937,7 @@ function drawNight(){
   return `${head}<button type="button" class="slGame s${stage}" data-night="${i}" aria-label="${escapeHtml(`${g.away.name} at ${g.home.name}, ${stage===1?(time==="TBD"?"time not set":"starts "+fc.short+" "+fc.tz):played?g.away.score+" to "+g.home.score+", "+status:status}`)}${reason?", "+reason.replace(/<\/span><b>/,", ").replace(/<[^>]*>/g,""):""}"><span class="slTime"><b>${hour}</b>${half?`<small>${half}</small>`:""}</span><span class="slLeague">${escapeHtml(HOME_LEAGUE_LABEL[lg]||lg.toUpperCase())}</span><span class="slTeams">${side("away")}${side("home")}</span><span class="slInfo">${status?`<b class="${stage===0?"live":""}">${escapeHtml(status)}</b>`:""}${stage===1&&line(g).length?`<span class="slLine">${line(g).map(v=>`<span>${escapeHtml(v)}</span>`).join("")}</span>`:""}</span>${reason}</button>`;}).join("")+(all.length>LIMIT?`<button type="button" class="nightMore">${nightOpen?"Show fewer games":`Show all ${all.length} games`}</button>`:"");
  root.onclick=e=>{
   if(e.target.closest(".nightMore")){nightOpen=!nightOpen;drawNight();return;}
-  const r=rows[e.target.closest("[data-night]")?.dataset.night];if(!r)return;
-  if(r.lg==="soccer"){state.league="soccer";state.view="scoreboard";state.soccerDate=getEtIsoDate(r.g.startUtc);pushAppHistory();render();return;}
-  teamOpenGame(r.lg,r.g);
+  const r=rows[e.target.closest("[data-night]")?.dataset.night];if(r)openNight(r);
  };
 }
 document.getElementById("nightLeagues").onclick=e=>{const b=e.target.closest("[data-night-league]");if(!b)return;const k=b.dataset.nightLeague,sel=document.getElementById("homeLeagueSelect");nightOpen=false;sel.value=k;sel.dispatchEvent(new Event("change"));document.querySelector(`[data-night-league="${k}"]`)?.focus({preventScroll:true});};
@@ -6840,14 +6979,15 @@ async function loadBigPlays(lg,g){
  gameExtras.get(lg+g.id).share=gameShare(lg,plays.at(-1)?.q,plays.at(-1)?.clk);
  const picked=pickBigPlays(lg,g,plays),clips=matchClips(lg,plays.map(p=>({id:p.id,tx:p.tx,at:Date.parse(p.wc)})),gameExtras.get(lg+g.id).videos);
  for(const p of picked)p.clip=clips.get(p.id);
- return {plays:picked,final:Boolean(comp?.status?.type?.completed),end:Math.max(0,...plays.map(p=>Date.parse(p.wc)||0))||null,at:Date.now()};
+ // The Marquee at the top of the home page reads the same answer (marquee.js).
+ return {plays:picked,mq:TAPE&&globalThis.Marquee?Marquee.digest(lg,data):null,final:Boolean(comp?.status?.type?.completed),end:Math.max(0,...plays.map(p=>Date.parse(p.wc)||0))||null,at:Date.now()};
 }
 async function refreshBigPlays(){
  if(bigPlaysBusy||document.hidden||state.view!=="home")return;
  const due=bigPlayTargets().filter(({lg,g})=>{
   if(lg==="soccer")return false;
   const old=bigPlayGames.get(lg+g.id);
-  return !old||!old.final&&Date.now()-old.at>55000;
+  return !old||!old.final&&(Date.now()-old.at>55000||TAPE&&!old.mq&&!!globalThis.Marquee&&!old.failed);
  });
  if(!due.length)return;
  bigPlaysBusy=true;

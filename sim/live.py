@@ -83,6 +83,15 @@ def start_worker(at, season):
     SHARED.update(store=store, at=at, models=Models(store.view(at), season))
 
 
+def doubts(main):
+    """sim/doubts.py on a finished file. Only a note for the log, so a fault in it must not cost the game."""
+    from .doubts import far
+    try:
+        return far(main)
+    except Exception as e:
+        return [f"could not be checked ({type(e).__name__}: {e})"]
+
+
 def one(task):
     """Simulates one game into a scratch folder. Returns its list entry, or the reason there is none."""
     from .export import game as files
@@ -99,7 +108,7 @@ def one(task):
         files.write(folder / row["file"], main)
         if not replay:
             (folder / row["replay"]).unlink()
-        return game_id, {**row, "inactives": bool(notes["inactives"]), "replay": row["replay"] if replay else None}, f"{sims:,} sims in {time.time() - began:.0f}s, {len(missed)} listed players without a projection"
+        return game_id, {**row, "inactives": bool(notes["inactives"]), "replay": row["replay"] if replay else None}, f"{sims:,} sims in {time.time() - began:.0f}s, {len(missed)} listed players without a projection" + "".join(f"\n  far from the books: {x}" for x in doubts(main))
     except Exception:
         return game_id, None, traceback.format_exc(limit=3)
 

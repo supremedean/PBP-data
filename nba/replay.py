@@ -49,8 +49,15 @@ def chances(curve, left, lead):
     return 1 / (1 + np.exp(-np.clip(a + b * lead, -30, 30)))
 
 
+def everyone(sim, who):
+    """`who` and a "Reserve" for each team that carries one: the man nba/early.py puts in for players nobody expects. He plays and scores but has no page, so `who` leaves him out."""
+    known = {(j, k) for _, j, k, _ in who}
+    return [*who, *((0, j, k, {"name": "Reserve", "player": None}) for j, k in np.argwhere(sim.teams.minutes[0] > 0).tolist() if (j, k) not in known)]
+
+
 def build(sim, who, meta, stored=STORED):
     """(replay file, win chance curve)."""
+    who = everyone(sim, who)
     e, sims, score = events(sim), len(sim.score), sim.score.astype(int)
     curve = win_curve(e, (score[:, 0] > score[:, 1]).astype(float), sims)
     picked, named = choose(score[:, 0], score[:, 1], stored)

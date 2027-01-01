@@ -83,6 +83,10 @@
  .bar{display:flex;align-items:center;gap:6px;height:54px;max-width:1248px;margin:0 auto;padding:0 6px 0 12px}
  #btnBackScores{margin-left:-10px}
  #btnGoHome{display:flex;align-items:center;gap:9px;min-height:44px;font-size:20px;font-stretch:80%;font-weight:760;white-space:nowrap}#btnGoHome svg{width:26px;height:26px}
+/* The Game Clock logo (P:P). The work site keeps the old clock; the dotted wordmark is The Tape's only. */
+#btnGoHome :is(.gcMark,.wmNew){display:none}
+body:not([data-work]) #btnGoHome .oldMark{display:none}
+body:not([data-work]) #btnGoHome .gcMark{display:block;width:35px;height:26px}
  .tools{display:flex;margin-left:auto}
  #btnHeaderMenu{position:relative}#headerMenuLiveDot{position:absolute;top:8px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--now);border:2px solid var(--board)}
  #phoneTabs{position:fixed;z-index:35;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--board);border-top:1px solid var(--board-line);padding-bottom:env(safe-area-inset-bottom)}
@@ -241,9 +245,9 @@
  #boxScoreBody table{width:100%;font-size:14px}#boxScoreBody :is(th,td){height:42px;padding:0 9px;border-top:1px solid var(--line);text-align:right;white-space:nowrap;font-stretch:88%}
  #boxScoreBody thead th{font-size:var(--t1);font-weight:650;color:var(--muted);background:var(--surface-2)}
  #boxScoreBody :is(th,td):first-child{position:sticky;left:0;z-index:1;max-width:172px;padding-left:14px;overflow:hidden;text-overflow:ellipsis;text-align:left;background:var(--surface)}#boxScoreBody thead th:first-child{background:var(--surface-2)}
- #boxScoreBody td[colspan]{max-width:none}#boxScoreBody .pf-profile{max-width:126px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+ #boxScoreBody td[colspan]{max-width:none}#boxScoreBody .pf-profile{max-width:120px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}#boxScoreBody td:first-child{text-overflow:clip}#boxScoreBody td:has(.playerPosition) .pf-profile{max-width:112px}#boxScoreBody td:has(.starterCue) .pf-profile{max-width:102px}
  .box-player-row{cursor:pointer}#boxScoreBody .box-player-row[aria-selected] td{background:var(--soft)}#boxScoreBody .total td{font-weight:750;background:var(--surface-2)}
- .dot{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;box-shadow:0 0 0 1px var(--line)}
+ .dot{display:inline-block;width:7px;height:7px;margin-right:7px;border-radius:50%;box-shadow:0 0 0 1px var(--muted)}
  #boxScoreBody .pf-profile{min-height:44px}.playerPosition,#boxScoreBody small{font-size:var(--t1);color:var(--muted)}
  .starterCue{display:inline-block;min-width:16px;border-radius:3px;background:var(--muted);color:var(--surface);font-size:11px;font-weight:750;line-height:16px;text-align:center}.starterNote{padding:0 14px 8px;font-size:var(--t1);color:var(--muted)}#clubLeaders .starterNote{padding-left:0}
  .boxTeams>div+div{margin-top:14px}
@@ -478,7 +482,7 @@ body:not([data-work]) #explorerView .lcDraw{width:100%;max-width:900px;margin-in
 .pkList li>span{display:flex;flex-direction:column;min-width:0}.pkList small{font-size:var(--t1);color:var(--muted)}.pkList .pkRight{align-items:flex-end;text-align:right;flex:none}
 .pkPrice{font-weight:500;color:var(--muted)}.pkRecord{font-weight:700}
 .pkEnd{font-size:var(--t2);padding:1px 8px;border-radius:6px;border:1.5px solid currentColor}.pk-won{color:var(--hit)}.pk-lost{color:var(--miss)}.pk-push,.pk-void{color:var(--muted)}
-#gamePicks summary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;min-height:44px;cursor:pointer}#gamePicks summary h2{margin:0}
+#gamePicks summary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;min-height:44px;cursor:pointer}#gamePicks summary h2{margin:0}#gamePicks summary::after{content:"▾";margin-left:auto;color:var(--muted)}#gamePicks details[open] summary::after{content:"▴"}
 /* A soccer match and its play-by-play */
 .scOpen{justify-self:start;min-height:44px;font-weight:700}
 #matchView{max-width:860px;margin-inline:auto}#matchView>*+*{margin-top:10px}.scStats summary{min-height:44px;line-height:44px;cursor:pointer;font-weight:700}

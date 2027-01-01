@@ -31,6 +31,10 @@ TREE_PART = 0.5      # how much of each player's part of the throws and runs com
 CLOSE = 10           # yards from the end zone where usage changes
 CLOSE_PULL = 8       # chances near the goal line that each player starts with at his normal share
 COUNTS = ["targets", "carries", "close_targets", "close_carries"]
+# A team with nothing left to win sits its regulars in the last week of the regular season. Read as a normal game, that says its
+# starters lost their place and their stand-ins won it, just before the playoffs. See "Rested starters" in sim/REPORTS.md.
+REST_GAMES = True    # leave such games out of every player's history. On since Dean's yes of 31 December 2026
+REST_REGULAR, REST_LITTLE, REST_MOST, REST_LEAST = 0.5, 0.4, 0.5, 3
 STATUS = {"Out": "out", "Doubtful": "doubtful", "Questionable": "questionable"}
 PRACTICE = {"Did Not Participate In Practice": "dnp", "Limited Participation in Practice": "limited", "Full Participation in Practice": "full"}
 
@@ -61,7 +65,30 @@ def player_games(view, first_season):
     # An active player with no snap row did not play on offense. An inactive one gives no evidence either way.
     zero = pl.col("played_game") & (pl.col("status") == "ACT")
     df = df.with_columns([pl.when(zero).then(pl.col(c).fill_null(0)).otherwise(None).cast(pl.Float64).alias(c) for c in ("offense_snaps", "offense_pct", *COUNTS)])
-    return df.join(ranks(view, df), on=["game_id", "gsis_id"], how="left").sort("gsis_id", "kickoff")
+    df = df.join(ranks(view, df), on=["game_id", "gsis_id"], how="left")
+    if REST_GAMES:
+        df = df.join(rest_games(df, kick.filter(pl.col("game_type") == "REG").group_by("season").agg(pl.col("week").max().alias("last"))), on=["game_id", "team"], how="anti")
+    return df.sort("gsis_id", "kickoff")
+
+
+def rest_games(df, last):
+    """(game_id, team) of last regular-season games in which at least half of the team's regular backs, receivers and tight ends,
+    three or more of them, played under 40% of their usual share of the snaps. Inactive regulars count as not playing.
+
+    last: the last week of each regular season, from the schedule, as season and last. The newest week played so far is not it:
+    in the middle of a season that would catch teams hit by injuries.
+
+    This is seen once the game is over, so nothing about a later game is used. A team struck by injuries can be caught as well;
+    losing one game of its history costs little. Only the season of the newest games counts: the playoffs follow at once, and
+    by the next September the game is history like any other (leaving it out then made week 1 slightly worse).
+    """
+    reg = df.filter((pl.col("game_type") == "REG") & pl.col("played_game") & pl.col("group").is_in(SKILL) & (pl.col("season") == df["season"].max()))
+    reg = reg.join(last, on="season")
+    usual = reg.filter((pl.col("week") < pl.col("last")) & pl.col("offense_pct").is_not_null()).group_by("season", "team", "gsis_id").agg(pl.col("offense_pct").median().alias("usual"), pl.len().alias("n"))
+    usual = usual.filter((pl.col("n") >= 3) & (pl.col("usual") >= REST_REGULAR))
+    final = reg.filter(pl.col("week") == pl.col("last")).join(usual, on=["season", "team", "gsis_id"]).with_columns((pl.col("offense_pct").fill_null(0) < REST_LITTLE * pl.col("usual")).alias("sat"))
+    x = final.group_by("game_id", "team").agg(pl.len().alias("regulars"), pl.col("sat").mean())
+    return x.filter((pl.col("regulars") >= REST_LEAST) & (pl.col("sat") >= REST_MOST)).select("game_id", "team")
 
 
 def ranks(view, df):

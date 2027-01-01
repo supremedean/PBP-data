@@ -20,12 +20,15 @@ from pathlib import Path
 import polars as pl
 
 from ..snapshot import season_of
-from ..timeutil import UTC, eastern_kickoff, final_injury_report, pregame, utc
+from ..timeutil import EASTERN, UTC, eastern_kickoff, final_injury_report, pregame, utc
 from . import nflverse, weather
 from .ids import IdMap, team
 from .store import AS_OF, Store
 
 HOUR = timedelta(hours=1)
+ROUND_OVER = 4 * HOUR   # after its last kickoff, a week's games are over and the next playoff round's games are named
+SITE = Path(__file__).resolve().parents[2] / "data" / "schedule.js"
+ROUNDS = {19: "WC", 20: "DIV", 21: "CON"}   # the Super Bowl is on neutral ground and named two weeks ahead, so nflverse has it in time
 LAG = {"plays": 12 * HOUR, "player_week": 12 * HOUR, "results": 12 * HOUR, "snaps": 36 * HOUR, "ftn": 72 * HOUR}
 PLAYS = ["game_id", "play_id", "season", "week", "season_type", "home_team", "away_team", "posteam", "defteam", "qtr", "down", "ydstogo", "yardline_100",
          "game_seconds_remaining", "half_seconds_remaining", "score_differential", "play_type", "pass", "rush", "sack", "qb_scramble", "qb_kneel", "qb_spike",
@@ -36,6 +39,56 @@ PLAYS = ["game_id", "play_id", "season", "week", "season_type", "home_team", "aw
 FTN = ["is_motion", "is_play_action", "is_screen_pass", "is_no_huddle", "is_rpo", "is_qb_out_of_pocket", "n_defense_box", "n_blitzers", "n_pass_rushers"]
 
 
+def site_games(path=SITE):
+    """{week: games} of the NFL from the site's own schedule, which the site's update job reads from ESPN."""
+    try:
+        raw = Path(path).read_text(encoding="utf-8")
+        return {int(w): games for w, games in json.loads(raw[raw.index("push(") + 5:raw.rindex(")")])["nflWeeks"].items()}
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def with_site_playoffs(raw, now, weeks):
+    """The games file with the coming playoff games ESPN already names and nflverse doesn't yet, and ESPN's id where nflverse left it out.
+
+    nflverse adds a round by hand some time after it is set, and nothing can be simulated before a game is in this file. A game
+    made here has the id nflverse will give it, so it stays the same game when nflverse has it. The home team plays where it
+    last played at home.
+    """
+    season, rows = season_of(now), []
+    have = {(r["season"], r["week"], r["home_team"], r["away_team"]): r for r in raw.filter(pl.col("season") == season).iter_rows(named=True)}
+    if not have:
+        return raw
+    this = raw.filter(pl.col("season") == season).sort("gameday", "gametime")
+    espn = {}
+    for week, kind in ROUNDS.items():
+        for g in weeks.get(week, []):
+            home, away = team(g["home"]["abbr"]), team(g["away"]["abbr"])
+            if (season, week, home, away) in have:
+                if not have[season, week, home, away]["espn"]:
+                    espn[have[season, week, home, away]["game_id"]] = str(g["id"])
+                continue
+            kickoff = utc(g["startUtc"])
+            if g.get("statusName") != "STATUS_SCHEDULED" or g.get("timeTbd") or g.get("statusText") == "TBD" or kickoff <= now or season_of(kickoff) != season:
+                continue
+            local = kickoff.astimezone(EASTERN)
+            last = {t: this.filter(((pl.col("home_team") == t) | (pl.col("away_team") == t)) & (pl.col("gameday") < f"{local:%Y-%m-%d}")) for t in (home, away)}
+            place = last[home].filter((pl.col("home_team") == home) & (pl.col("location") == "Home"))
+            if not len(place) or not len(last[away]):
+                continue
+            rest = {t: (local.date() - datetime.fromisoformat(d["gameday"][-1]).date()).days for t, d in last.items()}
+            met = this.filter((pl.col("home_team") == home) & (pl.col("away_team") == away) | (pl.col("home_team") == away) & (pl.col("away_team") == home))
+            rows.append({"game_id": f"{season}_{week}_{away}_{home}", "season": season, "game_type": kind, "week": week, "gameday": f"{local:%Y-%m-%d}", "weekday": f"{local:%A}", "gametime": f"{local:%H:%M}",
+                         "away_team": away, "home_team": home, "location": "Home", "espn": str(g["id"]), "away_rest": rest[away], "home_rest": rest[home], "div_game": int(bool(len(met)) and bool(met["div_game"].max())),
+                         **{k: place[k][-1] for k in ("roof", "surface", "stadium_id", "stadium")}})
+    if espn:
+        raw = raw.with_columns(pl.col("game_id").replace_strict(espn, default=pl.col("espn"), return_dtype=pl.String).alias("espn"))
+    if rows:
+        print(f"not at nflverse yet, taken from the site's schedule: {', '.join(r['game_id'] for r in rows)}", flush=True)
+        raw = pl.concat([raw, pl.DataFrame(rows, schema={k: raw.schema[k] for k in rows[0]})], how="diagonal")
+    return raw
+
+
 def stamp(df, expr):
     return df.with_columns(expr.cast(AS_OF).alias("as_of"))
 
@@ -44,9 +97,12 @@ def games_tables(raw, now):
     kick = [eastern_kickoff(a, b) for a, b in raw.select("gameday", "gametime").iter_rows()]
     g = raw.with_columns(pl.Series("kickoff", kick, dtype=AS_OF)).drop_nulls("kickoff")
     base = ["game_id", "season", "week", "game_type", "kickoff", "home_team", "away_team"]
-    # The regular season is announced in May. Playoff matchups are only known days ahead.
-    may = pl.when(pl.col("game_type") == "REG").then(pl.datetime(pl.col("season"), 5, 15, time_zone="UTC")).otherwise(pl.col("kickoff") - pl.duration(days=5))
-    schedule = stamp(g.select(*base, "location", "home_rest", "away_rest", "div_game", "stadium_id", "surface", "espn", pl.col("roof").alias("roof_listed")), may)
+    # The regular season is announced in May. A playoff round's games are known once the round before is over. Five days before
+    # kickoff, as this once said, is later than that: a Monday night wild card game could not be simulated until Wednesday evening.
+    over = g.group_by("season", "week").agg((pl.col("kickoff").max() + ROUND_OVER).alias("known")).with_columns(pl.col("week") + 1)
+    g = g.join(over, on=["season", "week"], how="left", maintain_order="left")
+    may = pl.when(pl.col("game_type") == "REG").then(pl.datetime(pl.col("season"), 5, 15, time_zone="UTC")).otherwise(pl.min_horizontal(pl.col("known").fill_null(pl.col("kickoff") - pl.duration(days=5)), pl.col("kickoff") - HOUR))
+    schedule = stamp(g.select(*base, "location", "home_rest", "away_rest", "div_game", "stadium_id", "surface", "espn", pl.col("roof").alias("roof_listed"), "known"), may).drop("known")
     # Whether a retractable roof was open is only known on the day, so it does not belong in the schedule.
     schedule = schedule.with_columns(pl.when(pl.col("roof_listed").is_in(["open", "closed"])).then(None).otherwise(pl.col("roof_listed")).alias("roof_listed"))
     played = pl.col("home_score").is_not_null()
@@ -165,7 +221,7 @@ def snaps_table(raw, ids, kick):
 
 def build(seasons, now, with_weather=True, weather_from=2022):
     """weather_from: first season to fetch weather for, or None for coming games only."""
-    raw_games = nflverse.read("games").filter(pl.col("season").is_in(list(seasons)))
+    raw_games = with_site_playoffs(nflverse.read("games").filter(pl.col("season").is_in(list(seasons))), now, site_games())
     schedule, lines, results, gameday = games_tables(raw_games, now)
     kicks, kick = team_kickoffs(schedule), schedule.select("game_id", "kickoff")
     parts = {k: [] for k in ("plays", "player_week", "snaps", "injuries", "depth", "rosters", "ftn")}
