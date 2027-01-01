@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-q1yL12V7eieVHV/Vz9+ztPG4RJmk9Cr7WTaVnUMPDu8='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-mV3hQ9jZ4+HSc91p9E2s6ku3oYFSptyW2ZeZ1hMUmQ0='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Scores</title>
   <meta name="theme-color" content="#1b3036">
@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="news-page.css?v=cccafd33">
   <link rel="stylesheet" href="profile-page.css?v=07f49f1a">
   <link rel="stylesheet" href="tape.css?v=374f827a">
-  <link rel="stylesheet" href="tale.css?v=6c60bc3b">
+  <link rel="stylesheet" href="tale.css?v=032ce50e">
 <link rel="preload" href="news/model.js" as="script" fetchpriority="low">
 <link rel="preload" href="news/providers/espn.js" as="script" fetchpriority="low">
 <link rel="preload" href="news-page.js" as="script" fetchpriority="low">
@@ -3918,7 +3918,7 @@ function taleHero(x,chance,started){
  const tickets=picks.length?`<div class="tlTix">${picks.map(p=>{const pc=Math.round(p.chance*100);return `<div><small>${{spread:"Spread",total:"Total",winner:"Moneyline"}[p.kind]}${book?" · "+e(book):""} · model leans</small><b>${name(p)}${p.price==null?"":` <i>${Odds.show(p.price)}</i>`}</b><span>${pc}%${pc<53?", toss-up":""}${say[p.kind]()?" · "+say[p.kind]():""}</span></div>`}).join("")}</div><p class="tlFine">These leans haven't been shown to make money.</p>`
   :o&&!WORK?`<p class="tlLine">Betting line${book?" · "+e(book):""} <b>${e([o.details,o.ou>0&&"total "+o.ou].filter(Boolean).join(", "))}</b>${x.held&&!started?" · The model's leans are hidden until it runs this game again.":""}</p>`:"";
  return `<div class="pvHero tlHero${taleColors(g).clash}" style="${taleColors(g).style}">
- <div class="tlFace">${team(g.away,0)}<div class="tlMid"><b>AT</b>${e(fc.dateStr)}<br>${g.timeTbd?"Time TBD":e(fc.short+" "+fc.tz)}${g.venue?"<br>"+e(g.venue):""}${weather?"<br>"+weather:""}${g.note?"<br>"+e(g.note):""}</div>${team(g.home,1)}</div>
+ <div class="tlFace">${team(g.away,0)}<div class="tlMid"><b>AT</b>${e(fc.dateStr)}<br>${g.timeTbd?"Time TBD":e(fc.short+" "+fc.tz)}${g.venue?"<br>"+e(g.venue):""}${weather?"<br>"+weather:""}</div>${team(g.home,1)}</div>${g.note?`<p class="tlNote">${e(g.note)}</p>`:""}
  ${sim?`<div class="tlScore"><b class="a">${sim.score.away.mean.toFixed(1)}</b><div class="tlC"><b>Model score</b>${sim.meta.sims.toLocaleString()} simulations</div><b class="h">${sim.score.home.mean.toFixed(1)}</b></div>`:""}
  ${win?`<div class="tlFair"><span>Fair to win ${Odds.html(win.away)}</span><span>Fair to win ${Odds.html(win.home)}</span></div><div class="tlWin" aria-hidden="true"><i style="flex:${win.away}"></i><i style="flex:${win.home}"></i></div>${sim?"":`<p class="tlFine">Fair prices before the game, ${e(chance.from)}</p>`}`:""}
  ${tickets}${started?`<button type="button" class="pvLive">Open live play-by-play</button>`:""}</div>`;
