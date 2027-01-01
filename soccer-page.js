@@ -4,6 +4,7 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   // Goals, cards, changes, VAR and the breaks. Shots are not among them.
   const BIG = /goal|penalty|card|substitution|var\b|kickoff|half|regular time|extra time|full time|match ends/i, NOT_BIG = /goal kick|goal ?attempt/i;
+  const isShot = l => l.x != null && l.side && /shot|goal|penalty - (scored|saved|missed)/i.test(l.type) && !NOT_BIG.test(l.type) && !/disallow|no goal|own goal/i.test(l.type);
   const STATS = [["possessionPct", "Possession %"], ["totalShots", "Shots"], ["shotsOnTarget", "Shots on target"], ["wonCorners", "Corners"], ["saves", "Saves"], ["foulsCommitted", "Fouls"], ["offsides", "Offsides"], ["yellowCards", "Yellow cards"], ["redCards", "Red cards"]];
 
   // What the page draws, from ESPN's summary.
@@ -57,7 +58,7 @@
   }
   // ---------- The Skycam page (The Tape look): the pitch leads, with every shot where it was taken ----------
   const sky = () => opts.tape && root.Skyview?.on();
-  const lastName = n => n.split(" ").slice(-1)[0], shotOf = l => l.x != null && l.side && /shot|goal/i.test(l.type) && !NOT_BIG.test(l.type) && !/disallow|no goal|own goal/i.test(l.type);
+  const lastName = n => n.split(" ").slice(-1)[0], shotOf = isShot;
   const KEY = /goal|penalty|card|var\b|half|regular time|extra time|full time|match ends/i;
   let which = "all", watch = null;
   function skyFrame() {
@@ -81,7 +82,7 @@
     el.querySelector(".scBand").innerHTML = `<i class="scBeam" style="background:linear-gradient(90deg,${esc(V.paint(data.home.color, true))},transparent)"></i><i class="scBeam r" style="background:linear-gradient(270deg,${esc(V.paint(data.away.color, true))},transparent)"></i>
       <div class="scScore">${team(data.home, "home")}<div class="scMid">${data.state === "in" ? `<b class="live">${esc(data.status)}</b>` : `<b class="scState">${data.state === "post" ? "Full time" : esc(data.status)}</b>`}<small>${half}</small></div>${team(data.away, "away")}</div>
       <p class="scMeta"><span><b>${esc(data.league)}</b></span>${data.venue ? `<span>${esc(data.venue)}</span>` : ""}${data.crowd ? `<span>${data.crowd.toLocaleString("en-US")} there</span>` : ""}${t ? `<span>Kickoff ${esc(t.short)} ${esc(t.tz)}</span>` : ""}</p>`;
-    const all = old.filter(shotOf).map(l => ({ side: l.side, x: l.x, y: l.y, on: /on target/i.test(l.type), goal: l.goal, label: l.goal ? `${lastName(l.who || "Goal")} ${l.minute}` : `${l.minute} ${l.who}, ${l.type.toLowerCase()}` }));
+    const all = old.filter(shotOf).map(l => ({ side: l.side, x: l.x, y: l.y, on: l.goal || /on target|penalty - saved/i.test(l.type), goal: l.goal, label: l.goal ? `${lastName(l.who || "Goal")} ${l.minute}` : `${l.minute} ${l.who}, ${l.type.toLowerCase()}` }));
     const shown = all.filter(s => which === "all" || s.goal || which === "on" && s.on), card = el.querySelector(".scPitch");
     card.hidden = pre || !all.length;
     for (const b of card.querySelectorAll("[data-which]")) b.setAttribute("aria-pressed", String(b.dataset.which === which));
@@ -150,6 +151,6 @@
     else if (data) draw();
     return refresh();
   }
-  root.SoccerPage = { mount, refresh, read };
+  root.SoccerPage = { mount, refresh, read, isShot };
   if (typeof module !== "undefined") module.exports = root.SoccerPage;
 })(globalThis);

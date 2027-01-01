@@ -39,3 +39,9 @@ test("a soccer play keeps its side, player and place", () => {
   assert.equal(d.venue, "Ground, Town");
   assert.deepEqual(d.home.halves, ["0", "0"]);
 });
+
+test("penalties count as shots, but a penalty foul or a goal kick does not", () => {
+  const l = type => S.isShot({ x: 88.5, y: 50, side: "away", type });
+  for (const t of ["Penalty - Scored", "Penalty - Saved", "Penalty - Missed", "Goal", "Shot Off Target"]) assert.ok(l(t), t);
+  for (const t of ["Penalty Conceded", "Goal Kick", "Own Goal", "Foul"]) assert.ok(!l(t), t);
+});
