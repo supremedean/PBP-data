@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910237","kickoff":"2027-01-02T00:30:00Z","as_of":"2027-01-01T05:00:58Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910237","kickoff":"2027-01-02T00:30:00Z","as_of":"2027-01-01T05:11:05Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4395724","Immanuel Quickley","home","G","REB",80,0.0336,4.69,4.85,"Moderate",0.556],
 ["3064290","Aaron Gordon","away","F","3PM",22,-0.0511,1.27,1.21,"High",0.995],
 ["3448","Brook Lopez","away","C","3PM",22,-0.0511,1.77,1.68,"High",1],
