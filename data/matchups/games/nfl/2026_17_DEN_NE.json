@@ -1,21 +1,21 @@
-{"schema":1,"league":"nfl","game":"2026_17_DEN_NE","kickoff":"2027-01-04T01:20:00Z","as_of":"2027-01-01T22:03:58Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nfl","game":"2026_17_DEN_NE","kickoff":"2027-01-04T01:20:00Z","as_of":"2027-01-01T22:14:45Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["00-0039732","Bo Nix","away","QB","CMP",31,-0.024,21.78,21.26,"Moderate",0.986],
-["00-0040556","Corey Kiner","home","RB","RUSH",63,0.024,15.34,15.71,"Low",0.968],
+["00-0038621","DeMario Douglas","home","WR","TGT",31,-0.0234,4.41,4.31,"Moderate",0.983],
+["00-0033090","Hunter Henry","home","TE","TGT",37,-0.0156,4.84,4.76,"Moderate",0.991],
+["00-0040556","Corey Kiner","home","RB","RUSH",60,0.0178,15.47,15.74,"Low",0.968],
 ["00-0040730","RJ Harvey","away","RB","TGT",60,0.0127,4.67,4.73,"Moderate",0.904],
 ["00-0036613","Jaylen Waddle","away","WR","TGT",60,0.0124,6.11,6.19,"Moderate",0.932],
 ["00-0034348","Courtland Sutton","away","WR","TGT",41,-0.0109,4.0,3.96,"Moderate",0.92],
-["00-0038476","Tommy DeVito","home","QB","ATT",43,-0.0089,31.15,30.87,"Moderate",0.815],
-["00-0033090","Hunter Henry","home","TE","TGT",43,-0.0081,4.8,4.76,"Moderate",0.991],
-["00-0040556","Corey Kiner","home","RB","RUSHY",56,0.021,62.01,63.32,"High",0.968],
+["00-0038476","Tommy DeVito","home","QB","CMP",43,-0.0084,19.24,19.08,"Moderate",0.815],
 ["00-0040134","Pat Bryant","away","WR","TGT",44,-0.0075,6.43,6.38,"Moderate",0.943],
-["00-0038621","DeMario Douglas","home","WR","TGT",45,-0.0066,4.34,4.31,"Moderate",0.983],
-["00-0037816","Romeo Doubs","home","WR","TGT",46,-0.0049,5.06,5.03,"Moderate",0.99],
-["00-0038476","Tommy DeVito","home","QB","CMP",46,-0.0045,19.16,19.08,"Moderate",0.815],
+["00-0038476","Tommy DeVito","home","QB","ATT",45,-0.006,31.06,30.87,"Moderate",0.815],
+["00-0033555","Mack Hollins","home","WR","TGT",54,0.005,6.19,6.22,"Moderate",0.987],
 ["00-0033881","Evan Engram","away","TE","TGT",54,0.0044,3.92,3.94,"Moderate",0.934],
-["00-0041496","Jonah Coleman","away","RB","RUSHY",48,-0.0085,58.44,57.95,"High",0.935],
+["00-0041496","Jonah Coleman","away","RB","RUSHY",48,-0.0084,58.44,57.95,"High",0.935],
 ["00-0040730","RJ Harvey","away","RB","RUSH",52,0.0044,7.54,7.57,"Low",0.904],
 ["00-0040730","RJ Harvey","away","RB","RUSHY",51,0.0037,30.5,30.61,"High",0.904],
 ["00-0041496","Jonah Coleman","away","RB","RUSH",51,0.0021,13.31,13.34,"Low",0.935],
-["00-0033555","Mack Hollins","home","WR","TGT",49,-0.0018,6.23,6.22,"Moderate",0.987],
-["00-0039732","Bo Nix","away","QB","ATT",50,0.0006,34.49,34.51,"Moderate",0.986]
+["00-0040556","Corey Kiner","home","RB","RUSHY",50,0.0017,63.21,63.32,"High",0.968],
+["00-0039732","Bo Nix","away","QB","ATT",50,0.0006,34.49,34.51,"Moderate",0.986],
+["00-0037816","Romeo Doubs","home","WR","TGT",50,0.0004,5.03,5.03,"Moderate",0.99]
 ]}
