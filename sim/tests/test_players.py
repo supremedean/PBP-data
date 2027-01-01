@@ -303,5 +303,9 @@ def test_a_last_week_game_the_regulars_sat_out_is_a_rest_game():
                 rows.append({"game_id": f"g{week}{team}", "team": team, "gsis_id": f"{team}{k}", "season": 2025, "week": week, "game_type": "REG", "played_game": True, "group": "WR", "offense_pct": share})
             rows.append({"game_id": f"g19{team}", "team": team, "gsis_id": f"{team}{k}", "season": 2025, "week": 19, "game_type": "WC", "played_game": True, "group": "WR", "offense_pct": .1})
     df = pl.DataFrame(rows, schema_overrides={"offense_pct": pl.Float64})
-    assert us.rest_games(df).rows() == [("g18R", "R")]                      # not the playoff game, however little they played in it
-    assert us.rest_games(df.filter(pl.col("week") < 18)).is_empty()         # before the last week is played nothing is known
+    last = pl.DataFrame({"season": [2025], "last": [18]})
+    assert us.rest_games(df, last).rows() == [("g18R", "R")]                # not the playoff game, however little they played in it
+    assert us.rest_games(df.filter(pl.col("week") < 18), last).is_empty()   # before the last week is played nothing is known
+    # In the middle of a season a game like it is injuries, not rest: week 17 is the newest game played, with week 18 to come.
+    early = df.filter(pl.col("week") < 18).with_columns(pl.when((pl.col("week") == 17) & (pl.col("team") == "R")).then(0.0).otherwise(pl.col("offense_pct")).alias("offense_pct"))
+    assert us.rest_games(early, last).is_empty()

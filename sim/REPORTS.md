@@ -1872,7 +1872,7 @@ A check of everything a playoff game passes through, before the first one on 16 
 
 **4. Both teams of every divisional game got the points for a week off.** Our own spread counts 0.97 points for a team coming off a bye, found by the gap to its last game. Playoff games were left out of that count, so a wild card winner looked as rested as the top seed. Checked on 2025: only Denver and Seattle get it now. This reaches openers, Build a Line and games without a betting line.
 
-### Rested starters (off, waiting for Dean)
+### Rested starters (on, Dean said yes on 31 December 2026)
 
 A team with nothing left to win sits its regulars in the last week. The playing-time table read that as a normal game: starters lost their place, stand-ins won it. In the first playoff game of the 21 teams this happened to in 2021 to 2025, regular backs, receivers and tight ends played 45.3 snaps against our 38.7, and the others with a role 17.4 against 22.9.
 
@@ -1882,18 +1882,19 @@ Change in CRPS, same seed, z by team and game:
 
 | Stat | Rested teams' first game, 2024-25 (9 teams) | z | 2021-23 (12 teams) | z | All other playoff games (109) | z |
 |---|---|---|---|---|---|---|
-| Snaps | -34.5% | -5.0 | -27.8% | -2.7 | -1.3% | -4.1 |
-| Targets | -15.1% | -3.2 | -11.6% | -2.3 | -0.2% | -0.7 |
-| Catches | -13.1% | -3.6 | -10.2% | -2.3 | -0.2% | -0.7 |
-| Receiving yards | -6.5% | -1.9 | -8.5% | -2.1 | 0.0% | -0.2 |
-| Carries | -23.2% | -2.4 | -4.2% | -0.8 | -1.2% | -2.3 |
-| Rushing yards | -14.9% | -2.2 | -2.5% | -0.6 | -0.8% | -2.0 |
+| Snaps | -34.0% | -4.8 | -28.4% | -2.8 | -1.1% | -3.6 |
+| Targets | -14.6% | -3.2 | -12.0% | -2.3 | -0.1% | -0.5 |
+| Catches | -12.5% | -3.3 | -10.7% | -2.4 | -0.1% | -0.3 |
+| Receiving yards | -5.6% | -1.8 | -9.2% | -2.4 | 0.0% | 0.1 |
+| Carries | -24.1% | -2.5 | -2.8% | -0.5 | -0.9% | -1.6 |
+| Rushing yards | -15.0% | -2.1 | -2.5% | -0.6 | -0.8% | -1.9 |
 
 With the rule the regulars are at about 44 snaps. The pass marks were: snaps at least 3% better with z of -2 or lower on 2024-25, the four counting stats together not worse, and no stat more than 0.5% worse elsewhere. All three held.
 
 A side check then showed the rule making week 1 of the next season slightly worse when the game stayed out for good (snaps +1.2%, z 3.3, weeks 1 of 2022 to 2025): by September a rest game is useful history. So it only leaves out rest games of the season being played, which the playoffs follow at once. The table is from the replay with that narrower rule; week 1 of 2025 is identical with and without it, and weeks 2 and 3 never changed.
 
-- The rule is in the code and switched off: `REST_GAMES` in `sim/models/usage.py`.
+- The last week is read from the schedule, not taken as the newest week played. A first version did the latter, and in the middle of a season it would have left out about 50 team games of 2021 to 2026 in which injuries took the regulars (found by the NFL simulator thread before the rule was on). The table is from the corrected rule on the code of 1 January 2027; weeks 16 to 18 of 2025 are identical with it on and off.
+- The switch is `REST_GAMES` in `sim/models/usage.py`. Set it to False to undo.
 - **Still open:** regulars of every playoff team play a little more than we say (45.2 snaps against 43.5 on teams that did not rest). Not tested.
 - The replay used a store built before the starting quarterback fix above; both sides of each comparison used the same one.
 - Plan, scripts and replays: the project's files, playoff-ready.
