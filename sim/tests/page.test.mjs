@@ -474,6 +474,9 @@ test("openers: a ruled-out player and a line every book took down are left out o
   assert.equal(g.props.length, 7);   // the saved game isn't changed
   assert.deepEqual(P.stillUp(g, null).gone, { out: [], down: ["Pulled Line"] });   // without the news, pulled lines still go
   assert.equal(P.goneNote([P.stillUp({ ...g, props: [] }, news)]), "");
+  // The league's report for the game's own day beats ESPN's list, both ways; one for another day doesn't count.
+  const note = (to, day = "2027-01-02") => ({ note: { to, day } }), said = { 1: { ...p("Xavier Worthy", "questionable", "2027-01-02"), ...note("out") }, 2: { ...p("Kenneth Walker", "out"), ...note("active") }, 3: { ...p("Late Read", "questionable"), ...note("out", "2027-01-01") } };
+  assert.deepEqual(P.stillUp(g, said).gone.out, ["Xavier Worthy"]);
 });
 
 test("openers: the edge slider counts bets at or over the edge, with a range by game", () => {

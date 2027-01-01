@@ -1949,8 +1949,9 @@ const SimPage = (() => {
   const plainName = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]/g, "").replace(/ (jr|sr|ii|iii|iv|v)$/, "").trim();
   function stillUp(g, players) {
     const day = new Date(Date.parse(g.kickoff)).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-    // "Out" can be about an earlier game, so a player due back by this game's day stays.
-    const out = new Set(Object.values(players || {}).filter(p => ["out", "reserve"].includes(p.level) && !(p.back && p.back <= day)).map(p => `${p.team}|${plainName(p.name)}`));
+    // The league's own report on this very day decides. Otherwise "out" can be about an earlier game, so a player due back by this game's day stays.
+    const isOut = p => p.note?.to && p.note.day === day ? p.note.to === "out" : ["out", "reserve"].includes(p.level) && !(p.back && p.back <= day);
+    const out = new Set(Object.values(players || {}).filter(isOut).map(p => `${p.team}|${plainName(p.name)}`));
     const read = p => Math.max(0, ...Object.values(p.books || {}).map(b => Date.parse((b.close || b.open)?.[0]) || 0)), last = Math.max(0, ...(g.props || []).map(read));
     const ruled = p => out.has(`${p.team}|${plainName(p.name)}`), down = p => read(p) > 0 && last - read(p) >= 3 * 36e5, names = l => [...new Set(l.map(p => p.name))];
     const props = (g.props || []).filter(p => !ruled(p)), up = props.filter(p => !down(p)), left = new Set(up.filter(p => read(p)).map(p => p.name));
