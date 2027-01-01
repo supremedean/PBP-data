@@ -121,7 +121,7 @@ function viewSheet(W) {
     <div class="filterRow"><label for="shSort">Sort by</label><select id="shSort">${SHEET_SORT.map(([k, n]) => `<option value="${k}"${k === sortKey ? " selected" : ""}>${n}</option>`).join("")}</select><button type="button" class="chip" data-act="shTable">Every column</button></div></section>`;
   if (!rows.length) return h + `<section class="card"><p class="empty">No ${STAT_NAME[stat].toLowerCase()} line fits these filters.</p></section>` + NOTE;
   const paneW = wide ? Math.max(280, Math.round((W + 34) * 0.4) - 50) : W;
-  let prev = null, list = `<div class="shRow shHead" aria-hidden="true"><span>Player</span><span>Line</span><span class="wideOnly">Last 10</span><span class="wideOnly">Over</span><span>Model</span><span class="wideOnly">Needs</span></div>`;
+  let prev = null, list = `<div class="shRow shHead" aria-hidden="true"><span>Player</span><span>Line</span><span class="wideOnly">Last 10</span><span class="wideOnly">Over</span><span>Model<i class="narrowOnly">DK needs</i></span><span class="wideOnly">DK needs</span></div>`;
   for (const r of shown) {
     if (!val && r.u !== prev) { prev = r.u; list += `<div class="shGame"><span class="tm" style="--team:${teamColor(lg, r.u.away)}">${r.u.away}</span> at <span class="tm" style="--team:${teamColor(lg, r.u.home)}">${r.u.home}</span><small>${when(r.u.at)}${r.u.total != null ? ` · total ${r.u.total}` : ""}</small></div>`; }
     const on = r === cur, tags = sheetTags(r, lg), dots = sheetDots(r.last10, r.line);
@@ -135,7 +135,7 @@ function viewSheet(W) {
   }
   if (rows.length > shown.length) list += `<div class="shMore"><button type="button" class="chip" data-act="shAll">Show all ${rows.length}</button></div>`;
   h += `<div class="shGrid${wide && cur ? " split" : ""}"><section class="card shList">${list}</section>${wide && cur ? sheetPane(cur, paneW) : ""}</div>`;
-  return h + `<p class="fine">Model is the Model's chance of the over. Needs is how often the over must happen to break even at the price shown. The Model has matched the book's accuracy on graded lines and has not beaten it, so a gap between the two is not a pick.</p>` + NOTE;
+  return h + `<p class="fine">Model is the Model's chance of the over. DK needs is how often the over must happen to break even at DraftKings' price on the row. The short answer uses the best saved price of any book, so its Needs can be lower. The Model has matched the book's accuracy on graded lines and has not beaten it, so a gap between the two is not a pick.</p>` + NOTE;
 }
 // After each draw on a wide screen: bring the answer level with its row, since the site's own page does the scrolling.
 function sheetAfter() {
