@@ -475,3 +475,22 @@
 .skPuck{stroke:#fff;stroke-width:1.2;opacity:.85}.skPuck.goalIn{opacity:1;stroke:#ffd60a;stroke-width:2.6;paint-order:stroke}.skPuck.now{opacity:1;stroke-width:3}
 .skFlash{fill:#fff;animation:skFlash .5s ease-in-out infinite}@keyframes skFlash{0%,100%{opacity:0}50%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.skFlash{animation:none;opacity:0}}
+/* Matchups, Spotlight: the top Nightmare and the top Trap as big cards with their reasons, runners-up under each, the rest in the shared table.
+   Blue helps and orange holds back, as everywhere on the Matchups lists. Wide screens show both lists; a phone shows the one the List switch picked. */
+.spTwo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start;margin:0 0 22px}
+.spCol{--c:var(--home);--t:color-mix(in srgb,var(--home) 72%,var(--ink));min-width:0}.spCol.lo{--c:var(--away);--t:color-mix(in srgb,var(--away) 72%,var(--ink))}
+.spHead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 10px}.sim .spHead h2{margin:0;font-size:28px;line-height:1;color:var(--t)}.spHead span{font-size:14px;color:var(--muted)}.sim .spHead.rest h2{color:var(--ink)}
+.spHero{padding:20px;border:1px solid var(--line);border-radius:14px;background:radial-gradient(420px 220px at 0 0,color-mix(in srgb,var(--c) 16%,transparent),transparent 70%),var(--surface)}
+.spTop{display:flex;gap:20px;align-items:flex-start}.spScore{flex:none;display:grid;justify-items:center;gap:4px;color:var(--t)}
+.spScore b{font:900 120px/.86 var(--disp,inherit);font-variant-numeric:tabular-nums}.spScore span,.spStat{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.spWho{min-width:0;flex:1}.sim .spWho h3{margin:0}.sim .spWho h3 .smName{color:var(--ink);min-height:0;margin:0;font:900 40px/1 var(--disp,inherit);letter-spacing:.015em;text-transform:uppercase;text-align:left;white-space:normal}
+.sim .spMeta{margin:4px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}.sim .spStat{margin:14px 0 0;color:var(--muted)}
+.spTeam{display:inline-block;padding:1px 7px;border-radius:5px;border:1px solid #ffffff40;font-size:11px;font-weight:800;font-style:normal;letter-spacing:.06em}
+.sim .spFlow{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:6px 0 0}.spFlow b{font:900 48px/1 var(--disp,inherit);font-variant-numeric:tabular-nums;color:var(--muted)}.spFlow b.to{color:var(--t)}.spFlow span{color:var(--muted)}
+.spFlow em{padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--t);font-size:13px;font-weight:800;font-style:normal}
+.spWhy{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:4px}.sim .spFoot{margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}.sim .spHero .smMates{margin:4px 0 -14px}
+.spRun{margin:12px 0 0;padding:0;list-style:none;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.spRun li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 16px}.spRun li+li{border-top:1px solid var(--line)}
+.spNum{display:grid;place-items:center;height:36px;border-radius:8px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--t);font:900 24px/1 var(--disp,inherit);font-variant-numeric:tabular-nums}
+.sim .spRun .smName{text-align:left;white-space:normal;font-size:16px}.spChg{text-align:right;font-variant-numeric:tabular-nums}.spChg b{display:block;color:var(--t)}.spChg span{font-size:13px;color:var(--muted);white-space:nowrap}
+@media(max-width:900px){.spTwo{grid-template-columns:1fr}.spCol.off{display:none}.spHero{padding:16px}.spTop{gap:14px}.spScore b{font-size:84px}.sim .spWho h3 .smName{font-size:30px}.spFlow b{font-size:36px}}
