@@ -6913,7 +6913,9 @@ function drawNight(){
  const stage=document.getElementById("nightLive");
  if(!nightItems.length){root.innerHTML="";stage.innerHTML="";stage.hidden=true;return;}
  const LIMIT=10,off=g=>/POSTPONED|CANCEL|ABANDONED/.test(g.statusName||""),at=g=>Date.parse(g.startUtc)||0;
- const every=nightItems.map(({lg,g})=>({lg,g,stage:off(g)?2:gameStage(g,lg)})).sort((a,b)=>a.stage-b.stage||at(a.g)-at(b.g));
+ // On the main site NFL and College Football Playoff games lead each group (live, coming up, finished).
+ const headline=(lg,g)=>!WORK&&(lg==="nfl"||lg==="cfb"&&/^College Football Playoff/.test(g.note||""));
+ const every=nightItems.map(({lg,g})=>({lg,g,first:headline(lg,g),stage:off(g)?2:gameStage(g,lg)})).sort((a,b)=>a.stage-b.stage||b.first-a.first||at(a.g)-at(b.g));
  const openNight=r=>{
   if(r.lg==="soccer"){state.league="soccer";state.view="scoreboard";state.soccerDate=getEtIsoDate(r.g.startUtc);pushAppHistory();render();return;}
   teamOpenGame(r.lg,r.g);
