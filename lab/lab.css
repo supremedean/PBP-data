@@ -209,9 +209,10 @@ table.grid{border-collapse:collapse;width:100%;font-size:var(--t2);font-variant-
 .shGrid{display:grid;gap:var(--s4);grid-template-columns:minmax(0,1fr);align-items:start}
 .shGrid.split{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
 .card.shList{padding:0;gap:0;overflow:hidden}
-.shRow{display:grid;grid-template-columns:minmax(0,1.5fr) 70px 142px 48px 54px 54px;gap:var(--s3);align-items:center;padding:var(--s2) var(--s4);border-top:1px solid var(--line);min-height:52px}
+.shRow{display:grid;grid-template-columns:minmax(0,1.5fr) 70px 142px 48px 54px 76px;gap:var(--s3);align-items:center;padding:var(--s2) var(--s4);border-top:1px solid var(--line);min-height:52px}
 .shRow.shHead{min-height:0;border-top:0;padding-top:var(--s3);padding-bottom:var(--s3);font-size:var(--t1);font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .shRow.shHead span:not(:first-child):not(:nth-child(3)){text-align:right}
+.shRow.shHead i{font-style:normal;font-weight:600;text-transform:none;letter-spacing:0}
 .shRow.taprow:hover{background:var(--surface-2)}
 .shRow.on,.shRow.on:hover{background:var(--soft);box-shadow:inset 4px 0 0 var(--now)}
 .shRow .num{text-align:right;font-variant-numeric:tabular-nums}
@@ -254,7 +255,7 @@ table.grid{border-collapse:collapse;width:100%;font-size:var(--t2);font-variant-
 .shList .shPane{border-width:1px 0 0;border-radius:0;background:var(--soft);box-shadow:inset 4px 0 0 var(--now)}
 html.tape .shPane h2{font-family:var(--disp);text-transform:uppercase;letter-spacing:.015em}
 @media(max-width:760px){
- .shRow{grid-template-columns:minmax(0,1fr) 58px 48px;gap:var(--s2);padding:var(--s2) var(--s3)}
+ .shRow{grid-template-columns:minmax(0,1fr) 58px 62px;gap:var(--s2);padding:var(--s2) var(--s3)}
  .wideOnly{display:none}
  .narrowOnly,.shRow .narrowOnly{display:block}.shRow .dotLine.narrowOnly{display:flex}
  .shGame{padding-left:var(--s3);padding-right:var(--s3)}
