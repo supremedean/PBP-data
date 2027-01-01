@@ -126,7 +126,7 @@ function answerData(p, stat, line, side) {
   }
   if (dr) {
     const third = Math.ceil(df.rows.length / 3), soft = dr.rank <= third, tough = dr.rank > df.rows.length - third;
-    if (soft || tough) ((soft === over) ? F : A).push([2, `${teamName(lg, ng.opp)} ${soft ? "give up a lot of" : "give up little"} ${S} to his position (rank ${dr.rank} of ${df.rows.length}, where 1 gives up the most). The book's line usually has this in it already.`]);
+    if (soft || tough) ((soft === over) ? F : A).push([2, `${teamName(lg, ng.opp)} ${soft ? "give up a lot of" : "don't give up many"} ${S} to his position (rank ${dr.rank} of ${df.rows.length}, where 1 gives up the most). The book's line usually has this in it already.`]);
   }
   if (mins && mins.length >= 10) {
     const r5 = mean(mins.slice(-5)), b4 = mean(mins.slice(0, -5));
