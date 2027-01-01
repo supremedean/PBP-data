@@ -3951,18 +3951,22 @@ function talePlayers(x){
  const pick=w=>{const l=sim.players.filter(p=>p.team===w&&p.p_play>=.3);
   return nfl?l.filter(p=>need[p.pos]&&(p.stats[need[p.pos][0]]?.mean||0)>=need[p.pos][1]).sort((a,b)=>order[a.pos]-order[b.pos]||b.stats[need[b.pos][0]].mean-a.stats[need[a.pos][0]].mean)
    :l.filter(p=>p.minutes?.projected>=12).sort((a,b)=>b.minutes.projected-a.minutes.projected).slice(0,8);};
+ // Every top lean has to show somewhere, so a player holding one gets a card even when he is outside the usual list, and the card gets that stat's row.
+ const shown=new Set(),mine=p=>top.filter(t=>same(t.name,p.name)),all=w=>{const l=pick(w);return l.concat(sim.players.filter(p=>p.team===w&&!l.includes(p)&&mine(p).length));};
  const card=(p,i,past)=>{
-  const keys=(nfl?TALE_KEYS[p.pos]:TALE_KEYS.nba).filter(k=>p.stats[k]),k0=keys[0],leans=keys.map(k=>{const n=top.findIndex(t=>t.stat===k&&same(t.name,p.name));return n<0?null:{n:n+1,...top[n]};}),was=past.find(a=>same(a.name,p.name));
-  if(x.leansOnly&&!leans.some(Boolean))return "";
+  const base=((nfl?TALE_KEYS[p.pos]:TALE_KEYS.nba)||[]).filter(k=>p.stats[k]),keys=base.concat(mine(p).map(t=>t.stat).filter(k=>p.stats[k]&&!base.includes(k))).filter((k,n,a)=>a.indexOf(k)===n),k0=keys[0],leans=keys.map(k=>{const n=top.findIndex(t=>t.stat===k&&same(t.name,p.name));if(n<0)return null;shown.add(n);return {n:n+1,...top[n]};}),was=past.find(a=>same(a.name,p.name));
+  if(!keys.length||x.leansOnly&&!leans.some(Boolean))return "";
   const season=Number.isFinite(p.season?.[k0])?`Season ${p.season[k0].toFixed(1)}${Number.isFinite(was?.recent[k0])?`, last five ${was.recent[k0].toFixed(1)}`:""} ${e((names[k0]||k0).toLowerCase())} a game.`:"";
   return `<article class="tlCard"><header><button type="button" class="tlName" data-player="${e(p.id)}" data-stat="${k0}">${e(p.name)}</button><small>${e(p.pos||"")}</small>${p.p_play<.9?`<span class="tlMaybe">${Math.round(p.p_play*100)}% to play</span>`:""}</header>
   ${keys.map((k,n)=>{const s=p.stats[k],line=s.line?.value,l=leans[n],pc=l&&Math.round(l.chance*100);return `<div class="tlStat"><span>${e(names[k]||k)}</span><b>${s.mean>=10?s.mean.toFixed(1):s.mean.toFixed(2)}</b>${taleRange(s,line)}<small>${line!=null?`line <b>${line}</b>`:""}</small>${l?`<p class="tlLean ${l.side}"><i>Lean ${l.n}</i>${l.side==="over"?"OVER":"UNDER"} ${l.line} ${e(names[k]||k)} · ${pc}%${pc<53?", toss-up":""}</p>`:""}</div>`}).join("")}
   ${season?`<footer>${season}</footer>`:""}</article>`;
  };
- const cols=["away","home"].map((w,i)=>{const past=x.rosters?previewPlayers(lg,g[w].abbr,x.rosters[i],true):[];return `<div class="tlCol ${w[0]}"><h3>${e(g[w].name||g[w].abbr)}</h3>${pick(w).map(p=>card(p,i,past)).join("")||`<p class="pvNote">None of this team's players is in the top ten.</p>`}</div>`;});
+ // A lean the cards couldn't carry (a player or a stat the simulation file doesn't list) is still shown, as a plain line.
+ const rest=()=>{const l=top.map((t,n)=>({n:n+1,...t})).filter(t=>!shown.has(t.n-1));return l.length?`<div class="tlRest"><h3>More leans</h3>${l.map(t=>{const pc=Math.round(t.chance*100);return `<p class="tlLean ${t.side}"><i>Lean ${t.n}</i>${e(t.name)} · ${t.side==="over"?"OVER":"UNDER"} ${t.line} ${e(names[t.stat]||t.stat)} · ${pc}%${pc<53?", toss-up":""}</p>`}).join("")}</div>`:"";};
+ const cols=["away","home"].map((w,i)=>{const past=x.rosters?previewPlayers(lg,g[w].abbr,x.rosters[i],true):[];return `<div class="tlCol ${w[0]}"><h3>${e(g[w].name||g[w].abbr)}</h3>${all(w).map(p=>card(p,i,past)).join("")||`<p class="pvNote">None of this team's players is in the top ten.</p>`}</div>`;});
  return `<section class="pvWide tl"><h2>Players, face to face</h2><p class="pvNote tlLead">The dot is the model's average, the band is the middle 80% of simulations, and the yellow tick is the book's line. Tap a name for the full chart.</p>
  ${top.length?`<p class="tlLead"><button type="button" class="tlOnly" data-tl="leans" aria-pressed="${!!x.leansOnly}">${x.leansOnly?"Show every player":`Show only the top ${top.length} leans`}</button></p>`:x.held?`<p class="pvNote tlLead">The model's leans are hidden until it runs this game again. That usually means news the model doesn't have yet.</p>`:""}
- <div class="tlTwo">${cols.join("")}</div>${top.length?`<p class="pvNote">The percent on a lean is the model's chance after it leans on the book, the same as on the Board. Leans are ranked by how far the simulation on its own is from the book. They haven't been shown to make money.</p>`:""}</section>`;
+ <div class="tlTwo">${cols.join("")}</div>${rest()}${top.length?`<p class="pvNote">The percent on a lean is the model's chance after it leans on the book, the same as on the Board. Leans are ranked by how far the simulation on its own is from the book. They haven't been shown to make money.</p>`:""}</section>`;
 }
 function drawTale(x,v){
  const {lg,g}=x,{recs,lines,met,game,chance,trends,started,folds}=v,teams=[g.away,g.home],e=escapeHtml,o=g.odds,sim=started?null:x.sim;
