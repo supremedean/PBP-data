@@ -4,6 +4,7 @@
 (function (root) {
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const RECENT = [14, 7];      // days on the tape before "Season" is offered: wide screens, phones
+  const ENOUGH = 1100;         // daily top 10 picks needed to tell a 5-point edge from luck, as the saved picks card says
   const PER_PICK = 160;        // past this many picks the tape draws one pair of bars a day
 
   const read = file => file.picks.map(p => Object.fromEntries(file.columns.map((c, i) => [c, p[i]])));
@@ -63,7 +64,7 @@
     const chips = all.length > keep ? `<div class="smChips" role="group" aria-label="Days shown">${[["recent", `Last ${keep} days`], ["season", "Season"]].map(([k, l]) => `<button type="button" data-tp-range="${k}" aria-pressed="${(s.range === "season") === (k === "season")}">${l}</button>`).join("")}</div>` : "";
     const labels = perPick ? `<div class="rtDays">${shown.map(d => `<button type="button" data-tp-day="${d.day}" aria-pressed="${d === sel}" style="flex-grow:${d.picks.length + 1.5}" aria-label="${date(d.day)}: ${rec(d)}"><b>${narrow ? Number(d.day.slice(8)) : date(d.day)}</b><small>${rec(d)}</small></button>`).join("")}</div>`
       : `<div class="rtEnds"><span>${date(shown[0].day)}</span><span>One pair of bars a day: winnings up, losses down</span><span>${date(shown[shown.length - 1].day)}</span></div>`;
-    const tape = `<section class="rtBox" aria-label="Season tape"><div class="rtTop"><div><p class="rtEye">Daily top 10 · every pick, in order</p><p class="rtBig"><b>${rec(t)}</b>${t.priced ? `<span class="${tone(t.units)}">${signed(t.units)} units</span>` : ""}</p>${t.priced && t.priced < t.n ? `<p class="rtKey">Units count the ${t.priced} of ${t.n} picks saved with a price.</p>` : ""}</div>
+    const tape = `<section class="rtBox" aria-label="Season tape"><div class="rtTop"><div><p class="rtEye">Daily top 10 · every pick, in order</p><p class="rtBig"><b>${rec(t)}</b>${t.priced ? `<span class="${tone(t.units)}">${signed(t.units)} units</span>` : ""}</p>${t.priced && t.priced < t.n ? `<p class="rtKey">Units count the ${t.priced} of ${t.n} picks saved with a price.</p>` : ""}${t.n < ENOUGH ? `<p class="rtKey">${t.n} picks is too few to tell skill from luck. That takes about ${ENOUGH.toLocaleString("en-US")}.</p>` : ""}</div>
 <p class="rtKey">Green bars are wins, sized by what they paid. Red bars are losses, always a full unit.${t.priced < t.n ? " Outlined bars had no price." : ""} The yellow line is the running total at $1 a pick, and the dotted line is break-even.</p></div>${chips}${chart(shown, start, sel, perPick)}${labels}</section>`;
     const best = d => d.picks.filter(p => p.returned > 0).sort((a, b) => b.returned - a.returned)[0];
     const row = d => { const b = best(d); return `<button type="button" class="rtDay" data-tp-day="${d.day}" aria-pressed="${d === sel}"><b class="rtDate">${date(d.day)}</b><i class="rtRes ${d.res}">${d.res}</i><b>${rec(d)}</b><b class="${tone(d.units || 0)}">${d.priced ? signed(d.units) : "—"}</b><span class="rtRun">Total ${signed(d.run)}</span><span class="rtBest">${b ? `Best: ${esc(b.name)}, ${pick(b)} <span class="hit">${signed(b.returned)}</span>` : ""}</span></button>`; };

@@ -134,6 +134,7 @@
       <div class="nightTop"><h1 id="nightTitle"></h1><p id="homeDateSubtitle"></p></div>
       <div id="nightLeagues" role="group" aria-label="Show league"></div>
       <select id="homeLeagueSelect" hidden aria-hidden="true"><option value="all">All</option><option value="nfl">NFL</option><option value="nba">NBA</option><option value="nhl">NHL</option><option value="cfb">CFB</option><option value="cbb">CBB</option><option value="soccer">Soccer</option></select>
+      <div id="nightLive" hidden></div>
       <div id="nightClock"></div>
     </section>
     <section id="homeChanged" aria-label="What changed" hidden></section>
@@ -269,6 +270,7 @@
 <script src="data/schedule.js"></script>
 <script src="props-model.js"></script>
 <script src="odds.js?v=2"></script>
+<script src="jumbo.js"></script>
 <script>
 const EMBEDDED_DATA = Object.assign({},...(window.PBP_DATA||[]));
 // work.html is the same page with this flag: scores, play-by-play, teams and players. No simulator, lines or picks.
@@ -5091,6 +5093,11 @@ function buildRowHtml(p, game, plays) {
   const names = n => playsWithLinks(n, game, state.league, p.hc), combo = (list, who) => { const v = list?.[state.comboStat]; return v === undefined ? "" : `<b class="stat" title="${e(who)}">${v} ${e(state.comboStat)}</b>`; };
   const total = statBadgeHtml(p.pStatLabel, p.pStatTotal, p.pStatDelta), second = statBadgeHtml(p.sStatLabel, p.sStatTotal, 1);
   const note = stampNote(p, plays), odd = p.reversedClock, open = openPlays.has(p.id);
+  // The Jumbotron feed (jumbo.js): key plays get a headline and scores take over the feed. Main site in the Tape look only.
+  const big = TAPE && window.Jumbo ? Jumbo.of(p, plays[p.idx - 1], game, state.league) : null, hex = c => /^#[0-9a-f]{6}$/i.test(c) ? c : "#3a4a72";
+  const bigCls = big ? ` jb jb${big.tier}${big.tone ? " jb-" + big.tone : ""}${big.cam ? " jbField" : ""}` : "";
+  const bigStyle = big?.tier === 3 ? ` style="--jb:${big.paint.bg};--jbInk:${big.paint.ink};--jbHome:${hex(game.home.color)};--jbAway:${hex(game.away.color)}"` : "";
+  const bigHead = big ? `<div class="jbHead">${e(big.head)}</div>${big.sub ? `<div class="jbSub">${e(big.sub)}</div>` : ""}` : "";
   const down = isFootball() ? [p.dd && e(p.dd), p.yl && e(p.yl)].filter(Boolean).join(", ") + (p.rz ? ` <b class="tag">Red zone</b>` : "") : "";
   const more = [
     ["Player", p.player && names(p.player)], ["Player total", total], isBasketball() && [`${e(state.comboStat)} total`, combo(p.pCombos, p.player)],
@@ -5101,12 +5108,12 @@ function buildRowHtml(p, game, plays) {
   // On the work page a wide screen shows both players' numbers on the row itself, without opening it.
   const who = (name, role, stats) => `<div>${name ? `<span>${names(name)}${role ? ` <small>${e(role)}</small>` : ""}</span>` : ""}${stats}</div>`;
   const wide = WORK ? `<div class="pStats">${who(p.player, "", total + (isBasketball() && state.comboStat !== p.pStatLabel ? " " + combo(p.pCombos, p.player) : ""))}${who(p.secondary, p.secRole, p.secondary ? second + (isBasketball() ? " " + combo(p.sCombos, p.secondary) : "") : "")}${isHockey() && p.third ? who(p.third, "A", p.thirdTotal ? statBadgeHtml("A", p.thirdTotal, 1) : "") : ""}</div>` : "";
-  return `<li id="play-row-${e(p.id)}" class="logPlay${p.sc ? " scored" : ""}${stop ? " longGap" : ""}${odd ? " odd" : ""}${open ? " play-open" : ""}">
+  return `<li id="play-row-${e(p.id)}" class="logPlay${p.sc ? " scored" : ""}${stop ? " longGap" : ""}${odd ? " odd" : ""}${open ? " play-open" : ""}${bigCls}"${bigStyle}>
     <div class="pTime">${e(p.fc.display)}${p.fc.tz ? ` <small>${e(p.fc.tz)}</small>` : ""}${state.showDelta && p.deltaSec !== null ? ` <span class="pGap">${formatDelta(p.deltaSec)}</span>` : ""}</div>
     <div class="pClock"><b>${quarterLabel(p.q)}</b> ${e(p.clk)}</div>
-    <div class="pBody"><p>${p.tm ? `<b class="club" style="background:${clubColor(team?.color)}">${e(p.tm)}</b> ` : ""}${catBadgeHtml(p.cat, p.sc)} ${names(p.tx)}</p>${note ? `<p class="flag">${e(note)}</p>` : ""}</div>
+    <div class="pBody">${bigHead}<p>${p.tm ? `<b class="club" style="background:${clubColor(team?.color)}">${e(p.tm)}</b> ` : ""}${catBadgeHtml(p.cat, p.sc)} ${names(p.tx)}</p>${note ? `<p class="flag">${e(note)}</p>` : ""}</div>
     <div class="pScore${p.scoreChanged ? " changed" : ""}">${e(game.away.abbr)} ${p.as} – ${p.hs} ${e(game.home.abbr)}</div>
-    <div class="pFoot">${down ? `<span>${down}</span>` : ""}${total}${isBasketball() && state.comboStat !== p.pStatLabel ? combo(p.pCombos, p.player) : ""}<span class="pTools">${playActions(p)}<button class="playCopy textBtn" type="button" data-copy="${e(p.id)}" aria-label="Copy time and play">Copy</button><button class="playExpand textBtn" type="button" aria-expanded="${open}">${open ? "Less" : "Details"}</button></span></div>${wide}
+    <div class="pFoot">${down ? `<span>${down}</span>` : ""}${total}${isBasketball() && state.comboStat !== p.pStatLabel ? combo(p.pCombos, p.player) : ""}<span class="pTools">${playActions(p)}<button class="playCopy textBtn" type="button" data-copy="${e(p.id)}" aria-label="Copy time and play">Copy</button><button class="playExpand textBtn" type="button" aria-expanded="${open}">${open ? "Less" : "Details"}</button></span></div>${wide}${big?.tier === 2 && big.num ? `<b class="jbNum">${e(big.num)}</b>` : ""}${big?.cam ? `<div class="jbCam">${big.cam}</div>` : ""}
     ${more.length ? `<dl class="pMore">${more.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>` : ""}
   </li>`;
 }
@@ -5343,7 +5350,7 @@ function drawShell(){
  document.getElementById("tzBtnFixed").setAttribute("aria-pressed",String(state.tzMode==="fixed_est"));
 }
 // The larger page scripts load after the first screen is up. Anything that needs one waits here.
-const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","tape-page.js","sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","script-core.js","script-page.js","live-sim.js","picks-card.js","profile-page.js","soccer-page.js"],"tennis-page.js",...TAPE?["tape.js"]:[]];
+const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","tape-page.js","sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","script-core.js","script-page.js","live-sim.js","picks-card.js","profile-page.js","soccer-page.js"],"tennis-page.js",...TAPE?["tape.js","marquee.js"]:[]];
 let pagesLoaded=false;
 const pagesReady=Promise.all(PAGE_SCRIPTS.map(src=>new Promise(done=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=s.onerror=done;setTimeout(()=>document.head.append(s),0);}))).then(()=>{pagesLoaded=true;if(state.view==="explorer"||state.view==="preview")render();});
 function withPages(f){if(pagesLoaded){f();return;}pagesReady.then(f);}
@@ -6782,9 +6789,19 @@ function drawNight(){
  document.getElementById("homeDateSubtitle").textContent=!nightItems.length?"No games today":[live&&live+" live",later&&later+" still to start",done&&done+" finished"].filter(Boolean).join(", ");
  document.getElementById("nightLeagues").hidden=!nightCounts.length;
  document.getElementById("nightLeagues").innerHTML=[["all","All"],...Object.keys(HOME_LEAGUE_PRIORITY).sort((a,b)=>HOME_LEAGUE_PRIORITY[a]-HOME_LEAGUE_PRIORITY[b]).filter(k=>counts[k]||state.homeLeague===k).map(k=>[k,HOME_LEAGUE_LABEL[k]])].map(([k,n])=>`<button type="button" data-night-league="${k}" aria-pressed="${state.homeLeague===k}">${n}${k==="all"?"":` <small>${counts[k]||0}</small>`}</button>`).join("");
- if(!nightItems.length){root.innerHTML="";return;}
+ const stage=document.getElementById("nightLive");
+ if(!nightItems.length){root.innerHTML="";stage.innerHTML="";stage.hidden=true;return;}
  const LIMIT=10,off=g=>/POSTPONED|CANCEL|ABANDONED/.test(g.statusName||""),at=g=>Date.parse(g.startUtc)||0;
- const all=nightItems.map(({lg,g})=>({lg,g,stage:off(g)?2:gameStage(g,lg)})).sort((a,b)=>a.stage-b.stage||at(a.g)-at(b.g)),rows=nightOpen?all:all.slice(0,LIMIT),mixed=new Set(all.map(r=>r.stage)).size>1,soon=all.find(r=>r.stage===1&&!r.g.timeTbd&&at(r.g)>now);
+ const every=nightItems.map(({lg,g})=>({lg,g,stage:off(g)?2:gameStage(g,lg)})).sort((a,b)=>a.stage-b.stage||at(a.g)-at(b.g));
+ const openNight=r=>{
+  if(r.lg==="soccer"){state.league="soccer";state.view="scoreboard";state.soccerDate=getEtIsoDate(r.g.startUtc);pushAppHistory();render();return;}
+  teamOpenGame(r.lg,r.g);
+ };
+ // In the Tape look the live games leave the list for the Marquee above it: the hottest one on a stage, the rest as cards.
+ const marquee=TAPE&&globalThis.Marquee,onAir=marquee?every.filter(r=>r.stage===0):[],all=marquee?every.filter(r=>r.stage!==0):every;
+ if(marquee)Marquee.draw(stage,onAir.map(r=>({...r,league:HOME_LEAGUE_LABEL[r.lg]||r.lg.toUpperCase(),status:dayStatus({...r.g,daySport:r.lg}).replace(/^Live\W*/,"")||"Live",mq:bigPlayGames.get(r.lg+r.g.id)?.mq})),openNight,ms=>formatWallClock(new Date(ms).toISOString(),"auto").display);
+ else{stage.innerHTML="";stage.hidden=true;}
+ const rows=nightOpen?all:all.slice(0,LIMIT),mixed=onAir.length>0||new Set(all.map(r=>r.stage)).size>1,soon=all.find(r=>r.stage===1&&!r.g.timeTbd&&at(r.g)>now);
  const until=ms=>{const m=Math.round((ms-now)/60000);return m<1?"Starting now":m<60?`In ${m}m`:m<720?`In ${Math.floor(m/60)}h${m%60?` ${m%60}m`:""}`:"";};
  // Who was ruled out or came back, and how far the line moved since. It fills in once its script and files are here.
  const why=({lg,g,stage})=>!WORK&&stage===1&&(lg==="nfl"||lg==="nba")&&globalThis.NewsPage?NewsPage.reason(lg,g.id,g.odds,redrawNight):"";
@@ -6796,9 +6813,7 @@ function drawNight(){
   return `${head}<button type="button" class="slGame s${stage}" data-night="${i}" aria-label="${escapeHtml(`${g.away.name} at ${g.home.name}, ${stage===1?(time==="TBD"?"time not set":"starts "+fc.short+" "+fc.tz):played?g.away.score+" to "+g.home.score+", "+status:status}`)}${reason?", "+reason.replace(/<\/span><b>/,", ").replace(/<[^>]*>/g,""):""}"><span class="slTime"><b>${hour}</b>${half?`<small>${half}</small>`:""}</span><span class="slLeague">${escapeHtml(HOME_LEAGUE_LABEL[lg]||lg.toUpperCase())}</span><span class="slTeams">${side("away")}${side("home")}</span><span class="slInfo">${status?`<b class="${stage===0?"live":""}">${escapeHtml(status)}</b>`:""}${stage===1&&line(g).length?`<span class="slLine">${line(g).map(v=>`<span>${escapeHtml(v)}</span>`).join("")}</span>`:""}</span>${reason}</button>`;}).join("")+(all.length>LIMIT?`<button type="button" class="nightMore">${nightOpen?"Show fewer games":`Show all ${all.length} games`}</button>`:"");
  root.onclick=e=>{
   if(e.target.closest(".nightMore")){nightOpen=!nightOpen;drawNight();return;}
-  const r=rows[e.target.closest("[data-night]")?.dataset.night];if(!r)return;
-  if(r.lg==="soccer"){state.league="soccer";state.view="scoreboard";state.soccerDate=getEtIsoDate(r.g.startUtc);pushAppHistory();render();return;}
-  teamOpenGame(r.lg,r.g);
+  const r=rows[e.target.closest("[data-night]")?.dataset.night];if(r)openNight(r);
  };
 }
 document.getElementById("nightLeagues").onclick=e=>{const b=e.target.closest("[data-night-league]");if(!b)return;const k=b.dataset.nightLeague,sel=document.getElementById("homeLeagueSelect");nightOpen=false;sel.value=k;sel.dispatchEvent(new Event("change"));document.querySelector(`[data-night-league="${k}"]`)?.focus({preventScroll:true});};
@@ -6840,14 +6855,15 @@ async function loadBigPlays(lg,g){
  gameExtras.get(lg+g.id).share=gameShare(lg,plays.at(-1)?.q,plays.at(-1)?.clk);
  const picked=pickBigPlays(lg,g,plays),clips=matchClips(lg,plays.map(p=>({id:p.id,tx:p.tx,at:Date.parse(p.wc)})),gameExtras.get(lg+g.id).videos);
  for(const p of picked)p.clip=clips.get(p.id);
- return {plays:picked,final:Boolean(comp?.status?.type?.completed),end:Math.max(0,...plays.map(p=>Date.parse(p.wc)||0))||null,at:Date.now()};
+ // The Marquee at the top of the home page reads the same answer (marquee.js).
+ return {plays:picked,mq:TAPE&&globalThis.Marquee?Marquee.digest(lg,data):null,final:Boolean(comp?.status?.type?.completed),end:Math.max(0,...plays.map(p=>Date.parse(p.wc)||0))||null,at:Date.now()};
 }
 async function refreshBigPlays(){
  if(bigPlaysBusy||document.hidden||state.view!=="home")return;
  const due=bigPlayTargets().filter(({lg,g})=>{
   if(lg==="soccer")return false;
   const old=bigPlayGames.get(lg+g.id);
-  return !old||!old.final&&Date.now()-old.at>55000;
+  return !old||!old.final&&(Date.now()-old.at>55000||TAPE&&!old.mq&&!!globalThis.Marquee&&!old.failed);
  });
  if(!due.length)return;
  bigPlaysBusy=true;

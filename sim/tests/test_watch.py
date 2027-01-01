@@ -239,3 +239,9 @@ def test_a_game_never_given_a_score_is_named():
                                    game("2026-12-30T23:00Z", "STATUS_SCHEDULED")]}}
     said = watch.unscored(utc("2026-12-31T02:00Z"), read=lambda: data)
     assert said["unscored"].startswith("The site still shows 1 game as not started")
+
+
+def test_a_wrong_looking_projection_is_one_entry_a_game(monkeypatch):
+    monkeypatch.setattr(watch.doubts, "coming", lambda folder, at: {"2026_17_A_B": ["one", "two"]})
+    found = watch.doubt_problems(None)
+    assert list(found) == ["doubt 2026_17_A_B"] and "one; two." in found["doubt 2026_17_A_B"]

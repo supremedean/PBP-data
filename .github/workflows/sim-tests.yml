@@ -36,4 +36,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m sim.export.sample && node --test sim/tests/page.test.mjs sim/tests/live.test.mjs sim/tests/live-sim.test.mjs sim/tests/whatif-nfl.test.mjs sim/tests/alerts.test.mjs sim/tests/props.test.mjs sim/tests/edges.test.mjs sim/tests/tape.test.mjs sim/tests/moved.test.mjs sim/tests/picks-card.test.mjs sim/tests/soccer.test.mjs sim/tests/cbb.test.mjs sim/tests/page-fixes.test.mjs sim/tests/best-props.test.mjs sim/tests/book-line.test.mjs sim/tests/past.test.mjs sim/tests/bets.test.mjs sim/tests/waiting.test.mjs
+      - run: python -m sim.export.sample && node --test sim/tests/page.test.mjs sim/tests/live.test.mjs sim/tests/live-sim.test.mjs sim/tests/whatif-nfl.test.mjs sim/tests/alerts.test.mjs sim/tests/props.test.mjs sim/tests/edges.test.mjs sim/tests/tape.test.mjs sim/tests/moved.test.mjs sim/tests/picks-card.test.mjs sim/tests/soccer.test.mjs sim/tests/cbb.test.mjs sim/tests/page-fixes.test.mjs sim/tests/best-props.test.mjs sim/tests/book-line.test.mjs sim/tests/past.test.mjs sim/tests/news-mark.test.mjs sim/tests/bets.test.mjs sim/tests/waiting.test.mjs

@@ -25,7 +25,7 @@ from picks import grade as picks
 from picks import save as saved_picks
 from reports import build as reports
 
-from . import farcheck, lineups, live, plan, prices
+from . import doubts, farcheck, lineups, live, plan, prices
 from .timeutil import EASTERN, UTC, iso, utc
 
 LATE = {"daily": timedelta(minutes=90), "injuries": timedelta(minutes=60), "pregame": timedelta(minutes=15)}   # how long after its planned time a result may take
@@ -221,6 +221,11 @@ def github_problems(at, size, pages, queued):
     return out
 
 
+def doubt_problems(at, folder=live.DATA):
+    """Coming NFL games with a projection that looks like a fault in our inputs (doubts.py). One entry a game, so it is emailed once."""
+    return {f"doubt {game}": f"NFL {game}, projections that look wrong, so check the inputs: {'; '.join(found)}." for game, found in doubts.coming(folder, at).items()}
+
+
 def workflow_problems(runs, at):
     """runs: {workflow file: its newest runs on main, newest first, as GitHub lists them}."""
     out = {}
@@ -393,6 +398,10 @@ def main():
             problems |= ungraded(league, at)
         except Exception as e:   # a bad picks file is itself something to hear about
             problems[f"grading {league}"] = f"{league.upper()} saved picks could not be read: {e}"
+    try:
+        problems |= doubt_problems(at)
+    except Exception as e:
+        problems["doubts"] = f"The check for wrong-looking NFL projections did not run: {type(e).__name__}."
     try:       # kept apart from the alert issue: these are leads to check, not failed jobs
         far, bad = farcheck.find(at, {"nfl": live.DATA, "nba": nba.DATA})
         print("\n".join(far.values()) or "no projection is far from the books", *bad, sep="\n")
