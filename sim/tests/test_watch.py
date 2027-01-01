@@ -75,6 +75,9 @@ def test_failed_and_stale_workflows():
     assert not watch.workflow_problems({"sim-run.yml": [run(at - hours(1), "cancelled")]}, at)   # queued starts replace each other all day
     assert list(watch.workflow_problems({"update-pbp.yml": [run(at - hours(10))]}, at)) == ["old update-pbp.yml"]
     assert not watch.workflow_problems({"update-pbp.yml": [run(at, None, status="in_progress"), run(at - hours(10))]}, at)
+    own = [run(at - hours(1)), run(at - hours(2), "failure"), run(at - hours(3), "failure")]
+    assert not watch.workflow_problems({"watch-runs.yml": own}, at)   # lost runs of this check that it got over
+    assert list(watch.workflow_problems({"watch-runs.yml": [*own, run(at - hours(4), "failure")]}, at)) == ["failed watch-runs.yml"]
 
 
 # ---- starting runs

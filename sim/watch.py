@@ -32,6 +32,9 @@ LATE = {"daily": timedelta(minutes=90), "injuries": timedelta(minutes=60), "preg
 NBA_LATE = timedelta(minutes=45)   # the same for the NBA run three hours before the tip
 LOOK_BACK = timedelta(hours=36)    # how long a lost pregame run stays on the list
 FAILED_FOR = timedelta(hours=24)   # and a failed run
+# This check runs every quarter hour and can only report on itself once it works again, so one or two runs lost to
+# GitHub's network are nothing to email about.
+OWN_FAILURES = 3
 NEWS_QUIET = timedelta(hours=1)   # the news job is due every quarter hour, so this long after one ended GitHub has dropped its starts
 SPACING, HURRY = timedelta(minutes=45), timedelta(minutes=10)   # least time between two starts of the same workflow; the short one close to a game
 UNGRADED = {"nfl": timedelta(hours=44), "nba": timedelta(hours=30)}   # how long after the start every saved pick should have a result
@@ -232,7 +235,7 @@ def workflow_problems(runs, at):
     for file, (name, limit) in WORKFLOWS.items():
         mine = runs.get(file, [])
         failed = [r for r in mine if r["conclusion"] in BAD and at - utc(r["created_at"]) < FAILED_FOR]
-        if failed:   # one entry however often it fails, or a game that can't be simulated would send an email every hour
+        if len(failed) >= (OWN_FAILURES if file == "watch-runs.yml" else 1):   # one entry however often it fails, or a game that can't be simulated would send an email every hour
             out[f"failed {file}"] = f"{name}: {len(failed)} failed run{'s' if len(failed) > 1 else ''} in the last day, the newest on {when(utc(failed[0]['created_at']))}. [What it said]({failed[0]['html_url']})"
         # When it ended, not when it started: some of these stay for hours. "skipped" is switched off on purpose.
         good = next((utc(r.get("updated_at") or r["created_at"]) for r in mine if r["conclusion"] in ("success", "skipped")), None)
