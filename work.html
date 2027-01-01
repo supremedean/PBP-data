@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-UByRUApfsZCJgczUFHZXLUSxxKxRmTfmic5iGLaKf7k='; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-WV2UpurPf40dPfjMJ1xcfCIvyS/gtX1V19qn1HAxL0I='; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Scores</title>
   <meta name="theme-color" content="#1b3036">
@@ -11,13 +11,13 @@
   <link rel="stylesheet" href="site.css?v=07de0e91">
   <link rel="stylesheet" href="props-page.css?v=b2d6b15f">
   <link rel="stylesheet" href="firsttd-page.css?v=103877e8">
-  <link rel="stylesheet" href="sim-page.css?v=0280a4cf">
+  <link rel="stylesheet" href="sim-page.css?v=93b63de1">
   <link rel="stylesheet" href="script-page.css?v=6495923b">
   <link rel="stylesheet" href="tennis-page.css?v=5c3ec1c3">
   <link rel="stylesheet" href="alerts.css?v=a415eb84">
   <link rel="stylesheet" href="news-page.css?v=cccafd33">
   <link rel="stylesheet" href="profile-page.css?v=07f49f1a">
-  <link rel="stylesheet" href="tape.css?v=5a213522">
+  <link rel="stylesheet" href="tape.css?v=e5c5d1b3">
   <link rel="stylesheet" href="tale.css?v=6c60bc3b">
 <link rel="preload" href="news/model.js" as="script" fetchpriority="low">
 <link rel="preload" href="news/providers/espn.js" as="script" fetchpriority="low">
@@ -5463,7 +5463,7 @@ function drawShell(){
  document.getElementById("tzBtnFixed").setAttribute("aria-pressed",String(state.tzMode==="fixed_est"));
 }
 // The larger page scripts load after the first screen is up. Anything that needs one waits here.
-const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","script-core.js","script-page.js","live-sim.js","picks-card.js","profile-page.js","soccer-page.js"],"tennis-page.js",...TAPE?["tape.js","marquee.js"]:[]];
+const PAGE_SCRIPTS=["news/model.js","news/providers/espn.js","news-page.js","props-page.js","firsttd-page.js","sim-engine.js","hold.js","edges-page.js","tape-page.js","sim-page.js","live-page.js",...WORK?[]:["nba-engine.js","whatif-nba.js","whatif-nfl.js","whatif-page.js","script-core.js","script-page.js","live-sim.js","picks-card.js","profile-page.js","soccer-page.js"],"tennis-page.js",...TAPE?["tape.js","marquee.js"]:[]];
 let pagesLoaded=false;
 const pagesReady=Promise.all(PAGE_SCRIPTS.map(src=>new Promise(done=>{const s=document.createElement("script");s.src=src;s.async=false;s.onload=s.onerror=done;setTimeout(()=>document.head.append(s),0);}))).then(()=>{pagesLoaded=true;if(state.view==="explorer"||state.view==="preview")render();});
 function withPages(f){if(pagesLoaded){f();return;}pagesReady.then(f);}
