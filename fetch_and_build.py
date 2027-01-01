@@ -293,6 +293,12 @@ def nfl_week_query(week):
         return f"seasontype=2&week={week}"
     return f"seasontype=3&week={week - NFL_LAST_WEEK}"
 
+def nfl_week_queries(week):
+    """Every place ESPN may keep a week's games. In some seasons it gives the Pro Bowl a playoff week of its own, before the
+    Super Bowl: in 2025 the Super Bowl was its week 5, in 2026 it is week 4. So the last round is looked for in both."""
+    last = NFL_LAST_WEEK + NFL_PLAYOFF_ROUNDS
+    return [nfl_week_query(week)] + ([nfl_week_query(week + 1)] if week == last else [])
+
 def parse_nfl_week(events, week, prev_odds):
     """Games for one week. Playoff games are left out until ESPN names both teams."""
     games = []
@@ -381,10 +387,9 @@ def main():
     # 2. Refresh NFL Weeks 1-18, then the playoff rounds
     nfl_weeks = data.setdefault("nflWeeks", {})
     for wk in range(1, NFL_LAST_WEEK + NFL_PLAYOFF_ROUNDS + 1):
-        url = f"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?{nfl_week_query(wk)}"
         try:
-            sb = fetch_json(url)
-            games = parse_nfl_week(sb.get("events") or [], wk, prev_odds)
+            events = [ev for q in nfl_week_queries(wk) for ev in fetch_json(f"https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?{q}").get("events") or []]
+            games = parse_nfl_week(events, wk, prev_odds)
             if wk >= 15:
                 odds_targets += [("football", "nfl", g) for g in games if not g.get("odds")]
             if games:
@@ -431,8 +436,13 @@ def build_page():
     page = lock_scripts(tpl.replace("__PBP_HISTORY_MONTHS__", json.dumps(months)))
     # A browser keeps a stylesheet for a while, so a new page could be drawn with old styles. Naming the file by its contents stops that.
     page = re.sub(r'(<link rel="stylesheet" href=")([\w-]+\.css)"', lambda m: f'{m[1]}{m[2]}?v={content_tag(m[2])}"', page)
+    # The main site's browser tab and home screen icons. The work page is written from `page` below, so it gets none.
+    title = "<title>Play by Play</title>"
+    if title not in page:
+        raise SystemExit("template.html: the title tag changed, so the icons can't be added")
+    icons = '\n  <link rel="icon" href="phone/icon.svg" type="image/svg+xml">\n  <link rel="icon" href="phone/icon-192.png" sizes="192x192">\n  <link rel="apple-touch-icon" href="phone/icon-180.png">'
     with open(OUT_HTML, "w", encoding="utf-8") as f:
-        f.write(page)
+        f.write(page.replace(title, title + icons, 1))
     # The work page: same code and data, with a flag that leaves out the simulator and everything about betting.
     mark = '<body data-game-tab="plays"'
     # Without the flag work.html would quietly be the full site, so stop the build instead.

@@ -110,7 +110,21 @@ def test_projection_at_kickoff_is_refused(store):
 
 def test_playoff_matchups_are_not_known_in_may(store):
     s = store.table("schedule").filter(pl.col("game_type") != "REG")
-    assert len(s) and len(s.filter(pl.col("as_of") < pl.col("kickoff") - timedelta(days=6))) == 0
+    assert len(s) and len(s.filter(pl.col("as_of") < pl.col("kickoff") - timedelta(days=15))) == 0
+
+
+def test_a_playoff_round_is_known_once_the_round_before_is_over(store):
+    s = store.table("schedule").filter(pl.col("season") == 2025)
+    last = lambda week: s.filter(pl.col("week") == week)["kickoff"].max()
+    for week in (19, 20, 21, 22):
+        known = s.filter(pl.col("week") == week)["as_of"]
+        assert known.n_unique() == 1 and known[0] == last(week - 1) + timedelta(hours=4)
+    # The Monday night wild card game can be simulated on Monday morning.
+    assert last(19) - known_at(s, 19) > timedelta(days=7)
+
+
+def known_at(s, week):
+    return s.filter(pl.col("week") == week)["as_of"][0]
 
 
 def test_kickoffs_and_ids_match_espn(store):

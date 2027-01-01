@@ -1,5 +1,7 @@
 // The "Build a Line" page (#sim/whatif): pick an upcoming game or any two teams, say who plays, for how long and at what game line, and simulate it to get
 // lines of your own. The sums belong to each league's own script (whatif-nba.js). This file only asks for them and draws the answer.
+// Layout (Dean's pick of 2026-12-31, "Workbench"): the game, its lines and both rosters with In / Out switches on the left; on the
+// right your lines, drawn against the book's and the model's on a number line, and each player's line from the model's to yours.
 //
 // A league's script gives: league, GAMES (games in a run), STATS (keys of the player lines), NOTE (its limits, if any),
 //   DIALS: [{ key, label, unit, min, max, step, pos }], the numbers a reader can set for each player (or for these positions), and
@@ -112,13 +114,17 @@ const WhatifPage = (() => {
     const usual = () => new Map((before?.players || []).map(p => [p.id, p]));
     const count = (j, c) => { const n = players(j).filter(p => c.players[p.id]).length, out = players(j).filter(p => !(p.chance > 0)).length; return n ? `${n} changed` : out ? `${out} expected out` : "Everyone expected to play"; };
     const expects = (p, d, u) => { const v = (u.get(p.id)?.dials || p.dials)?.[d.key]; return v == null ? "–" : String(Math.round(v)); }, fields = p => dials.filter(d => !d.pos || d.pos.includes(p.pos));
+    // The switch shows what will be simulated: the reader's choice, or else what we expect. A player who may or may not play shows
+    // the likelier side, with his chance under his name, until the reader settles it (then the switch turns yellow). Tapping a choice again goes back to what we expect.
+    const stands = (p, x) => x.play || (p.chance >= .5 ? "in" : "out");
+    const plays = (p, x, own) => `<span class="wiIo${own ? " you" : ""}" role="group" aria-label="${esc(p.name)}">${[["in", "In"], ["out", "Out"]].map(([v, t]) => `<button type="button" data-wi="play" data-id="${esc(p.id)}" data-v="${v}" aria-pressed="${stands(p, x) === v}">${t}</button>`).join("")}</span>`;
     function who() {
       if (!match) return "";
       const c = choices(), w = mine(), u = usual();
       const row = p => { const says = p.chance >= 1 ? "plays" : p.chance <= 0 ? "out" : pct(p.chance), x = w.players[p.id] || {};
-        return `<li class="${c.players[p.id] ? "on" : ""}" data-man="${esc(p.id)}"><label for="wi-${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc([p.pos, p.note].filter(Boolean).join(" · "))}</small></label><select id="wi-${esc(p.id)}" data-wi="player" data-id="${esc(p.id)}">${option("", `Expected (${says})`, !x.play)}${option("in", "Plays", x.play === "in")}${option("out", "Out", x.play === "out")}</select><span class="wiDials">${fields(p).map(d => `<label>${esc(d.label)}${d.unit ? ` (${esc(d.unit)})` : ""}<input type="number" inputmode="decimal" data-wi="dial" data-id="${esc(p.id)}" data-key="${esc(d.key)}" min="${d.min}" max="${d.max}" step="${d.step || 1}" placeholder="${expects(p, d, u)}" value="${x[d.key] ?? ""}" ${x.play === "out" ? "disabled" : ""}></label>`).join("")}</span></li>`; };
+        return `<li class="${c.players[p.id] ? "on" : ""}" data-man="${esc(p.id)}"><span class="wiMan"><b>${esc(p.name)}</b><small>${esc([p.pos, p.note, p.chance > 0 && p.chance < 1 && `${says} to play`].filter(Boolean).join(" · "))}</small></span>${plays(p, x, !!c.players[p.id]?.play)}<span class="wiDials">${fields(p).map(d => `<label>${esc(d.label)}${d.unit ? ` (${esc(d.unit)})` : ""}<input type="number" inputmode="decimal" data-wi="dial" data-id="${esc(p.id)}" data-key="${esc(d.key)}" min="${d.min}" max="${d.max}" step="${d.step || 1}" placeholder="${expects(p, d, u)}" value="${x[d.key] ?? ""}" ${x.play === "out" ? "disabled" : ""}></label>`).join("")}</span></li>`; };
       const team = (j, k) => `<details data-wi-fold="${k}" ${s.open.has(k) ? "open" : ""}><summary>${badge(club(k))}<span><b>${esc(T[k].name)}</b><small data-count="${j}">${count(j, c)}</small></span></summary><ul class="wiWho${dials.length > 1 ? " many" : ""}">${players(j).map(row).join("")}</ul></details>`;
-      return `<h2>Who plays</h2>${team(1, s.away)}${team(0, s.home)}`;
+      return `<div class="wiHead"><h2>Who plays</h2><small>In or out${dials.length === 1 ? ` · ${esc(dials[0].label.toLowerCase())}` : ""}</small></div>${team(1, s.away)}${team(0, s.home)}`;
     }
     function press() {
       if (problem && !match) return `<p class="smNote" role="status">${esc(problem)} <button type="button" class="smBack" data-wi="retry">Try again</button></p>`;
@@ -134,7 +140,19 @@ const WhatifPage = (() => {
         const x = facts(run), y = facts(before);
         return `<tr><th scope="row"><span class="wiTeam">${badge(club(c))}<span>${esc(nick(c))}<small>${s.neutral ? "Neutral" : j ? "Away" : "Home"} · ${x.points.toFixed(1)} points</small></span></span></th><td><b>${x.spread}</b>${was(x.spread, y.spread)}</td><td><b>${x.total}</b>${was(x.total, y.total)}</td><td><b>${x.price}</b><small>${pct(x.win)}</small>${was(x.price, y.price)}</td></tr>`;
       };
-      return `<section class="smCard wi"><table class="wiLines"><thead><tr><th scope="col">${after ? "Your version" : "Model lines"}</th><th scope="col">Spread</th><th scope="col">Total</th><th scope="col">Moneyline</th></tr></thead><tbody>${row(s.away, 1)}${row(s.home, 0)}</tbody></table>${after ? `<p class="smNote">${esc(said(after.want))}</p>` : ""}</section>`;
+      // The home team's spread and the total, each on a line with the book's, the model's and the reader's.
+      const b = game()?.book, yours = after?.run;
+      const axis = (name, marks, show) => {
+        const m = marks.filter(x => Number.isFinite(x[1])); if (m.length < 2) return "";
+        const lo0 = Math.min(...m.map(x => x[1])), hi0 = Math.max(...m.map(x => x[1])), pad = Math.max(1.5, (hi0 - lo0) * .18), lo = Math.floor(lo0 - pad), hi = Math.ceil(hi0 + pad), at = v => ((v - lo) / (hi - lo) * 100).toFixed(1), step = Math.max(1, Math.ceil((hi - lo) / 5)), ticks = [];
+        for (let v = lo; v <= hi; v += step) ticks.push(v);
+        // Labels that would sit on top of each other go on two rows.
+        const ends = [-99, -99, -99], rows = m.map(x => { const p = +at(x[1]); let k = ends.findIndex(e => p - e >= 30); if (k < 0) k = 2; ends[k] = p; return k; });
+        return `<div class="wiAxis"><small>${esc(name)}</small><div style="margin-top:${-18 * (2 - Math.max(...rows))}px" role="img" aria-label="${esc(m.map(x => `${x[0]} ${show(x[1])}`).join(", "))}">${ticks.map(v => `<i style="left:${at(v)}%"><span>${show(v)}</span></i>`).join("")}${m.map((x, i) => `<b class="${x[2] || ""}${rows[i] ? " low" + rows[i] : ""}" style="left:${at(x[1])}%"><span>${esc(x[0])} ${show(x[1])}</span></b>`).join("")}</div></div>`;
+      };
+      const lined = axis(`${nick(s.home)}' spread: ${b && Number.isFinite(b.spread) ? "the book, " : ""}the model${yours ? " and yours" : ""}`, [["Book", b?.spread], ["Model", -half(before.margin)], ...(yours ? [["Yours", -half(yours.margin), "y"]] : [])].sort((x, y) => x[1] - y[1]), v => spread(v))
+        + axis("Total", [["Book", b?.total], ["Model", half(before.total)], ...(yours ? [["Yours", half(yours.total), "y"]] : [])].sort((x, y) => x[1] - y[1]), v => String(v));
+      return `<section class="smCard wi"><table class="wiLines"><thead><tr><th scope="col">${after ? "Your version" : "Model lines"}</th><th scope="col">Spread</th><th scope="col">Total</th><th scope="col">Moneyline</th></tr></thead><tbody>${row(s.away, 1)}${row(s.home, 0)}</tbody></table>${after ? `<p class="wiSaid">${esc(said(after.want))}</p>` : ""}${lined}</section>`;
     }
     function said(c) {
       const join = v => new Intl.ListFormat("en").format(v), men = [0, 1].flatMap(players).filter(p => c.players[p.id]), of = f => men.filter(p => f(c.players[p.id])).map(p => p.name), a = of(x => x.play === "in" && !dials.some(d => x[d.key] != null)), b = of(x => x.play === "out");
@@ -145,9 +163,11 @@ const WhatifPage = (() => {
       if (!before) return "";
       const all = rows(before, after?.run, s.stat, new Set(Object.keys(after?.want.players || {}).filter(id => after.want.players[id].play === "out"))), shown = s.all ? all : all.slice(0, SHOWN);
       const cell = v => v ? `<b>${v.line}</b><small>avg ${v.mean.toFixed(1)}</small>` : "Out";
+      const top = Math.max(1, ...shown.map(r => Math.max(r.before?.line || 0, r.after?.line || 0))) * 1.08, at = v => (v / top * 100).toFixed(1);
+      const track = r => !r.before || !r.after ? "" : `<i class="wiTrk${r.change ? "" : " same"}" aria-hidden="true"><i style="left:${at(Math.min(r.before.line, r.after.line))}%;width:${at(Math.abs(r.after.line - r.before.line))}%"></i><u style="left:${at(r.before.line)}%"></u><b style="left:${at(r.after.line)}%"></b></i>`;
       const change = r => !r.before ? "Now in" : !r.after ? "Now out" : !r.change ? `<small>About the same</small>` : `<b>${r.change > 0 ? "+" : "−"}${Math.abs(r.change).toFixed(1)}</b>`;
       return `<section class="smCard wi"><h2>Player lines</h2><div class="smChips" role="group" aria-label="Stat">${engine.STATS.map(k => `<button type="button" data-wi="stat" data-v="${k}" aria-pressed="${k === s.stat}">${esc(small(k))}</button>`).join("")}</div>
-<table class="wiLines wiProps"><thead><tr><th scope="col">Player</th><th scope="col">${after ? "Model" : "Model line"}</th>${after ? `<th scope="col">Yours</th><th scope="col">Change</th>` : ""}</tr></thead><tbody>${shown.map(r => `<tr><th scope="row">${esc(r.name)}<small>${esc(T[r.side ? s.away : s.home].abbr)}</small></th><td>${cell(r.before)}</td>${after ? `<td>${cell(r.after)}</td><td>${change(r)}</td>` : ""}</tr>`).join("")}</tbody></table>
+<table class="wiLines wiProps"><thead><tr><th scope="col">Player</th><th scope="col">${after ? "Model" : "Model line"}</th>${after ? `<th scope="col" class="t"><span class="smSr">From the model's line to yours</span></th><th scope="col">Yours</th><th scope="col">Change</th>` : ""}</tr></thead><tbody>${shown.map(r => `<tr class="${r.swap ? "swap" : ""}"><th scope="row">${esc(r.name)}<small>${esc(T[r.side ? s.away : s.home].abbr)}</small></th><td>${cell(r.before)}</td>${after ? `<td class="t">${track(r)}</td><td>${cell(r.after)}</td><td>${change(r)}</td>` : ""}</tr>`).join("")}</tbody></table>
 ${all.length > shown.length ? `<button type="button" class="smBack" data-wi="all">Show all ${all.length} players</button>` : ""}<p class="smNote">A line is for the games a player is in.${after ? " Change is the move in the average. “About the same” means the gap could be luck." : ""}</p></section>`;
     }
     const end = () => `Your version is only for you: it isn't saved with the model's openers or graded, and it isn't a pick. ${engine.NOTE ? esc(engine.NOTE) + " " : ""}Each version is ${engine.GAMES.toLocaleString("en-US")} simulated games. The moneyline is a fair price with no bookmaker's cut. As of ${esc(when(index.as_of))}.`;
@@ -168,7 +188,8 @@ ${all.length > shown.length ? `<button type="button" class="smBack" data-wi="all
       const c = choices(), w = mine(), u = usual(), men = new Map([0, 1].flatMap(players).map(p => [p.id, p]));
       for (const li of el.querySelectorAll("[data-man]")) {
         const p = men.get(li.dataset.man), x = w.players[p.id] || {};
-        li.classList.toggle("on", !!c.players[p.id]); li.querySelector("select").value = x.play || "";
+        li.classList.toggle("on", !!c.players[p.id]); li.querySelector(".wiIo").classList.toggle("you", !!c.players[p.id]?.play);
+        for (const b of li.querySelectorAll("[data-wi=play]")) b.setAttribute("aria-pressed", stands(p, x) === b.dataset.v);
         li.querySelectorAll("input").forEach(i => { i.placeholder = expects(p, dials.find(d => d.key === i.dataset.key), u); i.disabled = x.play === "out"; if (i !== document.activeElement) i.value = x[i.dataset.key] ?? ""; });
       }
       for (const j of [0, 1]) el.querySelector(`[data-count="${j}"]`).textContent = count(j, c);
@@ -190,7 +211,9 @@ ${all.length > shown.length ? `<button type="button" class="smBack" data-wi="all
       return work(async mine => {
         const g = game(), m = await engine.load(get, s.home, s.away, { neutral: s.neutral, rest: g?.rest, start: g?.start });
         if (mine !== turn) return;
-        match = m; draw();
+        match = m;
+        if (!s.folded && typeof matchMedia === "function" && matchMedia("(min-width:1000px)").matches) { s.open.add(s.away); s.open.add(s.home); }
+        draw();
         const first = await run({ players: {} }, mine);
         if (mine !== turn) return;
         before = first;
@@ -217,6 +240,13 @@ ${all.length > shown.length ? `<button type="button" class="smBack" data-wi="all
       else if (wi === "go") sim();
       else if (wi === "retry") open();
       else if (wi === "reset") { Object.assign(mine(), { players: {}, lines: null }); keep(); after = null; problem = ""; busy != null && before ? sim() : draw(); }
+      else if (wi === "play") {
+        const w = mine(), id = b.dataset.id, p = [0, 1].flatMap(players).find(p => p.id === id), x = w.players[id] ||= {};
+        // The same choice again, or the one we expect anyway, is no choice.
+        if (x.play === v || p.chance === (v === "in" ? 1 : 0)) delete x.play; else x.play = v;
+        if (!Object.keys(x).length) delete w.players[id];
+        keep(); draw();
+      }
       else if (wi === "stat") { s.stat = v; s.all = false; draw(); }
       else if (wi === "all") { s.all = true; draw(); }
     });
@@ -239,7 +269,7 @@ ${all.length > shown.length ? `<button type="button" class="smBack" data-wi="all
       if (wi === "by" || wi === "total") drawn.odds = odds();   // the field already shows it
       draw();
     });
-    el.addEventListener("toggle", e => { const k = e.target.dataset?.wiFold; if (k) { s.open[e.target.open ? "add" : "delete"](k); drawn.who = who(); } }, true);
+    el.addEventListener("toggle", e => { const k = e.target.dataset?.wiFold; if (k) { s.open[e.target.open ? "add" : "delete"](k); if (!e.target.open) s.folded = true; drawn.who = who(); } }, true);
     changed(s.away, s.home, s.neutral, true);
     await open();
   }

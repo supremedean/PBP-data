@@ -10,6 +10,7 @@ Every prediction with a bet behind it, saved before the game starts and graded a
 | `locks.jsonl` | A fingerprint of each game's picks when they were graded. Grading stops if a file no longer matches |
 | `record.json` | Totals for the Track record page, from live picks only |
 | `edges/live.json`, `edges/replay-*.json` | Bets by the size of the edge, live and replayed ("Results by edge" below) |
+| `tape.json` | Every graded daily top 10 pick in the order it was played, for the Record page's season tape (`tape-page.js`). Live picks only, no voids. `picks` has rows of `columns`; `price` and `returned` are null for a pick saved without a price, which counts in the record and not in units |
 | `versions.jsonl` | Every version of the correction (`priced` is the pair for the props the book reprices), and every comparison between two of them |
 
 ## Rules

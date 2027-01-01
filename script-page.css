@@ -5,12 +5,12 @@
 .sim .gsScript h2,.sim .gsTogether h2,.sim .gsMoves h2{margin:0 0 12px}
 .gsPick{display:grid;grid-template-columns:74px minmax(0,1fr);align-items:center;gap:4px 10px;margin-bottom:8px}.gsPick>span{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .gsPick .smChips{margin:0;flex-wrap:wrap}.sim .gsPick .smChips button{display:inline-flex;align-items:center;gap:7px;padding:0 12px}.gsPick button small{font-size:12px;font-weight:500;font-stretch:var(--narrow);color:var(--muted);font-variant-numeric:tabular-nums}
-.gsLegs{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:12px 0 0;border-top:1px solid var(--line)}
+.gsLegs{list-style:none;display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0}
 .gsLegs li{display:flex;align-items:center;gap:2px;padding-left:12px;border-radius:var(--radius);background:var(--action);color:var(--on);font-size:14px;font-weight:650}
 .sim .gsLegs button{min-width:40px;min-height:40px;border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer}
 .gsLegs li.clear{background:none;padding:0}.sim .gsLegs li.clear button{font-size:13px;font-weight:650;color:var(--muted);text-decoration:underline;padding:0 8px}
-.gsTogether .smTiles{margin-top:0}.gsYours input{display:block;width:100%;min-height:38px;margin:2px 0;padding:0 8px;border:1px solid var(--rule);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:800 20px var(--font);font-stretch:var(--narrow)}
-.gsTogether .smLead{margin-top:10px}
+.gsYours{margin-top:12px}.gsYours label{display:block;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+.gsYours input{display:block;width:100%;min-height:44px;padding:0 12px;border:1px solid var(--rule);border-radius:var(--radius);background:var(--surface-2);color:var(--ink);font:700 16px var(--font)}
 .gsSet{grid-template-columns:repeat(3,minmax(0,220px))}
 .gsScroll{overflow-x:auto}.gsTable{width:100%;border-collapse:collapse}
 .sim .gsTable :is(th,td){text-align:left;vertical-align:top;padding:9px 8px;border-bottom:1px solid var(--line)}.sim .gsTable thead th{font-size:12px;color:var(--muted);font-weight:700;vertical-align:bottom}
@@ -28,27 +28,54 @@
 @media(max-width:760px){
  .gsPick{grid-template-columns:1fr}.gsSet{grid-template-columns:1fr 1fr}.gsSet label:last-child{grid-column:1/-1}
  .sim .gsTable :is(.w,.d){display:none}.gsTable small.n{display:block}.sim .gsTable :is(th,td){padding:9px 4px}.gsChance{min-width:104px;width:34%}
- .sim .gsAdd button{min-width:36px;margin-left:2px}.gsTogether .smTiles{grid-template-columns:1fr 1fr}.gsTogether .smTiles.two{grid-template-columns:1fr 1fr}
+ .sim .gsAdd button{min-width:36px;margin-left:2px}
 }
-/* Round two: stories, biggest movers, prices under a script. */
-.gsStories{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
-.sim .gsStories button{display:grid;gap:2px;align-content:start;min-height:84px;padding:10px 12px;text-align:left;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);cursor:pointer}
-.gsStories b{font-size:16px;font-weight:750}.gsStories span{font-size:13px;color:var(--muted);line-height:1.35}.gsStories small{font-size:12px;font-stretch:var(--narrow);color:var(--muted);font-variant-numeric:tabular-nums;margin-top:2px}
-.sim .gsStories button[aria-pressed=true]{background:var(--action);border-color:var(--action);color:var(--on)}.gsStories button[aria-pressed=true] :is(span,small){color:inherit;opacity:.85}
+/* Round two: prices under a script, the builder and the summary. */
 .gsOwn{margin-bottom:6px}.gsOwn>summary{min-height:40px;display:flex;align-items:center;font-size:14px;font-weight:700;color:var(--accent);cursor:pointer}.gsOwn[open]>summary{margin-bottom:6px}
 .gsShare{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 0;font-size:13px;color:var(--muted)}
 .sim .gsShare button,.sim .gsPlus,.sim .gsDesk button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--accent);font-weight:700;font-size:14px;cursor:pointer}
-.gsTwo{display:grid;grid-template-columns:1fr 1fr;gap:18px}.sim .gsMovers h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-.gsMovers ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.gsMovers li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:11px 13px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:var(--radius);background:var(--surface)}
-.gsMovers li.warn{border-left-color:var(--warn-line)}.gsMovers li>div small{display:block;font-size:12px;color:var(--muted)}.gsMovers li p{margin:0;font-size:14px;grid-column:1}
-.sim .gsMovers .smName{padding:0;border:0;background:none;color:var(--accent);font:inherit;font-weight:750;font-size:15px;text-align:left;cursor:pointer}
-.gsMovers li .gsBig{grid-column:2;grid-row:1/span 2;text-align:right}.gsBig strong{display:block;font-size:28px;font-weight:800;font-stretch:var(--narrow);line-height:1.1;font-variant-numeric:tabular-nums}.gsBig span{font-size:12px;color:var(--muted)}
-.gsMovers li .gsFair{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}.sim .gsMovers .gsPlus{grid-column:2;grid-row:3;min-height:36px;padding:0 10px;font-size:13px}
 .gsOffers .gsTable td:nth-child(3) b{color:var(--ink)}
 .gsMoves>summary{cursor:pointer;list-style-position:inside}.sim .gsMoves>summary h2{display:inline;margin:0}.gsMoves[open]>summary{margin-bottom:14px}
-.sim :is(.gsStories,.gsShare,.gsMovers) button:focus-visible,:is(.gsOwn,.gsMoves)>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media(max-width:760px){.gsTwo{grid-template-columns:1fr;gap:14px}.gsStories{grid-template-columns:1fr 1fr}.sim .gsStories button{min-height:76px}}
+.sim :is(.gsStories,.gsShare,.gsGrid) button:focus-visible,:is(.gsOwn,.gsMoves)>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .gsDesk{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:12px 0 0;font-size:13px;color:var(--muted)}
 .sim .gsDesk button{background:var(--accent);color:var(--surface);border-color:var(--accent)}
 .sim .gsDesk button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* The Grid layout (2026-12-31): each story is a column of one table of lines, and the reader's own script a column beside them.
+   A cell's shade is how far the chance moved: --m runs from 0 to 1. Blue is over more often, orange under more often, so green and
+   red stay for results. An arrow says the same thing, so the color is never the only sign. */
+.gsGrid{--up:29,78,216;--dn:214,110,20;padding:0;overflow:hidden}
+.afterDark .gsGrid,html.tape .gsGrid{--up:110,168,255;--dn:255,154,92}html.tape.tapeLight .gsGrid{--up:29,78,216;--dn:214,110,20}
+.gsGrid .gsScroll{position:relative}
+.gsGrid table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed}
+.sim .gsGrid :is(th,td){padding:0;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle;font-weight:inherit}
+.sim .gsGrid thead th{vertical-align:bottom;width:auto}.gsGrid thead th:first-child{width:230px;text-align:left}.gsGrid thead th.base{width:84px}.gsGrid thead th:last-child{width:104px}
+.gsGrid thead th>span{display:block;padding:10px 6px 10px 16px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.gsGrid thead th.base>span{padding-left:6px}
+.sim .gsStories button,.gsStories th.me:not(:has(button)){display:block;width:100%;min-height:86px;padding:10px 4px 8px;border:0;border-radius:10px 10px 0 0;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.gsStories th.me:not(:has(button)){cursor:default}
+.gsStories b{display:block;font:800 18px/1.1 var(--disp,var(--font));font-stretch:var(--narrow);letter-spacing:.01em}.gsStories small{display:block;margin-top:3px;font-size:11.5px;font-weight:500;color:var(--muted)}
+.gsStories em{display:block;margin-top:3px;font:800 17px/1 var(--disp,var(--font));font-style:normal;font-stretch:var(--narrow);font-variant-numeric:tabular-nums}
+.sim .gsStories th.me button,.gsStories th.me:not(:has(button)){background:var(--now);color:var(--now-ink)}.gsStories th.me small{color:inherit;opacity:.8}
+.sim .gsStories button:hover{background:var(--soft)}.sim .gsStories th.me button:hover{background:var(--now)}
+.sim .gsGrid tbody th{text-align:left;padding:7px 8px 7px 16px;background:var(--surface)}.gsGrid tbody th small{display:block;font-size:12px;font-weight:500;color:var(--muted)}.gsGrid tbody th small b{color:var(--ink)}
+.sim .gsGrid .smName{display:inline-flex;align-items:center;min-width:36px;min-height:36px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-weight:650;font-size:14.5px;text-align:left;cursor:pointer}
+.sim .gsGrid tr.gsTeam th{padding:7px 16px;background:var(--surface-2);font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.gsGrid td{height:48px}.gsGrid td b{display:block;font:800 21px/1 var(--disp,var(--font));font-stretch:var(--narrow);font-variant-numeric:tabular-nums}.gsGrid td small{display:block;margin-top:2px;font-size:11px;font-weight:650}
+.gsGrid td.base b{color:var(--muted)}.gsGrid td:not(.moved):not(.base):not(.pick) b{font-weight:600;color:var(--muted)}
+.gsGrid td.gu{background:rgba(var(--up),calc(var(--m)*.58))}.gsGrid td.gd{background:rgba(var(--dn),calc(var(--m)*.58))}
+.gsGrid td.me{box-shadow:inset 2px 0 0 var(--now),inset -2px 0 0 var(--now)}.gsGrid td.pick b{font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--clock-ink,var(--clock,var(--accent)))}
+.gsGrid td:not(.moved) small{font-weight:500;color:var(--muted);font-size:10.5px}.gsGrid abbr{text-decoration:none;color:var(--warn)}
+.sim .gsGrid td.gsAdd{padding:0 10px 0 0;text-align:right}
+.gsKey{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;padding:12px 16px;font-size:12.5px;color:var(--muted)}.gsKey i{display:inline-block;width:26px;height:14px;margin-right:5px;border-radius:3px;vertical-align:-2px}
+.gsKey i.gu{background:rgba(var(--up),.5)}.gsKey i.gd{background:rgba(var(--dn),.5)}
+.sim .gsGrid .gsMore{width:auto;margin:0 16px;padding:0 16px}.gsGrid>.smNote{margin:10px 16px 16px}
+.gsUnder{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;align-items:start}.gsUnder.one{grid-template-columns:minmax(0,1fr)}.gsUnder.one .gsScript{max-width:640px}
+.gsUnder>.smCard{margin:0}.sim .gsScript h2 small{font:500 13px var(--font);letter-spacing:0;text-transform:none;color:var(--muted);margin-left:6px}
+.gsTogether{margin:14px 0 4px}.gsPay{display:flex;align-items:flex-end;gap:22px;flex-wrap:wrap}.gsPay small{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.gsPay strong{display:block;font:900 60px/.95 var(--disp,var(--font));font-stretch:var(--narrow);font-variant-numeric:tabular-nums;color:var(--clock-ink,var(--clock,var(--ink)))}.gsPay .x strong{font-size:32px;color:var(--muted);padding-bottom:3px}
+.gsTogether .smLead{margin-top:8px}.sim .gsShare button.go{background:var(--now);border-color:var(--now);color:var(--now-ink)}
+@media(max-width:900px){.gsUnder{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){
+ .gsGrid table{width:max-content;table-layout:auto}.gsGrid thead th:first-child,.sim .gsGrid tbody th{position:sticky;left:0;z-index:1;width:128px;min-width:128px;max-width:128px;padding-left:10px;background:var(--surface)}
+ .gsGrid thead th>span{padding-left:10px}.gsGrid thead th.base{width:56px}.sim .gsStories button,.gsStories th.me:not(:has(button)){width:76px;min-height:92px}.gsStories b{font-size:15px}
+ .gsGrid td{min-width:56px}.gsGrid td b{font-size:19px}.gsGrid td.base{min-width:52px}.sim .gsGrid .smName{font-size:13.5px}.gsPay strong{font-size:52px}.sim .gsGrid td.gsAdd{padding:0 8px;white-space:nowrap}
+}

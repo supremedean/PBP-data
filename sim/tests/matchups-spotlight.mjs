@@ -23,7 +23,8 @@ for (const league of ["nfl", "nba"]) {
     page.on("pageerror", e => errors.push(e.message));
     await page.route(u => u.hostname !== "127.0.0.1", r => r.abort());
     await page.goto(`${base}#sim${league === "nba" ? "/nba" : ""}/matchups`);
-    await page.waitForSelector(".spTwo .spHero");
+    await page.waitForSelector(".spTwo", { state: "attached" });
+    if (await page.locator(".spCol.hi .spHero").count() + await page.locator(".spCol.lo .spHero").count() < 2) { const none = await page.locator(".spCol:not(:has(.spHero)) .smNote").count(); check(`${name}: a list with nobody says so`, none > 0 && !errors.length, errors.join()); await ctx.close(); continue; }
     const seen = () => page.locator(".spCol:visible").count();
     check(`${name}: ${label === "phone" ? "one list" : "both lists"} on screen`, await seen() === (label === "phone" ? 1 : 2));
     check(`${name}: each list has one big card`, await page.locator(".spCol.hi .spHero").count() === 1 && await page.locator(".spCol.lo .spHero").count() === 1);

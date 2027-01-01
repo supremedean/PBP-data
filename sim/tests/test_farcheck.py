@@ -66,3 +66,13 @@ def test_report_comments_once_per_case():
     assert "Week of 2026-12-28: 1" in issues[0]["body"] and "Week of 2027-01-11: 1" in issues[0]["body"]
     assert farcheck.report({"c": "C."}, AT + timedelta(weeks=20), call) == "added"
     assert set(farcheck.read_seen(issues[0]["body"])) == {"c"}      # old weeks drop off
+
+
+def test_the_issue_body_and_the_fetching_are_capped(tmp_path):
+    bodies = []
+    farcheck.report({f"k{i}": "x" * 200 for i in range(400)}, AT, lambda path, method="GET", **body: bodies.append(body.get("body")) or ([] if method == "GET" else None))
+    assert len(farcheck.read_seen(bodies[-1])) == farcheck.MOST and len(bodies[-1]) < 65536
+    (tmp_path / "index.json").write_text('{"games": [{"espn": "1", "kickoff": "2027-01-03T18:00:00Z"}]}')
+    times = iter([0, farcheck.SECONDS])
+    out, bad = farcheck.find(AT, {"nfl": tmp_path}, get=None, clock=lambda: next(times))
+    assert out == {} and bad == ["nfl 1: not read, out of time"]
