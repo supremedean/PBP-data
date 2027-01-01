@@ -6,8 +6,9 @@ Two kinds of case, for games that haven't started, from the published game files
   any player        our projection is over 40% from the middle of 3 or more books on 2 or more stats
 The comparison uses the model's own projection where the file has one, because the published number already leans to the line.
 
-Nothing is blocked. The cases are listed on one GitHub issue labeled far-from-books, with a count by week, and it comments
-once for each new case (a player in a game), however often that case comes and goes.
+Nothing is blocked. The cases are listed on one GitHub issue labeled far-from-books, with a count by week. A new quarterback
+case also gets a comment, which is an email, once however often it comes and goes. The others arrive many a day and are
+mostly roles changing rather than faults, so they are only added to the list.
 """
 import json
 import statistics
@@ -110,7 +111,7 @@ def read_seen(body):
 
 
 def report(found, at, call, owner=None):
-    """Adds new cases to the one issue and comments on them. Each comment is an email, so a known case is never repeated."""
+    """Adds new cases to the one issue. Comments on new quarterback cases only: each comment is an email."""
     old = next(iter(call(f"issues?labels={LABEL}&state=all&per_page=1")), None)
     seen = read_seen(old["body"]) if old else {}
     new = sorted(set(found) - set(seen))
@@ -122,5 +123,6 @@ def report(found, at, call, owner=None):
         call("issues", "POST", title="Projections far from the books", body=body_of(seen, at), labels=[LABEL], assignees=[owner] if owner else [])
         return "opened"
     call(f"issues/{old['number']}", "PATCH", body=body_of(seen, at))
-    call(f"issues/{old['number']}/comments", "POST", body="\n".join(["New:", "", *(f"- {found[k]}" for k in new)]))
+    if passers := [k for k in new if k.endswith(" qb")]:
+        call(f"issues/{old['number']}/comments", "POST", body="\n".join(["New:", "", *(f"- {found[k]}" for k in passers)]))
     return "added"
