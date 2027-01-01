@@ -123,11 +123,11 @@
 ["4397140","Kevin Porter Jr.","STL",0.5,0.5833,0.904,1,1,null,[]],
 ["4397140","Kevin Porter Jr.","3PM",0.5,0.5752,0.899,1,1,null,[]]
 ]},
-"last":{"sim_at":"2027-01-01T21:30:16Z","at":"2027-01-01T22:56:01Z","saved":"2027-01-01T22:56:45Z","shapes":"2026-12-26","yes":[["4684742","Ausar Thompson",0.1104,3,0.1111,"FIRST_BASKET"],["4684742","Ausar Thompson",0.2454,8,0.2324,"DOUBLE_DOUBLE"],["5107199","Daniss Jenkins",0.1255,3,0.1176,"FIRST_BASKET"],["5107199","Daniss Jenkins",0.0739,8,0.0708,"DOUBLE_DOUBLE"],["4066320","Desmond Bane",0.1689,3,0.1646,"FIRST_BASKET"],["4066320","Desmond Bane",0.0301,6,0.0316,"DOUBLE_DOUBLE"],["3157465","Duncan Robinson",0.0973,3,0.0995,"FIRST_BASKET"],["4395702","Isaiah Joe",0.1183,3,0.1176,"FIRST_BASKET"],["4395702","Isaiah Joe",0.0513,1,null,"DOUBLE_DOUBLE"],["4433621","Jalen Duren",0.1486,3,0.1447,"FIRST_BASKET"],["4433621","Jalen Duren",0.2237,7,0.199,"DOUBLE_DOUBLE"],["4432165","Jalen Suggs",0.1178,3,0.1181,"FIRST_BASKET"],["4432165","Jalen Suggs",0.1018,8,0.107,"DOUBLE_DOUBLE"],["6478","Nikola Vucevic",0.0904,3,0.0864,"FIRST_BASKET"],["6478","Nikola Vucevic",0.1929,8,0.1936,"DOUBLE_DOUBLE"],["4702382","Tristan da Silva",0.1015,3,0.105,"FIRST_BASKET"],["4702382","Tristan da Silva",0.026,5,null,"DOUBLE_DOUBLE"],["4277847","Wendell Carter Jr.",0.1178,3,0.1176,"FIRST_BASKET"],["4277847","Wendell Carter Jr.",0.2078,8,0.194,"DOUBLE_DOUBLE"],["4712849","Anthony Black",0.0615,7,0.0462,"DOUBLE_DOUBLE"],["4066372","Kevin Huerter",0.0513,1,null,"DOUBLE_DOUBLE"],["4278562","Paul Reed",0.1199,4,0.1318,"DOUBLE_DOUBLE"],["4397140","Kevin Porter Jr.",0.0526,1,null,"DOUBLE_DOUBLE"]],"rows":[
+"last":{"sim_at":"2027-01-01T21:30:16Z","at":"2027-01-01T23:00:50Z","saved":"2027-01-01T23:01:51Z","shapes":"2026-12-26","yes":[["4684742","Ausar Thompson",0.1104,3,0.1111,"FIRST_BASKET"],["4684742","Ausar Thompson",0.2454,8,0.2324,"DOUBLE_DOUBLE"],["5107199","Daniss Jenkins",0.1255,3,0.1176,"FIRST_BASKET"],["5107199","Daniss Jenkins",0.0739,8,0.0708,"DOUBLE_DOUBLE"],["4066320","Desmond Bane",0.1689,3,0.1646,"FIRST_BASKET"],["4066320","Desmond Bane",0.0301,6,0.0316,"DOUBLE_DOUBLE"],["3157465","Duncan Robinson",0.0973,3,0.0995,"FIRST_BASKET"],["4395702","Isaiah Joe",0.1183,3,0.1181,"FIRST_BASKET"],["4395702","Isaiah Joe",0.0513,1,null,"DOUBLE_DOUBLE"],["4433621","Jalen Duren",0.1486,3,0.1447,"FIRST_BASKET"],["4433621","Jalen Duren",0.2237,7,0.199,"DOUBLE_DOUBLE"],["4432165","Jalen Suggs",0.1178,3,0.1181,"FIRST_BASKET"],["4432165","Jalen Suggs",0.1018,8,0.107,"DOUBLE_DOUBLE"],["6478","Nikola Vucevic",0.0933,3,0.0947,"FIRST_BASKET"],["6478","Nikola Vucevic",0.1929,8,0.1936,"DOUBLE_DOUBLE"],["4702382","Tristan da Silva",0.1015,3,0.105,"FIRST_BASKET"],["4702382","Tristan da Silva",0.026,5,null,"DOUBLE_DOUBLE"],["4277847","Wendell Carter Jr.",0.1178,3,0.1176,"FIRST_BASKET"],["4277847","Wendell Carter Jr.",0.2078,8,0.194,"DOUBLE_DOUBLE"],["4712849","Anthony Black",0.0615,7,0.0462,"DOUBLE_DOUBLE"],["4066372","Kevin Huerter",0.0513,1,null,"DOUBLE_DOUBLE"],["4278562","Paul Reed",0.1199,4,0.1318,"DOUBLE_DOUBLE"],["4397140","Kevin Porter Jr.",0.0526,1,null,"DOUBLE_DOUBLE"]],"rows":[
 ["4684742","Ausar Thompson","PTS",10.5,0.5118,11.573,9,9,0.0623,[]],
-["4684742","Ausar Thompson","REB",7.5,0.4623,7.483,9,9,0.0385,[]],
+["4684742","Ausar Thompson","REB",7.5,0.4603,7.467,9,9,0.0303,[]],
 ["4684742","Ausar Thompson","AST",5.5,0.4567,5.463,9,9,0.0402,[]],
-["4684742","Ausar Thompson","P+A",16.5,0.4773,16.871,7,6,0.0602,[]],
+["4684742","Ausar Thompson","P+A",16.5,0.4773,16.871,7,6,0.0523,[]],
 ["4684742","Ausar Thompson","P+R",18.5,0.4839,19.039,7,6,0.0604,[]],
 ["4684742","Ausar Thompson","PRA",23.5,0.5116,24.522,9,7,0.0563,[]],
 ["4684742","Ausar Thompson","R+A",12.5,0.5096,12.917,7,7,0.0251,[]],
@@ -136,7 +136,7 @@
 ["5107199","Daniss Jenkins","3PM",1.5,0.5631,1.949,9,9,0.0397,[]],
 ["5107199","Daniss Jenkins","PTS",13.5,0.51,14.568,9,9,0.0567,[]],
 ["5107199","Daniss Jenkins","REB",3.5,0.4035,3.264,8,5,0.0381,[]],
-["5107199","Daniss Jenkins","AST",4.5,0.547,5.028,9,9,0.0389,[]],
+["5107199","Daniss Jenkins","AST",4.5,0.5477,5.033,9,9,0.0329,[]],
 ["5107199","Daniss Jenkins","P+A",18.5,0.518,19.581,7,7,0.0317,[]],
 ["5107199","Daniss Jenkins","P+R",16.5,0.5219,17.73,7,5,0.0631,[]],
 ["5107199","Daniss Jenkins","PRA",21.5,0.5211,22.7,8,5,0.0509,[]],
