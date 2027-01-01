@@ -253,6 +253,10 @@ def update(league, truth, at, home=HOME):
             buckets.write(home, league, "live", buckets.live(league, done.values(), at))
         except Exception as err:
             print(f"::warning::{league} results by edge not written: {type(err).__name__} {err}")
+        try:
+            (home / league / "tape.json").write_text(json.dumps(tape(league, done.values(), at), separators=(",", ":")), encoding="utf-8")
+        except Exception as err:
+            print(f"::warning::{league} season tape not written: {type(err).__name__} {err}")
     print(f"picks: {len(new)} {league} games graded for the first time, {len(done)} picks in all")
     return new
 
@@ -326,6 +330,19 @@ def record(league, rows, at):
             "groups": {k: {"all": tally(l), "stats": parts(l, "kind" if k == "games" else "stat"), "sides": parts([x for x in l if x["side"] in ("over", "under")], "side")} for k, l in groups.items() if l},
             "first_td": first_td([x for x in rows if x["kind"] == "first_td"]),
             **({k: yes_bets([x for x in rows if x["kind"] == k]) for k in ("first_basket", "double_double")} if league == "nba" else {})}
+
+
+TAPE = ("day", "rank", "name", "team", "stat", "side", "line", "price", "actual", "result", "returned")
+
+
+def tape(league, rows, at):
+    """Every graded daily top 10 pick in the order it was played, for the Record page's season tape (tape-page.js).
+    Live picks only, voids left out. `returned` and `price` are null for a pick saved without a price."""
+    number = lambda v: None if v == "" else float(v)
+    live = [{**x, "day": picks.day_of(x["kickoff"])} for x in rows if x["how"] == "live" and x["kind"] == "prop" and x["day_rank"] != "" and x["result"] != "void"]
+    live.sort(key=lambda x: (x["day"], x["kickoff"], int(x["day_rank"])))
+    return {"schema": 1, "league": league, "updated": iso(at), "columns": list(TAPE),
+            "picks": [[x["day"], int(x["day_rank"]), x["name"], x["team"], x["stat"], x["side"], number(x["line"]), number(x["price"]), number(x["actual"]), x["result"], number(x["returned"])] for x in live]}
 
 
 def main():
