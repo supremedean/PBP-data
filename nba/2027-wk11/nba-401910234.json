@@ -90,7 +90,7 @@
 ["4278585","Collin Gillespie","R+A",6.5,0.5274,7.028,5,5,0.0789,[]],
 ["4278585","Collin Gillespie","STL",1.5,0.3632,1.283,1,1,null,[]]
 ]},
-"last":{"sim_at":"2027-01-01T00:15:26Z","at":"2027-01-01T00:37:21Z","saved":"2027-01-01T00:38:12Z","shapes":"2026-12-26","yes":[["3907497","Dejounte Murray",0.1093,2,0.105,"FIRST_BASKET"],["3907497","Dejounte Murray",0.0401,5,0.0374,"DOUBLE_DOUBLE"],["3136193","Devin Booker",0.1714,3,0.1709,"FIRST_BASKET"],["3136193","Devin Booker",0.0801,7,0.0863,"DOUBLE_DOUBLE"],["3934672","Jalen Brunson",0.1747,3,0.1709,"FIRST_BASKET"],["3934672","Jalen Brunson",0.1464,8,0.1488,"DOUBLE_DOUBLE"],["4277869","Jose Alvarado",0.1019,3,0.0947,"FIRST_BASKET"],["3062679","Josh Hart",0.0799,3,0.0736,"FIRST_BASKET"],["3062679","Josh Hart",0.2236,8,0.2079,"DOUBLE_DOUBLE"],["3136195","Karl-Anthony Towns",0.1496,3,0.1453,"FIRST_BASKET"],["3136195","Karl-Anthony Towns",0.8246,7,0.7808,"DOUBLE_DOUBLE"],["5203685","Khaman Maluach",0.0888,3,0.0864,"FIRST_BASKET"],["5203685","Khaman Maluach",0.1494,5,0.1595,"DOUBLE_DOUBLE"],["3147657","Mikal Bridges",0.1133,3,0.1111,"FIRST_BASKET"],["3147657","Mikal Bridges",0.0314,6,0.0316,"DOUBLE_DOUBLE"],["4066383","Miles Bridges",0.1119,3,0.1111,"FIRST_BASKET"],["4066383","Miles Bridges",0.1775,7,0.1667,"DOUBLE_DOUBLE"],["4888725","Ryan Dunn",0.0831,3,0.0736,"FIRST_BASKET"],["4888725","Ryan Dunn",0.0378,3,null,"DOUBLE_DOUBLE"],["4278585","Collin Gillespie",0.0378,5,0.0316,"DOUBLE_DOUBLE"],["4278585","Collin Gillespie",0.1111,1,null,"FIRST_BASKET"]],"rows":[
+"last":{"sim_at":"2027-01-01T00:15:26Z","at":"2027-01-01T00:42:11Z","saved":"2027-01-01T00:43:16Z","shapes":"2026-12-26","yes":[["3907497","Dejounte Murray",0.1093,2,0.105,"FIRST_BASKET"],["3907497","Dejounte Murray",0.0401,5,0.0374,"DOUBLE_DOUBLE"],["3136193","Devin Booker",0.1714,3,0.1709,"FIRST_BASKET"],["3136193","Devin Booker",0.0801,7,0.0863,"DOUBLE_DOUBLE"],["3934672","Jalen Brunson",0.1747,3,0.1709,"FIRST_BASKET"],["3934672","Jalen Brunson",0.1464,8,0.1488,"DOUBLE_DOUBLE"],["4277869","Jose Alvarado",0.1019,3,0.0947,"FIRST_BASKET"],["3062679","Josh Hart",0.0799,3,0.0736,"FIRST_BASKET"],["3062679","Josh Hart",0.2236,8,0.2079,"DOUBLE_DOUBLE"],["3136195","Karl-Anthony Towns",0.1496,3,0.1453,"FIRST_BASKET"],["3136195","Karl-Anthony Towns",0.8246,7,0.7808,"DOUBLE_DOUBLE"],["5203685","Khaman Maluach",0.0888,3,0.0864,"FIRST_BASKET"],["5203685","Khaman Maluach",0.1494,5,0.1595,"DOUBLE_DOUBLE"],["3147657","Mikal Bridges",0.1133,3,0.1111,"FIRST_BASKET"],["3147657","Mikal Bridges",0.0314,6,0.0316,"DOUBLE_DOUBLE"],["4066383","Miles Bridges",0.1119,3,0.1111,"FIRST_BASKET"],["4066383","Miles Bridges",0.1775,7,0.1667,"DOUBLE_DOUBLE"],["4888725","Ryan Dunn",0.0831,3,0.0736,"FIRST_BASKET"],["4888725","Ryan Dunn",0.0378,3,null,"DOUBLE_DOUBLE"],["4278585","Collin Gillespie",0.0378,5,0.0316,"DOUBLE_DOUBLE"],["4278585","Collin Gillespie",0.1111,1,null,"FIRST_BASKET"]],"rows":[
 ["3907497","Dejounte Murray","3PM",0.5,0.6728,1.178,7,4,0.091,[]],
 ["3907497","Dejounte Murray","PTS",11.5,0.5057,12.488,7,6,0.0457,[]],
 ["3907497","Dejounte Murray","REB",3.5,0.4633,3.575,7,7,0.019,[]],
@@ -125,9 +125,9 @@
 ["4277869","Jose Alvarado","P+A",11.5,0.4995,12.246,4,4,0.0288,[]],
 ["4277869","Jose Alvarado","P+R",10.5,0.4967,11.289,4,4,0.0165,[]],
 ["4277869","Jose Alvarado","PRA",14.5,0.4807,14.971,5,5,0.0396,[]],
-["4277869","Jose Alvarado","R+A",5.5,0.5577,6.236,4,3,0.0678,[]],
+["4277869","Jose Alvarado","R+A",5.5,0.5723,6.346,4,2,0.0467,[]],
 ["3062679","Josh Hart","3PM",1.5,0.448,1.549,9,9,0.058,[]],
-["3062679","Josh Hart","PTS",9.5,0.5149,10.607,9,8,0.0762,[]],
+["3062679","Josh Hart","PTS",9.5,0.5134,10.587,9,8,0.0769,[]],
 ["3062679","Josh Hart","REB",7.5,0.4821,7.639,9,9,0.1003,[]],
 ["3062679","Josh Hart","AST",4.5,0.5585,5.1,9,7,0.0951,[]],
 ["3062679","Josh Hart","P+A",14.5,0.5188,15.556,7,6,0.0449,[]],
@@ -136,7 +136,7 @@
 ["3062679","Josh Hart","R+A",12.5,0.5018,12.834,7,7,0.026,[]],
 ["3062679","Josh Hart","STL",1.5,0.3877,1.356,3,3,0.0617,[]],
 ["3136195","Karl-Anthony Towns","3PM",1.5,0.4588,1.584,9,9,0.0405,[]],
-["3136195","Karl-Anthony Towns","PTS",20.5,0.4837,21.074,9,6,0.066,[]],
+["3136195","Karl-Anthony Towns","PTS",20.5,0.4898,21.197,9,6,0.0524,[]],
 ["3136195","Karl-Anthony Towns","REB",13.5,0.4697,13.472,9,9,0.0813,[]],
 ["3136195","Karl-Anthony Towns","AST",3.5,0.501,3.749,9,9,0.0443,[]],
 ["3136195","Karl-Anthony Towns","P+A",23.5,0.5248,24.762,7,4,0.0365,[]],
