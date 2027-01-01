@@ -239,3 +239,4 @@ game_id,season,week,espn,unit,kind,direct,td_team,td_player_id,td_player_name,qt
 2026_16_TB_ATL,2026,16,401873146,offense,pass,true,TB,00-0040129,E.Egbuka,1,07:22,343,4,2026-12-27T18:12:19.857Z,,true,,agreed
 2026_16_TEN_LV,2026,16,401873152,offense,rush,true,LV,00-0040122,A.Jeanty,2,11:39,1089,7,2026-12-27T21:48:03Z,,true,,agreed
 2026_16_WAS_MIN,2026,16,401873147,offense,rush,true,MIN,00-0029604,K.Cousins,1,07:34,362,1,2026-12-27T01:19:29.430Z,,true,,agreed
+2026_17_BAL_CIN,2026,17,401873156,offense,pass,true,CIN,00-0036900,J.Chase,1,06:41,420,13,2027-01-01T01:29:43.633Z,,true,,agreed
