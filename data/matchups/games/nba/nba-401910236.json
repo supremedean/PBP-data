@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910236","kickoff":"2027-01-02T00:30:00Z","as_of":"2027-01-01T19:00:25Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910236","kickoff":"2027-01-02T00:30:00Z","as_of":"2027-01-01T19:01:06Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3133635","Jevon Carter","away","G","3PM",10,-0.083,1.0,0.92,"High",0.88],
 ["4066320","Desmond Bane","away","G","3PM",10,-0.083,3.3,3.03,"High",1],
 ["4277847","Wendell Carter Jr.","away","C","3PM",10,-0.083,1.01,0.93,"High",1],
