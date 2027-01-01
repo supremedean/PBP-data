@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910238","kickoff":"2027-01-02T01:00:00Z","as_of":"2027-01-01T23:51:35Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910238","kickoff":"2027-01-02T01:00:00Z","as_of":"2027-01-01T23:52:55Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4431678","Tyrese Maxey","away","G","PRA",91,0.0632,30.36,32.28,"High",1],
 ["1966","LeBron James","away","F","PRA",91,0.0623,27.95,29.69,"High",1],
 ["4351851","Anfernee Simons","away","G","PRA",91,0.062,14.73,15.64,"High",1],
