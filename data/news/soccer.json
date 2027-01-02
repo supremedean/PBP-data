@@ -1,5 +1,5 @@
-{"schema":1,"lg":"soccer","updated":"2027-01-02T10:00:06.329Z",
-"sources":{"news":{"ok":true,"at":"2027-01-02T10:00:06.329Z","tried":"2027-01-02T10:00:06.329Z","error":null,"count":650,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
+{"schema":1,"lg":"soccer","updated":"2027-01-02T10:40:04.898Z",
+"sources":{"news":{"ok":true,"at":"2027-01-02T10:40:04.898Z","tried":"2027-01-02T10:40:04.898Z","error":null,"count":650,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
 "items":[
 {"tags":[],"teams":[],"players":[],"game":null,"change":null,"id":"e50909074","kind":"news","title":"Disney+ to show every LaLiga match in UK and Ireland","at":"2027-01-02T08:49:49.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/soccer/story/_/id/50909074/disney-laliga-espn"},"seen":"2026-12-30T10:15:19.097Z","breaking":false},
 {"tags":[],"teams":["ARS"],"players":[{"id":"238262","name":"Declan Rice"}],"game":null,"change":null,"id":"e50941252","kind":"news","title":"Mikel Arteta: Declan Rice is Arsenal's 'thermostat' in title charge","at":"2027-01-01T23:31:33.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/soccer/story/_/id/50941252/mikel-arteta-declan-rice-arsenal"},"seen":"2027-01-01T23:35:11.768Z","breaking":false},
