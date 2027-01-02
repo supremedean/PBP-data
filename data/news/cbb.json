@@ -1,5 +1,5 @@
-{"schema":1,"lg":"cbb","updated":"2027-01-02T01:20:12.512Z",
-"sources":{"news":{"ok":true,"at":"2027-01-02T01:20:12.512Z","tried":"2027-01-02T01:20:12.512Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
+{"schema":1,"lg":"cbb","updated":"2027-01-02T01:55:08.461Z",
+"sources":{"news":{"ok":true,"at":"2027-01-02T01:55:08.461Z","tried":"2027-01-02T01:55:08.461Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
 "items":[
 {"tags":[],"teams":["BAY","KSU"],"players":[],"game":"401922772","change":null,"id":"e50936676","kind":"news","title":"Williams leads Baylor against Kansas State after 20-point game","at":"2027-01-01T09:48:07.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/ncb/preview?gameId=401922772"},"seen":"2027-01-01T09:55:06.836Z","breaking":false},
 {"tags":[],"teams":["CCU","ULM"],"players":[],"game":"401911965","change":null,"id":"e50936675","kind":"news","title":"Cross, Coastal Carolina Chanticleers square off against the UL Monroe Warhawks","at":"2027-01-01T09:48:05.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/ncb/preview?gameId=401911965"},"seen":"2027-01-01T09:55:06.836Z","breaking":false},
