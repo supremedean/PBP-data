@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910241","kickoff":"2027-01-02T18:00:00Z","as_of":"2027-01-02T15:30:31Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910241","kickoff":"2027-01-02T18:00:00Z","as_of":"2027-01-02T16:00:31Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4066328","Jarrett Allen","away","C","REB",10,-0.0487,8.58,8.16,"High",0.857],
 ["4066757","Sam Merrill","away","G","REB",10,-0.0487,3.52,3.35,"High",1],
 ["4701233","Craig Porter Jr.","away","G","REB",10,-0.0487,3.4,3.23,"High",0.843],
