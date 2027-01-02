@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910243","kickoff":"2027-01-03T00:00:00Z","as_of":"2027-01-02T01:05:30Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910243","kickoff":"2027-01-03T00:00:00Z","as_of":"2027-01-02T01:37:52Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3133603","Kelly Oubre Jr.","home","G","BLK",89,0.2028,0.74,0.89,"High",1],
 ["4017837","Ivica Zubac","home","C","BLK",89,0.2028,0.72,0.87,"High",1],
 ["4065731","Jay Huff","home","C","BLK",89,0.2028,0.69,0.83,"Moderate",0.732],
