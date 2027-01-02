@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910242","kickoff":"2027-01-02T22:00:00Z","as_of":"2027-01-02T00:56:32Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910242","kickoff":"2027-01-02T22:00:00Z","as_of":"2027-01-02T01:05:30Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3112335","Nikola Jokic","home","C","PTS",15,-0.0461,23.79,22.69,"High",1],
 ["3138196","Cameron Johnson","home","F","PTS",15,-0.0461,13.21,12.6,"High",1],
 ["3936299","Jamal Murray","home","G","PTS",15,-0.0461,26.47,25.25,"High",1],
