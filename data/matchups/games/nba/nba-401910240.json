@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910240","kickoff":"2027-01-02T02:30:00Z","as_of":"2027-01-02T02:08:34Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910240","kickoff":"2027-01-02T02:30:00Z","as_of":"2027-01-02T02:09:21Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3133602","Svi Mykhailiuk","home","G","PTS",7,-0.0644,10.24,9.58,"High",1],
 ["4066336","Lauri Markkanen","home","F","PTS",7,-0.0644,19.12,17.89,"High",1],
 ["4277961","Jaren Jackson Jr.","home","F","PTS",7,-0.0644,15.19,14.21,"High",1],
