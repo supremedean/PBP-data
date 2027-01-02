@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910247","kickoff":"2027-01-03T01:00:00Z","as_of":"2027-01-02T04:25:55Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910247","kickoff":"2027-01-03T01:00:00Z","as_of":"2027-01-02T05:30:09Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3133602","Svi Mykhailiuk","away","G","3PM",79,0.0545,2.29,2.41,"High",1],
 ["4065663","Josh Okogie","away","G","3PM",79,0.0545,1.19,1.25,"High",0.981],
 ["4066336","Lauri Markkanen","away","F","3PM",79,0.0545,3.22,3.4,"High",1],
