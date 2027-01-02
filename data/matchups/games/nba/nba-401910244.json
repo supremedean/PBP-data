@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910244","kickoff":"2027-01-03T00:00:00Z","as_of":"2027-01-02T16:00:31Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910244","kickoff":"2027-01-03T00:00:00Z","as_of":"2027-01-02T17:00:31Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3032977","Giannis Antetokounmpo","away","F","BLK",91,0.2321,1.35,1.66,"High",1],
 ["3059319","Andrew Wiggins","away","F","BLK",91,0.2321,0.59,0.73,"High",0.844],
 ["4066261","Bam Adebayo","away","C","BLK",91,0.2321,0.8,0.99,"High",1],
