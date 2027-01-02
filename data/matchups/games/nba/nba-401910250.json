@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910250","kickoff":"2027-01-03T03:00:00Z","as_of":"2027-01-02T08:00:39Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910250","kickoff":"2027-01-03T03:00:00Z","as_of":"2027-01-02T12:00:35Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3995","Jrue Holiday","home","G","PTS",7,-0.0644,12.8,11.98,"High",1],
 ["4279888","Ja Morant","home","G","PTS",7,-0.0644,17.55,16.42,"Moderate",0.548],
 ["4431736","Toumani Camara","home","F","PTS",7,-0.0644,13.8,12.91,"High",1],
