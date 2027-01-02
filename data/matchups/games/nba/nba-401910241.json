@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910241","kickoff":"2027-01-02T18:00:00Z","as_of":"2027-01-02T17:21:28Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910241","kickoff":"2027-01-02T18:00:00Z","as_of":"2027-01-02T17:30:42Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4702134","Norchad Omier","away","F","REB",10,-0.0489,3.37,3.21,"Moderate",0.543],
 ["4066757","Sam Merrill","away","G","REB",10,-0.0487,3.6,3.42,"High",1],
 ["3934723","Thomas Bryant","away","C","REB",10,-0.0486,4.69,4.46,"High",0.991],
