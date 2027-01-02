@@ -267,7 +267,9 @@ def test_the_run_follows_flagged_bets_and_splits_them_up(tmp_path):
     assert run.forward(p, prices(tip - 600, [[b, 7.5, -110, -110] for b, *_ in books], tip), kept, tmp_path, tip - 570)
     log.settle(kept["bets"], {("G", "", "TOTAL"): 12, ("G", "7", "PTS"): 6})
     total = log.build(kept["bets"], {})["H"]
-    assert (total["bets"], total["scored"], total["enough"], total["look"]) == (1, 1, False, None) and total["value"] > 0
+    assert (total["bets"], total["scored"], total["beat"], total["enough"], total["look"]) == (1, 1, 1, False, None) and total["value"] > 0
+    waiting = [dict(x, result=None, units=None) for x in kept["bets"] if x["group"] == "H"]  # a final price but no result yet
+    assert log.build(kept["bets"] + waiting, {})["H"]["beat"] == 1
     assert [b[1]["bets"] for b in total["bands"]] == [0, 1, 0] and total["days"] == [[record.day(p), {"bets": 1, "scored": 1, "value": total["value"], "beat": 1, "graded": 1, "units": 1.0}]]
 
 
