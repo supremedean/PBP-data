@@ -1,5 +1,5 @@
-{"schema":1,"lg":"cbb","updated":"2027-01-02T13:15:03.599Z",
-"sources":{"news":{"ok":true,"at":"2027-01-02T13:15:03.599Z","tried":"2027-01-02T13:15:03.599Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
+{"schema":1,"lg":"cbb","updated":"2027-01-02T13:45:06.338Z",
+"sources":{"news":{"ok":true,"at":"2027-01-02T13:45:06.338Z","tried":"2027-01-02T13:45:06.338Z","error":null,"count":50,"coverage":"full"},"injuries":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"},"moves":{"ok":true,"at":null,"tried":null,"error":null,"count":0,"coverage":"none"}},
 "items":[
 {"tags":[],"teams":["NKU","CLE"],"players":[],"game":"401919224","change":null,"id":"e50943827","kind":"news","title":"Cleveland State takes on Northern Kentucky, aims to end 3-game skid","at":"2027-01-02T09:47:52.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/ncb/preview?gameId=401919224"},"seen":"2027-01-02T09:55:07.219Z","breaking":false},
 {"tags":[],"teams":["UNCA","WIN"],"players":[],"game":"401924038","change":null,"id":"e50943826","kind":"news","title":"Natsvlishvili leads Winthrop against UNC Asheville after 22-point game","at":"2027-01-02T09:47:40.000Z","confidence":"reported","source":{"name":"ESPN","url":"https://www.espn.com/ncb/preview?gameId=401924038"},"seen":"2027-01-02T09:55:07.219Z","breaking":false},
