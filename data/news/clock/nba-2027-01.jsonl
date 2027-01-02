@@ -31,3 +31,4 @@
 {"lg":"nba","game":"401910240","away":"BOS","home":"UTAH","start":"2027-01-02T02:30:00.000Z","book":"draftkings","via":"espn","after":"2027-01-02T02:06:09.951Z","seen":"2027-01-02T02:07:10.081Z","from":[-8.5,223.5],"to":[-8.5,224.5],"first":false}
 {"lg":"nba","game":"401910241","away":"CLE","home":"CHA","start":"2027-01-02T18:00:00.000Z","book":"draftkings","via":"espn","after":null,"seen":"2027-01-02T15:00:07.426Z","from":null,"to":[-2.5,216.5],"first":true}
 {"lg":"nba","game":"401910241","away":"CLE","home":"CHA","start":"2027-01-02T18:00:00.000Z","book":"draftkings","via":"espn","after":"2027-01-02T15:41:07.885Z","seen":"2027-01-02T15:42:07.908Z","from":[-2.5,216.5],"to":[-1.5,216.5],"first":false}
+{"lg":"nba","game":"401910242","away":"NY","home":"DEN","start":"2027-01-02T22:00:00.000Z","book":"draftkings","via":"espn","after":null,"seen":"2027-01-02T19:00:09.357Z","from":null,"to":[3.5,225.5],"first":true}
