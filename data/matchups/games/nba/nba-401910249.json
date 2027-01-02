@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910249","kickoff":"2027-01-03T02:00:00Z","as_of":"2027-01-02T21:00:39Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910249","kickoff":"2027-01-03T02:00:00Z","as_of":"2027-01-02T21:01:28Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3136193","Devin Booker","home","G","PRA",82,0.0415,39.42,41.06,"High",1],
 ["3136193","Devin Booker","home","G","PTS",81,0.0417,30.71,31.99,"High",1],
 ["3907497","Dejounte Murray","home","G","PTS",81,0.0417,13.85,14.43,"High",0.942],
