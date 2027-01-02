@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910241","kickoff":"2027-01-02T18:00:00Z","as_of":"2027-01-02T17:35:23Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910241","kickoff":"2027-01-02T18:00:00Z","as_of":"2027-01-02T17:45:32Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["4066757","Sam Merrill","away","G","REB",10,-0.0487,3.55,3.38,"High",1],
 ["3934723","Thomas Bryant","away","C","REB",10,-0.0486,4.68,4.45,"High",0.995],
 ["2995706","Mario Hezonja","away","F","REB",10,-0.0485,3.57,3.4,"Moderate",0.636],
