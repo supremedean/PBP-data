@@ -2160,13 +2160,28 @@ const SimPage = (() => {
     const names = new Map((ix?.games || []).map(g => [g.game, `${g.away.abbr} at ${g.home.abbr}`]));
     return (files.length && !whole ? `<p class="smAlert">The list of bets couldn't be loaded, so the edge slider and the book comparison are missing. Reload to try again.</p>` : "") + openerRecord(x, whole ? graded : null, st.edge || 0, names, st.basis);
   }
+  // Whether the bets the model flags beat the last price before the game (group H of the openers' log, openers/LOG.md). It is judged
+  // once, at 1,000 scored bets from 100 games, and says it is too early until then.
+  function closingCard(h) {
+    if (!h?.bets) return "";
+    const pc = v => `${Math.round(v * 1000) < 0 ? "−" : Math.round(v * 1000) > 0 ? "+" : ""}${Math.abs(v * 100).toFixed(1)}%`, count = n => (+n).toLocaleString("en-US");
+    const look = h.look, value = look ? look.value : h.value, range = look ? look.value_range : h.value_range, need = h.need || {};
+    const verdict = look ? `<b>Judged at ${count(look.bets)} bets:</b> ${look.beats ? "the flagged bets beat the final price." : "the flagged bets didn't beat the final price."}` : `<b>Too early to judge.</b> It gets judged once, at ${count(need.bets)} scored bets from ${count(need.games)} games.`;
+    const bar = (label, n, of) => `<p class="smShift"><span>${label}</span><b>${count(n)} of ${count(of)}</b></p><progress class="smClose" max="${of}" value="${Math.min(n, of)}" aria-label="${label}, ${count(n)} of ${count(of)}"></progress>`;
+    return `<section class="smCard"><h2>Did we beat the final price?</h2><p class="smLead">Each bet the model flags is saved at the price when first flagged, then checked against the last price before the game.</p>${
+      value == null ? `<p>${count(h.bets)} bets flagged so far, and none scored yet.</p>` : `<p class="smCloseBig"><b>${pc(value)}</b> average worth of a bet at the final price</p>${range ? `<p class="smNote">Luck alone allows anything from ${pc(range[0])} to ${pc(range[1])}.</p>` : ""}${look ? "" : `<p class="smNote">${count(h.value == null ? 0 : (h.bands || []).reduce((n, [, t]) => n + t.beat, 0))} of ${count(h.scored)} beat the final price.</p>`}`
+    }${bar("Bets scored", h.scored, need.bets)}${bar("Games", h.games, need.games)}<p>${verdict}</p><p class="smNote">Above zero would mean the bets were better than the final price. It is not money won or lost.</p></section>`;
+  }
   // Everything that keeps score, one list at a time.
   const RECORDS = [["picks", "Saved picks"], ["edges", "Results by edge"], ["openers", "Openers vs the books"], ["accuracy", "Model accuracy"]];
   async function recordPage() {
     const view = st.rv || "picks", head = `${titleHtml(`${st.league === "nba" ? "NBA" : "NFL"} Track Record`, "How the simulator's picks, lines and projections have done")}<div class="smBar"><label>Show <select data-choose="rv">${RECORDS.map(([k, t]) => `<option value="${k}"${k === view ? " selected" : ""}>${t}</option>`).join("")}</select></label></div>`;
     if (view === "openers") return { html: head + await openersRecordHtml() };
     if (view === "edges") return { html: `${head}<div class="egHost" data-edges="${st.league}"></div>` };
-    if (view === "picks") return { html: `${head}<div class="rtHost" data-tape="${st.league}"></div>${savedHtml(await get(picksFile("record.json")).catch(() => null))}` };
+    if (view === "picks") {
+      const main = !document.body?.hasAttribute?.("data-work"), [saved, own] = await Promise.all([get(picksFile("record.json")).catch(() => null), main ? openerFile(st.league, "record.json").catch(() => null) : null]);
+      return { html: `${head}<div class="rtHost" data-tape="${st.league}"></div>${savedHtml(saved)}${closingCard(own?.log?.H)}` };
+    }
     const x = await get("record.json");
     return { html: head + recordHtml(x), sample: x.sample };
   }
@@ -2490,7 +2505,7 @@ const SimPage = (() => {
   }
   const show = h => { st = { ...st, line: null, slot: null, rv: null, ...readHash(h) }; return draw({ top: true }); };
   const KINDS = { RUN, PASS, SACK, PUNT, FIELD_GOAL, KICKOFF, PENALTY, COMPLETE, INCOMPLETE, INTERCEPTED, FUMBLE_LOST, GOOD, TOUCHDOWN, DEFENSIVE_TOUCHDOWN, THREE, SAFETY };
-  return { top: () => st?.top, inGame: () => inHub, enter: () => { inHub = true; }, outHtml, playHtml, topOut, list: () => st?.top === "games" && !st.game, KINDS, behind, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopJoin, hoopText, hoopBox, stretches, court, turnover, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupRecord, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, stillUp, goneNote, openerList, dayPoints, daySaid, dayHtml, openerRecord, firstCard, edgeResults, tallyBets, current, booksFor, bestAt, newsOf, gameNews, agreeOf, agreeTag, agreeNote, staleOf, staleTag, staleNote, layoutFor, goodPrices, yesOnly, booksTable, playerLines, teamLines, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
+  return { top: () => st?.top, inGame: () => inHub, enter: () => { inHub = true; }, outHtml, playHtml, topOut, list: () => st?.top === "games" && !st.game, KINDS, behind, slotsOf, slotOf, fromSchedule, gameRow, refresh, absentCard, stakesCard, profileCard, scoreTile, hoopPlays, hoopJoin, hoopText, hoopBox, stretches, court, turnover, mount, show, hash, readHash, split, betAt, odds, implied, pays, gain, isPrice, topPrice, against, leaders, gaps, matchups, varied, matchupRecord, matchupCard, playerMatchup, savedPicks, gapsCard, dayDone, doneHtml, daysBefore, savedHtml, edges, oddsHtml, playersHtml, scorersHtml, bookLinesHtml, openerRows, stillUp, goneNote, openerList, dayPoints, daySaid, dayHtml, openerRecord, firstCard, edgeResults, tallyBets, current, booksFor, bestAt, newsOf, gameNews, agreeOf, agreeTag, agreeNote, staleOf, staleTag, staleNote, layoutFor, goodPrices, yesOnly, booksTable, playerLines, teamLines, pricesCard, firstsHtml, bins, decode, drives, boxOf, describe, histogram, heatmap, waterfall, calibration, weeksChart, weeksNote, overNote, closingCard, winLine, field, cheer, distOf, clockText, stop, STAT, reportHtml, finalBoxHtml, strip };
 })();
 if (typeof module !== "undefined") module.exports = SimPage;
 
