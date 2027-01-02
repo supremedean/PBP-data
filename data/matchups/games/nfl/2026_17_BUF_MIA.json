@@ -1,16 +1,16 @@
-{"schema":1,"league":"nfl","game":"2026_17_BUF_MIA","kickoff":"2027-01-03T18:00:00Z","as_of":"2027-01-02T13:02:56Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
-["00-0041523","Caleb Douglas","home","WR","TGT",80,0.0408,7.07,7.36,"Moderate",0.989],
-["00-0040014","Kyle McCord","home","QB","ATT",74,0.0308,29.95,30.87,"Moderate",0.998],
-["00-0038933","Dalton Kincaid","away","TE","TGT",28,-0.0269,5.92,5.76,"Low",0.746],
-["00-0034857","Josh Allen","away","QB","ATT",29,-0.0266,30.26,29.46,"Moderate",0.996],
-["00-0039901","Keon Coleman","away","WR","TGT",29,-0.026,5.21,5.08,"Moderate",0.995],
-["00-0040198","Ollie Gordon II","home","RB","RUSHY",68,0.0688,48.74,52.1,"High",0.998],
-["00-0041525","Chris Bell","home","WR","TGT",67,0.021,5.53,5.64,"Moderate",0.99],
-["00-0040014","Kyle McCord","home","QB","CMP",65,0.0189,17.12,17.45,"Moderate",0.998],
-["00-0037261","Khalil Shakir","away","WR","TGT",36,-0.0175,8.01,7.87,"Moderate",0.987],
-["00-0037248","James Cook","away","RB","RUSHY",41,-0.0327,110.11,106.51,"High",0.994],
-["00-0037248","James Cook","away","RB","RUSH",42,-0.0132,22.39,22.1,"Low",0.994],
-["00-0037252","Greg Dulcich","home","TE","TGT",58,0.0103,4.76,4.81,"Moderate",0.992],
-["00-0040198","Ollie Gordon II","home","RB","RUSH",46,-0.0078,13.31,13.2,"Low",0.998],
-["00-0034857","Josh Allen","away","QB","CMP",52,0.0026,20.78,20.84,"Moderate",0.996]
+{"schema":1,"league":"nfl","game":"2026_17_BUF_MIA","kickoff":"2027-01-03T18:00:00Z","as_of":"2027-01-02T20:00:52Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+["00-0038933","Dalton Kincaid","away","TE","TGT",15,-0.0492,6.02,5.72,"Low",0.746],
+["00-0039901","Keon Coleman","away","WR","TGT",22,-0.037,5.26,5.06,"Moderate",0.995],
+["00-0040014","Kyle McCord","home","QB","ATT",76,0.0338,29.92,30.94,"Moderate",0.998],
+["00-0041525","Chris Bell","home","WR","TGT",75,0.0332,5.51,5.69,"Moderate",0.99],
+["00-0041523","Caleb Douglas","home","WR","TGT",74,0.0319,7.14,7.37,"Moderate",0.989],
+["00-0037252","Greg Dulcich","home","TE","TGT",74,0.0309,4.72,4.86,"Moderate",0.992],
+["00-0034857","Josh Allen","away","QB","ATT",27,-0.0292,30.43,29.54,"Moderate",0.996],
+["00-0037261","Khalil Shakir","away","WR","TGT",32,-0.0221,8.03,7.85,"Moderate",0.987],
+["00-0040014","Kyle McCord","home","QB","CMP",65,0.0193,17.11,17.44,"Moderate",0.998],
+["00-0040198","Ollie Gordon II","home","RB","RUSHY",61,0.0411,48.55,50.54,"High",0.998],
+["00-0037248","James Cook","away","RB","RUSHY",42,-0.0284,110.25,107.12,"High",0.994],
+["00-0037248","James Cook","away","RB","RUSH",44,-0.0104,22.33,22.1,"Low",0.994],
+["00-0034857","Josh Allen","away","QB","CMP",44,-0.0073,20.92,20.77,"Moderate",0.996],
+["00-0040198","Ollie Gordon II","home","RB","RUSH",49,-0.0017,13.18,13.15,"Low",0.998]
 ]}
