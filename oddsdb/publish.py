@@ -46,6 +46,7 @@ YES = ("TD", "FIRST_TD", "FIRST_BASKET", "DOUBLE_DOUBLE")          # shown witho
 SPARE = 60                   # below TIGHT it reads every half hour, so requests under this are few
 STOP = 20                    # left at which it stops for the day. The Mac's collector shares the key, stops asking at 50 and slows down by itself
 DAY, DAY_FULL, QUIET_OK = 86400, 1000, 150  # PropLine's requests a day, and so few left that the collector may rightly be waiting
+OTHERS = 5             # requests in an hour, beyond our own, that show the collector: one parlay price is 3, and at its quietest it makes more
 TIGHT = 200                  # with this few left it reads every half hour, even close to a game
 EVEN = 800                   # the 5-minute pace needs more than SPARE plus this much of the UTC day still to come, so busy days leave the collector its share
 GAME = ("SPREAD", "TOTAL", "ML")
@@ -359,17 +360,27 @@ def push(root, out, branch):
 
 
 def others_at(before, left, asked, now, soon=True):
-    """When the Mac's collector, the only other user of the key, was last seen to have asked: the count fell by more than our own `asked`.
-    The run watcher warns when that is long ago. `before` is the last usage.json, or None."""
+    """What usage.json keeps to show when the Mac's collector was last seen asking. The run watcher warns when `others_at` is long ago.
+
+    The parlay price check on the site uses the same key, so a request or two that aren't ours prove nothing. Those beyond our own
+    `asked` are added up over an hour, and `others_at` moves when there are OTHERS of them. With games hours away the collector may
+    ask only about ten an hour, so this can't ignore more than one parlay price. `before` is the last usage.json, or None.
+    """
     stamp = iso(datetime.fromtimestamp(int(now), timezone.utc))
     if not soon or not before or "others_at" not in before:     # with no game within a day, the collector may rightly ask little
-        return stamp
+        return {"others_at": stamp}
     had = before["left"]
     if utc(before["at"]).date() != datetime.fromtimestamp(now, timezone.utc).date():
         if had <= QUIET_OK:                  # it had good reason to be quiet, and may not have started the new day yet
-            return stamp
+            return {"others_at": stamp}
         had = DAY_FULL
-    return stamp if had - left > asked else before["others_at"]
+    since, count = before.get("others_since"), before.get("others", 0)
+    if not since or now - utc(since).timestamp() >= 3600:
+        since, count = stamp, 0
+    count += max(had - left - asked, 0)
+    if count >= OTHERS:
+        return {"others_at": stamp}
+    return {"others_at": before["others_at"], "others_since": since, "others": count}
 
 
 def usage(out):
@@ -446,7 +457,7 @@ def main(argv=None, clock=time.time, sleep=time.sleep, source=None):
             now = clock()
             soon = any(utc(r["kickoff"]).timestamp() - now <= DAY for league in FOLDERS for r, _ in coming(a.root, league, now))
             seen = others_at(usage(out), left, len(asked), now, soon)
-            (out / "usage.json").write_text(json.dumps({"at": iso(datetime.fromtimestamp(int(now), timezone.utc)), "left": left, "others_at": seen}), encoding="utf-8")
+            (out / "usage.json").write_text(json.dumps({"at": iso(datetime.fromtimestamp(int(now), timezone.utc)), "left": left, **seen}), encoding="utf-8")
         if a.branch and (wrote or left is not None):
             fault = tried(push, a.root, out, a.branch, sleep=sleep) or fault      # the files stay in `out`, so the next push has them
         big = left is not None and left > BIG
