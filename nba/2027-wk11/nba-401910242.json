@@ -99,7 +99,7 @@
 ["4432181","Julian Strawther","AST",1.5,0.5808,2.052,2,2,0.0112,[]],
 ["4432181","Julian Strawther","STL",0.5,0.5482,0.819,1,1,null,[]]
 ]},
-"last":{"sim_at":"2027-01-02T19:00:10Z","at":"2027-01-02T19:25:26Z","saved":"2027-01-02T19:25:52Z","shapes":"2026-12-26","yes":[["3934672","Jalen Brunson",0.2119,8,0.2076,"DOUBLE_DOUBLE"],["3934672","Jalen Brunson",0.1536,3,0.1503,"FIRST_BASKET"],["3062679","Josh Hart",0.2172,8,0.1974,"DOUBLE_DOUBLE"],["3062679","Josh Hart",0.0762,3,0.0736,"FIRST_BASKET"],["3136195","Karl-Anthony Towns",0.83,8,0.786,"DOUBLE_DOUBLE"],["3136195","Karl-Anthony Towns",0.1433,3,0.1391,"FIRST_BASKET"],["3147657","Mikal Bridges",0.0293,6,0.0316,"DOUBLE_DOUBLE"],["3147657","Mikal Bridges",0.0981,3,0.0947,"FIRST_BASKET"],["3934719","OG Anunoby",0.0871,7,0.0793,"DOUBLE_DOUBLE"],["3934719","OG Anunoby",0.1004,3,0.0995,"FIRST_BASKET"],["3138196","Cameron Johnson",0.029,6,0.0315,"DOUBLE_DOUBLE"],["3138196","Cameron Johnson",0.0831,3,0.0864,"FIRST_BASKET"],["4431767","Christian Braun",0.0498,7,0.0414,"DOUBLE_DOUBLE"],["4431767","Christian Braun",0.0855,3,0.0864,"FIRST_BASKET"],["3936299","Jamal Murray",0.1552,8,0.1467,"DOUBLE_DOUBLE"],["3936299","Jamal Murray",0.1645,3,0.157,"FIRST_BASKET"],["3112335","Nikola Jokic",0.7168,8,0.6633,"DOUBLE_DOUBLE"],["3112335","Nikola Jokic",0.1861,3,0.1709,"FIRST_BASKET"],["4698719","Trevon Brazile",0.1015,5,0.115,"DOUBLE_DOUBLE"],["4698719","Trevon Brazile",0.0915,3,0.0864,"FIRST_BASKET"]],"rows":[
+"last":{"sim_at":"2027-01-02T19:00:10Z","at":"2027-01-02T19:29:09Z","saved":"2027-01-02T19:30:58Z","shapes":"2026-12-26","yes":[["3934672","Jalen Brunson",0.2119,8,0.2076,"DOUBLE_DOUBLE"],["3934672","Jalen Brunson",0.1536,3,0.1503,"FIRST_BASKET"],["3062679","Josh Hart",0.2172,8,0.1974,"DOUBLE_DOUBLE"],["3062679","Josh Hart",0.0762,3,0.0736,"FIRST_BASKET"],["3136195","Karl-Anthony Towns",0.83,8,0.786,"DOUBLE_DOUBLE"],["3136195","Karl-Anthony Towns",0.1433,3,0.1391,"FIRST_BASKET"],["3147657","Mikal Bridges",0.0293,6,0.0316,"DOUBLE_DOUBLE"],["3147657","Mikal Bridges",0.0981,3,0.0947,"FIRST_BASKET"],["3934719","OG Anunoby",0.0871,7,0.0793,"DOUBLE_DOUBLE"],["3934719","OG Anunoby",0.1004,3,0.0995,"FIRST_BASKET"],["3138196","Cameron Johnson",0.029,6,0.0315,"DOUBLE_DOUBLE"],["3138196","Cameron Johnson",0.0831,3,0.0864,"FIRST_BASKET"],["4431767","Christian Braun",0.0498,7,0.0414,"DOUBLE_DOUBLE"],["4431767","Christian Braun",0.0855,3,0.0864,"FIRST_BASKET"],["3936299","Jamal Murray",0.1552,8,0.1467,"DOUBLE_DOUBLE"],["3936299","Jamal Murray",0.1645,3,0.157,"FIRST_BASKET"],["3112335","Nikola Jokic",0.7168,8,0.6633,"DOUBLE_DOUBLE"],["3112335","Nikola Jokic",0.1861,3,0.1709,"FIRST_BASKET"],["4698719","Trevon Brazile",0.1015,5,0.115,"DOUBLE_DOUBLE"],["4698719","Trevon Brazile",0.0915,3,0.0864,"FIRST_BASKET"]],"rows":[
 ["3934672","Jalen Brunson","3PM",2.5,0.3764,2.212,9,5,0.0562,[]],
 ["3934672","Jalen Brunson","AST",6.5,0.5159,6.856,9,9,0.0406,[]],
 ["3934672","Jalen Brunson","PTS",25.5,0.5046,26.511,9,9,0.0308,[]],
@@ -165,7 +165,7 @@
 ["4431767","Christian Braun","R+A",6.5,0.5508,7.215,7,7,0.0389,[]],
 ["4431767","Christian Braun","3PM",1.5,0.4302,1.493,9,9,0.0692,[]],
 ["4431767","Christian Braun","STL",0.5,0.6668,1.139,3,2,0.0341,[]],
-["3936299","Jamal Murray","AST",5.5,0.5589,6.138,9,8,0.0415,[]],
+["3936299","Jamal Murray","AST",5.5,0.5587,6.137,9,8,0.0417,[]],
 ["3936299","Jamal Murray","PTS",25.5,0.5006,26.419,9,9,0.0589,[]],
 ["3936299","Jamal Murray","P+A",31.5,0.5069,32.42,7,7,0.0253,[]],
 ["3936299","Jamal Murray","P+R",29.5,0.512,30.627,7,5,0.0295,[]],
