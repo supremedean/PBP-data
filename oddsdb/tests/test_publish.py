@@ -1,6 +1,7 @@
 """The website's price files: what goes in, who is matched, and how they are pushed."""
 import dataclasses
 import json
+from datetime import datetime, timezone
 import subprocess
 from pathlib import Path
 
@@ -324,11 +325,26 @@ def test_a_branch_that_cant_be_read_is_never_replaced(root, tmp_path, monkeypatc
 def test_requests_beyond_our_own_show_the_collector_is_asking():
     now = utc("2026-12-27T14:45:00Z").timestamp()
     before = {"at": "2026-12-27T14:15:00Z", "left": 600, "others_at": "2026-12-27T11:00:00Z"}
-    assert publish.others_at(before, 598, 2, now) == "2026-12-27T11:00:00Z"
-    assert publish.others_at(before, 590, 2, now) == "2026-12-27T14:45:00Z"
-    assert publish.others_at(before, 598, 2, now, soon=False) == "2026-12-27T14:45:00Z"
-    assert publish.others_at(None, 590, 2, now) == "2026-12-27T14:45:00Z"
+    saw = lambda *a, **k: publish.others_at(*a, **k)["others_at"]
+    assert saw(before, 598, 2, now) == "2026-12-27T11:00:00Z"
+    assert saw(before, 575, 2, now) == "2026-12-27T14:45:00Z"
+    assert saw(before, 598, 2, now, soon=False) == "2026-12-27T14:45:00Z"
+    assert saw(None, 590, 2, now) == "2026-12-27T14:45:00Z"
     yesterday = {**before, "at": "2026-12-26T23:45:00Z"}
-    assert publish.others_at(yesterday, 998, 2, now) == "2026-12-27T11:00:00Z"                  # only ours since the count came back
-    assert publish.others_at(yesterday, 900, 2, now) == "2026-12-27T14:45:00Z"
-    assert publish.others_at({**yesterday, "left": 60}, 998, 2, now) == "2026-12-27T14:45:00Z"   # it was waiting for the new day
+    assert saw(yesterday, 998, 2, now) == "2026-12-27T11:00:00Z"                  # only ours since the count came back
+    assert saw(yesterday, 900, 2, now) == "2026-12-27T14:45:00Z"
+    assert saw({**yesterday, "left": 60}, 998, 2, now) == "2026-12-27T14:45:00Z"   # it was waiting for the new day
+
+
+def test_a_parlay_price_or_two_is_not_the_collector_but_steady_asking_is():
+    start = utc("2026-12-27T14:00:00Z").timestamp()
+    usage, left = {"at": "2026-12-27T14:00:00Z", "left": 900, "others_at": "2026-12-27T11:00:00Z"}, 900
+
+    def read(minutes, extra):
+        nonlocal usage, left
+        now, left = start + minutes * 60, left - 2 - extra
+        usage = {"at": publish.iso(datetime.fromtimestamp(int(now), timezone.utc)), "left": left, **publish.others_at(usage, left, 2, now)}
+        return usage["others_at"]
+
+    assert read(5, 3) == read(50, 3) == read(70, 3) == read(130, 15) == "2026-12-27T11:00:00Z"     # an hour starts the count again
+    assert read(140, 5) == "2026-12-27T16:20:00Z"

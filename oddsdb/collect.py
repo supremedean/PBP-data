@@ -629,7 +629,7 @@ class Collector:
         errors = []
         try:
             from . import archive
-            errors = (archive.daily(self.db, self.home, self.config) or {}).get("errors", [])
+            errors = (archive.daily(self.db, self.home, self.config, now=int(now)) or {}).get("errors", [])
         except ImportError:
             pass
         except Exception as e:
