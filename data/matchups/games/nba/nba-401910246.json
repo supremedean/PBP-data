@@ -1,4 +1,4 @@
-{"schema":1,"league":"nba","game":"nba-401910246","kickoff":"2027-01-03T01:00:00Z","as_of":"2027-01-02T20:36:05Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
+{"schema":1,"league":"nba","game":"nba-401910246","kickoff":"2027-01-03T01:00:00Z","as_of":"2027-01-02T21:00:39Z","columns":["id","name","team","pos","stat","score","change","avg","vs","confidence","p_play"],"rows":[
 ["3907498","Matisse Thybulle","away","G","3PM",24,-0.0451,1.26,1.2,"High",1],
 ["3945274","Luka Doncic","away","G","3PM",24,-0.0451,4.37,4.17,"High",1],
 ["4066457","Austin Reaves","away","G","3PM",24,-0.0451,2.26,2.16,"High",1],
