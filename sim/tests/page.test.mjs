@@ -587,7 +587,8 @@ test("row layouts: the main site opens the dense table, ?v= picks another, and t
 });
 
 test("the closing price card says it is too early until judged", () => {
-  const h = { bets: 451, scored: 243, games: 6, need: { games: 100, bets: 1000 }, value: -0.0053, value_range: [-0.0275, 0.0169], look: null, bands: [[0.06, { beat: 63 }], [0.1, { beat: 25 }]] };
+  const h = { bets: 451, scored: 243, games: 6, need: { games: 100, bets: 1000 }, value: -0.0053, value_range: [-0.0275, 0.0169], look: null, beat: 88, bands: [[0.06, { scored: 300, beat: 70 }], [0.1, { scored: 219, beat: 27 }]] };
+  assert.doesNotMatch(P.closingCard({ ...h, beat: undefined }), /beat the final price\./);
   assert.equal(P.closingCard(null), "");
   assert.match(P.closingCard(h), /−0\.5%[\s\S]*88 of 243 beat[\s\S]*243 of 1,000[\s\S]*Too early to judge/);
   assert.match(P.closingCard({ ...h, scored: 0, value: null, value_range: null }), /none scored yet/);

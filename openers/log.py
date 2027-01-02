@@ -268,7 +268,7 @@ def build(log, looked, listed=None, judged=None):
         units, wide = record.spread([x["units"] for x in done], [x["game"] for x in done])
         n, k = len(scored), len(done)
         have = {"games": len({x["game"] for x in scored}), "bets": n, "graded": k, "news": len({x["news"]["id"] for x in scored if x.get("news")})}
-        out[g] = {"bets": len(bets), "graded": k, "scored": n, "games": have["games"], "need": need, "enough": all(have.get(q, 0) >= v for q, v in need.items() if q != "season") and "season" not in need,
+        out[g] = {"bets": len(bets), "graded": k, "scored": n, "games": have["games"], "need": need, **({"beat": sum(x["close"]["gain"] > 0 for x in scored)} if g == "H" else {}), "enough": all(have.get(q, 0) >= v for q, v in need.items() if q != "season") and "season" not in need,
                   "value": round(total / n, 4) if n else None, "value_range": [round((total - half) / n, 4), round((total + half) / n, 4)] if half is not None else None,
                   "units": round(units, 2), "units_range": [round(units - wide, 2), round(units + wide, 2)] if wide is not None else None, **({"news": have["news"], "news_seen": sum(not x.get("late") for x in looked.values())} if g == "B" else {})}
     out["H"] |= {"look": judged, **split_up([x for x in log if x["group"] == "H"])}
