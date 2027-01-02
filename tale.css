@@ -95,8 +95,8 @@ html.tape .pvHero .tlLine{font-size:14px}.tlLine b{color:#fff}
 .tlLinks small{display:block;font-weight:400;color:var(--muted)}
 
 @media(max-width:759px){
- /* The column is about half the screen less 68px. A sixth of it keeps "Commanders" and "Timberwolves" whole. */
- .tlFace{gap:6px 8px}.tlT{font-size:clamp(16px,calc((50vw - 68px)/6),30px)}.tlMid{font-size:11px}
+ /* The column can be as narrow as half the screen less 78px. A sixth of it keeps "Commanders" and "Timberwolves" whole. */
+ .tlFace{gap:6px 8px}.tlT{font-size:clamp(13px,calc((50vw - 78px)/6),30px)}.tlMid{font-size:11px}
  .tlScore{gap:0 8px}.tlC{max-width:86px;font-size:11px}.tlC b{font-size:13px}
  .tlFair .price{display:block}
  .tlTix{grid-template-columns:1fr}
