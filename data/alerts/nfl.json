@@ -1,5 +1,4 @@
 {"schema":1,"alerts":[
-{"id":"2026_17_LV_ARI|away|00-0039066-out","at":"2026-12-30T00:01:18Z","league":"nfl","game":"2026_17_LV_ARI","kickoff":"2027-01-03T21:05:00Z","title":"LV: Michael Mayer out","body":"LV at ARI. Michael Mayer was projected for 35 receiving yards. No teammate's projection moved much."},
 {"id":"2026_17_WAS_JAX|away|00-0037742-out","at":"2026-12-31T13:00:07Z","league":"nfl","game":"2026_17_WAS_JAX","kickoff":"2027-01-02T21:30:00Z","title":"WSH: Treylon Burks out","body":"WSH at JAX. Treylon Burks was projected for 30 receiving yards. No teammate's projection moved much."},
 {"id":"2026_17_PIT_TEN|home|00-0041438-out","at":"2026-12-31T13:00:07Z","league":"nfl","game":"2026_17_PIT_TEN","kickoff":"2027-01-03T18:00:00Z","title":"TEN: Carnell Tate out","body":"PIT at TEN. Carnell Tate was projected for 64 receiving yards. No teammate's projection moved much."},
 {"id":"2026_17_PHI_SF|away|00-0040024-out","at":"2026-12-31T13:00:07Z","league":"nfl","game":"2026_17_PHI_SF","kickoff":"2027-01-03T21:25:00Z","title":"PHI: Darius Cooper out","body":"PHI at SF. Darius Cooper was projected for 22 receiving yards. No teammate's projection moved much."},
