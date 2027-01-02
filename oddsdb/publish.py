@@ -46,7 +46,7 @@ YES = ("TD", "FIRST_TD", "FIRST_BASKET", "DOUBLE_DOUBLE")          # shown witho
 SPARE = 60                   # below TIGHT it reads every half hour, so requests under this are few
 STOP = 20                    # left at which it stops for the day. The Mac's collector shares the key, stops asking at 50 and slows down by itself
 DAY, DAY_FULL, QUIET_OK = 86400, 1000, 150  # PropLine's requests a day, and so few left that the collector may rightly be waiting
-OTHERS = 20            # requests in an hour, beyond our own, that only the collector would make
+OTHERS = 5             # requests in an hour, beyond our own, that show the collector: one parlay price is 3, and at its quietest it makes more
 TIGHT = 200                  # with this few left it reads every half hour, even close to a game
 EVEN = 800                   # the 5-minute pace needs more than SPARE plus this much of the UTC day still to come, so busy days leave the collector its share
 GAME = ("SPREAD", "TOTAL", "ML")
@@ -362,9 +362,9 @@ def push(root, out, branch):
 def others_at(before, left, asked, now, soon=True):
     """What usage.json keeps to show when the Mac's collector was last seen asking. The run watcher warns when `others_at` is long ago.
 
-    The parlay price check on the site uses the same key, a few requests at a time, so a handful of requests that aren't ours proves
-    nothing. Those beyond our own `asked` are added up over an hour, and only OTHERS of them move `others_at`; the collector asks far
-    more than that. `before` is the last usage.json, or None.
+    The parlay price check on the site uses the same key, so a request or two that aren't ours prove nothing. Those beyond our own
+    `asked` are added up over an hour, and `others_at` moves when there are OTHERS of them. With games hours away the collector may
+    ask only about ten an hour, so this can't ignore more than one parlay price. `before` is the last usage.json, or None.
     """
     stamp = iso(datetime.fromtimestamp(int(now), timezone.utc))
     if not soon or not before or "others_at" not in before:     # with no game within a day, the collector may rightly ask little

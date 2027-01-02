@@ -327,7 +327,7 @@ def test_requests_beyond_our_own_show_the_collector_is_asking():
     before = {"at": "2026-12-27T14:15:00Z", "left": 600, "others_at": "2026-12-27T11:00:00Z"}
     saw = lambda *a, **k: publish.others_at(*a, **k)["others_at"]
     assert saw(before, 598, 2, now) == "2026-12-27T11:00:00Z"
-    assert saw(before, 575, 2, now) == "2026-12-27T14:45:00Z"
+    assert saw(before, 590, 2, now) == "2026-12-27T14:45:00Z"
     assert saw(before, 598, 2, now, soon=False) == "2026-12-27T14:45:00Z"
     assert saw(None, 590, 2, now) == "2026-12-27T14:45:00Z"
     yesterday = {**before, "at": "2026-12-26T23:45:00Z"}
@@ -346,5 +346,15 @@ def test_a_parlay_price_or_two_is_not_the_collector_but_steady_asking_is():
         usage = {"at": publish.iso(datetime.fromtimestamp(int(now), timezone.utc)), "left": left, **publish.others_at(usage, left, 2, now)}
         return usage["others_at"]
 
-    assert read(5, 3) == read(50, 3) == read(70, 3) == read(130, 15) == "2026-12-27T11:00:00Z"     # an hour starts the count again
-    assert read(140, 5) == "2026-12-27T16:20:00Z"
+    assert read(5, 3) == read(70, 3) == read(131, 3) == "2026-12-27T11:00:00Z"     # one price at a time: an hour starts the count again
+    assert read(140, 2) == "2026-12-27T16:20:00Z"
+
+
+def test_the_collector_at_its_quietest_is_still_seen():
+    start = utc("2026-12-27T08:00:00Z").timestamp()
+    usage = {"at": "2026-12-27T08:00:00Z", "left": 900, "others_at": "2026-12-27T08:00:00Z"}
+    for i in range(1, 25):          # one request every ten minutes for four hours, read by the updater every ten
+        now = start + i * 600
+        seen = publish.others_at(usage, usage["left"] - 3, 2, now)
+        usage = {"at": publish.iso(datetime.fromtimestamp(int(now), timezone.utc)), "left": usage["left"] - 3, **seen}
+        assert now - utc(usage["others_at"]).timestamp() < 3600
